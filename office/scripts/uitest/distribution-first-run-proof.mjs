@@ -85,6 +85,21 @@ async function launch(appData, debugPort) {
   return { app, browser };
 }
 
+function dumpState(browser, appData) {
+  const pages = browser.contexts().flatMap(context => context.pages()).map(page => page.url());
+  console.log('DUMP_PAGES', JSON.stringify(pages));
+  const root = path.join(appData, 'LegalAIPro-Offices');
+  const dirs = fs.existsSync(root) ? fs.readdirSync(root) : [];
+  for (const name of dirs) {
+    const dir = path.join(root, name);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    const log = path.join(dir, 'hub.log');
+    if (fs.existsSync(log)) console.log('DUMP_HUBLOG ' + name + ':\n' + fs.readFileSync(log, 'utf8').split('\n').slice(-25).join('\n'));
+    const setup = path.join(dir, '.office_setup.json');
+    if (fs.existsSync(setup)) console.log('DUMP_SETUP ' + name + ': ' + fs.readFileSync(setup, 'utf8').replace(/\s+/g, ' '));
+  }
+}
+
 async function findPage(browser, predicate, label) {
   for (let attempt = 0; attempt < 100; attempt++) {
     for (const page of browser.contexts().flatMap(context => context.pages())) {
@@ -93,6 +108,7 @@ async function findPage(browser, predicate, label) {
     }
     await sleep(200);
   }
+  dumpState(browser, process.env.__PROOF_APPDATA || '');
   throw new Error(`page not found: ${label}`);
 }
 
@@ -101,6 +117,7 @@ const isSetupPage = page => page.getByRole('heading', { name: 'إعداد مكت
 async function main() {
   // ---------- 1) أول تشغيل: شاشة الإعداد قبل أي هب ----------
   const appData = fs.mkdtempSync(path.join(OUT, 'distribution-fresh-'));
+  process.env.__PROOF_APPDATA = appData;
   // منفذ 3000 مشغول بمستمع وهمي: المكتب لازم يختار منفذ تاني بنفسه.
   const squatter = net.createServer(socket => socket.destroy());
   await new Promise((resolve, reject) => squatter.once('error', reject).listen(3000, '127.0.0.1', resolve));
