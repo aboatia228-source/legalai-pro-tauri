@@ -55,6 +55,8 @@ function mintToken(store, device) {
 }
 
 const readStore = dir => JSON.parse(fs.readFileSync(dir + '/.office_sync_db.json', 'utf8'));
+// السجل لازم ييجي بختم وقت أحدث، وإلا نواة الدمج بتعتبره من غير تغيير (applied:0).
+const stamp = row => ({ ...row, updatedAt: new Date().toISOString(), version: Number(row?.version || 0) + 1 });
 
 async function push(base, token, deviceId, body) {
   const res = await fetch(base + '/api/sync', {
@@ -116,7 +118,7 @@ try {
     const before = readStore(dir);
     const target = (before.cases || []).find(c => c.id === 'k_perm') || {};
     const r = await push(office.base, tokens.assistant_lawyer, 'ph_lawyer', {
-      cases: [{ ...target, court: 'محكمة مغتصبة', no: 'قضية مسروقة 99999' }],
+      cases: [stamp({ ...target, court: 'محكمة مغتصبة', no: 'قضية مسروقة 99999' })],
     });
     const after = readStore(dir);
     const changed = (after.cases || []).find(c => c.id === 'k_perm') || {};
@@ -129,7 +131,7 @@ try {
     const before = readStore(dir);
     const target = (before.cases || []).find(c => c.id === 'k_perm') || {};
     const r = await push(office.base, tokens.branch_manager, 'ph_branch', {
-      cases: [{ ...target, court: 'محكمة المنصورة' }],
+      cases: [stamp({ ...target, court: 'محكمة المنصورة' })],
     });
     const after = readStore(dir);
     const changed = (after.cases || []).find(c => c.id === 'k_perm') || {};
@@ -167,7 +169,7 @@ try {
 
     const row = (afterAdd.clients || []).find(c => c.id === 'c_gm_new') || {};
     const edit = await push(office.base, tokens.general_manager, 'pc_local', {
-      clients: [{ ...row, name: 'عميل معدّل 70006' }],
+      clients: [stamp({ ...row, name: 'عميل معدّل 70006' })],
     });
     const afterEdit = readStore(dir);
     const edited = (afterEdit.clients || []).find(c => c.id === 'c_gm_new') || {};
