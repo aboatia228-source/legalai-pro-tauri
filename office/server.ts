@@ -204,6 +204,20 @@ function detectServerNetworkInterfaces() {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  // مجلد البيانات أول حاجة: مسار المنافذ والمخزن والنسخ كلهم بيتبنوا عليه.
+  // (كان معرّف تحت أول استخدام بيه، فكان بيرمي ReferenceError في أول تشغيل
+  // على جهاز جديد وملف المنافذ ما بيتكتبش.)
+  const DATA_DIR = (() => {
+    const fromEnv = String(process.env.LEGALAI_DATA_DIR || '').trim();
+    const target = fromEnv || process.cwd();
+    try {
+      fs.mkdirSync(target, { recursive: true });
+      return target;
+    } catch (err) {
+      console.warn('[store] data dir not writable, falling back to cwd:', String(err));
+      return process.cwd();
+    }
+  })();
   // اسم المكتب من إعداد صاحبه على الجهاز. البناء نفسه ما بيحملش اسم مكتب.
   const OFFICE_NAME_FROM_SETUP = String(process.env.LEGALAI_OFFICE_NAME || '').trim();
   // مصدر واحد للمنفذ: ملف الإعداد ports.json في مجلد البيانات. لو مش موجود
@@ -2181,17 +2195,6 @@ async function startServer() {
   });
 
   // Local/Office synchronization store with persistent disk backup
-  const DATA_DIR = (() => {
-    const fromEnv = String(process.env.LEGALAI_DATA_DIR || '').trim();
-    const target = fromEnv || process.cwd();
-    try {
-      fs.mkdirSync(target, { recursive: true });
-      return target;
-    } catch (err) {
-      console.warn('[store] data dir not writable, falling back to cwd:', String(err));
-      return process.cwd();
-    }
-  })();
   const DB_STORAGE_PATH = path.join(DATA_DIR, '.office_sync_db.json');
   let officeDbStore: any = null;
 
