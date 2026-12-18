@@ -3002,6 +3002,17 @@ async function startServer() {
         block_reason: callerAuth.blockReason || undefined,
       });
     }
+    // المخزن اللي على القرص ما اتحمّلش: مفيش خدمة «مكتب فاضي» كأنه الحقيقة.
+    // قبل كده كنا بنبني مخزن فاضي في الذاكرة ونخدمه للأجهزة، فأي جهاز يسحب في
+    // الحالة دي يشوف مكتب فاضي — وده أخطر من إن السحب يفشل.
+    if (storeLoadSource === 'failed') {
+      return res.status(503).json({
+        success: false,
+        error: 'STORE_NOT_LOADED',
+        message: 'مخزن المكتب على القرص ما اتحمّلش، فمفيش قراءة ولا كتابة. المسار: ' + DB_STORAGE_PATH,
+        storePath: DB_STORAGE_PATH,
+      });
+    }
     const store = ensureStoreInitialized();
     // سطر لكل قراءة: مين طلب، وبإيه، ورجع له كام صف. ده اللي بيبان في hub.log
     // عشان «الشاشة فاضية والمخزن فيه ١٤١ صف» تبقى حالة معروفة مش تخمين.
