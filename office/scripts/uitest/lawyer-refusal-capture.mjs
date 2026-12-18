@@ -98,9 +98,31 @@ try {
   for (let i = 0; i < 40; i++) {
     await page.waitForTimeout(400);
     const t = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-    if (/اترفض|تقدر تعدّل/.test(t)) { seen = t; await page.screenshot({ path: '/downloads/lawyer-refusal-toast.png' }); break; }
+    if (/اترفض|تقدر تعدّل/.test(t)) {
+      seen = t;
+      const geo = await page.evaluate(() => {
+        const el = Array.from(document.querySelectorAll('div')).filter((d) => (d.textContent || '').trim().startsWith('⚠️')).pop();
+        const nav = document.querySelector('nav') || document.querySelector('[class*="bottom-0"]');
+        const r = el ? el.getBoundingClientRect() : null;
+        const n = nav ? nav.getBoundingClientRect() : null;
+        return { toast: r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) } : null, navTop: n ? Math.round(n.top) : null, viewport: window.innerHeight };
+      });
+      console.log('TOAST_GEOMETRY: ' + JSON.stringify(geo));
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: '/downloads/lawyer-refusal-toast.png' });
+      break;
+    }
   }
   if (seen) console.log('TOAST_TEXT_FOUND: ' + seen.slice(Math.max(0, seen.search(/اترفض|تقدر تعدّل/) - 60), seen.search(/اترفض|تقدر تعدّل/) + 140));
+  // مزامنة تانية: الصف المرفوض لازم يرجع لقيمة المكتب
+  await page.evaluate(() => {
+    const btn = Array.from(document.querySelectorAll('button')).find((b) => b.offsetParent !== null && (b.textContent || '').includes('مزامنة المكتب'));
+    if (btn) btn.click();
+  });
+  await page.waitForTimeout(6000);
+  const cellValues = await page.evaluate(() => Array.from(document.querySelectorAll('textarea, input')).map((i) => (i.value || '').trim()).filter(Boolean));
+  console.log('CELL_VALUES_AFTER_SYNC: ' + JSON.stringify(cellValues));
+  await page.screenshot({ path: '/downloads/lawyer-refusal-row-restored.png' });
   await page.waitForTimeout(500);
   const bodyText = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
   const hit = /تقدر تعدّل اللي أنت كتبته بس|اترفض عند المكتب|SESSION_OWNER_ONLY/.test(bodyText);
