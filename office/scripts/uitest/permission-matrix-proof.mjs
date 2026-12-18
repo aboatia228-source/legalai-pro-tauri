@@ -160,6 +160,28 @@ try {
     check('٥ مدير الفرع: تعديل بيانات القضية الأساسية', String(changed.court) === 'محكمة المنصورة', `status=${r.status} court=${changed.court} رد=${JSON.stringify(r.json).slice(0, 120)}`);
   }
 
+  // ── المرجع: المدير العام يضيف قضية وقضية قيد الاطلاع ويعدّل بيانات قضية ──
+  {
+    const addCase = await push(office.base, tokens.general_manager, 'pc_local', {
+      cases: [stamp({ id: 'k_gm_new', no: 'قضية المدير العام 70007', client: 'موكل صلاحيات 70001', court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' })],
+    });
+    const afterCase = readStore(dir);
+    check('مرجع المدير العام: إضافة قضية', (afterCase.cases || []).some(c => c.id === 'k_gm_new'), `status=${addCase.status}`);
+
+    const addReview = await push(office.base, tokens.general_manager, 'pc_local', {
+      reviewCases: [{ id: 'rc_gm', caseId: 'k_gm_new', caseNo: 'قضية المدير العام 70007', court: 'محكمة أسيوط', status: 'open', branchId: 'main', updatedAt: new Date().toISOString() }],
+    });
+    const afterReview = readStore(dir);
+    check('مرجع المدير العام: إضافة قضية قيد الاطلاع', (afterReview.reviewCases || []).some(r => r.id === 'rc_gm'), `status=${addReview.status}`);
+
+    const row = (afterReview.cases || []).find(c => c.id === 'k_gm_new') || {};
+    const editCore = await push(office.base, tokens.general_manager, 'pc_local', {
+      cases: [stamp({ ...row, court: 'محكمة طنطا' })],
+    });
+    const afterEdit = readStore(dir);
+    check('مرجع المدير العام: تعديل بيانات قضية', String((afterEdit.cases || []).find(c => c.id === 'k_gm_new')?.court) === 'محكمة طنطا', `status=${editCore.status}`);
+  }
+
   // ── بند 4: المحامي يضيف عميل (مفروض يترفض) ──
   {
     const r = await push(office.base, tokens.assistant_lawyer, 'ph_lawyer', {
