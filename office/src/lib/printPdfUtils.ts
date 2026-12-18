@@ -275,6 +275,31 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
       margin-bottom: 8px;
       white-space: pre-wrap;
     }
+    .case-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 4mm;
+      margin: 0 0 4mm;
+      page-break-inside: avoid;
+    }
+    .case-card-title {
+      font-weight: 800;
+      font-size: 12px;
+      color: #0f172a;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 2mm;
+      margin-bottom: 3mm;
+    }
+    .sign-block {
+      display: flex;
+      gap: 18mm;
+      justify-content: flex-end;
+      margin: 12mm 0 4mm;
+      page-break-inside: avoid;
+    }
+    .sign-cell { width: 55mm; }
+    .sign-label { font-size: 10px; font-weight: 700; color: #334155; margin-bottom: 8mm; }
+    .sign-line { border-top: 1px solid #334155; }
     .doc-footer {
       margin-top: 22px;
       padding-top: 10px;
@@ -308,6 +333,23 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
 }
 
 /** Exports A4 PDF directly and opens it in the device PDF viewer / browser without an in-app preview modal. */
+
+/** سطر التوقيع في آخر كل مستند: مكان واضح للتوقيع والتاريخ. */
+function getSignatureBlockHtml(label: string = 'توقيع المحامي المسؤول'): string {
+  return `
+    <div class="sign-block">
+      <div class="sign-cell">
+        <div class="sign-label">${escapeHtml(label)}</div>
+        <div class="sign-line"></div>
+      </div>
+      <div class="sign-cell">
+        <div class="sign-label">التاريخ</div>
+        <div class="sign-line"></div>
+      </div>
+    </div>
+  `;
+}
+
 export async function printHtmlDocument({
   html,
   fileName,
@@ -654,6 +696,37 @@ export async function printClientInfoPdf({
     })
     .join('');
 
+  // كل قضية في ورقتها: بياناتها، الخصم، وآخر ما وصلت إليه فعلاً.
+  const clientCaseCards = clientCases
+    .map((cs) => {
+      const caseSessions = clientSessions
+        .filter((sn) => doesSessionMatchCase(sn, cs))
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      const pastOnes = caseSessions.filter((sn) => String(sn.date || '') <= todayStr);
+      const upcomingOnes = caseSessions.filter((sn) => String(sn.date || '') > todayStr);
+      const lastPast = pastOnes[pastOnes.length - 1];
+      const nextOne = upcomingOnes[0];
+      const opps = formatPartiesSummary(getCaseOpponentsList(cs), cs.opp || 'غير محدد');
+      const lastLine = lastPast
+        ? `<div class="info-row" style="grid-column:span 2;"><span class="info-label">آخر جلسة (${escapeHtml(lastPast.date)} — ${escapeHtml(getArabicDayName(lastPast.date))}):</span><span class="info-value">${escapeHtml(lastPast.action || 'لا يوجد قرار مسجل')}${lastPast.decision ? ` — القرار: ${escapeHtml(lastPast.decision)}` : ''}</span></div>`
+        : `<div class="info-row" style="grid-column:span 2;"><span class="info-label">آخر جلسة:</span><span class="info-value">لا توجد جلسة سابقة مسجلة</span></div>`;
+      const nextLine = nextOne
+        ? `<div class="info-row" style="grid-column:span 2;"><span class="info-label">أقرب جلسة قادمة (${escapeHtml(nextOne.date)} — ${escapeHtml(getArabicDayName(nextOne.date))}):</span><span class="info-value">${escapeHtml(nextOne.action || 'مرافعة')}</span></div>`
+        : '';
+      return `
+      <div class="case-card">
+        <div class="case-card-title">قضية رقم ${escapeHtml(cs.no)} — ${escapeHtml(cs.court || 'المحكمة غير محددة')}</div>
+        <div class="info-grid">
+          <div class="info-row"><span class="info-label">الخصم:</span><span class="info-value">${escapeHtml(opps)}</span></div>
+          <div class="info-row"><span class="info-label">موضوع الدعوى:</span><span class="info-value">${escapeHtml(cs.sub || 'غير محدد')}</span></div>
+          <div class="info-row"><span class="info-label">الحالة:</span><span class="info-value">${escapeHtml(cs.status || 'متداولة')}</span></div>
+          ${lastLine}
+          ${nextLine}
+        </div>
+      </div>`;
+    })
+    .join('');
+
   const execRows = [
     ...clientExecs.map(
       (e) =>
@@ -707,11 +780,11 @@ export async function printClientInfoPdf({
         : `<div class="empty-msg">لا توجد قضايا مسجلة لهذا الموكل.</div>`
     }
 
-    <div class="section-title">ثانياً: جدول الجلسات (${clientSessions.length})</div>
+    <div class="section-title">ثانياً: كل قضية على حدة — وآخر ما وصلت إليه (${clientCases.length})</div>
     ${
-      clientSessions.length > 0
-        ? `<table><thead><tr><th>م</th><th>التاريخ</th><th>رقم الدعوى</th><th>نوع القضية</th><th>المحكمة والدائرة</th><th>القرار / المطلوب</th><th>الموقف</th></tr></thead><tbody>${sessionsRows}</tbody></table>`
-        : `<div class="empty-msg">لا توجد جلسات مسجلة لهذا الموكل.</div>`
+      clientCases.length > 0
+        ? clientCaseCards
+        : `<div class="empty-msg">لا توجد قضايا مسجلة لهذا الموكل.</div>`
     }
 
     ${
@@ -730,11 +803,7 @@ export async function printClientInfoPdf({
     <div class="section-title">خامساً: مستندات الموكل والقضايا المرتبطة (${clientDocuments.length})</div>
     ${clientDocuments.length ? `<table><thead><tr><th>م</th><th>اسم المستند</th><th>القضية / النطاق</th><th>التاريخ</th></tr></thead><tbody>${documentRows}</tbody></table>` : '<div class="empty-msg">لا توجد مستندات مرتبطة مسجلة.</div>'}
 
-    <div class="section-title">سادساً: الحركات المالية المرتبطة (${clientFinanceTransactions.length})</div>
-    <div class="kpi-row"><div class="kpi-box"><span class="kpi-label">الأتعاب المتفق عليها</span><span class="kpi-num">${escapeHtml(formatNumber(agreedFee))}</span></div><div class="kpi-box"><span class="kpi-label">المتحصل من الإيرادات</span><span class="kpi-num">${escapeHtml(formatNumber(clientIncomeTotal))}</span></div><div class="kpi-box"><span class="kpi-label">المتبقي من الأتعاب</span><span class="kpi-num">${escapeHtml(formatNumber(remainingFee))}</span></div></div>
-    <div class="kpi-row"><div class="kpi-box"><span class="kpi-label">إجمالي الإيرادات</span><span class="kpi-num">${escapeHtml(formatNumber(clientIncomeTotal))}</span></div><div class="kpi-box"><span class="kpi-label">المصروفات</span><span class="kpi-num">${escapeHtml(formatNumber(clientExpenseTotal))}</span></div><div class="kpi-box"><span class="kpi-label">الصافي</span><span class="kpi-num">${escapeHtml(formatNumber(clientIncomeTotal - clientExpenseTotal))}</span></div></div>
-    ${financialRows ? `<table><thead><tr><th>م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>القضية</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${financialRows}</tbody></table>` : '<div class="empty-msg">لا توجد حركات مالية مرتبطة مسجلة.</div>'}
-
+    ${getSignatureBlockHtml()}
     <div class="doc-footer">
       <span>تم إصدار التقرير آلياً من نظام إدارة مكتب المحاماة</span>
       <span>الموكل: ${escapeHtml(client.name)}</span>
@@ -808,22 +877,31 @@ export async function printCaseSummaryPdf({
   const clientsText = formatPartiesSummary(getCaseClientsList(caseItem), caseItem.client || 'غير محدد');
   const oppsText = formatPartiesSummary(getCaseOpponentsList(caseItem), caseItem.opp || 'غير محدد');
 
-  const rows = timeline
-    .map((s, idx) => {
-      const ended = isSessionEndedOrArchived(s, todayStr);
-      const degree = getSessionLitigationDegree(s, caseItem);
-      const degreeLabel = degree === 'appeal' ? `استئناف (${s.no || caseItem.appealNo || '-'})` : `أول درجة (${s.no || caseItem.no})`;
-      return `<tr>
+  // الترتيب اللي طلبه: أقرب جلسة قادمة الأول، وبعدها اللي بعدها بترتيب زمني،
+  // والجلسات اللي عدّت في قسم لوحده تحت — مش مدسوسة في النص.
+  const upcomingSessions = timeline.filter((s) => String(s.date || '') >= todayStr);
+  const pastSessions = timeline.filter((s) => String(s.date || '') < todayStr);
+  const renderSessionRows = (list: Session[]) =>
+    list
+      .map((s, idx) => {
+        const ended = isSessionEndedOrArchived(s, todayStr);
+        const degree = getSessionLitigationDegree(s, caseItem);
+        const degreeLabel = degree === 'appeal' ? `استئناف (${s.no || caseItem.appealNo || '-'})` : `أول درجة (${s.no || caseItem.no})`;
+        return `<tr>
         <td>${idx + 1}</td>
         <td><strong>${escapeHtml(s.date)}</strong><br/><small>${escapeHtml(getArabicDayName(s.date))}</small></td>
         <td><span class="badge ${degree === 'appeal' ? 'badge-amber' : 'badge-blue'}">${escapeHtml(degreeLabel)}</span></td>
         <td>${escapeHtml(s.court || caseItem.court || '-')}${s.chamber ? `<br/><small>${escapeHtml(s.chamber)}</small>` : ''}</td>
         <td>${escapeHtml(s.status || 'متداولة')}</td>
-        <td>${escapeHtml(s.action || 'لا يوجد قرار مسجل')}</td>
+        <td>${escapeHtml(s.action || 'لا يوجد قرار مسجل')}${s.decision ? `<br/><small style="color:#0f172a;">القرار: ${escapeHtml(s.decision)}</small>` : ''}</td>
         <td><span class="badge ${ended ? 'badge-green' : 'badge-blue'}">${ended ? 'منتهية' : 'قادمة'}</span></td>
       </tr>`;
-    })
-    .join('');
+      })
+      .join('');
+  const rows = renderSessionRows(upcomingSessions);
+  const pastRows = renderSessionRows(pastSessions);
+  const sessionTableHead = '<table><thead><tr><th>م</th><th>التاريخ واليوم</th><th>الدرجة والرقم</th><th>المحكمة والدائرة</th><th>حالة الجلسة</th><th>القرار / المطلوب</th><th>الوضع</th></tr></thead><tbody>';
+  const sessionTable = (body: string) => `${sessionTableHead}${body}</tbody></table>`;
 
   const notesHtml = linkedNotes
     .map(
@@ -876,12 +954,11 @@ export async function printCaseSummaryPdf({
       <div class="kpi-box"><span class="kpi-label">الجلسات القادمة</span><span class="kpi-num">${upcomingCount}</span></div>
     </div>
 
-    <div class="section-title">خط سير الجلسات والقرارات التراكمي (${timeline.length})</div>
-    ${
-      timeline.length > 0
-        ? `<table><thead><tr><th>م</th><th>التاريخ واليوم</th><th>الدرجة والرقم</th><th>المحكمة والدائرة</th><th>حالة الجلسة</th><th>القرار / المطلوب</th><th>الوضع</th></tr></thead><tbody>${rows}</tbody></table>`
-        : `<div class="empty-msg">لا توجد جلسات مقيدة لهذه الدعوى حتى الآن.</div>`
-    }
+    <div class="section-title">الجلسات القادمة — الأقرب أولاً (${upcomingSessions.length})</div>
+    ${upcomingSessions.length > 0 ? sessionTable(rows) : '<div class="empty-msg">لا توجد جلسات قادمة مقيدة لهذه الدعوى.</div>'}
+
+    <div class="section-title">الجلسات السابقة بترتيب زمني (${pastSessions.length})</div>
+    ${pastSessions.length > 0 ? sessionTable(pastRows) : '<div class="empty-msg">لا توجد جلسات سابقة لهذه الدعوى.</div>'}
 
     ${
       linkedNotes.length > 0
@@ -901,6 +978,7 @@ export async function printCaseSummaryPdf({
     <div class="section-title">الحركات المالية المرتبطة بالقضية (${caseTransactions.length})</div>
     ${caseTransactionRows ? `<table><thead><tr><th>م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${caseTransactionRows}</tbody></table>` : '<div class="empty-msg">لا توجد حركات مالية مرتبطة مسجلة لهذه القضية.</div>'}
 
+    ${getSignatureBlockHtml()}
     <div class="doc-footer">
       <span>نظام إدارة مكاتب المحاماة الذكي</span>
       <span>ملخص دعوى: ${escapeHtml(caseItem.no)}</span>
@@ -947,7 +1025,11 @@ export async function printSessionsRollPdf({
     String(a.date || '').localeCompare(String(b.date || ''))
   );
 
-  const sessionRows = orderedSessions
+  const rollToday = getTodayDateStr();
+  // نفس قاعدة الترتيب: أقرب جلسة قادمة الأول، واللي عدّت في قسم تحت.
+  const rollUpcoming = orderedSessions.filter((s) => String(s.date || '') >= rollToday);
+  const rollPast = orderedSessions.filter((s) => String(s.date || '') < rollToday);
+  const renderRollRows = (list: Session[]) => list
     .map((s, idx) => {
       const matched = findCaseForSession(s, cases);
       const degree = getSessionLitigationDegree(s, matched);
@@ -993,26 +1075,13 @@ export async function printSessionsRollPdf({
       <div class="kpi-box"><span class="kpi-label">نطاق الرول</span><span class="kpi-num" style="font-size:12px;">${escapeHtml(targetDateLabel)}</span></div>
     </div>
 
-    <div class="section-title">أولاً: رول جلسات المحاكم (${sessions.length})</div>
-    ${
-      sessions.length > 0
-        ? `<table>
-            <thead>
-              <tr>
-                <th>م</th>
-                <th>التاريخ</th>
-                <th>رقم الدعوى</th>
-                <th>اسم الموكل</th>
-                <th>نوع القضية</th>
-                <th>المحكمة والدائرة</th>
-                <th>الحالة</th>
-                <th>القرار / المطلوب</th>
-              </tr>
-            </thead>
-            <tbody>${sessionRows}</tbody>
-          </table>`
-        : `<div class="empty-msg">لا توجد جلسات محاكم في هذا الرول.</div>`
-    }
+    ${(() => {
+      const head = `<table><thead><tr><th>م</th><th>التاريخ</th><th>رقم الدعوى</th><th>اسم الموكل</th><th>نوع القضية</th><th>المحكمة والدائرة</th><th>الحالة</th><th>القرار / المطلوب</th></tr></thead><tbody>`;
+      return `
+      <div class="section-title">رول الجلسات — الأقرب أولاً (${rollUpcoming.length})</div>
+      ${rollUpcoming.length > 0 ? `${head}${renderRollRows(rollUpcoming)}</tbody></table>` : '<div class="empty-msg">لا توجد جلسات قادمة في هذا الرول.</div>'}
+      ${rollPast.length > 0 ? `<div class="section-title">جلسات سابقة في نفس النطاق (${rollPast.length})</div>${head}${renderRollRows(rollPast)}</tbody></table>` : ''}`;
+    })()}
 
     ${
       executions.length > 0
@@ -1026,6 +1095,7 @@ export async function printSessionsRollPdf({
         : ''
     }
 
+    ${getSignatureBlockHtml()}
     <div class="doc-footer">
       <span>رول الجلسات الرسمي — جاهز للعرض في المحكمة</span>
       <span>تاريخ الرول: ${escapeHtml(targetDateLabel)}</span>
@@ -1069,6 +1139,7 @@ export async function printNotePdf({
     <div class="section-title">نص الملاحظة والمضمون</div>
     <div class="note-box" style="font-size:13.5px; line-height:1.9; min-height:240px;">${escapeHtml(note.content)}</div>
 
+    ${getSignatureBlockHtml()}
     <div class="doc-footer">
       <span>المفكرة القانونية للمكتب</span>
       <span>${escapeHtml(note.title)}</span>
@@ -1115,6 +1186,7 @@ export async function printLegalNoticePdf({
 
     <div class="note-box" style="font-size:13.5px; line-height:2; text-align:justify;">${escapeHtml(content)}</div>
 
+    ${getSignatureBlockHtml()}
     <div class="doc-footer">
       <span>وكيل الطالب / ${escapeHtml(profile?.name || 'الأستاذ المحامي')}</span>
       <span>صيغة رسمية للطباعة</span>
@@ -1289,6 +1361,7 @@ export async function printReviewCasesReportPdf({
       </tbody>
     </table>
 
+    ${getSignatureBlockHtml()}
     <div class="doc-footer">
       <span>تقرير قضايا قيد الاطلاع — نظام إدارة مكتب المحاماة</span>
       <span>إجمالي القضايا: ${items.length}</span>
@@ -1357,6 +1430,7 @@ export async function printLawyerProfilePdf({
       </div>
     </div>
 
+    ${getSignatureBlockHtml()}
     <div class="doc-footer">
       <span>بطاقة بيانات المحامي الرسمية — نظام إدارة مكتب المحاماة</span>
       <span>${escapeHtml(profile.union ? `قيد نقابي: ${profile.union}` : todayDisplay)}</span>
