@@ -35,6 +35,16 @@ await mod.printCaseSummaryPdf({ caseItem, sessions, notes: [], documents: [], pr
 await mod.printSessionsRollPdf({ title: 'رول الجلسات', targetDateLabel: 'الشهر', sessions, cases: [caseItem], profile, fileName: 'رول', onNotify: (m) => console.log('notify:', m) });
 await mod.printClientInfoPdf({ client, cases: [caseItem], sessions, executions: [], borrowings: [], profile, onNotify: (m) => console.log('notify:', m) });
 
+await mod.printReviewCasesReportPdf({
+  items: [
+    { id: 'rc1', caseId: 'k_doc', caseNo: 'قضية مستندات 91002', clientName: 'موكل المستندات', court: 'محكمة أسيوط الابتدائية', caseType: 'تعويض', status: 'open', requiredAction: 'مراجعة مذكرة الدفاع', decision: 'قيد الاطلاع' },
+    { id: 'rc2', caseId: 'k_doc2', caseNo: 'قضية مستندات 91003', clientName: 'موكل المستندات', court: 'محكمة المنصورة', caseType: 'إيجار', status: 'open', requiredAction: 'تحديد جلسة', decision: 'قيد الاطلاع' },
+  ],
+  profile,
+  reportTitle: 'قضايا قيد الاطلاع',
+  onNotify: (m) => console.log('notify:', m),
+});
+
 const browser = await chromium.launch();
 for (const [name, html] of Object.entries(captured)) {
   const safe = name.replace(/[^\w\u0600-\u06FF-]/g, '_');

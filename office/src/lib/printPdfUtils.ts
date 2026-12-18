@@ -276,6 +276,24 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
       margin-bottom: 8px;
       white-space: pre-wrap;
     }
+    .review-sheet {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 4mm;
+      margin: 0 0 4mm;
+      page-break-inside: avoid;
+    }
+    .review-sheet-break { page-break-after: always; }
+    .review-sheet-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      color: #334155;
+      border-bottom: 1px solid #cbd5e1;
+      padding-bottom: 2mm;
+      margin-bottom: 3mm;
+    }
     .case-card {
       border: 1px solid #cbd5e1;
       border-radius: 6px;
@@ -1350,16 +1368,24 @@ export async function printReviewCasesReportPdf({
 
   const todayDisplay = formatDate(new Date());
 
-  const rows = items
-    .map(
-      (item, idx) => `<tr>
-        <td style="text-align:center; width:36px;"><strong>${idx + 1}</strong></td>
-        <td style="width:145px;"><strong>${escapeHtml(item.caseNo || '-')}</strong></td>
-        <td style="width:165px;">${escapeHtml(item.clientName || '-')}</td>
-        <td style="white-space:pre-wrap;">${escapeHtml(item.requiredAction || '—')}</td>
-        <td style="white-space:pre-wrap;">${escapeHtml(item.decision || '—')}</td>
-      </tr>`
-    )
+  // ورقة لكل قضية: كل واحدة في صفحتها، بترقيم متصل وبياناتها كاملة.
+  const caseSheets = items
+    .map((item, idx) => `
+      <div class="review-sheet${idx < items.length - 1 ? ' review-sheet-break' : ''}">
+        <div class="review-sheet-head">
+          <span>ورقة ${idx + 1} من ${items.length}</span>
+          <span>قضية قيد الاطلاع رقم ${escapeHtml(item.caseNo || '-')}</span>
+        </div>
+        <div class="info-grid">
+          <div class="info-row"><span class="info-label">رقم الدعوى:</span><span class="info-value">${escapeHtml(item.caseNo || 'غير مسجل')}</span></div>
+          <div class="info-row"><span class="info-label">الموكل:</span><span class="info-value">${escapeHtml(item.clientName || 'غير مسجل')}</span></div>
+          <div class="info-row"><span class="info-label">المحكمة:</span><span class="info-value">${escapeHtml(item.court || 'غير محددة')}</span></div>
+          <div class="info-row"><span class="info-label">نوع القضية:</span><span class="info-value">${escapeHtml(item.caseType || 'غير محدد')}</span></div>
+          <div class="info-row"><span class="info-label">الحالة:</span><span class="info-value">${escapeHtml(statusLabel(item.status, 'قيد الاطلاع'))}</span></div>
+          <div class="info-row" style="grid-column:span 2;"><span class="info-label">المطلوب:</span><span class="info-value">${escapeHtml(item.requiredAction || 'غير مسجل')}</span></div>
+          <div class="info-row" style="grid-column:span 2;"><span class="info-label">القرار:</span><span class="info-value">${escapeHtml(item.decision || 'غير مسجل')}</span></div>
+        </div>
+      </div>`)
     .join('');
 
   const html = wrapA4RtlDocument(
@@ -1373,21 +1399,8 @@ export async function printReviewCasesReportPdf({
       <div class="kpi-box"><span class="kpi-label">إعداد التقرير</span><span class="kpi-num" style="font-size:12px;">${escapeHtml(profile?.name || 'مكتب المحاماة')}</span></div>
     </div>
 
-    <div class="section-title">بيان القضايا قيد الاطلاع (${items.length})</div>
-    <table>
-      <thead>
-        <tr>
-          <th style="text-align:center; width:36px;">م</th>
-          <th style="width:145px;">رقم الدعوى</th>
-          <th style="width:165px;">اسم الموكل</th>
-          <th>المطلوب</th>
-          <th>القرار</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rows}
-      </tbody>
-    </table>
+    <div class="section-title">قضايا قيد الاطلاع — ورقة لكل قضية (${items.length})</div>
+    ${caseSheets}
 
     ${getSignatureBlockHtml()}
     <div class="doc-footer">
