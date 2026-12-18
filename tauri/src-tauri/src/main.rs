@@ -350,7 +350,7 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
         mint_office_identity(office.port, &office.dir);
     }
     append_hub_log(&office.dir, "opening office window");
-    open_office(app, &secret, office.port);
+    open_office(app, &secret, office.port, office.dir.clone());
     Ok(())
 }
 
@@ -597,7 +597,7 @@ fn window_size(app: &tauri::AppHandle) -> (f64, f64) {
     (width, height)
 }
 
-fn open_office(app: &tauri::AppHandle, secret: &str, port: u16) {
+fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf) {
     // نفتح على أصل الهب نفسه (localhost:PORT) — نفس أصل إلكترون بالحرف،
     // لأن الـlocalStorage والكوكي مربوطين بالأصل.
     let url = format!("http://localhost:{}", port);
@@ -605,6 +605,7 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16) {
     let handle = app.clone();
     // النافذة بتتبني على الخيط الرئيسي دايمًا. من مسار الإعداد الطلب بييجي من
     // خيط أمر مش الخيط الرئيسي، وبناء نافذة من خيط تاني بيفشل.
+    let log_dir_for_build = log_dir.clone();
     let spawned = handle.clone().run_on_main_thread(move || {
         let mut builder =
             WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(url.parse().unwrap()))
@@ -618,16 +619,16 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16) {
             builder = builder.additional_browser_args(&args);
         }
         match builder.build() {
-            Ok(_) => append_hub_log(&offices_root(), &format!("office window built on port {}", port)),
+            Ok(_) => append_hub_log(&log_dir_for_build, &format!("office window built on port {}", port)),
             Err(err) => append_hub_log(
-                &offices_root(),
+                &log_dir_for_build,
                 &format!("office window failed on port {}: {}", port, err),
             ),
         }
     });
     if let Err(err) = spawned {
         append_hub_log(
-            &offices_root(),
+            &log_dir,
             &format!("office window could not be queued on the main thread: {}", err),
         );
     }

@@ -85,6 +85,15 @@ async function launch(appData, debugPort) {
   return { app, browser };
 }
 
+async function dumpTargets(debugPort) {
+  try {
+    const tabs = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then(r => r.json());
+    console.log('DUMP_TARGETS', JSON.stringify(tabs.map(t => ({ type: t.type, url: t.url, title: t.title }))));
+  } catch (error) {
+    console.log('DUMP_TARGETS_ERROR', String(error && error.message));
+  }
+}
+
 function dumpState(browser, appData) {
   const pages = browser.contexts().flatMap(context => context.pages()).map(page => page.url());
   console.log('DUMP_PAGES', JSON.stringify(pages));
@@ -108,7 +117,10 @@ async function findPage(browser, predicate, label) {
     }
     await sleep(200);
   }
+  await dumpTargets(Number(process.env.__PROOF_DEBUG_PORT || 0));
   dumpState(browser, process.env.__PROOF_APPDATA || '');
+  const rootLog = path.join(process.env.__PROOF_APPDATA || '', 'LegalAIPro-Offices', 'hub.log');
+  if (fs.existsSync(rootLog)) console.log('DUMP_ROOTLOG:\n' + fs.readFileSync(rootLog, 'utf8').split('\n').slice(-15).join('\n'));
   throw new Error(`page not found: ${label}`);
 }
 
@@ -124,6 +136,7 @@ async function main() {
 
   let first;
   try {
+    process.env.__PROOF_DEBUG_PORT = '9251';
     first = await launch(appData, 9251);
     const setupPage = await findPage(first.browser, isSetupPage, 'setup window');
     for (const field of ['office-name', 'branch', 'phone', 'address']) {
