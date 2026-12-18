@@ -193,7 +193,7 @@ function detectServerNetworkInterfaces() {
   return {
     localIp,
     defaultRouteIp,
-    meshIp: dedicatedMeshIp || (isUsableHubIPv4(localIp) ? localIp : '100.64.0.1'),
+    meshIp: dedicatedMeshIp || (isUsableHubIPv4(localIp) ? localIp : ''),
     dedicatedMeshIp,
     hasDedicatedMesh: Boolean(dedicatedMeshIp),
     allMeshInterfaces,
@@ -204,6 +204,8 @@ function detectServerNetworkInterfaces() {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  // اسم المكتب من إعداد صاحبه على الجهاز. البناء نفسه ما بيحملش اسم مكتب.
+  const OFFICE_NAME_FROM_SETUP = String(process.env.LEGALAI_OFFICE_NAME || '').trim();
   // مصدر واحد للمنفذ: ملف الإعداد ports.json في مجلد البيانات. لو مش موجود
   // (زي جهاز المستخدم النهاردة) بنكتبه بالقيمة الفعلية اللي الهب اشتغل عليها،
   // عشان شاشة الإعدادات تعرض رقم حقيقي مش رقم مخترع في مكان تاني.
@@ -2156,8 +2158,8 @@ async function startServer() {
           message: auth.message,
           blocked_until: auth.blockedUntil || null,
           block_reason: auth.blockReason || null,
-          office_id: 'legalai_master_office',
-          office_name: cfg.officeName || 'المكتب القانوني الرئيسي - LegalAI Pro',
+          office_id: officeIdentityId(),
+          office_name: cfg.officeName || OFFICE_NAME_FROM_SETUP,
           timestamp: new Date().toISOString(),
         });
       }
@@ -2168,9 +2170,9 @@ async function startServer() {
       authorized: true,
       access_status: 'active',
       proto: 'legalai-mesh-v1',
-      office_id: 'legalai_master_office',
-      office_name: cfg.officeName || 'المكتب القانوني الرئيسي - LegalAI Pro',
-      mesh_ip: cfg.meshIp || netInfo.dedicatedMeshIp || netInfo.meshIp || '100.64.0.1',
+      office_id: officeIdentityId(),
+      office_name: cfg.officeName || OFFICE_NAME_FROM_SETUP,
+      mesh_ip: cfg.meshIp || netInfo.dedicatedMeshIp || netInfo.meshIp || '',
       port: cfg.port || 5050,
       proxy_port: PORT,
       require_approval: cfg.requireApproval !== false,
@@ -5469,14 +5471,14 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const netInfo = detectServerNetworkInterfaces();
     if (!officeDbStore.meshConfig) {
       officeDbStore.meshConfig = {
-        meshIp: netInfo.dedicatedMeshIp || '100.64.0.1',
+        meshIp: netInfo.dedicatedMeshIp || '',
         port: 5050,
         bindMode: 'all',
         requireApproval: true,
         allowNewPairing: true,
         autoBackupHours: 6,
         lastAutoBackupAt: null,
-        officeName: 'المكتب القانوني الرئيسي - LegalAI Pro',
+        officeName: OFFICE_NAME_FROM_SETUP,
       };
     } else if (typeof officeDbStore.meshConfig.allowNewPairing !== 'boolean') {
       officeDbStore.meshConfig.allowNewPairing = true;
@@ -6580,7 +6582,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const payload = {
         proto: 'legalai-mesh-v1',
         office_name: store.meshConfig.officeName,
-        office_id: 'legalai_master_office',
+        office_id: officeIdentityId(),
         mesh_ip: body.serverMeshIp || store.meshConfig.meshIp,
         port: store.meshConfig.port || 5050,
         lawyer_id: device.lawyerId,
@@ -6619,7 +6621,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const payload = {
         proto: 'legalai-mesh-v1',
         office_name: store.meshConfig.officeName,
-        office_id: 'legalai_master_office',
+        office_id: officeIdentityId(),
         mesh_ip: body.meshIp || body.serverMeshIp || store.meshConfig.meshIp,
         port: Number(body.port) || store.meshConfig.port || 5050,
         lawyer_id: device.lawyerId,
@@ -7680,7 +7682,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         lawyer_id: lawyerId,
         auth_token: authToken,
         session_token: authToken,
-        office_id: 'legalai_master_office',
+        office_id: officeIdentityId(),
         office_name: store.meshConfig.officeName,
         paired_device: pairedRecord,
       });

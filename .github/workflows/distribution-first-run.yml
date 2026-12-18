@@ -1,0 +1,111 @@
+name: توزيع — إثبات أول تشغيل من الصفر
+
+# الغرض: تنصيب نضيف على جهاز فاضي، وإثبات إن المكتب الجديد بيسأل عن بياناته
+# قبل ما يبدأ، وبيبقى مكتب مستقل بمجلده ومنفذه وهويته، وإن الإلغاء ما بيسيبش
+# أي مكتب وراه. ما بيلمسش أي بيانات حقيقية.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  first-run:
+    name: تنصيب نضيف وإثبات الإعداد
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: سحب الكود
+        uses: actions/checkout@v4
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: تجهيز Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: كاش Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: tauri/src-tauri
+
+      - name: بناء الواجهة والهب
+        working-directory: office
+        shell: pwsh
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm ci --no-audit --no-fund
+          $config = Get-Content '../tauri/src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json
+          $env:APP_VERSION_NAME = "$($config.version)T"
+          npm run build
+          if (-not (Test-Path 'dist/server.cjs')) { Write-Error 'الهب ما اتبناش'; exit 1 }
+          if (-not (Test-Path 'dist/index.html')) { Write-Error 'الواجهة ما اتبنتش'; exit 1 }
+
+      - name: تجهيز sidecar node وموارد الهب
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $nodeZip = Join-Path $env:RUNNER_TEMP 'node.zip'
+          Invoke-WebRequest -Uri 'https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip' -OutFile $nodeZip
+          Expand-Archive -Path $nodeZip -DestinationPath (Join-Path $env:RUNNER_TEMP 'node') -Force
+          $exe = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'node') -Recurse -Filter node.exe | Select-Object -First 1
+          $bin = 'tauri/src-tauri/binaries'
+          New-Item -ItemType Directory -Force -Path $bin | Out-Null
+          Copy-Item $exe.FullName (Join-Path $bin 'node-x86_64-pc-windows-msvc.exe')
+          $res = 'tauri/src-tauri/resources/dist'
+          New-Item -ItemType Directory -Force -Path $res | Out-Null
+          Copy-Item 'office/dist/*' $res -Recurse -Force
+          New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data' | Out-Null
+          if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
+
+      - name: بناء Tauri بالحزمة
+        working-directory: tauri/src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npx --yes '@tauri-apps/cli@^2' build 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/tauri.log"
+          if ($LASTEXITCODE -ne 0) { Write-Error 'بناء Tauri فشل'; exit 1 }
+          Get-ChildItem 'target/release/bundle/nsis' | ForEach-Object { Write-Host ("BUNDLE: {0} {1} بايت" -f $_.Name, $_.Length) }
+
+      - name: تثبيت النسخة بصمت
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-ChildItem 'tauri/src-tauri/target/release/bundle/nsis' -Filter '*.exe' | Select-Object -First 1).FullName
+          Start-Process -FilePath $setup -ArgumentList '/S' -Wait
+          Start-Sleep -Seconds 10
+          $exe = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'legalai-tauri.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { $exe = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'Legal AI Pro T.exe' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+          if (-not $exe) { Write-Error 'المثبّت ما حطّش ملف تنفيذي'; exit 1 }
+          Write-Host ("TAURI_EXE: {0} ({1} بايت)" -f $exe.FullName, $exe.Length)
+          "TAURI_EXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: إثبات أول تشغيل من الصفر
+        working-directory: office
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep -Seconds 4
+          node scripts/uitest/distribution-first-run-proof.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'first-run proof failed' }
+
+      - name: رفع اللقطات والسجل
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-first-run
+          path: |
+            ${{ runner.temp }}/distribution-fresh-setup.png
+            ${{ runner.temp }}/distribution-fresh-office.png
+            ${{ runner.temp }}/distribution-relaunch-office.png
+            ${{ runner.temp }}/distribution-fresh-cancel.png
+            ${{ runner.temp }}/tauri.log
+          if-no-files-found: warn
+          retention-days: 14
