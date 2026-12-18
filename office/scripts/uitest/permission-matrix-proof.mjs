@@ -11,7 +11,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import os from 'node:os';
 import { officeRoot, makeSeed, sleep } from './harness.mjs';
+
+// الدفع لازم ييجي من عنوان الشبكة مش من loopback، وإلا الهب بيعتبره جهاز المكتب
+// نفسه (سلطة محلية) ومش بيطبّق قواعد الأدوار.
+const lanIp = Object.values(os.networkInterfaces())
+  .flat()
+  .find(i => i && i.family === 'IPv4' && !i.internal)?.address || '';
 
 const clients = [
   { id: 'c_perm', name: 'موكل صلاحيات 70001', phone: '01000007001', status: 'active', branchId: 'main' },
@@ -95,7 +102,7 @@ const child = spawn('node', ['dist/server.cjs'], {
   env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
-const office = { child, base: `http://127.0.0.1:${PORT}` };
+const office = { child, base: lanIp ? `http://${lanIp}:${PORT}` : `http://127.0.0.1:${PORT}` };
 for (let i = 0; i < 120; i++) {
   try { const r = await fetch(office.base + '/api/health'); if (r.ok) break; } catch {}
   await sleep(250);
@@ -113,6 +120,20 @@ try {
     check('٥ المحامي: إضافة جلسة', added, `status=${r.status} added=${added}`);
   }
 
+  // ── بند 5: دفعة محامي فيها جلسة + نفس القضية من غير أي تغيير (لازم تعدّي) ──
+  {
+    const before = readStore(dir);
+    const target = (before.cases || []).find(c => c.id === 'k_perm') || {};
+    const r = await push(office.base, tokens.assistant_lawyer, 'ph_lawyer', {
+      sessions: [{ id: 's_law_with_case', caseId: 'k_perm', caseNo: target.no, date: '2026-12-22', court: target.court, branchId: 'main' }],
+      cases: [stamp({ ...target })],
+    });
+    const after = readStore(dir);
+    const added = (after.sessions || []).some(s => s.id === 's_law_with_case');
+    const coreSame = String((after.cases || []).find(c => c.id === 'k_perm')?.court) === String(target.court);
+    check('٥ المحامي: جلسة مع نفس القضية بلا تغيير', added && coreSame, `status=${r.status} added=${added} core_same=${coreSame} rejected=${r.json.rejected}`);
+  }
+
   // ── بند 5: المحامي يغيّر بيانات القضية الأساسية (مفروض يترفض) ──
   {
     const before = readStore(dir);
@@ -123,7 +144,8 @@ try {
     const after = readStore(dir);
     const changed = (after.cases || []).find(c => c.id === 'k_perm') || {};
     const coreChanged = String(changed.court) !== String(target.court) || String(changed.no) !== String(target.no);
-    check('٥ المحامي: تعديل بيانات القضية الأساسية مرفوض', !coreChanged, `status=${r.status} court=${changed.court} no=${changed.no} رد=${JSON.stringify(r.json).slice(0, 160)}`);
+    const codes = (r.json.rejectedReasons || []).map(x => x && x.error).filter(Boolean);
+    check('٥ المحامي: تعديل بيانات القضية الأساسية مرفوض', !coreChanged && codes.includes('CASE_CORE_OFFICE_ONLY'), `status=${r.status} court=${changed.court} no=${changed.no} codes=${codes.join(',')} persisted=${r.json.persisted}`);
   }
 
   // ── بند 5: مدير الفرع يعدّل بيانات القضية الأساسية (مسموح) ──
@@ -145,7 +167,8 @@ try {
     });
     const after = readStore(dir);
     const added = (after.clients || []).some(c => c.id === 'c_law_new');
-    check('٤ المحامي: إضافة عميل مرفوضة', !added, `status=${r.status} added=${added} رد=${JSON.stringify(r.json).slice(0, 140)}`);
+    const codes = (r.json.rejectedReasons || []).map(x => x && x.error).filter(Boolean);
+    check('٤ المحامي: إضافة عميل مرفوضة', !added && codes.includes('CLIENT_MANAGER_ONLY'), `status=${r.status} added=${added} codes=${codes.join(',')} persisted=${r.json.persisted}`);
   }
 
   // ── بند 4: مدير الفرع يضيف عميل (مفروض يترفض — العملاء للمدير العام بس) ──
@@ -155,7 +178,8 @@ try {
     });
     const after = readStore(dir);
     const added = (after.clients || []).some(c => c.id === 'c_bm_new');
-    check('٤ مدير الفرع: إضافة عميل مرفوضة', !added, `status=${r.status} added=${added} رد=${JSON.stringify(r.json).slice(0, 140)}`);
+    const codes = (r.json.rejectedReasons || []).map(x => x && x.error).filter(Boolean);
+    check('٤ مدير الفرع: إضافة عميل مرفوضة', !added && codes.includes('CLIENT_MANAGER_ONLY'), `status=${r.status} added=${added} codes=${codes.join(',')} persisted=${r.json.persisted}`);
   }
 
   // ── بند 4: المدير العام يضيف ويعدّل ويحذف عميل (مسموح) ──
