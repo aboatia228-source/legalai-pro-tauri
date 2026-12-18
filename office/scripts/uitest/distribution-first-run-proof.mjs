@@ -109,8 +109,8 @@ function dumpState(browser, appData) {
   }
 }
 
-async function findPage(browser, predicate, label) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+async function findPage(browser, predicate, label, attempts = 100) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     for (const page of browser.contexts().flatMap(context => context.pages())) {
       const matched = await Promise.resolve(predicate(page)).catch(() => false);
       if (matched) return page;
@@ -164,10 +164,13 @@ async function main() {
     assert.equal(record.hubPort, 3001, 'setup must pick a free port, not the busy 3000');
     assert.ok(!fs.existsSync(path.join(appData, 'LegalAIPro-Main')), 'the shared legacy path must stay untouched');
 
+    // أول تشغيل للهب على مخزن جديد بياخد وقت (تحميل الموارد والتهيئة)، فبنستنى
+    // أطول من نافذة الإعداد: دقيقة ونص.
     const officePage = await findPage(
       first.browser,
       page => page.url().includes(':3001'),
       'office window on the chosen port',
+      500,
     );
     await officePage.waitForLoadState('domcontentloaded').catch(() => {});
     const ping = await getJson(record.hubPort, '/api/mesh/ping');
