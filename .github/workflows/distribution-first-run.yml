@@ -6,6 +6,14 @@ name: توزيع — إثبات أول تشغيل من الصفر
 
 on:
   workflow_dispatch:
+  push:
+    branches: [distribution-first-run]
+    paths:
+      - 'tauri/**'
+      - 'office/server.ts'
+      - 'office/src/**'
+      - 'office/scripts/uitest/distribution-first-run-proof.mjs'
+      - '.github/workflows/distribution-first-run.yml'
 
 permissions:
   contents: read
