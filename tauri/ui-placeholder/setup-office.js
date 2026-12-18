@@ -13,8 +13,10 @@ const reasons = {
 
 document.getElementById('cancel').addEventListener('click', () => {
   form.reset();
-  announce('إعداد المكتب ما اكتملش. مفيش مكتب اتفتح. تقدر تبدأ الإعداد من جديد.');
+  announce('إعداد المكتب ما اكتملش. مفيش مكتب اتفتح. البرنامج بيقفل دلوقتي، وتقدر تبدأ من جديد في أي وقت.');
   document.getElementById('office-name').focus();
+  const api = window.__TAURI_INTERNALS__;
+  if (api?.invoke) api.invoke('abandon_distribution_setup').catch(() => {});
 });
 
 form.addEventListener('submit', async event => {

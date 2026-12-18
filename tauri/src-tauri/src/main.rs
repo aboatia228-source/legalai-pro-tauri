@@ -115,6 +115,16 @@ fn office_secret_wait(dir: &Path, secs: u64) -> String {
     String::new()
 }
 
+/// إلغاء الإعداد: مفيش مكتب اتفتح، فمفيش سبب إن البرنامج يفضل شغال. بنسيب
+/// الرسالة تبان لحظة وبعدها بنقفل.
+#[tauri::command]
+fn abandon_distribution_setup(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(1500));
+        app.exit(0);
+    });
+}
+
 /// الواجهة بتنده الدالة دي أول ما الهوية تبقى جاهزة وأول شاشة ترسم.
 /// النافذة بتفضل مستخبية لحد ساعتها، عشان مايبانش وميض شاشة «دخول الأجهزة»
 /// في أول نص ثانية قبل ما السر يوصل.
@@ -223,6 +233,18 @@ fn legacy_install_present() -> bool {
             .join("LegalAIPro_MasterStorage")
             .join("legal_office_database.json")
             .exists()
+}
+
+/// عدد المكاتب المسجّلة على الجهاز.
+fn office_count(root: &Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter(|entry| entry.path().join(SETUP_FILE).exists())
+        .count()
 }
 
 /// هل فيه مخزن على الجهاز من غير سجل إعداد؟ يبقى مش بتاعنا، وما نلمسوش.
@@ -346,7 +368,7 @@ fn finish_distribution_setup(
     let root = offices_root();
     let key = format!("office-{}", now_iso());
     let dir = root.join(&key);
-    if dir.exists() || setup_record(&dir).is_some() {
+    if dir.exists() || setup_record(&dir).is_some() || office_count(&root) > 0 {
         return Err("SETUP_ALREADY_DONE".into());
     }
     // مخزن قديم في مسار مش بتاعنا: ما نفتحوش وما نكتبش فيه.
@@ -631,7 +653,7 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup])
+        .invoke_handler(tauri::generate_handler![ui_ready, finish_distribution_setup, abandon_distribution_setup])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
@@ -642,6 +664,11 @@ fn main() {
                 if foreign_store_present(&root) || legacy_install_present() {
                     append_hub_log(&root, "startup blocked: a store exists but this install has no setup record");
                     return open_startup_problem(&handle, "foreign-store");
+                }
+                // أكتر من مكتب على نفس حساب ويندوز: مش هنختار بالنيابة عن حد.
+                if office_count(&root) > 1 {
+                    append_hub_log(&root, "startup blocked: more than one office on this account");
+                    return open_startup_problem(&handle, "many-offices");
                 }
                 append_hub_log(&root, "first run: no office setup record, opening office setup");
                 open_setup(&handle)?;
