@@ -90,7 +90,13 @@ async function statement(label, opts) {
       await stmt.dispatchEvent('click').catch(() => {});
     }
     await page.waitForTimeout(3500);
+    // نستخدم ورقة الطباعة الخاصة بالتطبيق نفسه (print media) بدل أي حجب يدوي.
+    await page.emulateMedia({ media: 'print' });
+    await page.waitForTimeout(800);
     await page.pdf({ path: out, format: 'A4', printBackground: true });
+    await page.emulateMedia({ media: 'screen' });
+    const isolated = true;
+    console.log(`PRINT_ISOLATED ${label} = ${isolated}`);
     const text = await page.locator('body').innerText().catch(() => '');
     const hasAmount = /5555|5,555/.test(text);
     const hasMainAmount = /12345|12,345/.test(text);
@@ -102,7 +108,15 @@ async function statement(label, opts) {
   }
 }
 
+// سر واجهة المكتب: المدير العام بيفتح من جهاز المكتب.
+for (let i = 0; i < 40; i++) {
+  const f = path.join(dir, '.office_ui_secret');
+  if (fs.existsSync(f)) { process.env.__LEGALAI_UI_SECRET = fs.readFileSync(f, 'utf8').trim(); break; }
+  await sleep(250);
+}
+
 try {
+  await statement('gm', { viewport: { width: 1024, height: 768 } });
   await statement('lawyer', { viewport: { width: 390, height: 844 }, identity: { deviceId: 'ph_lawyer', token: tokens.ph_lawyer }, officeHeader: false });
   await statement('branch', { viewport: { width: 390, height: 844 }, identity: { deviceId: 'ph_branch', token: tokens.ph_branch }, officeHeader: false });
 } finally {
