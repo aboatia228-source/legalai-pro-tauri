@@ -88,7 +88,8 @@ async function launch(appData, debugPort) {
 async function findPage(browser, predicate, label) {
   for (let attempt = 0; attempt < 100; attempt++) {
     for (const page of browser.contexts().flatMap(context => context.pages())) {
-      if (await predicate(page).catch(() => false)) return page;
+      const matched = await Promise.resolve(predicate(page)).catch(() => false);
+      if (matched) return page;
     }
     await sleep(200);
   }
