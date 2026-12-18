@@ -48,7 +48,7 @@ const lanBase = lanIp ? `http://${lanIp}:${PORT}` : `http://127.0.0.1:${PORT}`;
 const loopBase = `http://127.0.0.1:${PORT}`;
 for (let i = 0; i < 120; i++) { try { const r = await fetch(loopBase + '/api/health'); if (r.ok) break; } catch {} await sleep(250); }
 
-const { browser, page } = await openApp(lanBase, {
+const { browser, page, errors } = await openApp(lanBase, {
   viewport: { width: 430, height: 932 },
   identity: { deviceId: 'ph_lawyer', token: tokens.ph_lawyer },
   officeHeader: false,
@@ -95,7 +95,7 @@ try {
     if (btn) btn.click();
   });
   let seen = '';
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 40; i++) {
     await page.waitForTimeout(400);
     const t = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
     if (/اترفض|تقدر تعدّل/.test(t)) { seen = t; await page.screenshot({ path: '/downloads/lawyer-refusal-toast.png' }); break; }
@@ -110,6 +110,8 @@ try {
   console.log('نص حول الرسالة: ' + (idx >= 0 ? bodyText.slice(Math.max(0, idx - 120), idx + 160) : '(مش لاقي)'));
 } finally {
   await browser.close();
+  const pageErrs = errors.filter((e) => !/favicon|ERR_ABORTED/.test(e)).slice(0, 6);
+  console.log('PAGE_ERRORS: ' + (pageErrs.length ? pageErrs.join(' || ') : '(none)'));
   const refusalLines = serverLog.split('\n').filter((l) => l.includes('role rule') || l.includes('refuse'));
   console.log('SERVER_REFUSALS: ' + (refusalLines.length ? refusalLines.slice(-3).join(' || ') : '(مفيش رفض في اللوج)'));
   child.kill('SIGKILL');
