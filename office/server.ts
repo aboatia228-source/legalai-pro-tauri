@@ -3154,6 +3154,8 @@ async function startServer() {
     const readerProfile = hubActorOf(req).profile;
     // المالية (المقبوض/الدخل/حسابات الموكلين) تتبع صلاحية شاشة «المالية» للحساب،
     // مش اسم الدور حرفياً: أي حساب عنده الشاشة بياخد بياناته، والجهاز المجهول لأ.
+    // مدير الفرع: مالية فرعه بس. فلوس الفروع بتتجمّع في مالية المكتب، لكن
+    // اللي بيروح له هو صفوف فرعه هو — مش صفوف المكتب الرئيسي ولا فروع تانية.
     const readerSeesFinance = !callerAuth || canReadOfficeFinance(readerProfile);
     const financeRowsForReader = readerSeesFinance
       ? (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
