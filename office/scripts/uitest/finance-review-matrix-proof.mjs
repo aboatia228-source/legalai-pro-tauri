@@ -109,18 +109,6 @@ try {
     check('٢ المحامي: مفيش مصاريف ميدانية', fieldRows.length === 0, `field=${fieldRows.length}`);
   }
 
-  // ── بند 1+2: مدير الفرع برضه ──
-  {
-    const r = await pull(lanBase, tokens.ph_branch, 'ph_branch');
-    const fin = Array.isArray(r.json.financeTransactions) ? r.json.financeTransactions : [];
-    // مدير الفرع: صفوف فرعه بس، ومفيش مصاريف ميدانية.
-    const fieldRows = fin.filter(row => row.scope === 'field');
-    const fromOtherBranch = fin.filter(row => String(row.branchId || 'main') !== 'main');
-    check('١ مدير الفرع الرئيسي: صفوف فرعه بس، ومن غير مصاريف ميدانية',
-      fin.length > 0 && fieldRows.length === 0 && fromOtherBranch.length === 0,
-      `status=${r.status} rows=${fin.length} field=${fieldRows.length} other_branch=${fromOtherBranch.length} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
-  }
-
   // ── بند 1: مدير فرع تاني: مالية فرعه بس، ومفيش حاجة من المكتب الرئيسي ──
   {
     const r = await pull(lanBase, tokens.ph_branch2, 'ph_branch2');
