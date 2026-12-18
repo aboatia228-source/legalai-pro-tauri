@@ -12,20 +12,25 @@ import { officeRoot, makeSeed, openApp, sleep } from './harness.mjs';
 
 const lanIp = Object.values(os.networkInterfaces()).flat().find(i => i && i.family === 'IPv4' && !i.internal)?.address || '';
 
-const clients = [{ id: 'c_stmt', name: 'موكل كشف 96001', phone: '01000009601', status: 'active', branchId: 'main' }];
+const branches = [{ id: 'main', name: 'المكتب الرئيسي' }, { id: 'f2', name: 'فرع المنصورة' }];
+const clients = [
+  { id: 'c_stmt', name: 'موكل كشف 96001', phone: '01000009601', status: 'active', branchId: 'main' },
+  { id: 'c_f2', name: 'موكل فرع 96003', phone: '01000009603', status: 'active', branchId: 'f2' },
+];
 const cases = [{ id: 'k_stmt', no: 'قضية كشف 96002', client: 'موكل كشف 96001', court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }];
 const financeTransactions = [
   { id: 'f_stmt_income', type: 'income', amount: 12345, clientId: 'c_stmt', clientName: 'موكل كشف 96001', branchId: 'main', date: '2026-12-18', description: 'أتعاب كشف الحساب' },
   { id: 'f_stmt_expense', type: 'expense', amount: 1500, clientId: 'c_stmt', clientName: 'موكل كشف 96001', branchId: 'main', date: '2026-12-18', description: 'مصاريف قضية' },
+  { id: 'f_f2_income', type: 'income', amount: 5555, clientId: 'c_f2', clientName: 'موكل فرع 96003', branchId: 'f2', date: '2026-12-18', description: 'أتعاب فرع المنصورة' },
 ];
 const devices = [
   { deviceId: 'pc_local', uid: 'u_gm', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm', lawyerName: 'المدير العام', isActive: true, status: 'active' },
-  { deviceId: 'ph_branch', uid: 'u_bm', role: 'branch_manager', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'مدير الفرع', isActive: true, status: 'active' },
+  { deviceId: 'ph_branch', uid: 'u_bm', role: 'branch_manager', branchId: 'f2', lawyerId: 'u_bm', lawyerName: 'مدير فرع المنصورة', isActive: true, status: 'active' },
   { deviceId: 'ph_lawyer', uid: 'u_law', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_law', lawyerName: 'محامي مساعد', isActive: true, status: 'active' },
 ];
 const extraUsers = [
   { uid: 'u_gm', username: 'gm', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', isActive: true },
-  { uid: 'u_bm', username: 'bm', displayName: 'مدير الفرع', role: 'branch_manager', branchId: 'main', isActive: true },
+  { uid: 'u_bm', username: 'bm', displayName: 'مدير فرع المنصورة', role: 'branch_manager', branchId: 'f2', isActive: true },
   { uid: 'u_law', username: 'law', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', isActive: true },
 ];
 const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
@@ -37,7 +42,7 @@ function mintToken(store, device) {
 }
 
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
-const seed = makeSeed({ role: 'general_manager', clients, cases, devices, extraUsers });
+const seed = makeSeed({ role: 'general_manager', clients, cases, devices, extraUsers, branches });
 seed.deviceTokenKey = TOKEN_KEY;
 const tokens = Object.fromEntries(devices.map(d => [d.deviceId, mintToken(seed, d)]));
 seed.lawyerDevices = seed.lawyerDevices.map(d => ({ ...d, authToken: tokens[d.deviceId] || d.authToken }));
@@ -64,18 +69,32 @@ async function statement(label, opts) {
   const page = app.page;
   const out = `/downloads/statement-${label}.pdf`;
   try {
-    await page.getByText('الموكلون', { exact: false }).last().click({ timeout: 10000 });
-    await page.waitForTimeout(2500);
-    const fileBtn = page.getByText('ملف الموكل', { exact: false }).first();
-    await fileBtn.click({ timeout: 10000 });
-    await page.waitForTimeout(2500);
-    const stmt = page.getByText('كشف حساب', { exact: false }).first();
-    await stmt.click({ timeout: 10000 });
+    // شاشة المالية: لو الدور مش بيشوفها، يبقى مفيش كشف يتطبع أصلًا.
+    const financeTab = page.getByText('المالية', { exact: false }).last();
+    if ((await financeTab.count()) === 0) {
+      console.log(`STATEMENT ${label} — مفيش شاشة مالية عند الدور ده`);
+      return;
+    }
+    await financeTab.click({ timeout: 10000 });
     await page.waitForTimeout(3000);
+    const stmt = page.getByTitle('عرض وطباعة كشف حساب الموكل والتصفية').first();
+    if ((await stmt.count()) === 0) {
+      console.log(`STATEMENT ${label} — مفيش زر كشف في شاشة المالية`);
+      await page.screenshot({ path: `/downloads/statement-${label}-nobutton.png` });
+      return;
+    }
+    try {
+      await stmt.click({ timeout: 8000 });
+    } catch {
+      // الزر ممكن يكون تحت تمرير أو متغطي: بنبعت الحدث نفسه.
+      await stmt.dispatchEvent('click').catch(() => {});
+    }
+    await page.waitForTimeout(3500);
     await page.pdf({ path: out, format: 'A4', printBackground: true });
     const text = await page.locator('body').innerText().catch(() => '');
-    const hasAmount = /12345|12,345|12٬345/.test(text);
-    console.log(`STATEMENT ${label} -> ${out} | amount_on_screen=${hasAmount} | bytes=${fs.statSync(out).size}`);
+    const hasAmount = /5555|5,555/.test(text);
+    const hasMainAmount = /12345|12,345/.test(text);
+    console.log(`STATEMENT ${label} -> ${out} | branch_amount=${hasAmount} | main_amount=${hasMainAmount} | bytes=${fs.statSync(out).size}`);
   } catch (error) {
     console.log(`STATEMENT ${label} FAILED — ${String(error && error.message).slice(0, 160)}`);
   } finally {
