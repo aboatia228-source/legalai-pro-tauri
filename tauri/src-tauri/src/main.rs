@@ -614,7 +614,18 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16) {
     if let Some(args) = proof_browser_args() {
         builder = builder.additional_browser_args(&args);
     }
-    let _ = builder.build();
+    // لو فتح النافذة فشل، لازم يبان في السجل — بدل ما البرنامج يفضل من غير نافذة
+    // والسبب يضيع.
+    match builder.build() {
+        Ok(_) => append_hub_log(
+            &offices_root(),
+            &format!("office window built on port {}", port),
+        ),
+        Err(err) => append_hub_log(
+            &offices_root(),
+            &format!("office window failed on port {}: {}", port, err),
+        ),
+    }
     // شبكة أمان: لو الواجهة ما بلّغتش (عطل مثلًا)، النافذة تبان بعد ٢٠ ثانية
     // بدل ما البرنامج يفضل مخفي ومحدش شايف حاجة.
     let handle = app.clone();
