@@ -609,7 +609,15 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
     // النافذة بتتبني على الخيط الرئيسي دايمًا. من مسار الإعداد الطلب بييجي من
     // خيط أمر مش الخيط الرئيسي، وبناء نافذة من خيط تاني بيفشل.
     let log_dir_for_build = log_dir.clone();
-    let spawned = handle.clone().run_on_main_thread(move || {
+    // الطلب بيتبعت من خيط تاني: أمر الإعداد نفسه بيشتغل على الخيط الرئيسي،
+    // وطلب نافذة من نفس الخيط وهو مشغول بيتأجل بلا نهاية — وده اللي كان بيخلي
+    // «opening office window» يتكتب ومافيش نافذة ولا سطر نجاح ولا فشل.
+    let queued_log_dir = log_dir.clone();
+    let spawned = std::thread::spawn(move || {
+      let handle_for_queue = handle.clone();
+      let log_dir_inner = log_dir_for_build.clone();
+      let result = handle_for_queue.run_on_main_thread(move || {
+        append_hub_log(&log_dir_inner, &format!("office window building on port {}", port));
         let mut builder =
             WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(url.parse().unwrap()))
                 .title("إدارة مكاتب المحاماة الرقمية")
@@ -622,19 +630,23 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
             builder = builder.additional_browser_args(&args);
         }
         match builder.build() {
-            Ok(_) => append_hub_log(&log_dir_for_build, &format!("office window built on port {}", port)),
+            Ok(_) => append_hub_log(&log_dir_inner, &format!("office window built on port {}", port)),
             Err(err) => append_hub_log(
-                &log_dir_for_build,
+                &log_dir_inner,
                 &format!("office window failed on port {}: {}", port, err),
             ),
         }
-    });
-    if let Err(err) = spawned {
+      });
+      if let Err(err) = result {
         append_hub_log(
-            &log_dir,
-            &format!("office window could not be queued on the main thread: {}", err),
+          &queued_log_dir,
+          &format!("office window could not be queued on the main thread: {}", err),
         );
-    }
+      } else {
+        append_hub_log(&queued_log_dir, &format!("office window queued for port {}", port));
+      }
+    });
+    let _ = spawned;
     // شبكة أمان: لو الواجهة ما بلّغتش (عطل مثلًا)، النافذة تبان بعد ٢٠ ثانية
     // بدل ما البرنامج يفضل مخفي ومحدش شايف حاجة.
     let fallback = app.clone();
