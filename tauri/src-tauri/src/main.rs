@@ -602,36 +602,41 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16) {
     // لأن الـlocalStorage والكوكي مربوطين بالأصل.
     let url = format!("http://localhost:{}", port);
     let script = bridge_script(secret, DISPLAY_VERSION, port);
-    let mut builder =
-        WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse().unwrap()))
-            .title("إدارة مكاتب المحاماة الرقمية")
-            .visible(false)
-            .inner_size(window_size(app).0, window_size(app).1)
-            .min_inner_size(1024.0, 700.0)
-            .initialization_script(&script);
-    // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص)،
-    // عشان النسخة اللي بتتسلم مايكونش فيها قناة تحكم مفتوحة على الجهاز.
-    if let Some(args) = proof_browser_args() {
-        builder = builder.additional_browser_args(&args);
-    }
-    // لو فتح النافذة فشل، لازم يبان في السجل — بدل ما البرنامج يفضل من غير نافذة
-    // والسبب يضيع.
-    match builder.build() {
-        Ok(_) => append_hub_log(
+    let handle = app.clone();
+    // النافذة بتتبني على الخيط الرئيسي دايمًا. من مسار الإعداد الطلب بييجي من
+    // خيط أمر مش الخيط الرئيسي، وبناء نافذة من خيط تاني بيفشل.
+    let spawned = handle.clone().run_on_main_thread(move || {
+        let mut builder =
+            WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(url.parse().unwrap()))
+                .title("إدارة مكاتب المحاماة الرقمية")
+                .visible(false)
+                .inner_size(window_size(&handle).0, window_size(&handle).1)
+                .min_inner_size(1024.0, 700.0)
+                .initialization_script(&script);
+        // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص).
+        if let Some(args) = proof_browser_args() {
+            builder = builder.additional_browser_args(&args);
+        }
+        match builder.build() {
+            Ok(_) => append_hub_log(&offices_root(), &format!("office window built on port {}", port)),
+            Err(err) => append_hub_log(
+                &offices_root(),
+                &format!("office window failed on port {}: {}", port, err),
+            ),
+        }
+    });
+    if let Err(err) = spawned {
+        append_hub_log(
             &offices_root(),
-            &format!("office window built on port {}", port),
-        ),
-        Err(err) => append_hub_log(
-            &offices_root(),
-            &format!("office window failed on port {}: {}", port, err),
-        ),
+            &format!("office window could not be queued on the main thread: {}", err),
+        );
     }
     // شبكة أمان: لو الواجهة ما بلّغتش (عطل مثلًا)، النافذة تبان بعد ٢٠ ثانية
     // بدل ما البرنامج يفضل مخفي ومحدش شايف حاجة.
-    let handle = app.clone();
+    let fallback = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(20));
-        if let Some(window) = handle.get_webview_window("main") {
+        if let Some(window) = fallback.get_webview_window("main") {
             if !window.is_visible().unwrap_or(true) {
                 let _ = window.show();
             }
