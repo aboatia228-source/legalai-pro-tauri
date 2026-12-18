@@ -35,7 +35,9 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
       const saved = readOfficeCache('app_lawyer_profile');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.name === 'المستشار رئيس المكتب' || parsed.union === '184920' || parsed.national === '28809141203456') {
+        // النسخة القديمة كانت بتحفظ ملف شخصي افتراضي بأرقام مش صاحب المكتب؛
+        // بنمسحه بالاسم الافتراضي بس، عشان ما يبقاش في البناء أرقام شخص بعينه.
+        if (parsed.name === 'المستشار رئيس المكتب') {
           removeOfficeCache('app_lawyer_profile');
           return DEFAULT_LAWYER_PROFILE;
         }

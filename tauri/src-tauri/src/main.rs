@@ -556,9 +556,10 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
     // وإلا اللوج يبقى فيه سطور الغلاف بس وأسطر [sync] تضيع.
     if let Some(stdout) = child.stdout.take() {
         let log_dir = dir.clone();
+        let ready_line = format!("Server running on http://0.0.0.0:{} (Mesh VPN API)", office.port);
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                if line == format!("Server running on http://0.0.0.0:{} (Mesh VPN API)", office.port) {
+                if line == ready_line {
                     let _ = ready_tx.send(());
                 }
                 append_hub_log(&log_dir, &line);
