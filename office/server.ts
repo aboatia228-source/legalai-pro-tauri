@@ -3468,6 +3468,46 @@ async function startServer() {
         }
         if (Array.isArray((data as any).cases)) (data as any).cases = keptCases;
       }
+      // ── المحامي: يعدّل اللي هو كتبه بس، وما بيحذفش حاجة ──
+      // الملكية من اللي المكتب سجّله وقت الإنشاء (created_by_uid اللي الخادم
+      // بيختمه، وإلا created_by المحفوظ)، مش من اللي التليفون بيقوله.
+      if (!isOffice && deviceRole === 'assistant_lawyer') {
+        const actorProfile = hubActorOf(req).profile || null;
+        const actorUid = String(actorProfile?.uid || deviceRow?.uid || '');
+        const actorName = String(actorProfile?.displayName || deviceRow?.lawyerName || '');
+        const ownerEditableKeys = ['sessions', 'hearings', 'reviewCases'];
+        const editableFields = ['date', 'no', 'client', 'clientName', 'caseId', 'caseNo', 'court', 'action', 'requiredAction', 'decision', 'chamber', 'notes', 'status', 'isArchived'];
+        const rowSig = (row: any) => editableFields.map((f) => String(row?.[f] ?? '')).join('|');
+        for (const key of ownerEditableKeys) {
+          if (!Array.isArray((data as any)[key])) continue;
+          const beforeRows = new Map<string, any>(
+            (Array.isArray((store as any)[key]) ? (store as any)[key] : []).map((row: any) => [String(row?.id || ''), row])
+          );
+          const kept: any[] = [];
+          for (const row of (data as any)[key]) {
+            const rowId = String(row?.id || '');
+            const old = beforeRows.get(rowId);
+            const oldDeleted = old?.isDeleted === true || old?.is_deleted === true;
+            if ((row?.isDeleted === true || row?.is_deleted === true) && !oldDeleted) {
+              rejectedRecords.push({ collection: key, id: rowId, error: 'DELETE_REQUIRES_MANAGER', role: deviceRole });
+              continue;
+            }
+            if (!old) {
+              kept.push({ ...row, created_by_uid: actorUid || row?.created_by_uid, created_by: row?.created_by || actorName });
+              continue;
+            }
+            const ownerUid = String(old?.created_by_uid || '');
+            const ownerName = String(old?.created_by || '');
+            const isOwner = Boolean(actorUid && ownerUid === actorUid) || Boolean(actorName && ownerName === actorName);
+            if (rowSig(old) !== rowSig(row) && !isOwner) {
+              rejectedRecords.push({ collection: key, id: rowId, error: 'SESSION_OWNER_ONLY', role: deviceRole });
+              continue;
+            }
+            kept.push(row);
+          }
+          (data as any)[key] = kept;
+        }
+      }
       if (rejectedRecords.length) {
         console.warn('[sync] role rule', JSON.stringify({ deviceId, role: deviceRole, rejected: rejectedRecords.slice(0, 10) }));
       }
