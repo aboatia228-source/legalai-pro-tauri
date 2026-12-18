@@ -177,6 +177,7 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
       margin-top: 5px;
     }
     .section-title {
+      margin-top: 4mm;
       font-size: 13.5px;
       font-weight: 800;
       color: #0f172a;
@@ -335,6 +336,26 @@ export function wrapA4RtlDocument(title: string, bodyHtml: string, extraCss = ''
 /** Exports A4 PDF directly and opens it in the device PDF viewer / browser without an in-app preview modal. */
 
 /** سطر التوقيع في آخر كل مستند: مكان واضح للتوقيع والتاريخ. */
+/** قيمة الحالة بالعربي: مفيش enum إنجليزي بيتطبع في مستند. */
+const STATUS_LABELS: Record<string, string> = {
+  active: 'نشط',
+  inactive: 'غير نشط',
+  disabled: 'موقوف',
+  suspended: 'موقوف',
+  archived: 'مؤرشف',
+  pending: 'قيد الانتظار',
+  open: 'مفتوح',
+  closed: 'مغلق',
+  settled: 'تمت التسوية',
+  deleted: 'محذوف',
+};
+function statusLabel(value?: string | null, fallback: string = 'غير محدد'): string {
+  const raw = String(value || '').trim();
+  if (!raw) return fallback;
+  if (/[\u0600-\u06FF]/.test(raw)) return raw;
+  return STATUS_LABELS[raw.toLowerCase()] || fallback;
+}
+
 function getSignatureBlockHtml(label: string = 'توقيع المحامي المسؤول'): string {
   return `
     <div class="sign-block">
@@ -761,7 +782,7 @@ export async function printClientInfoPdf({
       <div class="info-row"><span class="info-label">رقم وسنة التوكيل:</span><span class="info-value">${escapeHtml(client.poa || 'غير مسجل')}</span></div>
       <div class="info-row" style="grid-column: span 2;"><span class="info-label">العنوان:</span><span class="info-value">${escapeHtml(client.address || 'غير محدد')}</span></div>
       <div class="info-row"><span class="info-label">البريد الإلكتروني:</span><span class="info-value">${escapeHtml(client.email || 'غير مسجل')}</span></div>
-      <div class="info-row"><span class="info-label">حالة الموكل:</span><span class="info-value">${escapeHtml(client.status || 'نشط')}</span></div>
+      <div class="info-row"><span class="info-label">حالة الموكل:</span><span class="info-value">${escapeHtml(statusLabel(client.status, 'نشط'))}</span></div>
       <div class="info-row"><span class="info-label">حالة التسوية:</span><span class="info-value">${settlement?.isSettled ? `تمت التسوية${settlement.settledDate ? ` بتاريخ ${escapeHtml(settlement.settledDate)}` : ''}` : 'غير مسوّى'}</span></div>
       ${settlement?.notes ? `<div class="info-row" style="grid-column:span 2;"><span class="info-label">ملاحظات التسوية:</span><span class="info-value">${escapeHtml(settlement.notes)}</span></div>` : ''}
       ${client.notes ? `<div class="info-row" style="grid-column:span 2;"><span class="info-label">ملاحظات الموكل:</span><span class="info-value">${escapeHtml(client.notes)}</span></div>` : ''}
@@ -773,14 +794,14 @@ export async function printClientInfoPdf({
       <div class="kpi-box"><span class="kpi-label">إعلانات وإعارات وملاحظات</span><span class="kpi-num">${clientExecs.length + clientBorrows.length + clientNotes.length}</span></div>
     </div>
 
-    <div class="section-title">أولاً: القضايا المرتبطة بالموكل (${clientCases.length})</div>
+    <div class="section-title">قضايا الموكل في المكتب (${clientCases.length})</div>
     ${
       clientCases.length > 0
-        ? `<table><thead><tr><th>م</th><th>رقم الدعوى</th><th>الخصم وصفته</th><th>نوع / موضوع الدعوى</th><th>المحكمة</th><th>الحالة</th></tr></thead><tbody>${casesRows}</tbody></table>`
+        ? `<table><thead><tr><th>م</th><th>رقم الدعوى</th><th>الخصوم وصفاتهم</th><th>نوع / موضوع الدعوى</th><th>المحكمة</th><th>الحالة</th></tr></thead><tbody>${casesRows}</tbody></table>`
         : `<div class="empty-msg">لا توجد قضايا مسجلة لهذا الموكل.</div>`
     }
 
-    <div class="section-title">ثانياً: كل قضية على حدة — وآخر ما وصلت إليه (${clientCases.length})</div>
+    <div class="section-title">كل قضية على حدة — وآخر ما وصلت إليه (${clientCases.length})</div>
     ${
       clientCases.length > 0
         ? clientCaseCards
@@ -789,18 +810,18 @@ export async function printClientInfoPdf({
 
     ${
       execRows
-        ? `<div class="section-title">ثالثاً: الإعلانات القضائية والمستندات المعارة</div>
+        ? `<div class="section-title">الإعلانات القضائية والمستندات المعارة</div>
            <table><thead><tr><th>النوع / المستند</th><th>القضية / المستعير</th><th>التاريخ</th><th>الحالة / الإجراء</th></tr></thead><tbody>${execRows}</tbody></table>`
         : ''
     }
 
     ${
       notesBlock
-        ? `<div class="section-title">رابعاً: الملاحظات ومذكرات المفكرة (${clientNotes.length})</div>${notesBlock}`
+        ? `<div class="section-title">الملاحظات ومذكرات المفكرة (${clientNotes.length})</div>${notesBlock}`
         : ''
     }
 
-    <div class="section-title">خامساً: مستندات الموكل والقضايا المرتبطة (${clientDocuments.length})</div>
+    <div class="section-title">مستندات الموكل والقضايا المرتبطة (${clientDocuments.length})</div>
     ${clientDocuments.length ? `<table><thead><tr><th>م</th><th>اسم المستند</th><th>القضية / النطاق</th><th>التاريخ</th></tr></thead><tbody>${documentRows}</tbody></table>` : '<div class="empty-msg">لا توجد مستندات مرتبطة مسجلة.</div>'}
 
     ${getSignatureBlockHtml()}
@@ -925,7 +946,7 @@ export async function printCaseSummaryPdf({
   const html = wrapA4RtlDocument(
     `ملخص القضية وخط السير - ${caseItem.no}`,
     `
-    ${getLetterheadHtml(profile, 'ملخص القضية وخط سير الجلسات')}
+    ${getLetterheadHtml(profile, 'ملف القضية وخط سير الجلسات')}
 
     <div class="info-grid">
       <div class="info-row"><span class="info-label">رقم الدعوى (أول درجة):</span><span class="info-value">${escapeHtml(caseItem.no)}</span></div>
@@ -966,22 +987,22 @@ export async function printCaseSummaryPdf({
         : ''
     }
 
-    <div class="section-title">المستندات المرتبطة بالقضية (${caseDocuments.length})</div>
-    ${caseDocuments.length ? `<table><thead><tr><th>م</th><th>المستند</th><th>التصنيف</th><th>التاريخ</th></tr></thead><tbody>${documentRows}</tbody></table>` : '<div class="empty-msg">لا توجد مستندات مرتبطة مسجلة لهذه القضية.</div>'}
+    ${caseDocuments.length ? `<div class="section-title">المستندات المرتبطة بالقضية (${caseDocuments.length})</div><table><thead><tr><th>م</th><th>المستند</th><th>التصنيف</th><th>التاريخ</th></tr></thead><tbody>${documentRows}</tbody></table>` : ''}
 
-    <div class="section-title">إجراءات التنفيذ والإعلانات والخبراء (${caseExecutions.length})</div>
-    ${caseExecutions.length ? `<table><thead><tr><th>م</th><th>النوع</th><th>التاريخ</th><th>الجهة / الخبير</th><th>الإجراء المطلوب</th><th>الموضوع</th></tr></thead><tbody>${executionRows}</tbody></table>` : '<div class="empty-msg">لا توجد إجراءات تنفيذ أو إعلانات مرتبطة مسجلة لهذه القضية.</div>'}
+    ${caseExecutions.length ? `<div class="section-title">إجراءات التنفيذ والإعلانات والخبراء (${caseExecutions.length})</div><table><thead><tr><th>م</th><th>النوع</th><th>التاريخ</th><th>الجهة / الخبير</th><th>الإجراء المطلوب</th><th>الموضوع</th></tr></thead><tbody>${executionRows}</tbody></table>` : ''}
 
-    <div class="section-title">إعارات مستندات موكلي القضية (${caseBorrowings.length})</div>
-    ${caseBorrowings.length ? `<table><thead><tr><th>م</th><th>المستند</th><th>الموكل</th><th>المستعير</th><th>تاريخ الإعارة</th><th>موعد الرد</th><th>الحالة</th></tr></thead><tbody>${borrowingRows}</tbody></table>` : '<div class="empty-msg">لا توجد إعارات مسجلة لموكلي هذه القضية.</div>'}
+    ${caseBorrowings.length ? `<div class="section-title">إعارات مستندات موكلي القضية (${caseBorrowings.length})</div><table><thead><tr><th>م</th><th>المستند</th><th>الموكل</th><th>المستعير</th><th>تاريخ الإعارة</th><th>موعد الرد</th><th>الحالة</th></tr></thead><tbody>${borrowingRows}</tbody></table>` : ''}
 
-    <div class="section-title">الحركات المالية المرتبطة بالقضية (${caseTransactions.length})</div>
-    ${caseTransactionRows ? `<table><thead><tr><th>م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${caseTransactionRows}</tbody></table>` : '<div class="empty-msg">لا توجد حركات مالية مرتبطة مسجلة لهذه القضية.</div>'}
+    ${caseTransactionRows ? `<div class="section-title">الحركات المالية المرتبطة بالقضية (${caseTransactions.length})</div><table><thead><tr><th>م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${caseTransactionRows}</tbody></table>` : ''}
+
+    ${(caseDocuments.length + caseExecutions.length + caseBorrowings.length + caseTransactions.length) === 0
+      ? '<div class="empty-msg">لا توجد مستندات أو إجراءات تنفيذ أو إعارات أو حركات مالية مرتبطة بهذه القضية.</div>'
+      : ''}
 
     ${getSignatureBlockHtml()}
     <div class="doc-footer">
       <span>نظام إدارة مكاتب المحاماة الذكي</span>
-      <span>ملخص دعوى: ${escapeHtml(caseItem.no)}</span>
+      <span>ملف القضية: ${escapeHtml(caseItem.no)}</span>
     </div>
     `
   );
@@ -1026,6 +1047,13 @@ export async function printSessionsRollPdf({
   );
 
   const rollToday = getTodayDateStr();
+  // النطاق بيتحسب من تواريخ الجلسات نفسها — مفيش كلمة زي «الشهر» واقفة مكان تاريخ.
+  const rollDates = [...sessions.map((s) => String(s.date || '')).filter(Boolean)].sort();
+  const rollRangeText = rollDates.length === 0
+    ? 'لا توجد جلسات في النطاق'
+    : rollDates[0] === rollDates[rollDates.length - 1]
+      ? rollDates[0]
+      : `من ${rollDates[0]} إلى ${rollDates[rollDates.length - 1]}`;
   // نفس قاعدة الترتيب: أقرب جلسة قادمة الأول، واللي عدّت في قسم تحت.
   const rollUpcoming = orderedSessions.filter((s) => String(s.date || '') >= rollToday);
   const rollPast = orderedSessions.filter((s) => String(s.date || '') < rollToday);
@@ -1067,12 +1095,12 @@ export async function printSessionsRollPdf({
   const html = wrapA4RtlDocument(
     title,
     `
-    ${getLetterheadHtml(profile, title, targetDateLabel)}
+    ${getLetterheadHtml(profile, title)}
 
     <div class="kpi-row">
       <div class="kpi-box"><span class="kpi-label">عدد جلسات المحاكم</span><span class="kpi-num">${sessions.length}</span></div>
       <div class="kpi-box"><span class="kpi-label">إعلانات ومأموريات</span><span class="kpi-num">${executions.length}</span></div>
-      <div class="kpi-box"><span class="kpi-label">نطاق الرول</span><span class="kpi-num" style="font-size:12px;">${escapeHtml(targetDateLabel)}</span></div>
+      <div class="kpi-box"><span class="kpi-label">نطاق الرول</span><span class="kpi-num" style="font-size:12px;">${escapeHtml(rollRangeText)}</span></div>
     </div>
 
     ${(() => {
@@ -1098,7 +1126,7 @@ export async function printSessionsRollPdf({
     ${getSignatureBlockHtml()}
     <div class="doc-footer">
       <span>رول الجلسات الرسمي — جاهز للعرض في المحكمة</span>
-      <span>تاريخ الرول: ${escapeHtml(targetDateLabel)}</span>
+      <span>نطاق الرول: ${escapeHtml(rollRangeText)}</span>
     </div>
     `
   );
