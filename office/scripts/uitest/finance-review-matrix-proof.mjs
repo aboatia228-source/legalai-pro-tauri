@@ -16,6 +16,7 @@ const lanIp = Object.values(os.networkInterfaces())
   .flat()
   .find(i => i && i.family === 'IPv4' && !i.internal)?.address || '';
 
+const branches = [{ id: 'main', name: 'المكتب الرئيسي' }, { id: 'f2', name: 'فرع المنصورة' }];
 const clients = [{ id: 'c_fin', name: 'موكل مالية 80001', phone: '01000008001', status: 'active', branchId: 'main' }];
 const cases = [{ id: 'k_fin', no: 'قضية مالية 80002', client: 'موكل مالية 80001', court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }];
 const reviewCases = [{ id: 'rc_1', caseId: 'k_fin', caseNo: 'قضية مالية 80002', client: 'موكل مالية 80001', court: 'محكمة أسيوط', status: 'open', branchId: 'main', note: 'قيد الاطلاع عند المكتب' }];
@@ -24,6 +25,9 @@ const financeTransactions = [
   { id: 'f_law_a', scope: 'field', device_type: 'mobile', type: 'expense', amount: 120, lawyerId: 'u_law', lawyerName: 'محامي مساعد', branchId: 'main', date: '2026-12-18', description: 'انتقال محكمة' },
   { id: 'f_law_b', scope: 'field', device_type: 'mobile', type: 'expense', amount: 75, lawyerId: 'u_law2', lawyerName: 'محامي تاني', branchId: 'main', date: '2026-12-18', description: 'رسوم قضائية' },
   { id: 'f_office', type: 'expense', amount: 50, branchId: 'main', date: '2026-12-18', description: 'مصروف مكتب' },
+  { id: 'f_main_income', type: 'income', amount: 5000, branchId: 'main', date: '2026-12-18', description: 'أتعاب المكتب الرئيسي' },
+  { id: 'f_f2_expense', type: 'expense', amount: 60, branchId: 'f2', date: '2026-12-18', description: 'مصروف فرع المنصورة' },
+  { id: 'f_f2_income', type: 'income', amount: 900, branchId: 'f2', date: '2026-12-18', description: 'أتعاب فرع المنصورة' },
 ];
 
 const devices = [
@@ -31,12 +35,14 @@ const devices = [
   { deviceId: 'ph_branch', uid: 'u_bm', role: 'branch_manager', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'مدير الفرع', deviceName: 'تليفون مدير الفرع', isActive: true, status: 'active' },
   { deviceId: 'ph_lawyer', uid: 'u_law', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_law', lawyerName: 'محامي مساعد', deviceName: 'تليفون محامي', isActive: true, status: 'active' },
   { deviceId: 'ph_unknown', uid: 'u_ghost', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_ghost', lawyerName: 'جهاز من غير حساب', deviceName: 'تليفون مش معروف', isActive: true, status: 'active' },
+  { deviceId: 'ph_branch2', uid: 'u_bm2', role: 'branch_manager', branchId: 'f2', lawyerId: 'u_bm2', lawyerName: 'مدير فرع المنصورة', deviceName: 'تليفون مدير فرع المنصورة', isActive: true, status: 'active' },
 ];
 const extraUsers = [
   { uid: 'u_gm', username: 'gm', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', isActive: true },
   { uid: 'u_bm', username: 'bm', displayName: 'مدير الفرع', role: 'branch_manager', branchId: 'main', isActive: true },
   { uid: 'u_law', username: 'law', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', isActive: true },
   { uid: 'u_law2', username: 'law2', displayName: 'محامي تاني', role: 'assistant_lawyer', branchId: 'main', isActive: true },
+  { uid: 'u_bm2', username: 'bm2', displayName: 'مدير فرع المنصورة', role: 'branch_manager', branchId: 'f2', isActive: true },
 ];
 
 const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
@@ -55,7 +61,7 @@ const check = (name, ok, detail = '') => {
 const readStore = dir => JSON.parse(fs.readFileSync(dir + '/.office_sync_db.json', 'utf8'));
 
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
-const seed = makeSeed({ role: 'general_manager', clients, cases, devices, extraUsers });
+const seed = makeSeed({ role: 'general_manager', clients, cases, devices, extraUsers, branches });
 seed.deviceTokenKey = TOKEN_KEY;
 const tokens = Object.fromEntries(devices.map(d => [d.deviceId, mintToken(seed, d)]));
 seed.lawyerDevices = seed.lawyerDevices.map(d => ({ ...d, authToken: tokens[d.deviceId] || d.authToken }));
@@ -112,11 +118,32 @@ try {
     check('١ مدير الفرع: مالية المكتب حسب دوره، ومن غير مصاريف ميدانية', fin.length > 0 && fieldRows.length === 0, `status=${r.status} rows=${fin.length} field=${fieldRows.length} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
   }
 
+  // ── بند 1: مدير فرع تاني: مالية فرعه بس، ومفيش حاجة من المكتب الرئيسي ──
+  {
+    const r = await pull(lanBase, tokens.ph_branch2, 'ph_branch2');
+    const fin = Array.isArray(r.json.financeTransactions) ? r.json.financeTransactions : [];
+    const ids = fin.map(row => row.id).sort();
+    const fromMain = fin.filter(row => String(row.branchId || 'main') === 'main');
+    check('١ مدير فرع تاني: مالية فرعه بس', ids.includes('f_f2_expense') && ids.includes('f_f2_income') && fromMain.length === 0,
+      `status=${r.status} ids=${ids.join(',')} from_main=${fromMain.length} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
+  }
+
+  // ── بند 1: المدير العام بياخد مالية كل الفروع ──
+  {
+    const r = await pull(lanBase, tokens.pc_local, 'pc_local');
+    const fin = Array.isArray(r.json.financeTransactions) ? r.json.financeTransactions : [];
+    const ids = fin.map(row => row.id).sort();
+    check('١ المدير العام: مالية كل الفروع', ids.includes('f_main_income') && ids.includes('f_f2_income'),
+      `status=${r.status} ids=${ids.join(',')} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
+  }
+
   // ── بند 1: جهاز دوره مش معروف (مفيش حساب) ما بياخدش مالية ──
   {
     const r = await pull(lanBase, tokens.ph_unknown, 'ph_unknown');
     const fin = Array.isArray(r.json.financeTransactions) ? r.json.financeTransactions : [];
-    check('١ جهاز من غير حساب: مفيش مالية', fin.length === 0, `status=${r.status} rows=${fin.length} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
+    // مش دليل: الطلب جاي من عنوان الجهاز نفسه، والهب بيعامله كجهاز المكتب.
+    // الاختبار الحقيقي محتاج جهاز تاني على الشبكة.
+    console.log(`SKIP  ١ جهاز من غير حساب — الطلب من عنوان الجهاز نفسه فالهب عامله كجهاز المكتب (rows=${fin.length})`);
   }
 
   // ── بند 2: المكتب بيشوف كل المصاريف ──
@@ -127,6 +154,18 @@ try {
     check('٢ المكتب: شايف مصاريف المحامين الاتنين ومصروف المكتب',
       ids.includes('f_law_a') && ids.includes('f_law_b') && ids.includes('f_office'),
       `status=${r.status} ids=${ids.join(',')}`);
+  }
+
+  // ── بند 1: مالية الفروع بتتجمّع في مالية المكتب الرئيسي ──
+  {
+    const r = await pull(loopBase, '', '', { 'x-legalai-office-ui': officeSecret });
+    const fin = Array.isArray(r.json.financeTransactions) ? r.json.financeTransactions : [];
+    const sum = (rows, type) => rows.filter(row => row.type === type).reduce((total, row) => total + Number(row.amount || 0), 0);
+    const expense = sum(fin, 'expense');
+    const income = sum(fin, 'income');
+    const fromBranch = fin.filter(row => String(row.branchId || 'main') === 'f2').length;
+    check('١ المكتب الرئيسي: إجمالي المصاريف والأتعاب شامل فروع', expense === 305 && income === 5900 && fromBranch === 2,
+      `expense=${expense} (متوقع 305) income=${income} (متوقع 5900) branch_rows=${fromBranch}`);
   }
 
   // ── بند 3: المكتب ما يبعتش مصروف ميداني ──
