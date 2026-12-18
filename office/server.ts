@@ -3202,7 +3202,12 @@ async function startServer() {
     const readerBranch = String(callerAuth?.device?.branchId || readerProfile?.branchId || 'main');
     if (!officeReader && readerRole !== 'general_manager') {
       const scopedKeys = ['cases', 'clients', 'sessions', 'hearings', 'archive', 'documents', 'executions', 'borrowings', 'notes', 'legal_actions', 'document_loans', 'notebook_notes', 'audio_notes', 'fieldExpenses', 'financeTransactions'];
-      for (const key of scopedKeys) {
+      // مدير الفرع بيشوف كل موكلين وقضايا المكتب — مش فرعه بس. الفلترة بالفرع
+      // باقية على الجلسات والمستندات والمالية والمصاريف زي ما هي.
+      const keysToScope = readerRole === 'branch_manager'
+        ? scopedKeys.filter((key) => key !== 'cases' && key !== 'clients')
+        : scopedKeys;
+      for (const key of keysToScope) {
         const list = deltaPayload[key];
         if (!Array.isArray(list)) continue;
         deltaPayload[key] = list.filter((row: any) => String(row?.branchId || 'main') === readerBranch);
