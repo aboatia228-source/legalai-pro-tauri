@@ -134,6 +134,10 @@ fn ui_ready(app: tauri::AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
+    // المكتب رسم: نافذة الإعداد خلصت شغلها.
+    if let Some(setup) = app.get_webview_window("setup") {
+        let _ = setup.close();
+    }
 }
 
 // ---------- المكتب على الجهاز: مجلد لكل مكتب، ومنفذ بيتحدد وقت الإعداد ----------
@@ -405,10 +409,9 @@ fn finish_distribution_setup(
         append_hub_log(&dir, &format!("setup rolled back: {}", reason));
         return Err(reason);
     }
-    // المكتب فتح: نافذة الإعداد تقفل لوحدها، والنافذة اللي فضلت هي المكتب.
-    if let Some(window) = app.get_webview_window("setup") {
-        let _ = window.close();
-    }
+    // مش بنقفل نافذة الإعداد هنا: لو قفلناها قبل ما نافذة المكتب تتبني، البرنامج
+    // بيقفل نفسه (آخر نافذة اتقفلت) والطلب اللي فاضي يبني المكتب ما بيتنفذش.
+    // الإعداد بيتقفل من ui_ready بعد ما المكتب يرسم.
     Ok(())
 }
 
