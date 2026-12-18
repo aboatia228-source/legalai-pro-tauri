@@ -101,8 +101,31 @@ jobs:
           $ErrorActionPreference = 'Continue'
           Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 4
-          node scripts/uitest/distribution-first-run-proof.mjs
-          if ($LASTEXITCODE -ne 0) { throw 'first-run proof failed' }
+          # السجل بيتكتب في ملف عشان أي فشل يبقى مقروء من الـAPI بعد كده:
+          # آخر ٤٠ سطر بيتحطوا كـannotation على الـcheck-run، وبيتكتبوا في
+          # ملخص التشغيل كمان. قبل كده الفشل كان بيقول «proof failed» وبس.
+          $log = Join-Path $env:RUNNER_TEMP 'first-run-proof.log'
+          node scripts/uitest/distribution-first-run-proof.mjs 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) {
+            $tail = (Get-Content $log -Tail 40 -ErrorAction SilentlyContinue) -join "`n"
+            if (-not $tail) { $tail = 'لا يوجد سجل — السكربت ما كتبش أي سطر' }
+            $flat = $tail -replace "`r", ''
+            Write-Output ("::error title=first-run proof failed::{0}" -f ($flat -replace "`n", '%0A'))
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "## فشل إثبات أول تشغيل`n``````n$tail`n``````"
+            throw 'first-run proof failed'
+          }
+
+      - name: ملخص السجل في ملخص التشغيل
+        if: always()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'first-run-proof.log'
+          if (Test-Path $log) {
+            $tail = (Get-Content $log -Tail 60) -join "`n"
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "## آخر سطور إثبات أول تشغيل`n``````n$tail`n``````"
+          } else {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "## إثبات أول تشغيل: مفيش سجل مكتوب (السكربت ما اشتغلش)"
+          }
 
       - name: رفع اللقطات والسجل
         if: always()
