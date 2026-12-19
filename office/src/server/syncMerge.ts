@@ -251,9 +251,12 @@ export function applyVersionGuard(
   data: Record<string, any>,
   deviceId = '',
   actorUid = '',
-  options: { officeLocal?: boolean } = {}
+  options: { officeLocal?: boolean; shapeOnly?: boolean } = {}
 ): VersionGuardResult {
   const officeLocal = options.officeLocal === true;
+  // وضع «الشكل بس»: بيعدّي كل الصفوف بعد ختمها، ومابيقررش قبول ولا رفض.
+  // القرار في mergeStore؛ الاستدعاء ده كان بيفلتر الصفوف فيسقط تعديل صامت.
+  const shapeOnly = options.shapeOnly === true;
   const out: Record<string, any> = { ...data };
   const superseded: SupersededEntry[] = [];
   const conflicts: PendingConflict[] = [];
@@ -287,7 +290,7 @@ export function applyVersionGuard(
       // دمج على مستوى الحقل لما الجهاز يبعت أساس التعديل: سجل اتغيّر من جهتين
       // في حقول مختلفة بيتطبق كله، والتعارض على الحقل اللي اتغيّر من الاتنين بس.
       const baseSnapshot = (incoming as any).__base || (incoming as any)._base;
-      if (!officeLocal && previous && baseSnapshot && typeof baseSnapshot === 'object'
+      if (!shapeOnly && !officeLocal && previous && baseSnapshot && typeof baseSnapshot === 'object'
         && !SENSITIVE_COLLECTIONS.includes(collection)) {
         const fm = mergeByField(collection, incoming, previous, baseSnapshot, { uid: actorUid, deviceId, at });
         if (fm.usedBase) {
@@ -298,6 +301,13 @@ export function applyVersionGuard(
           }
           continue;
         }
+      }
+
+      if (shapeOnly) {
+        kept.push(withHistory(incoming, { uid: actorUid, deviceId, at }, previous ? 'updated' : 'created',
+          recordVersion(previous || incoming) + (previous ? 1 : 0), previous || undefined));
+        accepted++;
+        continue;
       }
 
       const kind = classifyChange(collection, incoming, previous, officeLocal);
