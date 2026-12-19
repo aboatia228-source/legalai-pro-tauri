@@ -67,14 +67,14 @@ try {
     return 'dev_a, dev_b';
   });
 
-  const pushA = await dev('POST', '/api/sync', 'dev_a', tokenA, { device_id: 'dev_a', sessions: [{ ...baseSession, subject: 'موضوع عدّله أ', __base: baseSession }] });
+  const pushA = await dev('POST', '/api/sync', 'dev_a', tokenA, { device_id: 'dev_a', sessions: [{ ...baseSession, subject: 'موضوع عدّله أ', version: 2, updatedAt: Date.now(), updated_at: iso(Date.now()), __base: baseSession }] });
   check('١) جهاز أ غيّر «الموضوع» → بيتطبق', () => {
     assert(pushA.status === 200, `status ${pushA.status}`);
     assert(String(row().subject) === 'موضوع عدّله أ', `المخزن: ${row().subject}`);
     return 'applied';
   });
 
-  const pushB = await dev('POST', '/api/sync', 'dev_b', tokenB, { device_id: 'dev_b', sessions: [{ ...baseSession, notes: 'ملاحظات عدّلها ب', __base: baseSession }] });
+  const pushB = await dev('POST', '/api/sync', 'dev_b', tokenB, { device_id: 'dev_b', sessions: [{ ...baseSession, notes: 'ملاحظات عدّلها ب', version: 2, updatedAt: Date.now(), updated_at: iso(Date.now()), __base: baseSession }] });
   check('٢) جهاز ب غيّر «الملاحظات» → يتطبق، وموضوع أ يفضل', () => {
     assert(pushB.status === 200, `status ${pushB.status}`);
     const s = row();
@@ -83,7 +83,7 @@ try {
     return 'both applied';
   });
 
-  const pushC = await dev('POST', '/api/sync', 'dev_b', tokenB, { device_id: 'dev_b', sessions: [{ ...baseSession, subject: 'موضوع عدّله ب', __base: baseSession }] });
+  const pushC = await dev('POST', '/api/sync', 'dev_b', tokenB, { device_id: 'dev_b', sessions: [{ ...baseSession, subject: 'موضوع عدّله ب', version: 2, updatedAt: Date.now(), updated_at: iso(Date.now()), __base: baseSession }] });
   check('٣) نفس الحقل → تعارض على «الموضوع» وحده، والملاحظات سليمة', () => {
     assert(pushC.status === 200, `status ${pushC.status}`);
     const reviews = (readStore().reviews || []).filter((r) => r.collection === 'sessions' && r.id === 's1' && r.status === 'open');

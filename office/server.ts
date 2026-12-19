@@ -3575,6 +3575,8 @@ async function startServer() {
             const ownerUid = String(old?.created_by_uid || '');
             const ownerName = String(old?.created_by || '');
             const isOwner = Boolean(actorUid && ownerUid === actorUid) || Boolean(actorName && ownerName === actorName);
+            // المقارنة على الحقول القابلة للتعديل بس: الصف اللي جهاز تاني
+            // بيعيد إرساله من غير تعديل (والشكل زوّد عليه حقول) مش تعديل.
             if (rowSig(old) !== rowSig(row) && !isOwner) {
               rejectedRecords.push({ collection: key, id: rowId, error: 'SESSION_OWNER_ONLY', role: deviceRole });
               continue;

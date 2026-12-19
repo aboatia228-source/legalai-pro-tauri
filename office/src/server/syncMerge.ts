@@ -304,8 +304,9 @@ export function applyVersionGuard(
       }
 
       if (shapeOnly) {
-        kept.push(withHistory(incoming, { uid: actorUid, deviceId, at }, previous ? 'updated' : 'created',
-          recordVersion(previous || incoming) + (previous ? 1 : 0), previous || undefined));
+        // الشكل بس: الصف بيعدّي زي ما هو. مفيش ختم ولا ملكية ولا ترقيم هنا —
+        // القرار كله في mergeStore، والختم هنا كان بيغيّر مالك الصف.
+        kept.push(incoming);
         accepted++;
         continue;
       }
