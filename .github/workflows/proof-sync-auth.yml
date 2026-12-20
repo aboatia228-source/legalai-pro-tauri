@@ -1,0 +1,76 @@
+name: proof-sync-auth (throwaway)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  red-then-green:
+    name: إثبات قاعدة التوكن — أحمر على القديم وأخضر على الإصلاح
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: تجهيز الحزم
+        working-directory: office
+        run: npm install --no-audit --no-fund
+
+      # ١) الكود القديم (قبل الإصلاح) + الاختبار الجديد: لازم يفشل على الحالة الجديدة
+      - name: بناء الكود القديم
+        run: |
+          git checkout -q fef496ed903449311051ab1b1695279914fcb879
+          cp .github/workflows/proof-sync-auth.yml /tmp/proof.yml
+          cp office/scripts/uitest/sync-auth-proof.mjs /tmp/sync-auth-proof.mjs
+          git checkout -q proof/sync-auth
+          git checkout -q fef496ed903449311051ab1b1695279914fcb879
+          cp /tmp/sync-auth-proof.mjs office/scripts/uitest/sync-auth-proof.mjs
+        working-directory: .
+
+      - name: بناء الهب على الكود القديم
+        working-directory: office
+        run: npm run build
+
+      - name: تشغيل القاعدة على الكود القديم — لازم تفشل
+        working-directory: office
+        run: |
+          set +e
+          node scripts/uitest/sync-auth-proof.mjs > /tmp/old.log 2>&1
+          CODE=$?
+          echo "OLD_EXIT=$CODE"
+          grep -E "^(OK|FAIL)" /tmp/old.log | tail -12
+          if [ "$CODE" -eq 0 ]; then
+            echo "PROOF_FAILED: الاختبار عدّى على الكود القديم — يعني ما بيثبتش حاجة"
+            exit 1
+          fi
+          grep -q "FAIL 1ب" /tmp/old.log || { echo "PROOF_FAILED: الفشل مش من الحالة الجديدة"; exit 1; }
+          echo "OLD_CODE_REFUSES_WITHOUT_TOKEN=no (expected)"
+
+      # ٢) الكود بعد الإصلاح: نفس الاختبار لازم يعدّي
+      - name: العودة لكود الإصلاح وبناؤه
+        run: |
+          git checkout -q proof/sync-auth
+          cp /tmp/sync-auth-proof.mjs office/scripts/uitest/sync-auth-proof.mjs
+
+      - name: بناء الهب على الإصلاح
+        working-directory: office
+        run: npm run build
+
+      - name: تشغيل القاعدة على الإصلاح — لازم تعدّي
+        working-directory: office
+        run: |
+          node scripts/uitest/sync-auth-proof.mjs > /tmp/new.log 2>&1
+          CODE=$?
+          echo "NEW_EXIT=$CODE"
+          grep -E "^(OK|FAIL)" /tmp/new.log | tail -12
+          [ "$CODE" -eq 0 ] || { echo "PROOF_FAILED: الإصلاح ما عدّاش الاختبار"; exit 1; }
+          grep -q "OK   1ب" /tmp/new.log || { echo "PROOF_FAILED: حالة 1ب مش ظاهرة كنجاح"; exit 1; }
+          echo "PROOF_SYNC_AUTH_OK red_on_old=yes green_on_fix=yes"
