@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "صلاحيات النافذة الأساسية",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open", "open_pdf"]
+  "permissions": ["core:default", "dialog:allow-open", "openpdf"]
 }

@@ -139,7 +139,7 @@ fn run_backup_child(node: &Path, script: &Path, job: &str) -> Result<String, Str
 /// واجهات COM في النسخة الحالية مش متوافقة مع أنواع الغلاف، والقرار إننا
 /// مانفضلش نحاربها.)
 #[tauri::command]
-async fn open_pdf(
+async fn openpdf(
     app: tauri::AppHandle,
     html: String,
     title: Option<String>,
@@ -765,7 +765,7 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     openPdf: async (payload) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
       const p = payload || {{}};
-      return invoke('open_pdf', {{
+      return invoke('openpdf', {{
         html: String(p.html || ''),
         title: p.title ? String(p.title) : null,
         fileName: p.fileName ? String(p.fileName) : null,
@@ -1154,7 +1154,7 @@ fn main() {
         }))
         .manage(HubProcess(Mutex::new(None)))
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot, open_external, backup_job, open_pdf])
+        .invoke_handler(tauri::generate_handler![pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot, open_external, backup_job, openpdf])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
