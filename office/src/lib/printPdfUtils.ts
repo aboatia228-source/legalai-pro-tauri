@@ -415,7 +415,14 @@ export async function printHtmlDocument({
         fileName: fileName || title || 'تقرير',
       });
       if (res?.success) {
-        onNotify?.('📄 تم تصدير ملف PDF وفتحه في عارض الجهاز');
+        // على ويندوز/Tauri مفيش ملف بيتكتب من ورا المستخدم: بنفتح نافذة
+        // التقرير وبننادي طباعة النظام، وهو اللي يختار «حفظ كـPDF».
+        // الرسالة لازم تقول الحقيقة دي بدل ما تدّعي إن الملف اتفتح.
+        if (res.method === 'print-dialog') {
+          onNotify?.('🖨️ فتحنا نافذة التقرير والطباعة — اختار «حفظ كـPDF» من القائمة');
+        } else {
+          onNotify?.('📄 تم تصدير ملف PDF وفتحه في عارض الجهاز');
+        }
         return true;
       }
       onNotify?.(res?.error || SHARED.t03);

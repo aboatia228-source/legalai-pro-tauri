@@ -669,7 +669,7 @@ export interface ElectronAPI {
     html: string;
     title?: string;
     fileName?: string;
-  }) => Promise<{ success: boolean; filePath?: string; error?: string }>;
+  }) => Promise<{ success: boolean; filePath?: string; method?: string; error?: string }>;
   savePdf?: (payload: {
     html: string;
     title?: string;

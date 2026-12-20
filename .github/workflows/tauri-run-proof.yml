@@ -216,12 +216,11 @@ jobs:
           $env:LEGALAI_TAURI_DEBUG_PORT = '9250'
           Start-Process -FilePath $env:TAURI_EXE | Out-Null
           node scripts/uitest/tauri-openpdf-proof.mjs
-          if ($LASTEXITCODE -ne 0) { throw 'إثبات تصدير PDF فشل' }
-          # الملف نفسه بيتحفظ كأرتيفاكت عشان يتفتح ويتشاف، مش بس سطر نجاح.
-          $pdf = Get-ChildItem $env:TEMP -Filter 'proof-openpdf-*.pdf' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          if (-not $pdf) { throw 'مفيش ملف PDF في المجلد المؤقت' }
-          Copy-Item $pdf.FullName (Join-Path $env:RUNNER_TEMP 'openpdf-proof.pdf') -Force
-          Write-Host ("OPENPDF_ARTIFACT: {0} ({1} بايت)" -f $pdf.Name, $pdf.Length)
+          if ($LASTEXITCODE -ne 0) { throw 'إثبات مسار الطباعة فشل' }
+          # صفحة التقرير اللي الغلاف كتبها بتتحفظ كأرتيفاكت — دليل الملف نفسه.
+          $html = Get-ChildItem $env:TEMP -Filter 'proof-openpdf-*.html' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($html) { Copy-Item $html.FullName (Join-Path $env:RUNNER_TEMP 'openpdf-proof.html') -Force }
+          Write-Host ("OPENPDF_ARTIFACT: {0}" -f ($(if ($html) { $html.Name } else { 'none' })))
           Get-Process -Name 'Legal AI Pro T','legalai-tauri','node','msedgewebview2' -ErrorAction SilentlyContinue | Stop-Process -Force
 
       - name: صور المعرض من البرنامج المثبّت نفسه
@@ -434,7 +433,7 @@ jobs:
             ${{ runner.temp }}/tauri.log
             ${{ runner.temp }}/hub-logs/**
             ${{ runner.temp }}/gallery/**
-            ${{ runner.temp }}/openpdf-proof.pdf
+            ${{ runner.temp }}/openpdf-proof.html
             ${{ runner.temp }}/openpdf-screen.png
           if-no-files-found: warn
           retention-days: 14

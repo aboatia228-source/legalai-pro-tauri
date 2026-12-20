@@ -131,100 +131,13 @@ fn run_backup_child(node: &Path, script: &Path, job: &str) -> Result<String, Str
     Ok(last)
 }
 
-// ---------- تصدير PDF: نفس اللي إلكترون بيعمله (WebView2 PrintToPdf) ----------
-/// الرندر بيحصل في نافذة مخفية بنفس HTML التقرير، وبعد ما الصفحة تحمّل بنطلب من
-/// WebView2 يطبعها PDF على القرص، وبعدين بنفتح الملف في عارض الجهاز.
-/// ده مش print dialog: الملف بيتكتب من غير أي تدخّل، زي Electron بالحرف.
-#[cfg(target_os = "windows")]
-fn print_html_to_pdf(app: &tauri::AppHandle, html: &str, out_path: &std::path::Path) -> Result<(), String> {
-    use std::sync::mpsc;
-    use std::time::Duration;
-    use tauri::Manager;
-    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_16;
-    use webview2_com::PrintToPdfCompletedHandler;
-    use windows::core::HSTRING;
-
-    // الصفحة على القرص: الـwebview بيحمّلها كملف محلي، ومفيش أي شبكة.
-    let html_path = out_path.with_extension("html");
-    std::fs::write(&html_path, html.as_bytes()).map_err(|e| format!("كتابة صفحة التقرير: {e}"))?;
-    let url = tauri::Url::from_file_path(&html_path).map_err(|_| "مسار صفحة التقرير مش صالح".to_string())?;
-
-    let label = format!("pdf-{}", std::process::id());
-    let window = tauri::WebviewWindowBuilder::new(app, &label, tauri::WebviewUrl::External(url))
-        .title("تصدير PDF")
-        .visible(false)
-        .inner_size(1000.0, 1400.0)
-        .build()
-        .map_err(|e| format!("فتح نافذة التصدير: {e}"))?;
-
-    // بنستنى تحميل الصفحة قبل الطبع، وبعدها بنقفل النافذة في كل الأحوال.
-    std::thread::sleep(Duration::from_millis(1200));
-
-    let (tx, rx) = mpsc::channel::<Result<(), String>>();
-    let target = out_path.to_path_buf();
-    let printed = window.with_webview(move |webview| {
-        let result = (|| -> Result<(), String> {
-            let controller = webview.controller();
-            let core = unsafe { controller.CoreWebView2() }.map_err(|e| format!("WebView2 مش جاهز: {e}"))?;
-            let core16: ICoreWebView2_16 =
-                windows::core::Interface::cast(&core).map_err(|e| format!("إصدار WebView2 مش بيدعم الطباعة: {e}"))?;
-            let (done_tx, done_rx) = mpsc::channel::<bool>();
-            let handler = PrintToPdfCompletedHandler::create(Box::new(move |_hr, ok| {
-                let _ = done_tx.send(ok);
-                Ok(())
-            }));
-            unsafe { core16.PrintToPdf(&HSTRING::from(target.to_string_lossy().to_string()), &handler) }
-                .map_err(|e| format!("طلب الطباعة فشل: {e}"))?;
-            match done_rx.recv_timeout(Duration::from_secs(30)) {
-                Ok(true) => Ok(()),
-                Ok(false) => Err("WebView2 رجّع إن الطباعة ما تمتش".to_string()),
-                Err(_) => Err("الطباعة ما خلصتش في الوقت".to_string()),
-            }
-        })();
-        let _ = tx.send(result);
-    });
-    if let Err(err) = printed {
-        let _ = window.close();
-        return Err(format!("الوصول للنافذة فشل: {err}"));
-    }
-    let outcome = rx.recv_timeout(Duration::from_secs(40)).unwrap_or_else(|_| Err("مفيش رد من الطباعة".to_string()));
-    let _ = window.close();
-    let _ = std::fs::remove_file(&html_path);
-    outcome?;
-    if !out_path.exists() {
-        return Err("ملف الـPDF ما اتكتبش".to_string());
-    }
-    Ok(())
-}
-
-#[cfg(not(target_os = "windows"))]
-fn print_html_to_pdf(_app: &tauri::AppHandle, _html: &str, _out: &std::path::Path) -> Result<(), String> {
-    Err("تصدير PDF مدعوم على ويندوز بس".to_string())
-}
-
-/// فتح ملف PDF أنشأناه احنا في عارض الجهاز. المسار لازم يكون ملف PDF موجود
-/// جوّه مجلد مؤقت، ومفيش أي مسار تاني بيتبعت للـshell.
-fn reveal_pdf_file(path: &std::path::Path) -> Result<(), String> {
-    let canonical = path.canonicalize().map_err(|e| format!("مسار الملف مش موجود: {e}"))?;
-    if canonical.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("pdf")) != Some(true) {
-        return Err("الملف مش PDF".to_string());
-    }
-    let temp = std::env::temp_dir().canonicalize().map_err(|e| e.to_string())?;
-    if !canonical.starts_with(&temp) {
-        return Err("الملف برّه المجلد المؤقت".to_string());
-    }
-    let mut command = std::process::Command::new("cmd");
-    command.args(["/C", "start", "", &canonical.to_string_lossy()]);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
-    }
-    command.spawn().map_err(|e| format!("فتح الملف في العارض: {e}"))?;
-    Ok(())
-}
-
-/// تصدير تقرير PDF وفتحه في عارض الجهاز — بديل openPdf بتاع إلكترون.
+// ---------- تصدير PDF: نافذة التقرير + نافذة الطباعة في ويندوز ----------
+/// الغلاف بيفتح التقرير في نافذة، وبعد ما الصفحة تحمّل بينادي طباعة النظام،
+/// وصاحب المكتب بيختار «حفظ كـPDF» أو طابعة. مفيش ملف بيتكتب من وراه:
+/// الحفظ قراره هو، والنص اللي بيقوله البرنامج بيقول كده بصراحة.
+/// (المحاولة اللي كانت بتطبع مباشرة عبر WebView2 PrintToPdf ما كملتش:
+/// واجهات COM في النسخة الحالية مش متوافقة مع أنواع الغلاف، والقرار إننا
+/// مانفضلش نحاربها.)
 #[tauri::command]
 async fn open_pdf(
     app: tauri::AppHandle,
@@ -233,20 +146,31 @@ async fn open_pdf(
     file_name: Option<String>,
 ) -> Result<serde_json::Value, String> {
     let stem: String = file_name
-        .unwrap_or_else(|| title.unwrap_or_else(|| "تقرير".to_string()))
+        .unwrap_or_else(|| title.clone().unwrap_or_else(|| "تقرير".to_string()))
         .chars()
         .map(|c| if c.is_alphanumeric() || c == ' ' || c == '-' || c == '_' { c } else { '_' })
         .collect();
-    let name = format!("{}-{}.pdf", stem.trim().trim_matches('_').replace(' ', "-"), now_iso());
-    let out_path = std::env::temp_dir().join(name);
+    let name = format!("{}-{}.html", stem.trim().trim_matches('_').replace(' ', "-"), now_iso());
+    let html_path = std::env::temp_dir().join(name);
+    std::fs::write(&html_path, html.as_bytes()).map_err(|e| format!("كتابة صفحة التقرير: {e}"))?;
+    let url = tauri::Url::from_file_path(&html_path).map_err(|_| "مسار صفحة التقرير مش صالح".to_string())?;
+
+    let label = format!("pdf-{}", now_iso());
     let handle = app.clone();
-    let html_owned = html.clone();
-    let out_for_task = out_path.clone();
-    tauri::async_runtime::spawn_blocking(move || print_html_to_pdf(&handle, &html_owned, &out_for_task))
-        .await
-        .map_err(|e| format!("التصدير اتوقف: {e}"))??;
-    reveal_pdf_file(&out_path)?;
-    Ok(serde_json::json!({ "success": true, "filePath": out_path.to_string_lossy() }))
+    let window = tauri::WebviewWindowBuilder::new(&handle, &label, tauri::WebviewUrl::External(url))
+        .title(title.unwrap_or_else(|| "طباعة تقرير".to_string()))
+        .inner_size(1000.0, 1300.0)
+        .build()
+        .map_err(|e| format!("فتح نافذة التقرير: {e}"))?;
+
+    // الطباعة بعد التحميل بشوية: النداء بيرجع على طول عشان الشاشة تعرف
+    // تقول للمستخدم إن نافذة الطباعة فتحت، والنافذة بتفضل مفتوحة له.
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1200));
+        let _ = window.eval("window.print()");
+    });
+
+    Ok(serde_json::json!({ "success": true, "method": "print-dialog", "filePath": "" }))
 }
 
 #[tauri::command]

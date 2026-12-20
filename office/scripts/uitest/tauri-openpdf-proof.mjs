@@ -1,8 +1,8 @@
-// إثبات تصدير PDF من الغلاف: بنطلب من الواجهة نفسها تصدّر تقرير، وبنقرا
-// الملف اللي اتكتب على القرص، وبنعدّ صفحاته. مفيش ادعاء من غير ملف.
+// إثبات مسار الطباعة في الغلاف: بنطلب من الواجهة تصدير تقرير، وبنشوف
+// النافذة اللي فتحت وبنقرا اللي جوّاها. مفيش ادعاء إن ملف اتكتب — المسار
+// ده بيفتح نافذة الطباعة وصاحب المكتب بيختار «حفظ كـPDF».
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'CI fixture only');
@@ -19,36 +19,34 @@ for (let i = 0; i < 160 && !browser; i += 1) {
   if (!browser) await sleep(250);
 }
 assert.ok(browser, 'نافذة البرنامج ما ظهرتش');
-const page = browser.contexts()[0].pages().find((p) => !p.url().startsWith('devtools://')) || browser.contexts()[0].pages()[0];
+const pages = () => browser.contexts().flatMap((c) => c.pages());
+const main = pages().find((p) => !p.url().startsWith('devtools://') && !p.url().includes('pdf-')) || pages()[0];
 
-// العقد نفسه: الغلاف لازم يعرض openPdf. النسخة المنشورة قبل كده ما كانش فيها.
-const hasCommand = await page.evaluate(() => typeof (window.electronAPI && window.electronAPI.openPdf));
+const hasCommand = await main.evaluate(() => typeof (window.electronAPI && window.electronAPI.openPdf));
 console.log('OPENPDF_BRIDGE=' + hasCommand);
 assert.equal(hasCommand, 'function', 'الغلاف ما بيعرضش openPdf');
 
+const MARK = 'إثبات-الطباعة-' + Date.now();
 const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
-<style>body{font-family:"Segoe UI",Tahoma,sans-serif;padding:40px;line-height:2}h1{font-size:22px}table{width:100%;border-collapse:collapse;margin-top:18px}td,th{border:1px solid #999;padding:8px;text-align:right}</style>
-</head><body><h1>إثبات تصدير PDF من البرنامج</h1><p>الصفحة دي اتولدت من الغلاف نفسه عبر WebView2 PrintToPdf، مش من مربّع طباعة.</p>
-<table><tr><th>البند</th><th>القيمة</th></tr><tr><td>التاريخ</td><td>${new Date().toISOString().slice(0, 10)}</td></tr><tr><td>الغرض</td><td>إثبات أن الملف بيتكتب وبيتفتح في عارض الجهاز</td></tr></table></body></html>`;
+<style>body{font-family:"Segoe UI",Tahoma,sans-serif;padding:40px;line-height:2}h1{font-size:22px}</style>
+</head><body><h1>${MARK}</h1><p>الصفحة دي اتولدت من الغلاف نفسه، ونافذة الطباعة بتفتح عليها.</p></body></html>`;
 
-const result = await page.evaluate((markup) => window.electronAPI.openPdf({ html: markup, title: 'إثبات تصدير PDF', fileName: 'proof-openpdf' }), html);
+const before = pages().length;
+const result = await main.evaluate((markup) => window.electronAPI.openPdf({ html: markup, title: 'إثبات الطباعة', fileName: 'proof-openpdf' }), html);
 console.log('OPENPDF_RESULT=' + JSON.stringify(result));
 assert.ok(result && result.success, 'الغلاف رجّع فشل: ' + JSON.stringify(result));
-const filePath = String(result.filePath || '');
-assert.ok(filePath, 'مفيش مسار ملف في الرد');
-assert.ok(fs.existsSync(filePath), 'الملف مش موجود على القرص: ' + filePath);
+assert.equal(result.method, 'print-dialog', 'المسار مش مسار نافذة الطباعة');
 
-const bytes = fs.readFileSync(filePath);
-const head = bytes.subarray(0, 5).toString('latin1');
-const pages = (bytes.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
-console.log(`OPENPDF_FILE=${filePath}`);
-console.log(`OPENPDF_BYTES=${bytes.length}`);
-console.log(`OPENPDF_HEAD=${head}`);
-console.log(`OPENPDF_PAGES=${pages}`);
-assert.equal(head, '%PDF-', 'الملف مش PDF');
-assert.ok(bytes.length > 1500, 'الملف صغير بشكل مش معقول');
-assert.ok(pages >= 1, 'مفيش صفحات في الملف');
-
-await page.screenshot({ path: path.join(process.env.RUNNER_TEMP || '.', 'openpdf-screen.png') });
-console.log('TAURI_OPENPDF_OK file=yes pdf=yes pages=' + pages);
+// نافذة جديدة لازم تكون فتحت وفيها نص التقرير.
+let reportPage = null;
+for (let i = 0; i < 40 && !reportPage; i += 1) {
+  await sleep(250);
+  reportPage = pages().find((p) => p.url().includes('pdf-')) || (pages().length > before ? pages()[pages().length - 1] : null);
+}
+assert.ok(reportPage, 'مفيش نافذة تقرير اتفتحت');
+const body = String(await reportPage.locator('body').innerText().catch(() => ''));
+console.log('OPENPDF_WINDOW_TEXT=' + body.replace(/\s+/g, ' ').slice(0, 120));
+assert.ok(body.includes(MARK), 'نافذة التقرير مفيهاش نص التقرير');
+await reportPage.screenshot({ path: path.join(process.env.RUNNER_TEMP || '.', 'openpdf-screen.png') });
+console.log('TAURI_OPENPDF_OK window=yes report_visible=yes method=print-dialog');
 await browser.close();
