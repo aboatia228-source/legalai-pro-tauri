@@ -22,7 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          # الفرع اللي اتبعت عليه التشغيل، مش main دايماً — عشان الفروع
+          # التجريبية تتقاس بالكود اللي فيها هي.
+          ref: ${{ github.ref_name }}
 
       - name: تجهيز Node
         uses: actions/setup-node@v4
