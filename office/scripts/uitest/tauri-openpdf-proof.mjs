@@ -22,7 +22,18 @@ assert.ok(browser, 'نافذة البرنامج ما ظهرتش');
 const pages = () => browser.contexts().flatMap((c) => c.pages());
 const main = pages().find((p) => !p.url().startsWith('devtools://') && !p.url().includes('pdf-')) || pages()[0];
 
-const hasCommand = await main.evaluate(() => typeof (window.electronAPI && window.electronAPI.openPdf));
+// الصفحة ممكن تكون لسه بتتنقل أول ما نتعلّق، فالنداء بيرمي "context destroyed".
+// بنستنى الشاشة تستقر وبنعيد المحاولة بدل ما نفشل على سباق تحميل.
+let hasCommand = 'unknown';
+for (let i = 0; i < 60; i += 1) {
+  try {
+    await main.waitForFunction(() => document.body && document.body.innerText.includes('الرئيسية'), { timeout: 2000 });
+    hasCommand = await main.evaluate(() => typeof (window.electronAPI && window.electronAPI.openPdf));
+    break;
+  } catch {
+    await sleep(500);
+  }
+}
 console.log('OPENPDF_BRIDGE=' + hasCommand);
 assert.equal(hasCommand, 'function', 'الغلاف ما بيعرضش openPdf');
 
