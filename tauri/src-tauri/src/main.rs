@@ -142,7 +142,7 @@ fn print_html_to_pdf(app: &tauri::AppHandle, html: &str, out_path: &std::path::P
     use tauri::Manager;
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_16;
     use webview2_com::PrintToPdfCompletedHandler;
-    use windows::core::{HSTRING, Interface};
+    use windows::core::HSTRING;
 
     // الصفحة على القرص: الـwebview بيحمّلها كملف محلي، ومفيش أي شبكة.
     let html_path = out_path.with_extension("html");
@@ -166,10 +166,11 @@ fn print_html_to_pdf(app: &tauri::AppHandle, html: &str, out_path: &std::path::P
         let result = (|| -> Result<(), String> {
             let controller = webview.controller();
             let core = unsafe { controller.CoreWebView2() }.map_err(|e| format!("WebView2 مش جاهز: {e}"))?;
-            let core16: ICoreWebView2_16 = core.cast().map_err(|e| format!("إصدار WebView2 مش بيدعم الطباعة: {e}"))?;
+            let core16: ICoreWebView2_16 =
+                windows::core::Interface::cast(&core).map_err(|e| format!("إصدار WebView2 مش بيدعم الطباعة: {e}"))?;
             let (done_tx, done_rx) = mpsc::channel::<bool>();
             let handler = PrintToPdfCompletedHandler::create(Box::new(move |_hr, ok| {
-                let _ = done_tx.send(ok.as_bool());
+                let _ = done_tx.send(ok);
                 Ok(())
             }));
             unsafe { core16.PrintToPdf(&HSTRING::from(target.to_string_lossy().to_string()), &handler) }
