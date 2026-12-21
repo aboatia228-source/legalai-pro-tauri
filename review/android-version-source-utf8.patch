@@ -1,0 +1,158 @@
+diff --git a/.github/workflows/android-apk-main.yml b/.github/workflows/android-apk-main.yml
+index cc9e62f..595e178 100644
+--- a/.github/workflows/android-apk-main.yml
++++ b/.github/workflows/android-apk-main.yml
+@@ -139,9 +139,7 @@ jobs:
+           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+         run: |
+           chmod +x gradlew
+-          ./gradlew assembleRelease --no-daemon --stacktrace \
+-            -PappVersionCode=${{ steps.ver.outputs.version_code }} \
+-            -PappVersionName=${{ steps.ver.outputs.version_name }}
++          ./gradlew assembleRelease --no-daemon --stacktrace
+ 
+       - name: فحص النسخة جوه الـAPK نفسه
+         working-directory: office
+diff --git a/.github/workflows/android-test-apk.yml b/.github/workflows/android-test-apk.yml
+index d777b09..8f220d8 100644
+--- a/.github/workflows/android-test-apk.yml
++++ b/.github/workflows/android-test-apk.yml
+@@ -78,9 +78,7 @@ jobs:
+         working-directory: office/android
+         run: |
+           chmod +x gradlew
+-          ./gradlew assembleDebug --no-daemon --stacktrace \
+-            -PappVersionCode=${{ steps.ver.outputs.version_code }} \
+-            -PappVersionName=${{ steps.ver.outputs.version_name }}
++          ./gradlew assembleDebug --no-daemon --stacktrace
+ 
+       - name: فحص النسخة جوه الـAPK
+         working-directory: office
+diff --git a/office/android/app/build.gradle b/office/android/app/build.gradle
+index a64822b..4a57859 100644
+--- a/office/android/app/build.gradle
++++ b/office/android/app/build.gradle
+@@ -1,16 +1,26 @@
+ apply plugin: 'com.android.application'
+ 
+ // رقم الإصدار مصدره واحد: office/package.json (version وandroidVersionCode).
+-// مفيش رقم مكتوب هنا، وأي بناء بيتأكد إن اللي في package.json هو اللي اتحزّم.
+-def pkgVersion = "1.2.55"
+-def pkgVersionCode = 158
++// مفيش قيمة احتياطية ومفيش رقم مكتوب هنا: لو الملف غايب أو مش JSON أو حقل ناقص، البناء يقف.
++def pkgFile = file('../../package.json')
++if (!pkgFile.isFile()) {
++    throw new GradleException("ERROR: Cannot load version information from office/package.json.\nملف النسخة مش موجود: ${pkgFile}. رقم الإصدار مصدره office/package.json.")
++}
++def pkgJson
+ try {
+-    def pkgJson = new groovy.json.JsonSlurper().parseText(file('../package.json').getText('UTF-8'))
+-    if (pkgJson.version) pkgVersion = pkgJson.version.toString()
+-    if (pkgJson.androidVersionCode) pkgVersionCode = pkgJson.androidVersionCode.toString().toInteger()
+-} catch (Exception ignored) { }
+-if (project.hasProperty('appVersionName')) pkgVersion = project.property('appVersionName').toString()
+-if (project.hasProperty('appVersionCode')) pkgVersionCode = project.property('appVersionCode').toString().toInteger()
++    pkgJson = new groovy.json.JsonSlurper().parseText(pkgFile.getText('UTF-8'))
++} catch (Exception err) {
++    throw new GradleException("ERROR: Cannot parse office/package.json.\nمش قادر أقرا ${pkgFile} كـJSON: ${err.message}")
++}
++def pkgVersion = pkgJson.version == null ? '' : pkgJson.version.toString().trim()
++def pkgVersionCodeText = pkgJson.androidVersionCode == null ? '' : pkgJson.androidVersionCode.toString().trim()
++if (!(pkgVersion ==~ /\d+\.\d+\.\d+/)) {
++    throw new GradleException("ERROR: Invalid version in office/package.json.\npackage.json فيه version ناقص أو مش بصيغة x.y.z: '${pkgVersion}'")
++}
++if (!(pkgVersionCodeText ==~ /\d+/)) {
++    throw new GradleException("ERROR: Invalid androidVersionCode in office/package.json.\npackage.json فيه androidVersionCode ناقص أو مش رقم: '${pkgVersionCodeText}'")
++}
++def pkgVersionCode = pkgVersionCodeText.toInteger()
+ 
+ android {
+     namespace "com.legalai.lawyerpro.main"
+diff --git a/office/android/gradle.properties b/office/android/gradle.properties
+index 2e87c52..f7abd8f 100644
+--- a/office/android/gradle.properties
++++ b/office/android/gradle.properties
+@@ -9,7 +9,7 @@
+ 
+ # Specifies the JVM arguments used for the daemon process.
+ # The setting is particularly useful for tweaking memory settings.
+-org.gradle.jvmargs=-Xmx1536m
++org.gradle.jvmargs=-Xmx1536m -Dfile.encoding=UTF-8
+ 
+ # When configured, Gradle will run in incubating parallel mode.
+ # This option should only be used with decoupled projects. More details, visit
+diff --git a/office/scripts/tests/verify-versions.test.mjs b/office/scripts/tests/verify-versions.test.mjs
+index 017312b..512db0c 100644
+--- a/office/scripts/tests/verify-versions.test.mjs
++++ b/office/scripts/tests/verify-versions.test.mjs
+@@ -135,7 +135,30 @@ if (!fs.existsSync(distAssets)) {
+     `M-1.1.4=${count('M-1.1.4')} M-1.1.0=${count('M-1.1.0')} 1.1.0=${count('1.1.0')}`);
+ }
+ 
+-for (const d of [base, literal, wrongPath, different]) {
++// ١٠–١٣) build.gradle: المصدر واحد، وأي انحراف بيتمسك برسالة الفحص نفسها.
++const gradleCase = (tag, mutate) => {
++  const dir = stage(tag);
++  edit(dir, 'office/android/app/build.gradle', mutate);
++  const r = run(dir, ARGS);
++  return { dir, code: r.code, out: r.out };
++};
++const gradleLiteral = gradleCase('gradle-literal', (src) => `def pkgVersion = "1.2.55"\n${src}`);
++check('١٠ build.gradle بقيمة احتياطية مكتوبة → FAIL بسبب القيمة',
++  gradleLiteral.code === 1 && gradleLiteral.out.includes('قيمة احتياطية pkgVersion مكتوبة'),
++  oneLine(gradleLiteral.out, 'قيمة احتياطية pkgVersion') || `exit=${gradleLiteral.code}`);
++const gradlePath = gradleCase('gradle-path', (src) => src.replace("'../../package.json'", "'../package.json'"));
++check('١١ مسار ../package.json الغلط → FAIL بسبب المسار',
++  gradlePath.code === 1 && gradlePath.out.includes('مسار غلط ../package.json'),
++  oneLine(gradlePath.out, 'مسار غلط') || `exit=${gradlePath.code}`);
++const gradleCatch = gradleCase('gradle-catch', (src) => src.replace(/} catch \(Exception err\) \{\n[^\n]*\n\}/, '} catch (Exception err) {\n}'));
++check('١٢ catch فاضي بيبلع الخطأ → FAIL بسبب البلع',
++  gradleCatch.code === 1 && gradleCatch.out.includes('catch فاضي بيبلع الخطأ'),
++  oneLine(gradleCatch.out, 'catch فاضي') || `exit=${gradleCatch.code}`);
++const gradleProp = gradleCase('gradle-prop', (src) => `${src}\nif (project.hasProperty('appVersionCode')) pkgVersionCode = 1\n`);
++check('١٣ قراءة من -P → FAIL لأن package.json هو المصدر',
++  gradleProp.code === 1 && gradleProp.out.includes('قراءة من -P'),
++  oneLine(gradleProp.out, 'قراءة من -P') || `exit=${gradleProp.code}`);
++for (const d of [base, literal, wrongPath, different, gradleLiteral.dir, gradlePath.dir, gradleCatch.dir, gradleProp.dir]) {
+   try { fs.rmSync(d, { recursive: true, force: true }); } catch {}
+ }
+ console.log(`\nعدد الفحوص: ${checks} | ناجح: ${checks - failures} | فاشل: ${failures}`);
+diff --git a/office/scripts/verify-versions.mjs b/office/scripts/verify-versions.mjs
+index e9e8820..0aa0807 100644
+--- a/office/scripts/verify-versions.mjs
++++ b/office/scripts/verify-versions.mjs
+@@ -60,13 +60,28 @@ if (conf) {
+   }
+ }
+ 
+-// 2) gradle: مفيش رقم مكتوب، وبس بيقرا package.json
++// 2) gradle: بيقرا office/package.json بس — مسار صح، مفيش بلع للأخطاء، ومفيش رقم مكتوب بإيد.
+ const gradle = read('android/app/build.gradle');
+-const literalCode = gradle.match(/versionCode\s+(\d+)/);
+-const literalName = gradle.match(/versionName\s+"([^"]*)"/);
+-if (literalCode) fail('build.gradle مافيهوش versionCode مكتوب', literalCode[1]);
+-else if (literalName) fail('build.gradle مافيهوش versionName مكتوب', literalName[1]);
+-else pass('build.gradle بياخد versionCode/versionName من package.json');
++const gradleMust = [
++  ['بيقرا ../../package.json من office/android/app', /file\(\s*'\.\.\/\.\.\/package\.json'\s*\)/],
++  ['البناء بيفشل بصوت عالي لو الملف غايب أو بايظ', /throw new GradleException/],
++];
++const gradleMustNot = [
++  ['مسار غلط ../package.json', /file\(\s*'\.\.\/package\.json'\s*\)/],
++  ['catch فاضي بيبلع الخطأ', /catch\s*\([^)]*\)\s*\{\s*\}/],
++  ['قيمة احتياطية pkgVersion مكتوبة', /\bpkgVersion\s*=\s*['"]/],
++  ['قيمة احتياطية pkgVersionCode مكتوبة', /\bpkgVersionCode\s*=\s*\d+/],
++  ['versionCode/versionName بأرقام مكتوبة', /\bversionCode\s+\d+|\bversionName\s+"/],
++  ['قراءة من -P (package.json هو المصدر)', /hasProperty\(\s*'appVersion(Code|Name)'\s*\)/],
++];
++for (const [name, pattern] of gradleMust) {
++  if (pattern.test(gradle)) pass(`build.gradle: ${name}`);
++  else fail(`build.gradle: ${name}`);
++}
++for (const [name, pattern] of gradleMustNot) {
++  if (pattern.test(gradle)) fail(`build.gradle مافيهوش ${name}`, name);
++  else pass(`build.gradle مافيهوش ${name}`);
++}
+ 
+ // 3) النص الاحتياطي جوه الشاشة = نفس الرقم
+ const appVersion = read('src/lib/appVersion.ts');
