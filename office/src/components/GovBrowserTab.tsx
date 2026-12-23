@@ -198,6 +198,8 @@ export const GovBrowserTab: React.FC<{
   const [hasIframeError, setHasIframeError] = useState<boolean>(false);
   const [iframeErrorReason, setIframeErrorReason] = useState<string>('');
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState<boolean>(false);
+  // فشل فتح الـchild webview: بيتقال بالاسم على الشاشة بدل مساحة بيضا ساكتة.
+  const [embedError, setEmbedError] = useState<string>('');
 
   // على التليفون: الموقع يتفتح لوحده في نافذة التصفح الداخلية بدل ما المستخدم
   // يدوس زرار. مرة واحدة لكل رابط، واللوحة بتفضل كاحتياطي لو ما اتفتحتش.
@@ -225,7 +227,14 @@ export const GovBrowserTab: React.FC<{
       const b = bounds();
       if (!opened) {
         opened = true;
-        void Promise.resolve(api.open({ url: currentUrl, ...b })).catch(() => { opened = false; });
+        void Promise.resolve(api.open({ url: currentUrl, ...b }))
+          .then(() => setEmbedError(''))
+          .catch((e: unknown) => {
+            opened = false;
+            const msg = e instanceof Error ? e.message : String(e);
+            setEmbedError(msg);
+            console.error('[gov-embed] open failed:', msg);
+          });
       } else {
         void Promise.resolve(api.bounds(b)).catch(() => {});
       }
@@ -248,7 +257,11 @@ export const GovBrowserTab: React.FC<{
 
   useEffect(() => {
     if (!isTauriShell || !govEmbedApi) return;
-    void Promise.resolve(govEmbedApi.navigate({ url: currentUrl })).catch(() => {});
+    void Promise.resolve(govEmbedApi.navigate({ url: currentUrl })).catch((e: unknown) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      setEmbedError(msg);
+      console.error('[gov-embed] navigate failed:', msg);
+    });
   }, [currentUrl, isTauriShell, govEmbedApi]);
 
   const webHistoryRef = useRef<{ stack: string[]; index: number }>({
@@ -1087,8 +1100,32 @@ export const GovBrowserTab: React.FC<{
               style: { display: 'inline-flex', width: '100%', height: '100%' },
             })
           ) : isTauriShell ? (
-            /* نسخة Tauri: child webview من الغلاف بيترسم فوق المكان ده */
-            <div ref={govEmbedRef} className="w-full h-full bg-white" data-gov-embed="1" />
+            /* نسخة Tauri: child webview من الغلاف بيترسم فوق المكان ده. لو فشل،
+               الرسالة بتظهر بالحرف وزرار النافذة المنفصلة بيبقى شغال. */
+            <div className="w-full h-full flex flex-col">
+              {embedError && (
+                <div className="shrink-0 m-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11.5px] leading-5 text-rose-800 dark:border-rose-400/40 dark:bg-rose-500/10 dark:text-rose-200" role="alert">
+                  <b>المتصفح الداخلي ما فتحش.</b> السبب: <span dir="ltr" className="font-mono">{embedError}</span>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { void (window as any).hostApi?.openGovWindow?.(currentUrl); }}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-[11px] cursor-pointer"
+                    >
+                      افتح في نافذة منفصلة
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setEmbedError(''); setIframeKey((k) => k + 1); }}
+                      className="px-3 py-1.5 rounded-lg bg-white text-rose-700 border border-rose-300 font-bold text-[11px] cursor-pointer"
+                    >
+                      حاول تاني
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div ref={govEmbedRef} className="w-full flex-1 min-h-0 bg-white" data-gov-embed="1" />
+            </div>
           ) : (
             /* على التليفون: نافذة تصفح حقيقية بدل الإطار */
             isNativeShell ? (

@@ -279,7 +279,12 @@ export const DashboardTab: React.FC<Props> = ({
   const kpiCards = demoDash ? demoDash.kpis : kpis;
   // شريحة الحالة: القيمة المخزّنة زي ما هي، والعرض بيترجم «تأجيل» إلى «مؤجلة»
   const chipLabel = (st: string) => (st === 'تأجيل' ? 'مؤجلة' : st);
-  const chipTone = (st: string) => (st === 'مؤكدة' ? 'ok' : st === 'تأجيل' ? 'late' : 'wait');
+  const chipTone = (st: string) => {
+    const v = String(st || '').trim();
+    if (['مؤكدة', 'قادمة', 'محجوزة للحكم', 'متداولة'].includes(v)) return 'ok';
+    if (['تأجيل', 'مؤجلة', 'ملغاة', 'مُلغاة'].includes(v)) return 'late';
+    return 'wait';
+  };
   const [chipPicker, setChipPicker] = React.useState<string | null>(null);
   // تبديل مقطعي فوق الجدول: الكل / اليوم / غدًا (المواصفة طلبت اليوم·غدًا،
   // وزدنا «الكل» عشان مفيش جلسات تختفي افتراضيًا)
@@ -292,6 +297,72 @@ export const DashboardTab: React.FC<Props> = ({
 
   return (
     <div className="gap-3 sm:gap-4 flex flex-col flex-1 min-h-0">
+      {/* بطاقة الترحيب: الاسم والدور — رجعت بعد ما باتش التصميم شالها. */}
+      <div className="shrink-0 dash-welcome liquid-glass liquid-glass-card text-right p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <span className="dash-kpi__label block mb-0.5">نظام إدارة مكاتب المحاماة الرقمي</span>
+          <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
+            {welcomeUser || profile.name ? `مرحباً بك، ${welcomeUser || profile.name}` : 'مرحباً بك في نظام إدارة المكتب الرقمي'}
+          </h2>
+          <p className="text-[11.5px] text-slate-700 dark:text-slate-300/80 font-medium mt-0.5 leading-relaxed break-words">
+            {welcomeRole || 'المحامي'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenSessionModal}
+          className="shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold border border-amber-400/40 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 transition-all cursor-pointer"
+        >
+          + قيد جلسة بالرول
+        </button>
+      </div>
+
+      {/* بطاقة بيانات المحامي كاملة بزرار طباعتها — مخرج واحد = زرار واحد. */}
+      <div
+        className="shrink-0 liquid-glass liquid-glass-card text-right p-3.5 sm:p-4"
+        onClick={() => { if (!profile.name) onNavigateTab('settings'); }}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
+              {profile.name || 'بطاقة هوية المحامي والرقم النقابي'}
+            </h3>
+            {!profile.name && (
+              <span className="mt-1 inline-flex w-fit max-w-full items-center rounded-full px-2 py-0.5 text-[10px] font-bold border border-amber-500/30 bg-amber-500/20 text-amber-300">
+                بانتظار إدخال البيانات
+              </span>
+            )}
+            <p className="text-[11.5px] font-semibold text-amber-500 mt-0.5 break-words">
+              {profile.title || 'انقر لتسجيل اللقب القضائي وبيانات القيد بالنقابة وعنوان المكتب في الإعدادات'}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-print-trigger="dashboard:lawyer-card"
+            onClick={(e) => { e.stopPropagation(); void printLawyerProfilePdf({ profile, onNotify }); }}
+            title="طباعة بطاقة بيانات المحامي PDF"
+            aria-label="طباعة بطاقة بيانات المحامي"
+            className="shrink-0 flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-amber-400 transition-all hover:bg-amber-500 hover:text-slate-950 cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span className="text-[11px] font-bold">طباعة</span>
+          </button>
+        </div>
+        <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+          {[
+            ['رقم القيد بالنقابة', profile.union],
+            ['الرقم القومي', profile.national],
+            ['رقم الهاتف / واتساب', profile.phone],
+            ['عنوان المكتب الرئيسي', profile.address],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-lg bg-white/[0.04] border border-slate-200/50 dark:border-white/10 px-2 py-1.5">
+              <div className="dash-kpi__label">{label}</div>
+              <div className="font-bold text-slate-800 dark:text-slate-100 truncate" title={String(value || '')}>{value || '— غير مسجل —'}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* مؤشرات علوية: أربع كروت، القيمة وتحتها سطر الفرق */}
       <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
         {kpiCards.map((k) => (
@@ -389,19 +460,6 @@ export const DashboardTab: React.FC<Props> = ({
                 </button>
               ))}
             </div>
-            {/* زرار طباعة بطاقة المحامي منفصل (قرار صاحب المكتب 18 ديسمبر):
-                مخرج واحد = زرار واحد، وما يتجمّعش مع قائمة الرول. */}
-            <button
-              type="button"
-              data-print-trigger="dashboard:lawyer-card"
-              onClick={() => { void printLawyerProfilePdf({ profile, onNotify }); }}
-              title="طباعة بطاقة بيانات المحامي PDF"
-              aria-label="طباعة بطاقة بيانات المحامي"
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-amber-500 text-slate-200 hover:text-slate-950 border border-slate-200/70 dark:border-white/10 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>البطاقة</span>
-            </button>
             <div className="relative">
               <button
                 type="button"

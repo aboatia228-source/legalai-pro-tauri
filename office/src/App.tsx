@@ -3,6 +3,7 @@ import { UI } from './lib/uiText';
 import { getOfficeCacheReadFailure } from './renderer/core/officeCache';
 import { getSecureStoreInitError } from './lib/secureStore';
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
 import { TopNavbar } from './components/TopNavbar';
 import { StorageHealthBanner } from './components/StorageHealthBanner';
@@ -1322,30 +1323,38 @@ export default function App() {
       )}
 
       {/* شريط حالة رفيع تحت الشريط السفلي: الاتصال في طرف، والتوقيع في الطرف التاني. */}
-      <div className="app-status-strip" dir="rtl" role="status">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${connState.tone === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-          <span className="truncate" title={connState.title}>{connState.label}</span>
-          {connState.tone !== 'ok' && (
-            <button type="button" onClick={() => void sync.handleManualSync()} className="shrink-0 underline decoration-dotted" title="إعادة المحاولة الآن">↻ حاول تاني</button>
-          )}
-        </div>
-        <button type="button" onClick={() => modals.setShowDesignerSignature(true)} className="app-status-strip__credit flex items-center gap-1.5 min-w-0" title="توقيع المصمم">
-          <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" className="h-4 w-4 rounded-full object-cover shrink-0" />
-          <span className="truncate">تصميم: <b>المحامي محمد عطية</b></span>
-        </button>
-      </div>
+      {/* الشريطان السفليان بره .app-zoom-root: الطبقة دي عليها zoom وoverflow
+          فالشريط كان بيتأثر بالاتنين (يطلع بره الشاشة على DPI 125%، ويتقصّ).
+          الـportal على body بيخليهم في إحداثيات الشاشة الحقيقية في كل الشاشات. */}
+      {createPortal(
+        <div className={`theme-${settings.themeMode} palette-${settings.palette}`} dir="rtl">
+          <div className="app-status-strip" dir="rtl" role="status">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${connState.tone === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+              <span className="truncate" title={connState.title}>{connState.label}</span>
+              {connState.tone !== 'ok' && (
+                <button type="button" onClick={() => void sync.handleManualSync()} className="shrink-0 underline decoration-dotted" title="إعادة المحاولة الآن">↻ حاول تاني</button>
+              )}
+            </div>
+            <button type="button" onClick={() => modals.setShowDesignerSignature(true)} className="app-status-strip__credit flex items-center gap-1.5 min-w-0" title="توقيع المصمم">
+              <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" className="h-4 w-4 rounded-full object-cover shrink-0" />
+              <span className="truncate">تصميم: <b>المحامي محمد عطية</b></span>
+            </button>
+          </div>
 
-      {/* شريط التنقل السفلي: الشريط الوحيد للتنقل (كمبيوتر وتليفون) */}
-      <BottomBar
-        profile={roleProfile}
-        activeTab={activeTab}
-        onSelectTab={(tab) => { setActiveTab(tab); setIsMoreMenuOpen(false); }}
-        tomorrowSessionCount={store.tomorrowCount}
-        pendingApprovalsCount={sync.pendingMeshApprovalsCount}
-        onOpenMore={() => setIsMoreMenuOpen((v) => !v)}
-        isMoreOpen={isMoreMenuOpen}
-      />
+          {/* شريط التنقل السفلي: الشريط الوحيد للتنقل (كمبيوتر وتليفون) */}
+          <BottomBar
+            profile={roleProfile}
+            activeTab={activeTab}
+            onSelectTab={(tab) => { setActiveTab(tab); setIsMoreMenuOpen(false); }}
+            tomorrowSessionCount={store.tomorrowCount}
+            pendingApprovalsCount={sync.pendingMeshApprovalsCount}
+            onOpenMore={() => setIsMoreMenuOpen((v) => !v)}
+            isMoreOpen={isMoreMenuOpen}
+          />
+        </div>,
+        document.body,
+      )}
 
       {/* لوحة «المزيد»: كل الأقسام اللي مش في الشريط السفلي */}
       <MoreMenuSheet

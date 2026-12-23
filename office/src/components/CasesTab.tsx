@@ -35,6 +35,19 @@ import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
 
 const PAGE_SIZE = 50;
 
+/**
+ * لون شريحة حالة القضية: القيم الحقيقية اللي بتيجي من المكتب بتتطابق مع
+ * ألوان التصميم المعتمد، وأي قيمة جديدة بتاخد «بانتظار» بلون محايد —
+ * مش نص عادي من غير لون.
+ */
+function caseStatusTone(status?: string): 'ok' | 'late' | 'wait' {
+  const v = String(status || '').trim();
+  if (['متداولة', 'قيد النظر', 'مؤكدة', 'نشطة', 'محجوزة للحكم'].includes(v)) return 'ok';
+  if (['مؤجلة', 'تأجيل', 'ملغاة', 'مُلغاة', 'مرفوضة'].includes(v)) return 'late';
+  if (['منتهية', 'مؤرشفة', 'محفوظة', 'مغلقة'].includes(v)) return 'wait';
+  return 'wait';
+}
+
 interface Props {
   cases: CaseItem[];
   clients: Client[];
@@ -256,6 +269,7 @@ export const CasesTab: React.FC<Props> = ({
               <th className="px-2 py-2 whitespace-nowrap">الخصم</th>
               <th className="px-2 py-2 whitespace-nowrap">موضوع الدعوى</th>
               <th className="px-2 py-2 whitespace-nowrap">المحكمة</th>
+              <th className="px-2 py-2 whitespace-nowrap">الحالة</th>
               {!phoneNoPaths && <th className="px-2 py-2 whitespace-nowrap">المجلد</th>}
               <th className="px-2 py-2 whitespace-nowrap">المسجل</th>
               <th className="px-2 py-2 text-center whitespace-nowrap">إجراءات</th>
@@ -387,6 +401,9 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                         {cs.appealChamber ? ` (${cs.appealChamber})` : ''}
                       </div>
                     )}
+                  </td>
+                  <td className="px-2 py-1.5 whitespace-nowrap">
+                    <span className={`dash-chip is-${caseStatusTone(cs.status)}`}>{cs.status || 'متداولة'}</span>
                   </td>
                   {!phoneNoPaths && (
                   <td

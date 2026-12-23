@@ -2012,16 +2012,16 @@ nav.mobile-bottomnav .nav-item svg {
    Interaction/Active States + glassmorphism Z-depth) — لكن بهدوء «العراقة الحديثة»:
    ظل ناعم بدل توهج، وحدود محسوبة، ومساحة ١٨px فوق الشريط عشان اللوح ما يتقصّش.
    ============================================================================ */
-:root { --plate-lift: 18px; }
+:root { --plate-lift: 0px; }
 
 /* 1) مساحة اللوح: الشريط نفسه بياخد ١٨px فاضية فوقه، والمحتوى بيتزحزح بنفسها */
 .app-bottombar {
-  padding-top: var(--plate-lift);
-  height: calc(4rem + var(--plate-lift) + env(safe-area-inset-bottom));
+  padding-top: 0;
+  height: calc(3.75rem + env(safe-area-inset-bottom));
   overflow: visible;
 }
 @media (min-width: 768px) {
-  .app-bottombar { height: calc(4.25rem + var(--plate-lift) + env(safe-area-inset-bottom)); }
+  .app-bottombar { height: calc(3.5rem + env(safe-area-inset-bottom)); }
 }
 .app-bottombar__item { overflow: visible; }
 
@@ -2241,26 +2241,6 @@ nav.mobile-bottomnav .nav-item svg {
    صورة واحدة ثابتة على قد الشاشة، وكل كارت بيعرض الشريحة اللي مقابله منها،
    فالكروت اللي جنب بعض بيكمّلوا الميزان. الأبعاد بتيجي من useSpherePrint.
    ========================================================================== */
-html[data-sphere-print="on"] .liquid-glass-card::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  z-index: -1;
-  background-image: var(--sp-img);
-  background-repeat: no-repeat;
-  background-size: var(--sp-s, 0) var(--sp-s, 0);
-  background-position: var(--sp-x, 0) var(--sp-y, 0);
-  opacity: 0.26;
-  mix-blend-mode: multiply;
-}
-
-html.theme-dark[data-sphere-print="on"] .liquid-glass-card::after {
-  opacity: 0.17;
-  mix-blend-mode: screen;
-}
-
 /* أرضية الصفحة: نفس صورة الكورة بنفس التحويل، فبتكمّل النقش في الفراغات
    والهوامش. شفافية أهدى عشان تتحس أرضية مش رسمة تانية. */
 #sphere-floor {
@@ -2303,15 +2283,16 @@ html.theme-dark #sphere-floor {
    على سطح البلِت الصريح، والكورة بتفضل مطبوعة فيهم من الطبقة ::after. */
 /* كل كارت في التطبيق على نفس السطح: سطح البلِت الصريح، حدود البلِت، نفس
    الاستدارة. كان الكروت شفافة فطبقة الأرضية والكورة كانت بتعدي من وراها
-   وتلوّن كل شاشة بشكل مختلف. الكورة نفسها لسه مطبوعة جوه الكارت (::after). */
+   وتلوّن كل شاشة بشكل مختلف. الميزان على الأرضية بس، والكروت زجاج شفاف بيوريه. */
 .app-zoom-root .liquid-glass-card,
 .app-zoom-root .dash-kpi,
 .app-zoom-root .dash-card,
 .app-zoom-root .dash-panel {
-  background: var(--app-surface, #171516) !important;
+  /* زجاج شفاف: لون السطح بنسبة 74% بس، عشان الميزان اللي على الأرضية
+     يبان من ورا الكروت كصورة واحدة متصلة — مش طبعة تانية لكل كارت. */
+  background: color-mix(in srgb, var(--app-surface, #171516) 74%, transparent) !important;
   border: 1px solid var(--app-border, #2b2728) !important;
   border-radius: var(--glass-radius, 20px);
-  isolation: isolate;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -2534,4 +2515,15 @@ html.theme-dark #sphere-floor {
   flex-shrink: 0; padding: 2px 8px; border-radius: 7px; font-size: 10.5px; font-weight: 800;
   color: var(--app-text, #d4cbc4); background: transparent;
   border: 1px solid var(--app-border, #2b2728); cursor: pointer;
+}
+
+/* ============================================================================
+   الشريطان السفليان بره .app-zoom-root (portal على body) فبيتقاسوا بالبكسل
+   الحقيقي، بينما #app-main جوّه الـzoom — فالمسافة السفلية بتتقسم على الـzoom
+   عشان آخر صف في أي صفحة يقف فوق الشريط مش تحته.
+   ============================================================================ */
+:root { --app-bottombar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { :root { --app-bottombar-h: calc(3.5rem + env(safe-area-inset-bottom)); } }
+#app-main {
+  padding-bottom: calc((var(--status-strip-h) + var(--app-bottombar-h) + 14px) / var(--ui-zoom, 1)) !important;
 }

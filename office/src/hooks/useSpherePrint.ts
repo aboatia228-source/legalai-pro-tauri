@@ -71,29 +71,7 @@ export function useSpherePrint(enabled = true) {
         floor.style.backgroundSize = `${size} ${size}`;
         floor.style.backgroundPosition = `${g.x.toFixed(1)}px ${g.y.toFixed(1)}px`;
       }
-      const cards = document.querySelectorAll<HTMLElement>(SELECTOR);
-      cards.forEach((el) => {
-        const r = el.getBoundingClientRect();
-        if (r.bottom < -60 || r.top > window.innerHeight + 60 || r.width < 40 || r.height < 30) return;
-        // الطبقة ::after بتقعد جوه الحدود (padding box)، فأصلها هو r.left +
-        // clientLeft مش r.left. من غير الطرح ده الطبعة بتزح ١px عن الأرضية
-        // عند كل حد كارت، وده اللي كان بيبان كأن الكورة مقطوعة.
-        const originX = r.left + el.clientLeft;
-        const originY = r.top + el.clientTop;
-        // التطبيق شغال بـzoom على .app-zoom-root (--ui-zoom، حاليًا 0.85).
-        // getBoundingClientRect بيرجّع البكسل المرئي، لكن background-position
-        // بتتطبّق في مساحة الـlayout، فالمرئي = 0.85 × القيمة. يعني أصل الكارت
-        // (المرئي) بيتحسب مرتين لو استخدمنا r.left زي ما هو، والطبعة بتزح
-        // بمقدار 0.176 × مسافة حد الكارت عن الشمال (≈٣٥ بكسل في كروت
-        // الإحصائيات على التليفون، و≈١٨٠ على الكمبيوتر). عشان كده بنضرب
-        // الأصل في z = offsetWidth / rect.width = 1/zoom.
-        const zx = r.width > 0 ? el.offsetWidth / r.width : 1;
-        const zy = r.height > 0 ? el.offsetHeight / r.height : 1;
-        const z = zx > 0.1 && zx < 10 ? zx : zy > 0.1 && zy < 10 ? zy : 1;
-        el.style.setProperty('--sp-s', size);
-        el.style.setProperty('--sp-x', `${(g.x - originX * z).toFixed(1)}px`);
-        el.style.setProperty('--sp-y', `${(g.y - originY * z).toFixed(1)}px`);
-      });
+      // الكروت بقت زجاج شفاف بيوري الأرضية — مفيش طبعة تانية لكل كارت.
     };
 
     const schedule = () => {

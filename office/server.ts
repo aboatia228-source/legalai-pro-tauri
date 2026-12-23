@@ -5241,7 +5241,9 @@ async function startServer() {
         ? `explorer "${folderPath.replace(/\//g, '\\')}"` 
         : (isMac ? `open "${folderPath}"` : `xdg-open "${folderPath}"`);
 
-      exec(cmd, (err) => {
+      // windowsHide: من غيرها ويندوز بيفتح نافذة كونسول سوداء مع كل نداء.
+      console.log(`[spawn] open-folder: ${cmd}`);
+      exec(cmd, { windowsHide: true }, (err) => {
         if (err) {
           return res.json({ success: false, error: err.message });
         }
