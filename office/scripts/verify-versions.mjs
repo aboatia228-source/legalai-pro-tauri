@@ -13,7 +13,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// الشجرة مش كلها فيها نفس الملفات: القائمة المكتوبة بالإيد كانت بتوقّف البناء
+// على ملف مش موجود (electron-builder.json من الريبو القديم). بنقرا الموجود،
+// بنطبع اللي اتخطّى بالاسم، وبس بنفشل لو مفيش ولا ملف اتحقق.
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+const exists = (p) => fs.existsSync(path.join(root, p));
+let checked = 0;
+const skip = (p) => console.log(`SKIP  ${p} (الملف مش في الشجرة)`);
 
 const args = process.argv.slice(2);
 const argOf = (name) => {
@@ -36,26 +42,41 @@ if (!/^\d+\.\d+\.\d+$/.test(version)) fail('package.json فيه رقم إصدا�
 else pass(`package.json هو المصدر: version=${version}, androidVersionCode=${code}`);
 
 // 1) electron-builder: مفيش رقم مكتوب، والاسم بياخده من ${version}
-const eb = JSON.parse(read('electron-builder.json'));
-if (Object.prototype.hasOwnProperty.call(eb, 'version')) fail('electron-builder.json مافيهوش رقم إصدار مكتوب', String(eb.version));
-else pass('electron-builder.json مافيهوش رقم مكتوب (بياخده من package.json)');
-const artifact = String(eb?.nsis?.artifactName || '');
-if (!artifact.includes('${version}')) fail('اسم ملف المثبّت فيه ${version}', artifact || '(فاضي)');
-else pass(`اسم المثبّت بياخد النسخة من البناء: ${artifact}`);
+if (exists('electron-builder.json')) {
+  const eb = JSON.parse(read('electron-builder.json'));
+  checked += 1;
+  if (Object.prototype.hasOwnProperty.call(eb, 'version')) fail('electron-builder.json مافيهوش رقم إصدار مكتوب', String(eb.version));
+  else pass('electron-builder.json مافيهوش رقم مكتوب (بياخده من package.json)');
+  const artifact = String(eb?.nsis?.artifactName || '');
+  if (!artifact.includes('${version}')) fail('اسم ملف المثبّت فيه ${version}', artifact || '(فاضي)');
+  else pass(`اسم المثبّت بياخد النسخة من البناء: ${artifact}`);
+} else {
+  skip('electron-builder.json');
+}
 
 // 2) gradle: مفيش رقم مكتوب، وبس بيقرا package.json
-const gradle = read('android/app/build.gradle');
-const literalCode = gradle.match(/versionCode\s+(\d+)/);
-const literalName = gradle.match(/versionName\s+"([^"]*)"/);
-if (literalCode) fail('build.gradle مافيهوش versionCode مكتوب', literalCode[1]);
-else if (literalName) fail('build.gradle مافيهوش versionName مكتوب', literalName[1]);
-else pass('build.gradle بياخد versionCode/versionName من package.json');
+if (exists('android/app/build.gradle')) {
+  checked += 1;
+  const gradle = read('android/app/build.gradle');
+  const literalCode = gradle.match(/versionCode\s+(\d+)/);
+  const literalName = gradle.match(/versionName\s+"([^"]*)"/);
+  if (literalCode) fail('build.gradle مافيهوش versionCode مكتوب', literalCode[1]);
+  else if (literalName) fail('build.gradle مافيهوش versionName مكتوب', literalName[1]);
+  else pass('build.gradle بياخد versionCode/versionName من package.json');
+} else {
+  skip('android/app/build.gradle');
+}
 
 // 3) النص الاحتياطي جوه الشاشة = نفس الرقم
-const appVersion = read('src/lib/appVersion.ts');
-const fallback = appVersion.match(/FALLBACK_VERSION\s*=\s*'([^']+)'/);
-if (!fallback || fallback[1] !== version) fail('FALLBACK_VERSION جوه appVersion.ts مطابق', fallback?.[1] || '(مش موجود)');
-else pass(`FALLBACK_VERSION مطابق للنسخة: ${fallback[1]}`);
+if (exists('src/lib/appVersion.ts')) {
+  checked += 1;
+  const appVersion = read('src/lib/appVersion.ts');
+  const fallback = appVersion.match(/FALLBACK_VERSION\s*=\s*'([^']+)'/);
+  if (!fallback || fallback[1] !== version) fail('FALLBACK_VERSION جوه appVersion.ts مطابق', fallback?.[1] || '(مش موجود)');
+  else pass(`FALLBACK_VERSION مطابق للنسخة: ${fallback[1]}`);
+} else {
+  skip('src/lib/appVersion.ts');
+}
 
 // 4) اللي اتبعت للبناء = اللي في المستودع
 const expectedVersion = argOf('expected-version');
@@ -65,9 +86,12 @@ else if (expectedVersion) pass(`النسخة المطلوبة للبناء مط�
 if (expectedCode && Number(expectedCode) !== code) fail('versionCode المطلوب للبناء مطابق لـpackage.json', `مطلوب ${expectedCode} والمستودع ${code}`);
 else if (expectedCode) pass(`versionCode المطلوب للبناء مطابق: ${expectedCode}`);
 
+if (checked === 0) {
+  fail('مفيش ولا ملف إصدار اتحقق منه', 'الشجرة مفيهاش package.json ولا أي ملف من القائمة');
+}
 if (failures.length) {
   console.error(`\n${failures.length} فشل في فحص الإصدار:`);
   for (const f of failures) console.error(` - ${f}`);
   process.exit(1);
 }
-console.log(`\nALL PASS  نسخة واحدة: ${version} (androidVersionCode ${code})`);
+console.log(`\nALL PASS  نسخة واحدة: ${version} (androidVersionCode ${code}) — ملفات اتحققت: ${checked}`);

@@ -1,3 +1,4 @@
+import { buildRejectNotice } from '../lib/officeRejectNotice';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { entityAliasesOf } from '../utils/syncEntityAliases';
 import { wipeDeviceStorage } from '../auth/syncScope';
@@ -261,6 +262,28 @@ export interface OfficeSyncStep {
   detail: string;
 }
 export type OfficeSyncReport = Partial<Record<'read' | 'write', OfficeSyncStep>>;
+
+// رسالة «سجل اترفض عند المكتب» كانت بتتكرر كل مزامنة وبتكرر نفس السبب
+// جوه نفس الرسالة (سجلين بنفس السبب = الجملة مرتين). بنسجّل كل رفض اتقال
+// بمفتاح (مجموعة + سجل + سبب) عشان يتقال مرة واحدة، وبنمسح السجل لما المزامنة
+// تخلص من غير أي رفض — فأي تغيير جديد في الصف يرجع يبان.
+const OFFICE_REJECT_NOTICES_KEY = 'legalai_office_reject_notices';
+const readRejectNotices = (): Record<string, number> => {
+  try {
+    const raw = localStorage.getItem(OFFICE_REJECT_NOTICES_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+};
+const writeRejectNotices = (map: Record<string, number>): void => {
+  try {
+    localStorage.setItem(OFFICE_REJECT_NOTICES_KEY, JSON.stringify(map));
+  } catch {
+    // التخزين مش متاح: الرسالة هتظهر تاني، لكن الشغل بيكمل.
+  }
+};
 
 export function useOfficeSyncEngine({
   applyRendererSettings,
@@ -1379,43 +1402,28 @@ export function useOfficeSyncEngine({
           const droppedByScope = Number(ack?.droppedByScope || 0);
           if (rejectedCount > 0 || droppedByScope > 0) {
             const reasons = Array.isArray(ack?.rejectedReasons) ? ack.rejectedReasons : [];
-            // أكواد الرفض بتتقال للمستخدم بالعربي، مش بالكود الإنجليزي.
-            const refusalText = (code: string): string => {
-              const map: Record<string, string> = {
-                CLIENT_MANAGER_ONLY: 'بيانات الموكلين للمدير العام بس',
-                CASE_CORE_OFFICE_ONLY: 'بيانات القضية الأساسية بتتعدل من المكتب',
-                SESSION_OWNER_ONLY: 'تقدر تعدّل اللي أنت كتبته بس',
-                DELETE_REQUIRES_MANAGER: 'الحذف للمدير العام بس',
-                OFFICE_IS_MASTER: 'المكتب عدّل السجل ده، ونسخته هي المعتمدة',
-              };
-              return map[code] || code;
-            };
-            const named = reasons
-              .slice(0, 3)
-              .map((r: any) => String(r?.reason || r?.error || r?.id || '').trim())
-              .filter(Boolean)
-              .map(refusalText)
-              .join(' — ');
-            const refused = (ack?.refused || {}) as { finance?: number; branch?: number; module?: number; managerOnly?: number };
-            const parts: string[] = [];
-            if (rejectedCount > 0) parts.push(`${rejectedCount} سجل اترفض عند المكتب${named ? `: ${named}` : ''}`);
-            if (Number(refused.finance || 0) > 0) parts.push(`${refused.finance} حركة مالية مرفوضة — المالية مش مفتوحة لدورك`);
-            if (Number(refused.branch || 0) > 0) parts.push(`${refused.branch} سجل من فرع تاني مرفوض`);
-            if (Number(refused.module || 0) > 0) parts.push(`${refused.module} سجل في وحدة مش مفتوحة لدورك`);
-            if (Number(refused.managerOnly || 0) > 0) parts.push(`${refused.managerOnly} سجل للمدير فقط`);
-            if (droppedByScope > 0 && parts.length === 0) parts.push(`${droppedByScope} سجل اتجاهل عند المكتب`);
-            const notice = parts.join('، ');
             for (const r of reasons) {
               const refusedId = String(r?.id || '');
               if (refusedId) forcedOfficeIdsRef.current.add(refusedId);
             }
-            const noticeWithRestore = reasons.length
-              ? `${notice} — الصف هيرجع لقيمة المكتب في المزامنة الجاية`
-              : notice;
-            setPushPending(true);
-            setPushPendingMessage(noticeWithRestore);
-            showToast(`⚠️ ${noticeWithRestore}`);
-            console.warn('[sync] office did not take records:', notice, ack?.rejectedReasons || []);
+            // النص والتكرار والتسجيل في مكان واحد قابل للاختبار: officeRejectNotice.
+            const built = buildRejectNotice({
+              rejectedCount,
+              droppedByScope,
+              reasons,
+              refused: (ack?.refused || {}) as { finance?: number; branch?: number; module?: number; managerOnly?: number },
+              announced: readRejectNotices(),
+            });
+            if (built) {
+              writeRejectNotices(built.next);
+              setPushPending(true);
+              setPushPendingMessage(built.notice);
+              showToast(`⚠️ ${built.notice}`);
+              console.warn('[sync] office did not take records:', built.notice, ack?.rejectedReasons || []);
+            }
+          } else if (Object.keys(readRejectNotices()).length > 0) {
+            // مفيش رفض في الدورة دي: الرفض القديم انتهى، فأي تغيير جديد يبان من أول مرة.
+            writeRejectNotices({});
           }
         }
         if (officeWrite) {
