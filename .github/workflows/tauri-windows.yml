@@ -149,7 +149,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
             [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
           }
-"@
+          "@
           $proc.Refresh()
           $h = $proc.MainWindowHandle
           if ($h -eq [IntPtr]::Zero) { Write-Error 'الشباك ما فتحش'; exit 1 }
