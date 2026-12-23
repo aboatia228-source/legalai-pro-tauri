@@ -1591,10 +1591,13 @@ nav.mobile-bottomnav .nav-item svg {
   gap: 2px;
   height: calc(4rem + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  background: var(--app-bottombar-bg, color-mix(in srgb, var(--app-surface) 93%, transparent));
-  backdrop-filter: blur(14px) saturate(1.15);
-  border-top: 1px solid var(--app-border);
-  box-shadow: 0 -12px 30px -20px rgba(15, 23, 42, 0.45);
+  /* زجاج سائل زي باقي الواجهة: نفس سطح الثيم بشفافية + نفس الـblur والحد
+     اللمّاع — فاللوح يبان امتداد للأرضية مش لون تاني فوقها. */
+  background: var(--app-bar-glass, color-mix(in srgb, var(--app-surface) 78%, transparent));
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  border-top: 1px solid var(--app-glass-edge, var(--app-border));
+  box-shadow: var(--app-glass-inset, none), 0 -14px 34px -24px rgba(15, 23, 42, 0.5);
 }
 .app-bottombar__item {
   position: relative;
@@ -1938,8 +1941,11 @@ nav.mobile-bottomnav .nav-item svg {
   gap: 10px;
   height: var(--status-strip-h);
   padding-inline: 8px;
-  background: var(--app-surface);
-  border-top: 1px solid var(--app-border);
+  /* نفس زجاج الشريط السفلي بالظبط: سطح الثيم بشفافية + blur + حد زجاجي. */
+  background: var(--app-bar-glass, color-mix(in srgb, var(--app-surface) 78%, transparent));
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  border-top: 1px solid var(--app-glass-edge, var(--app-border));
   color: var(--app-muted);
   font-family: 'Cairo', system-ui, sans-serif;
   font-size: 11px;
