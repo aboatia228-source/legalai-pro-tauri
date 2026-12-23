@@ -28,18 +28,7 @@ const lum = (rgb) => {
 };
 const ratioVsWhite = (rgb) => (1.05) / (lum(rgb) + 0.05);
 
-let totalChecked = 0, totalFailing = 0;
-for (const palette of PALETTES) {
-  for (const mode of MODES) {
-    const browser = await (await import('playwright')).chromium.launch();
-    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, extraHTTPHeaders: office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {} });
-    const page = await ctx.newPage();
-    await page.addInitScript(({ p, m }) => { localStorage.setItem('app_system_palette', p); localStorage.setItem('app_active_theme', m); }, { p: palette, m: mode });
-    await page.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(4200);
-    await page.emulateMedia({ media: 'print' });
-    await page.waitForTimeout(600);
-    const rows = await page.evaluate(() => {
+const MEASURE_PRINT = () => {
       const parse = (c) => {
         const m = c.match(/rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/);
         return m ? { rgb: [Number(m[1]), Number(m[2]), Number(m[3])], a: m[4] === undefined ? 1 : Number(m[4]) } : null;
@@ -65,16 +54,42 @@ for (const palette of PALETTES) {
         out.push({ text: own.slice(0, 40), color: col.rgb, size: parseFloat(cs.fontSize) || 14, weight: cs.fontWeight, cls: (n.className || '').toString().slice(0, 60) });
       });
       return out;
-    });
-    const failing = [];
-    for (const r of rows) {
-      const need = r.size >= 24 || (r.size >= 18.66 && Number(r.weight) >= 700) ? 3 : 4.5;
-      const ratio = ratioVsWhite(r.color);
-      if (ratio < need) failing.push({ ...r, ratio: Number(ratio.toFixed(2)), need });
+
+};
+
+let totalChecked = 0, totalFailing = 0;
+for (const palette of PALETTES) {
+  for (const mode of MODES) {
+    const browser = await (await import('playwright')).chromium.launch();
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, extraHTTPHeaders: office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {} });
+    const page = await ctx.newPage();
+    await page.addInitScript(({ p, m }) => { localStorage.setItem('app_system_palette', p); localStorage.setItem('app_active_theme', m); }, { p: palette, m: mode });
+    await page.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(4200);
+    await page.emulateMedia({ media: 'print' });
+    await page.waitForTimeout(600);
+    // كل شاشة على حدة في وضع الطباعة — مش الرئيسية بس.
+    const SCREEN_NAV = ['الرئيسية', 'الموكلون', 'القضايا', 'الرول', 'المالية', 'قيد الاطلاع', 'المتصفح', 'الذكاء القضائي'];
+    await page.emulateMedia({ media: 'screen' });
+    for (const nav of SCREEN_NAV) {
+      const btn = page.getByRole('button', { name: nav, exact: true }).first();
+      const clicked = (await btn.count().catch(() => 0)) ? await btn.click({ timeout: 3000 }).then(() => true).catch(() => false) : false;
+      if (!clicked) continue;
+      await page.waitForTimeout(900);
+      await page.emulateMedia({ media: 'print' });
+      await page.waitForTimeout(350);
+      const rows2 = await page.evaluate(MEASURE_PRINT);
+      const bad2 = [];
+      for (const r of rows2) {
+        const need = r.size >= 24 || (r.size >= 18.66 && Number(r.weight) >= 700) ? 3 : 4.5;
+        const ratio = ratioVsWhite(r.color);
+        if (ratio < need) bad2.push({ ...r, ratio: Number(ratio.toFixed(2)), need });
+      }
+      totalChecked += rows2.length; totalFailing += bad2.length;
+      console.log(`PRINT ${palette}/${mode} | ${nav} | checked=${rows2.length} failing=${bad2.length}` + (bad2.length ? ' | ' + bad2.slice(0, 2).map((w) => `${w.ratio}:1 "${w.text}"`).join(' || ') : ''));
+      await page.emulateMedia({ media: 'screen' });
+      await page.waitForTimeout(200);
     }
-    totalChecked += rows.length; totalFailing += failing.length;
-    const worst = failing.sort((a, b) => a.ratio - b.ratio).slice(0, 3);
-    console.log(`PRINT ${palette}/${mode} | checked=${rows.length} failing=${failing.length}` + (worst.length ? ' | ' + worst.map((w) => `${w.ratio}:1 "${w.text}" ${w.color} cls="${w.cls}"`).join(' || ') : ''));
     await browser.close();
   }
 }
