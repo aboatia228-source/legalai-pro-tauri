@@ -47,7 +47,7 @@ import {
   BorrowItem,
   NoteItem,
 } from '../types';
-import { PALETTE_CONFIGS, THEME_ORDER, palettesForMode } from '../config/themePalettes';
+import { PALETTE_CONFIGS, THEME_ORDER } from '../config/themePalettes';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { FullBackupPanel } from './FullBackupPanel';
@@ -286,8 +286,8 @@ export const SettingsTab: React.FC<Props> = ({
             <span className="text-xs font-semibold text-slate-500 dark:text-slate-300 block">
               ثيمات المكتب (الزجاج السائل):
             </span>
-            <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5 ${themeMode === 'dark' ? 'xl:grid-cols-2' : 'xl:grid-cols-4'}`}>
-              {palettesForMode(themeMode).map((id) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2 pt-0.5">
+              {THEME_ORDER.map((id) => {
                 const cfg = PALETTE_CONFIGS[id];
                 const active = palette === id;
                 return (

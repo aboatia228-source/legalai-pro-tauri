@@ -287,6 +287,18 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     const cfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.rgold;
     // اللوحة ممكن يكون لها نسخة أغمق للوضع الغامق (الذهب مثلًا) عشان ما تلمعش.
     const isDarkMode = themeMode === 'dark';
+    // نسخة كل لون الليلية: نفس هوية اللون بدرجة غامقة (خلفية/سطح/نص/باهت/حدود).
+    if (isDarkMode && cfg.dark) {
+      const d = cfg.dark;
+      if (d.bg) {
+        root.style.setProperty('--app-bg', d.bg);
+        try { document.body.style.setProperty('background-color', d.bg, 'important'); } catch {}
+      }
+      if (d.surface) root.style.setProperty('--app-surface', d.surface);
+      if (d.text) root.style.setProperty('--app-text', d.text);
+      if (d.muted) root.style.setProperty('--app-muted', d.muted);
+      if (d.border) root.style.setProperty('--app-border', d.border);
+    }
     root.style.setProperty('--accent-primary', (isDarkMode && cfg.primaryDark) || cfg.primary);
     root.style.setProperty('--accent-primary-hover', (isDarkMode && cfg.primaryHoverDark) || cfg.primaryHover);
     root.style.setProperty('--accent-glow', cfg.glow);

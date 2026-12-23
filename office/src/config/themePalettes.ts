@@ -61,6 +61,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     // الذهبي اتشال بالكامل بكلام المستخدم (١٢:٠٤): بدله بني وقور هادي.
     // المفتاح فضل rgold عشان الإعدادات المحفوظة عند الناس تفضل تشتغل.
     label: 'البني الوقور',
+    // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب ٢٣ ديسمبر).
+    dark: { bg: '#12100C', surface: '#1A1712', text: '#F3EDE3', muted: '#B3A48F', border: '#332C22' },
     mode: 'dark',
     // بني وقور فاتح كفاية إن النص الغامق عليه يبقى مقروء (٥.٣:١ مقاسة).
     primary: '#BB8954',
@@ -94,6 +96,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   },
   elight: {
     label: 'الفاتح الأنيق',
+    // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب ٢٣ ديسمبر).
+    dark: { bg: '#14120D', surface: '#1D1A14', text: '#F5EFE2', muted: '#B7A88E', border: '#37301F' },
     mode: 'light',
     primary: '#8A6A46',
     primaryHover: '#6F5436',
@@ -123,6 +127,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   },
   lgreen: {
     label: 'الأخضر القانوني',
+    // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب ٢٣ ديسمبر).
+    dark: { bg: '#0C1410', surface: '#13201A', text: '#E8F3EC', muted: '#9DB8A8', border: '#22352B' },
     mode: 'light',
     primary: '#1F5136',
     primaryHover: '#17402A',
@@ -151,6 +157,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   },
   cblue: {
     label: 'الأزرق المؤسسي',
+    // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب ٢٣ ديسمبر).
+    dark: { bg: '#0B1220', surface: '#131C2E', text: '#E9EFFA', muted: '#A3B2CB', border: '#22304A' },
     mode: 'light',
     primary: '#1B2B4B',
     primaryHover: '#142138',
@@ -181,6 +189,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     // برجندي دافي غامق (المرجع اللي المستخدم بعته، ٢٣ ديسمبر): نفس هوية البرجندي
     // بس على خلفية دافية غامقة — برجندي محروق مش أزرق.
     label: 'البرجندي الغامق',
+    // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب ٢٣ ديسمبر).
+    dark: { bg: '#150C10', surface: '#1F1319', text: '#F6E9EC', muted: '#C3A6AE', border: '#3A2530' },
     mode: 'dark',
     primary: '#8A3348',
     primaryHover: '#A04059',
@@ -210,6 +220,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   },
   rburgundy: {
     label: 'البرجندي الملكي',
+    // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب ٢٣ ديسمبر).
+    dark: { bg: '#150C10', surface: '#1F1319', text: '#F6E9EC', muted: '#C3A6AE', border: '#3A2530' },
     mode: 'light',
     // برجندي حريري (١٢:٤٨): أغمق وأنضف، ولمعة حرير في التدرّج.
     primary: '#5C1A2B',
@@ -240,7 +252,9 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   },
 };
 
-export const THEME_ORDER: Palette[] = ['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy', 'rburgundydark'];
+// كل لون له نسختين (فاتح/ليلي). rburgundydark فضل في النوع عشان القيم
+// المحفوظة عند الناس، بس مش في قائمة الثيمات.
+export const THEME_ORDER: Palette[] = ['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy'];
 
 /**
  * قرار صاحب المكتب (٢٣ ديسمبر): الوضع الليلي **مجموعتين بس** — البني الوقور
