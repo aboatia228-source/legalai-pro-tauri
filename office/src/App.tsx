@@ -65,6 +65,7 @@ import {
   canAccessModule,
   canViewClientAccounts,
   isActiveProfile,
+  isFullAccessRole,
   scopeToBranch,
   type RoleProfile,
 } from './auth/roles';
@@ -773,7 +774,7 @@ export default function App() {
                 onOpenDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `موكل: ${title}`)}
                 onDeleteClient={store.handleDeleteClient}
-                canManageRecords={roleProfile?.role === 'general_manager'}
+                canManageRecords={isFullAccessRole(roleProfile?.role)}
               />
             )}
 
@@ -826,7 +827,7 @@ export default function App() {
                   modals.setIsCaseModalOpen(true);
                 }}
                 onDeleteCase={store.handleDeleteCase}
-                canManageRecords={roleProfile?.role === 'general_manager'}
+                canManageRecords={isFullAccessRole(roleProfile?.role)}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenCaseDetails={modals.handleOpenCaseDetails}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `قضية: ${title}`)}
@@ -899,7 +900,7 @@ export default function App() {
                   modals.setIsExecutionModalOpen(true);
                 }}
                 onDeleteExecution={store.handleDeleteExecution}
-                canManageRecords={roleProfile?.role === 'general_manager'}
+                canManageRecords={isFullAccessRole(roleProfile?.role)}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `إجراء: ${title}`)}
                 noticesBasePath={settings.clientsBasePath || undefined}
@@ -975,7 +976,7 @@ export default function App() {
                   modals.setTransactionInitialClientId(clientId);
                   modals.setIsTransactionModalOpen(true);
                 }}
-                canManageRecords={roleProfile?.role === 'general_manager'}
+                canManageRecords={isFullAccessRole(roleProfile?.role)}
                 onEditTransaction={(tx) => {
                   modals.setEditingTransaction(tx);
                   modals.setTransactionInitialType(tx.type);
