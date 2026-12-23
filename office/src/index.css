@@ -459,7 +459,6 @@ html.theme-light body {
    ========================================================================== */
 
 .theme-dark {
-  /* لون الشريط السفلي المقاس من مرجع المستخدم */
   --app-bottombar-bg: #16202C;
   color: #ffffff;
 }
@@ -1642,7 +1641,6 @@ nav.mobile-bottomnav .nav-item svg {
 }
 .app-bottombar__item.is-active .app-bottombar__icon { background: var(--accent-bg-subtle); }
 .app-bottombar__icon svg { width: 1.15rem; height: 1.15rem; }
-/* على التليفون: أيقونات + اسم القسم المفتوح بس (٩ عناصر مش بتستوعب ٩ أسماء). */
 @media (max-width: 430px) {
   .app-bottombar__label { display: none; }
   .app-bottombar__item.is-active .app-bottombar__label { display: block; font-size: 9px; }
@@ -1866,8 +1864,7 @@ nav.mobile-bottomnav .nav-item svg {
   --color-emerald-400: #0f7a5a;
   --color-emerald-500: #0c6a4e;
 
-/* الوضع الغامق: نفس التوكنات لازم تفتح عشان تبان على السطح الغامق.
-   الأرقام دي هي نفسها اللي في تقرير بوابة التباين (كانت 3.17:1). */
+/* الوضع الغامق: نفس التوكنات لازم تفتح عشان تبان على السطح الغامق (3.17:1 → 7:1). */
 .theme-dark {
   --color-emerald-300: #6ee7b7;
   --color-emerald-400: #34d399;
@@ -2066,9 +2063,10 @@ nav.mobile-bottomnav .nav-item svg {
 .app-topbar button[aria-pressed='true'] svg { color: var(--app-on-primary); }
 
 /* ============================================================================
-   البار العلوي: حالة الاتصال نص على قد الكلمة + زرار واحد للتفاصيل.
-   شريط الحالة السفلي الرقيق رجع بقرار صاحب المكتب (اتصال + كريدت التصميم).
+   البار العلوي: حالة الاتصال نص على قد الكلمة + زرار واحد للتفاصيل،
+   واسم المكتب/المصمم في نفس البار. شريط الحالة السفلي اتشال خلاص.
    ============================================================================ */
+
 
 .app-conn-pill {
   display: inline-flex;
@@ -2275,9 +2273,13 @@ html.theme-dark[data-sphere-print="on"] .liquid-glass-card::after {
   mix-blend-mode: multiply;
 }
 html.theme-dark #sphere-floor {
-  opacity: 0.26;
+  opacity: 0.29;
   mix-blend-mode: screen;
 }
+/* أي حاوية جوه التطبيق بترسم لون خلفية مصمت بتخفي طبقة الكورة. اللون
+   الأساسي بيتحسب من .app-zoom-root، والمحتوى فوقه شفاف. */
+.app-zoom-root { background: var(--app-bg, #030712); }
+.app-zoom-root #app-main { background-color: transparent !important; }
 
 /* ==========================================================================
    لوحة المعلومات — تصميم المرجع المعتمد (٢٣ ديسمبر)

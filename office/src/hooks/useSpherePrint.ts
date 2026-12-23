@@ -26,9 +26,17 @@ export function useSpherePrint(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const root = document.documentElement;
-    // public/assets — الرابط بيتحسب من base المشروع (file:// أو http) عشان يشتغل في الـEXE والموبايل
-    const base = (import.meta as any).env?.BASE_URL || './';
-    root.style.setProperty('--sp-img', `url(${base}assets/sphere-cut.png)`);
+    // public/assets — الرابط بيتحسب من document.baseURI مش من BASE_URL.
+    // في نسخة الـEXE (file:// أو بروتوكول تاوري) BASE_URL بيرجع '/' فالملف
+    // بيتحوّل لـ/assets/... ومش بيتلاقى، والنتيجة إن الكورة بتختفي خالص.
+    // new URL(..., document.baseURI) بيشتغل في الاتنين.
+    let imgUrl = 'assets/sphere-cut.png';
+    try {
+      imgUrl = new URL('assets/sphere-cut.png', document.baseURI).href;
+    } catch {
+      /* fallback للنسبي */
+    }
+    root.style.setProperty('--sp-img', `url("${imgUrl}")`);
     root.setAttribute('data-sphere-print', 'on');
 
     const isPhone = () => window.matchMedia('(max-width: 767px)').matches;

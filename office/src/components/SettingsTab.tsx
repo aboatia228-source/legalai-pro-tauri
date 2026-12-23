@@ -13,6 +13,8 @@ import { APP_VERSION, APP_VERSION_CODE } from '../lib/appVersion';
 import { THIRD_PARTY_NOTICES, THIRD_PARTY_LICENSE_TEXTS } from '../legal/thirdPartyNotices';
 import {
   Palette as PaletteIcon,
+  Sun,
+  Moon,
   UserCheck,
   FolderGit2,
   Save,
@@ -32,6 +34,7 @@ import {
 import {
   LawyerProfile,
   Palette,
+  ThemeMode,
   DEFAULT_APP_BASE_PATH,
   DEFAULT_CLIENTS_BASE_PATH,
   DEFAULT_UI_ZOOM,
@@ -47,11 +50,12 @@ import {
 import { PALETTE_CONFIGS, THEME_ORDER } from '../config/themePalettes';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
-
+import { FullBackupPanel } from './FullBackupPanel';
 
 // نسخة المكتب الرئيسي ما بتحملش شاشات الربط خالص: القسم بيتشال وقت البناء.
 
 interface Props {
+  themeMode: ThemeMode;
   palette: Palette;
   opacity: number;
   uiZoom?: number;
@@ -60,6 +64,7 @@ interface Props {
   basePath: string;
   clientsBasePath?: string;
   profile: LawyerProfile;
+  onUpdateThemeMode: (mode: ThemeMode) => void;
   onUpdatePalette: (palette: Palette) => void;
   onUpdateOpacity: (val: number) => void;
   onUpdateUiZoom?: (val: number, options?: { silent?: boolean }) => void;
@@ -78,6 +83,7 @@ interface Props {
   };
   officeSyncReport?: OfficeSyncReport;
   onResetAllData?: () => void;
+  onNotify?: (msg: string) => void;
   clients?: Client[];
   cases?: CaseItem[];
   sessions?: Session[];
@@ -87,6 +93,7 @@ interface Props {
 }
 
 export const SettingsTab: React.FC<Props> = ({
+  themeMode,
   palette,
   opacity,
   uiZoom = DEFAULT_UI_ZOOM,
@@ -95,6 +102,7 @@ export const SettingsTab: React.FC<Props> = ({
   basePath,
   clientsBasePath = DEFAULT_CLIENTS_BASE_PATH,
   profile,
+  onUpdateThemeMode,
   onUpdatePalette,
   onUpdateOpacity,
   onUpdateUiZoom,
@@ -107,8 +115,10 @@ export const SettingsTab: React.FC<Props> = ({
   pairing,
   officeSyncReport,
   onResetAllData,
+  onNotify,
 }) => {
   const phoneNoPaths = isNativeShell();
+  const backupApi = window.electronAPI?.platform === 'win32' ? window.electronAPI.backup : undefined;
   const [reminderSettings, setReminderSettings] = useState(() => readReminderSettings());
   const applyReminderSettings = (patch: { enabled?: boolean; nightBefore?: string; sameDay?: string }) => {
     const next = writeReminderSettings(patch);
@@ -161,7 +171,7 @@ export const SettingsTab: React.FC<Props> = ({
   const basePathPickerRef = useRef<HTMLInputElement>(null);
   const clientsPathPickerRef = useRef<HTMLInputElement>(null);
 
-  const handleCopySettingText = (text: string, keyName: string) => {
+  const handleCopy = (text: string, keyName: string) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(keyName);
     setTimeout(() => setCopiedKey(null), 1500);
@@ -573,7 +583,7 @@ export const SettingsTab: React.FC<Props> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleCopySettingText(bPath, 'basePath')}
+                onClick={() => handleCopy(bPath, 'basePath')}
                 className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-500 dark:text-slate-300 rounded-lg text-xs font-medium border border-slate-200/70 dark:border-white/10 transition-all cursor-pointer"
                 title="نسخ المسار"
               >
@@ -634,7 +644,7 @@ export const SettingsTab: React.FC<Props> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleCopySettingText(cPath, 'clientsPath')}
+                onClick={() => handleCopy(cPath, 'clientsPath')}
                 className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-500 dark:text-slate-300 rounded-lg text-xs font-medium border border-slate-200/70 dark:border-white/10 transition-all cursor-pointer"
                 title="نسخ المسار"
               >
@@ -790,6 +800,16 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
 
         <div className="flex items-center gap-2 pt-2">
+          <button
+              type="button"
+              onClick={() => { void printLawyerProfilePdf({ profile: prof, onNotify }); }}
+              title="طباعة بطاقة بيانات المحامي PDF"
+              aria-label="طباعة بطاقة بيانات المحامي"
+              className="px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-slate-950 text-xs font-bold transition-all flex items-center gap-1.5"
+            >
+              <Printer className="w-4 h-4" />
+              <span>طباعة البطاقة</span>
+            </button>
             <button
             onClick={() => onSaveProfile(prof)}
             className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"

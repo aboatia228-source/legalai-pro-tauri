@@ -40,6 +40,7 @@ interface Props {
   welcomeUser: string;
   welcomeRole: string;
   financeIncome?: number;
+  financeRemaining?: number;
   onNavigateTab: (tabId: any) => void;
   onOpenSessionModal: () => void;
   onOpenClientDossier: (client: Client) => void;
@@ -388,17 +389,6 @@ export const DashboardTab: React.FC<Props> = ({
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              data-print-trigger="dashboard:lawyer-card"
-              onClick={() => { void printLawyerProfilePdf({ profile, onNotify }); }}
-              title="طباعة بطاقة بيانات المحامي PDF"
-              aria-label="طباعة بطاقة بيانات المحامي"
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-400/30 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Scale className="w-3.5 h-3.5" />
-              <span>البطاقة</span>
-            </button>
             <div className="relative">
               <button
                 type="button"

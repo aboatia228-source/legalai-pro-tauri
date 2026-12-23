@@ -1,4 +1,3 @@
-import { isFullAccessRole } from './auth/roles';
 import SHARED from '../shared/ui-strings.json';
 import { UI } from './lib/uiText';
 import { getOfficeCacheReadFailure } from './renderer/core/officeCache';
@@ -25,7 +24,6 @@ import { EncyclopediaTab } from './components/EncyclopediaTab';
 import { SettingsTab } from './components/SettingsTab';
 import { BackupScreen } from './components/BackupScreen';
 import { BackupBanner, useBackupState } from './components/FullBackupPanel';
-import { AiRuntimeBanner } from './components/AiRuntimeBanner';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
 import { useOfficeSelfStatus } from './lib/officeSelfStatus';
 import { ApprovalListTab } from './components/ApprovalListTab';
@@ -63,7 +61,9 @@ import { useSession } from './auth/session';
 import { filterRowsByOwnership, pruneClosedModuleCaches } from './auth/syncScope';
 import { runFieldExpenseSweep } from './lib/fieldExpenseRetention';
 import {
+  branchStamp,
   canAccessModule,
+  canViewClientAccounts,
   isActiveProfile,
   scopeToBranch,
   type RoleProfile,
@@ -93,10 +93,11 @@ export default function App() {
     return 'dashboard';
   });
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const { state: desktopBackup } = useBackupState(window.hostApi?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.hostApi.backup : undefined);
+  const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.electronAPI.backup : undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // على جهاز المكتب نفسه: عدد الأجهزة المربوطة فعلاً، عشان الشريط يقول
   // «المكتب الرئيسي» وحالة الربط، مش «متصل بالمكتب» كأنه جهاز بيتصل بنفسه.
+  const [officePairedDevices, setOfficePairedDevices] = useState<number | null>(null);
   const officeStatus = useOfficeSelfStatus(isOfficeHostEdition());
   // جهاز المكتب بيدخل بهوية «جهاز المكتب» (uid=office). لما يسجّل مصروف
   // ميداني من الكمبيوتر، لازم يتنسب للمستخدم اللي على الجهاز نفسه — مش لكيان
@@ -251,7 +252,7 @@ export default function App() {
   const androidNotices = useOfficeNotices(isActiveProfile(roleProfile), (target) => {
     if (target.kind === 'session' && canAccessModule(roleProfile, 'calendar-sessions')) {
       modals.handleNavigateToSession(target.date, target.sessionId);
-    } else if (target.kind === 'approvals' && isFullAccessRole(roleProfile?.role) && canAccessModule(roleProfile, 'mesh-sync')) {
+    } else if (target.kind === 'approvals' && roleProfile?.role === 'general_manager' && canAccessModule(roleProfile, 'mesh-sync')) {
       sync.handleNavigateToApprovals();
     }
   });
@@ -268,7 +269,7 @@ export default function App() {
   // Arabic Clock for Footer
   useEffect(() => {
     if (!isOfficeHostEdition()) return;
-    const api = (window as any).hostApi;
+    const api = (window as any).electronAPI;
     if (!api?.p2p?.getDevices) return;
     let cancelled = false;
     const read = () => {
@@ -277,7 +278,9 @@ export default function App() {
           if (cancelled) return;
           const list = Array.isArray(res) ? res : res?.devices || res?.data?.devices || res?.data || null;
           if (!Array.isArray(list)) return;
-                  })
+          const active = list.filter((d: any) => d && d.isActive !== false && d.status !== 'revoked' && d.revokedAt == null);
+          setOfficePairedDevices(active.length);
+        })
         .catch(() => {});
     };
     read();
@@ -298,9 +301,8 @@ export default function App() {
     [roleProfile]
   );
 
-  // الموكلون والقضايا: مفيش تقييد بالفرع؛ «قيد الاطلاع» بتتحسب على السيرفر.
-  const visibleClients = store.clients;
-  const visibleCases = store.cases;
+  const visibleClients = React.useMemo(() => scopeToBranch(store.clients, roleProfile), [store.clients, roleProfile]);
+  const visibleCases = React.useMemo(() => scopeToBranch(store.cases, roleProfile), [store.cases, roleProfile]);
   const visibleSessions = React.useMemo(() => scopeToBranch(store.sessions, roleProfile), [store.sessions, roleProfile]);
   const visibleExecutions = React.useMemo(() => scopeToBranch(store.executions, roleProfile), [store.executions, roleProfile]);
   const visibleBorrowings = React.useMemo(() => scopeToBranch(store.borrowings, roleProfile), [store.borrowings, roleProfile]);
@@ -604,20 +606,6 @@ export default function App() {
         />
       )}
 
-      {/* المكتب مش واصل: الشل بيفتح محلياً، ولازم يقولها صريح — مش يسيب
-          المستخدم فاكر إن شغله وصل المكتب. (اتشال بالباتش التصميمي، رجّعناه:
-          قاعدة مصفوفة القواعد ١٨ بتقيس العنصر ده بالاسم.) */}
-      {!isOfficeHostEdition() && !sync.firstLoadPending && (sync.syncStatus === 'offline' || sync.syncStatus === 'error') && (
-        <div
-          data-offline-local-mode="1"
-          role="status"
-          className="relative z-20 mx-2 mt-1 rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-1.5 text-[11.5px] leading-5 text-amber-900 dark:text-amber-200"
-        >
-          <b>المكتب مش واصل — شغال على البيانات المحلية.</b> كل تعديل بيتسجل على الجهاز ده،
-          وأول ما المكتب يرجع هيتزامن تلقائياً. آخر مزامنة ناجحة: {sync.lastSyncTime || 'لسه مفيش'}.
-        </div>
-      )}
-
       {/* Main App Wrapper */}
       <div className={`relative z-10 flex flex-1 min-h-0 overflow-hidden${sync.firstLoadPending ? ' invisible' : ''}`}>
         {/* Main Content Area */}
@@ -635,8 +623,41 @@ export default function App() {
             isSidebarCollapsed={settings.isSidebarCollapsed}
             onToggleSidebarCollapse={settings.handleToggleSidebar}
             onToggleTheme={settings.handleToggleTheme}
+            onOpenClientModal={() => {
+              modals.setEditingClient(null);
+              modals.setIsClientModalOpen(true);
+            }}
+            onOpenCaseModal={() => {
+              modals.setEditingCase(null);
+              modals.setIsCaseModalOpen(true);
+            }}
+            onOpenSessionModal={() => {
+              modals.setEditingSession(null);
+              modals.setSessionInitialDate(undefined);
+              modals.setIsSessionModalOpen(true);
+            }}
+            onOpenExecutionModal={() => {
+              modals.setEditingExecution(null);
+              modals.setExecutionInitialDate(undefined);
+              modals.setIsExecutionModalOpen(true);
+            }}
+            onOpenBorrowModal={() => {
+              modals.setEditingBorrow(null);
+              modals.setIsBorrowModalOpen(true);
+            }}
+            onOpenNoteModal={() => {
+              modals.setEditingNote(null);
+              modals.setNoteInitialCaseId(undefined);
+              modals.setIsNoteModalOpen(true);
+            }}
             onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
             onSendWhatsAppSummary={modals.handleSendWhatsAppSummary}
+            onOpenTransactionModal={() => {
+              modals.setEditingTransaction(null);
+              modals.setTransactionInitialType('income');
+              modals.setTransactionInitialClientId(undefined);
+              modals.setIsTransactionModalOpen(true);
+            }}
             approachingSessions={store.approachingSessions}
             androidNotices={androidNotices}
             onSimulatePushNotification={androidNotices ? undefined : () => modals.triggerSimulationRef.current?.()}
@@ -677,7 +698,6 @@ export default function App() {
 
           {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
           {!isNativeShell() && <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />}
-          <AiRuntimeBanner />
 
           {/* Tab Views Container */}
           <main
@@ -739,7 +759,7 @@ export default function App() {
                 onOpenDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `موكل: ${title}`)}
                 onDeleteClient={store.handleDeleteClient}
-                canManageRecords={isFullAccessRole(roleProfile?.role)}
+                canManageRecords={roleProfile?.role === 'general_manager'}
               />
             )}
 
@@ -792,7 +812,7 @@ export default function App() {
                   modals.setIsCaseModalOpen(true);
                 }}
                 onDeleteCase={store.handleDeleteCase}
-                canManageRecords={isFullAccessRole(roleProfile?.role)}
+                canManageRecords={roleProfile?.role === 'general_manager'}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenCaseDetails={modals.handleOpenCaseDetails}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `قضية: ${title}`)}
@@ -842,8 +862,12 @@ export default function App() {
                 onOpenCaseDetails={modals.handleOpenCaseDetails}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onNotify={showToast}
-                canDelete={isFullAccessRole(roleProfile?.role) || !roleProfile}
-                canAssign={!roleProfile || isFullAccessRole(roleProfile.role)}
+                canDelete={roleProfile?.role === 'general_manager' || !roleProfile}
+                canAssign={
+                  // 'branch_manager' مش في اتحاد الأدوار على القاعدة 681c469 — الشرط بقى
+                  // المدير العام أو من غير بروفايل (زي الفرع قبل التطبيق).
+                  !roleProfile || roleProfile.role === 'general_manager'
+                }
               />
             )}
 
@@ -861,7 +885,7 @@ export default function App() {
                   modals.setIsExecutionModalOpen(true);
                 }}
                 onDeleteExecution={store.handleDeleteExecution}
-                canManageRecords={isFullAccessRole(roleProfile?.role)}
+                canManageRecords={roleProfile?.role === 'general_manager'}
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onOpenFolder={(path, title) => modals.handleOpenFolder(path, `إجراء: ${title}`)}
                 noticesBasePath={settings.clientsBasePath || undefined}
@@ -937,7 +961,7 @@ export default function App() {
                   modals.setTransactionInitialClientId(clientId);
                   modals.setIsTransactionModalOpen(true);
                 }}
-                canManageRecords={isFullAccessRole(roleProfile?.role)}
+                canManageRecords={roleProfile?.role === 'general_manager'}
                 onEditTransaction={(tx) => {
                   modals.setEditingTransaction(tx);
                   modals.setTransactionInitialType(tx.type);
@@ -1057,9 +1081,7 @@ export default function App() {
               />
             )}
 
-            {/* التبويب التاني (الربط والمزامنة) مش موجود على نسخة المكتب: اللوحة وراه
-                مش بتركّب هناك أصلاً، فتبويب ظاهر بيفتح على مساحة بيضا أسوأ من غيابه. */}
-            {activeTab === 'users-sync' && !isOfficeHostEdition() && canAccess('mesh-sync') && (
+            {activeTab === 'users-sync' && (
               <div role="tablist" dir="rtl" className="mx-1 mb-1 flex items-end gap-1 border-b border-slate-200/70 dark:border-white/10">
                 <button
                   type="button" role="tab" aria-selected={usersSyncTab === 'users'}
@@ -1136,9 +1158,7 @@ export default function App() {
               <ApprovalListTab onNotify={showToast} />
             )}
 
-            {/* لو التبويب التاني مش متاح (نسخة المكتب أو من غير صلاحية الربط) والقيمة
-                القديمة لسه 'sync'، بنرجع لشاشة المستخدمين بدل ما نسيب المكان فاضي. */}
-            {activeTab === 'users-sync' && (usersSyncTab === 'users' || isOfficeHostEdition() || !canAccess('mesh-sync')) && canAccess('users-permissions') && (
+            {activeTab === 'users-sync' && usersSyncTab === 'users' && canAccess('users-permissions') && (
               <UsersPermissionsTab actor={roleProfile} onNotify={showToast} />
             )}
 
@@ -1241,6 +1261,7 @@ export default function App() {
                 onOpenUsersPermissions={() => { setUsersSyncTab('users'); setActiveTab('users-sync'); }}
                 onOpenBackupScreen={() => setActiveTab('backup')}
                 onApprovalsListChange={sync.syncPendingApprovalsState}
+                onBeforeCreateBackup={sync.syncFullSnapshotToDesktopDb}
                 onTriggerSync={sync.handleManualSync}
                 syncStatus={sync.syncStatus}
                 lastSyncTime={sync.lastSyncTime}
@@ -1285,29 +1306,16 @@ export default function App() {
         </div>
       )}
 
-      {/* شريط حالة رفيع تحت الشريط السفلي مباشرة: الاتصال في طرف، والتوقيع
-          في الطرف التاني. */}
+      {/* شريط حالة رفيع تحت الشريط السفلي: الاتصال في طرف، والتوقيع في الطرف التاني. */}
       <div className="app-status-strip" dir="rtl" role="status">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${connState.tone === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
           <span className="truncate" title={connState.title}>{connState.label}</span>
           {connState.tone !== 'ok' && (
-            <button
-              type="button"
-              onClick={() => void sync.handleManualSync()}
-              className="shrink-0 underline decoration-dotted"
-              title="إعادة المحاولة الآن"
-            >
-              ↻ حاول تاني
-            </button>
+            <button type="button" onClick={() => void sync.handleManualSync()} className="shrink-0 underline decoration-dotted" title="إعادة المحاولة الآن">↻ حاول تاني</button>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => modals.setShowDesignerSignature(true)}
-          className="app-status-strip__credit flex items-center gap-1.5 min-w-0"
-          title="توقيع المصمم"
-        >
+        <button type="button" onClick={() => modals.setShowDesignerSignature(true)} className="app-status-strip__credit flex items-center gap-1.5 min-w-0" title="توقيع المصمم">
           <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" className="h-4 w-4 rounded-full object-cover shrink-0" />
           <span className="truncate">تصميم: <b>المحامي محمد عطية</b></span>
         </button>
