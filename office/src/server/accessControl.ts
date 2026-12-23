@@ -173,6 +173,14 @@ function countPushRows(value: any, seen: Set<any> = new Set()): number {
       total += Object.keys(child as Record<string, any>).length;
       continue;
     }
+    // خريطة كائنات (مفتاح → سجل) تحت مفتاح مش معروف: كل مدخل = صف.
+    const entries = Object.values(child as Record<string, any>);
+    const isRecord = (v: any) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
+      && (v.id != null || v.uid != null || v._id != null);
+    if (entries.length > 0 && entries.every(isRecord)) {
+      total += entries.length;
+      continue;
+    }
     // أي مصفوفة تانية = صفوف (حتى لو مجموعة مش معروفة): الدفعة بتترفض كلها.
     total += countPushRows(child, seen);
   }

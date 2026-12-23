@@ -3294,6 +3294,16 @@ async function startServer() {
     // المكتب الموثق مصدره إثبات واجهته، والجهاز الصالح بلا بيانات في نطاقه
     // بيفضل 200 مع snapshot فاضي — ده مش رفض هوية.
     const readActor = (req as any).legalaiActor;
+    // المصادر المقبولة للمزامنة: إثبات واجهة المكتب أو جهاز مربوط. هيدر UID موثوق
+    // مش هوية جهاز، فمش بيعبر البوابة حتى لو حسابه موجود ونشط.
+    const readSource = String(readActor?.source || 'none');
+    if (readSource !== 'office' && readSource !== 'device') {
+      return res.status(403).json({
+        success: false,
+        error: 'SYNC_ACTOR_UNAUTHORIZED',
+        message: 'هوية المزامنة لازم تكون جهازًا مربوطًا أو واجهة المكتب.',
+      });
+    }
     if (readActor?.source !== 'office' && !isActiveProfile(readActor?.profile)) {
       return res.status(403).json({
         success: false,
@@ -3717,6 +3727,15 @@ async function startServer() {
         });
       }
       const syncActor = (req as any).legalaiActor;
+      // نفس قاعدة القراءة: المكتب أو جهاز مربوط بس. UID من هيدر مرفوض صريحًا.
+      const syncSource = String(syncActor?.source || 'none');
+      if (syncSource !== 'office' && syncSource !== 'device') {
+        return res.status(403).json({
+          success: false,
+          error: 'SYNC_ACTOR_UNAUTHORIZED',
+          message: 'هوية المزامنة لازم تكون جهازًا مربوطًا أو واجهة المكتب.',
+        });
+      }
       if (
         syncActor?.source !== 'office' &&
         !isActiveProfile(syncActor?.profile)
@@ -3728,7 +3747,7 @@ async function startServer() {
         });
       }
       // سلطة المكتب مصدرها إثبات واجهته، لا عنوان الاتصال أو loopback.
-      const isOffice = syncActor.source === 'office';
+      const isOffice = syncActor?.source === 'office';
       const deviceId = reqDeviceId(req)
         || String(callerAuth?.device?.deviceId || '')
         || String((rawBody as any).deviceId || (rawBody as any).device_id || '')
