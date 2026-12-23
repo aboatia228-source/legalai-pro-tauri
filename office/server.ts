@@ -655,22 +655,10 @@ async function startServer() {
    * للقاعدة، بيستخدمه attachActor وبوابة /api/mesh مع بعض.
    */
   function isOfficeUiRequest(req: express.Request): boolean {
-    // معرّف جهاز مربوط وفعّال = جهاز، مش المكتب. مش «أي معرّف جهاز»: واجهة
-    // المكتب نفسها بتبعت x-legalai-device-id من هويتها المخزنة، ولو رفضنا أي
-    // معرّف كنا هنشيل سلطة المكتب عن المكتب.
-    const claimedDeviceId = reqDeviceId(req);
-    if (claimedDeviceId) {
-      try {
-        const store = ensureStoreInitialized();
-        const paired = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).some(
-          (d: any) => d && String(d.deviceId || '') === String(claimedDeviceId) &&
-            d.isActive !== false && String(d.status || '') !== 'revoked'
-        );
-        if (paired) return false;
-      } catch {
-        /* المخزن لسه بيقوم */
-      }
-    }
+    // قاعدة واحدة، مش اتنين: سلطة المكتب = اتصال محلي (loopback أو عنوان الجهاز
+    // نفسه) من غير توكن جهاز، ومعه سر واجهة المكتب. معرّف الجهاز أو التوكن
+    // ما بيثبتوش المكتب أبدًا، وما بيلغوش إثباته كمان: الطلب اللي معاه توكن
+    // جهاز بيتحاسب كجهاز حتى لو جاي من نفس الجهاز.
     const local = !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req));
     if (!local) return false;
     const secret = officeUiSecret();
