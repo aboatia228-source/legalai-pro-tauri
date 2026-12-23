@@ -827,11 +827,12 @@ export const GovBrowserTab: React.FC<{
                       onClick={() => handleSelectPortal(portal)}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                         isActive
-                          ? 'bg-gradient-to-b from-slate-200/95 via-slate-100 to-white text-slate-900 shadow-2xs border border-slate-400/70 ring-1 ring-[#f1fcfc]'
-                          : 'bg-white/85 hover:bg-white text-slate-700 border border-slate-200/90 hover:border-slate-300'
+                          ? 'bg-gradient-to-b from-slate-200/95 via-slate-100 to-white text-slate-900 shadow-2xs border border-slate-400/70 ring-1 ring-[#f1fcfc] dark:from-white/20 dark:via-white/10 dark:to-white/5 dark:text-slate-100 dark:border-white/25'
+                          : 'bg-white/85 hover:bg-white text-slate-700 border border-slate-200/90 hover:border-slate-300 dark:bg-white/10 dark:hover:bg-white/15 dark:text-slate-200 dark:border-white/15'
                       }`}
                     >
                       <IconComp className={`w-3.5 h-3.5 ${isActive ? 'text-amber-600' : 'text-slate-600'}`} />
+                      {/* الشريحة خلفيتها فاتحة في الوضعين — النص غامق صريح عشان ما يورثش أبيض من الأب */}
                       <span>{portal.shortTitle}</span>
                     </button>
                   );

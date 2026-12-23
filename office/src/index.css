@@ -2645,3 +2645,7 @@ html.floor-tint-soft .app-zoom-root {
 .theme-dark [class*="from-white"],
 .theme-dark [class*="from-slate-200"],
 .theme-dark [class*="from-slate-100"] { color: #0f172a !important; }
+
+/* نص غامق مثبّت على سطح فاتح مثبّت (شرائح البوابات): قاعدة الليلي العامة
+   بتحوّل أي text-slate-900 لأبيض، وده بيكسر الشرائح البيضا — فالاستثناء صريح. */
+[data-fixed-dark-text] { color: #0f172a !important; }
