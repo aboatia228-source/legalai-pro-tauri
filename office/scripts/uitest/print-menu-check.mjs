@@ -15,7 +15,27 @@ const secret = office.officeUiSecret;
 if (secret) process.env.__LEGALAI_UI_SECRET = secret;
 const { browser, page } = await openApp(base, { viewport: { width: 1440, height: 950 } });
 await page.waitForTimeout(4000);
-await page.getByText('التقويم الرقمي ورول الجلسات', { exact: false }).first().click({ timeout: 15000 });
+// التوب بار بقى شريط سفلي + «المزيد»: القسم ممكن يبقى جوه القائمة مش ظاهر
+// في الشريط، فبنفتح «المزيد» الأول لو العنصر مش ظاهر.
+// الشريط السفلي بيعرض الاسم القصير + شارة عدد («1الرول»)، وممكن القسم
+// يبقى جوه «المزيد» — فبنضغط بالكلام اللي على الشاشة فعلًا.
+const clickNav = async (word) => page.evaluate((w) => {
+  const visible = Array.from(document.querySelectorAll('button, [role="button"]'))
+    .filter((b) => b.offsetParent !== null);
+  const bar = visible.filter((b) => b.classList.contains('app-bottombar__item'));
+  const hit = bar.find((b) => (b.textContent || '').replace(/\s+/g, '').includes(w))
+    || visible.find((b) => (b.textContent || '').replace(/\s+/g, '').includes(w));
+  if (!hit) return null;
+  hit.click();
+  return (hit.textContent || '').trim();
+}, word);
+let navClicked = await clickNav('الرول');
+if (!navClicked) {
+  const more = await clickNav('المزيد');
+  await page.waitForTimeout(900);
+  if (more) navClicked = await clickNav('الرول');
+}
+console.log('NAV_CLICK=' + JSON.stringify(navClicked));
 await page.waitForTimeout(2500);
 const printButtons = await page.evaluate(() => Array.from(document.querySelectorAll('button')).filter((b) => b.offsetParent !== null && (b.textContent || '').trim() === 'طباعة').length);
 await page.evaluate(() => {

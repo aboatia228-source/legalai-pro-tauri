@@ -1315,6 +1315,22 @@ async function startServer() {
       if (typeof body.email === 'string') target.email = body.email.trim().toLowerCase();
       if (username) target.username = username;
       if (body.role) target.role = body.role;
+      // دور الجهاز تابع لدور الحساب في سجل المكتب — مش لادعاء الجهاز.
+      // (الجهاز يفضل ممنوع يعلن دوره؛ ده اشتقاق من سجل المكتب بعد تغييره.)
+      if (body.role) {
+        const store = ensureStoreInitialized();
+        const devices = Array.isArray(store.lawyerDevices) ? store.lawyerDevices : [];
+        let touched = false;
+        store.lawyerDevices = devices.map((d: any) => {
+          if (!d || typeof d !== 'object') return d;
+          const linked = String(d.uid || '') === String(target.uid)
+            || (Array.isArray(target.deviceIds) && target.deviceIds.includes(String(d.deviceId || '')));
+          if (!linked || String(d.role || '') === String(target.role)) return d;
+          touched = true;
+          return { ...d, role: String(target.role) };
+        });
+        if (touched) persistOfficeDbStoreSync();
+      }
       if (body.branchId) target.branchId = String(body.branchId);
       if (typeof body.disabled === 'boolean') target.disabled = body.disabled;
       if (body.deviceId) {
@@ -3679,6 +3695,8 @@ async function startServer() {
       pushed.refused = {
         ...(pushed.refused || { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [], identity: 0 }),
         ...counts,
+        // السبب بالاسم للجهاز: بيانات الموكلين للمدير العام بس.
+        ...(counts.clientData > 0 ? { clientCode: 'CLIENT_MANAGER_ONLY' } : {}),
       };
       console.warn('[sync] lawyer-write-refused', JSON.stringify(counts));
     }
@@ -4228,6 +4246,10 @@ async function startServer() {
         ...(pushed.dropped > 0 ? { droppedByScope: pushed.dropped } : {}),
         // وأسباب الرفض بالاسم: مالية، فرع، وحدة مقفولة، سجلات مدير.
         ...(pushed.dropped > 0 && pushed.refused ? { refused: pushed.refused } : {}),
+        // كود مسمّى لرفض بيانات الموكلين: الجهاز يقول السبب بدل ما السجل يختفي.
+        ...(pushed.refused && pushed.refused.clientData > 0
+          ? { refusedClients: pushed.refused.clientData, refusedClientCode: 'CLIENT_MANAGER_ONLY' }
+          : {}),
         // كود مسمّى للرفض الميداني: الواجهة تقول السبب بدل ما السجل يختفي.
         ...(pushed.refused && pushed.refused.fieldFromOffice
           ? { refusedFieldExpenses: pushed.refused.fieldFromOffice, refusedFieldExpenseCode: 'FIELD_EXPENSE_PHONE_ONLY' }

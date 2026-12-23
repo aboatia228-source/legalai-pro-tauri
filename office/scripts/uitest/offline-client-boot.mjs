@@ -49,7 +49,9 @@ for (const c of cases) {
   if (reachedShell) {
     await page.evaluate(() => {
       const nodes = Array.from(document.querySelectorAll('button, a, div, span'));
-      const hit = nodes.find((n) => (n.textContent || '').trim() === 'الموكلون والملفات الشاملة' && n.getBoundingClientRect().width > 0);
+      const bar = nodes.filter((n) => n.classList && n.classList.contains('app-bottombar__item'));
+      const hit = bar.find((n) => (n.textContent || '').trim().includes('الموكلون') && n.getBoundingClientRect().width > 0)
+        || nodes.find((n) => ['الموكلون والملفات الشاملة', 'الموكلون'].includes((n.textContent || '').trim()) && n.getBoundingClientRect().width > 0);
       if (hit) hit.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     });
     await page.waitForTimeout(2000);

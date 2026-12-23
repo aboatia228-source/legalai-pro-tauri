@@ -45,7 +45,17 @@ badPairUrls.length === 0
   : fail('كل عنوان ربط مبني من عنوان أساس متغيّر', badPairUrls.map((l) => `${l.file}:${l.line} ${l.text}`).join(' | '));
 
 // ٣) مفيش عنوان IP مكتوب في مسار الربط (لازم ييجي من رمز الربط أو شاشة المستخدم).
-const pairingFiles = ['src/auth/hubClient.ts', 'src/auth/pairingActions.ts', 'src/components/PairingForm.tsx', 'src/components/DevicePairingScreen.tsx'];
+const pairingCandidates = ['src/auth/hubClient.ts', 'src/auth/pairingActions.ts', 'src/components/PairingForm.tsx', 'src/components/DevicePairingScreen.tsx'];
+// الشجرة مش كلها فيها نفس الملفات: القائمة دي بتغطي أكتر من تخطيط. بنفحص اللي
+// موجود فعلًا، وبنسجّل اللي اتخطّى بالاسم (مش بنفشل عليه)، وبس بنفشل لو مفيش
+// ولا ملف واحد اتحقق — عشان الفحص ما يبقاش بيعدّي وهو مش بيفحص حاجة.
+const pairingFiles = pairingCandidates.filter((f) => fs.existsSync(path.join(root, f)));
+const skippedPairingFiles = pairingCandidates.filter((f) => !fs.existsSync(path.join(root, f)));
+console.log(`INFO  مسار الربط — اتفحص (${pairingFiles.length}): ${pairingFiles.join(', ') || 'مفيش'}`);
+console.log(`INFO  مسار الربط — اتخطّى لأنه مش في الشجرة (${skippedPairingFiles.length}): ${skippedPairingFiles.join(', ') || 'مفيش'}`);
+if (pairingFiles.length === 0) {
+  fail('ملفات مسار الربط موجودة', 'مفيش ولا ملف من قائمة مسار الربط في الشجرة — الفحص مش بيتحقق من أي حاجة');
+}
 const hardcoded = [];
 pairingFiles.forEach((f) => {
   read(f).split('\n').forEach((line, i) => {

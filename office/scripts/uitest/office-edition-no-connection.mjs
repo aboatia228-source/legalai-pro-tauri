@@ -126,7 +126,21 @@ const clickByText = async (text) => page.evaluate((t) => {
   hit.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   return true;
 }, text);
+// التوب بار بقى شريط سفلي بأسماء قصيرة، والباقي جوه «المزيد»: بنفتح القائمة
+// الأول لو العنصر مش ظاهر في الشريط.
+const openMore = async () => {
+  const opened = await page.evaluate(() => {
+    const btn = Array.from(document.querySelectorAll('button'))
+      .find((b) => b.offsetParent !== null && (b.textContent || '').trim().includes('المزيد'));
+    if (!btn) return false;
+    btn.click();
+    return true;
+  });
+  if (opened) await page.waitForTimeout(700);
+  return opened;
+};
 for (const label of ['الموكلون', 'القضايا', 'الجلسات', 'المستخدمون والمزامنة', 'الإعدادات', 'الرئيسية']) {
+  if (!(await clickByText(label))) await openMore();
   if (await clickByText(label)) {
     await page.waitForTimeout(1200);
     results.push(await scan(label));
@@ -142,6 +156,7 @@ const p2pPanel = await page.evaluate(() => {
 
 // تبويب «الربط والمزامنة» مش بيتعرض على نسخة المكتب، والقيمة القديمة 'sync'
 // ما تسيبش المكان فاضي: لازم شاشة المستخدمين تتركّب.
+if (!(await clickByText('المستخدمون والمزامنة'))) await openMore();
 await clickByText('المستخدمون والمزامنة');
 await page.waitForTimeout(1200);
 const usersSyncProbe = await page.evaluate(() => {

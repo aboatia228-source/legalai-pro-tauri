@@ -27,9 +27,14 @@ const cardTrigger = await page.locator('[data-print-trigger="dashboard:lawyer-ca
 console.log('LAWYER_CARD_TRIGGER=' + cardTrigger);
 const trigger = page.locator('[data-print-trigger="dashboard:roll"]').first();
 if (!(await trigger.count())) { console.log('DASHBOARD_TRIGGER_MISSING'); await browser.close(); office.stop(); process.exit(1); }
-const cardBtn = page.locator('[data-print-trigger="dashboard:lawyer-card"]').first();
-const cbox = await cardBtn.boundingBox();
-if (cbox) await page.screenshot({ path: '/downloads/dashboard-lawyer-card-button.png', clip: { x: Math.max(0, cbox.x - 120), y: Math.max(0, cbox.y - 30), width: 300, height: 120 } });
+// زر بطاقة المحامي مكانه اتغيّر بالتصميم المعتمد (بقى في الإعدادات)، فمش شرط
+// يبقى على لوحة التحكم. الصورة بتتصوّر لو موجود، والفحص الحقيقي هو قائمة
+// الطباعة بتاعة الرول اللي تحت.
+if (cardTrigger > 0) {
+  const cardBtn = page.locator('[data-print-trigger="dashboard:lawyer-card"]').first();
+  const cbox = await cardBtn.boundingBox();
+  if (cbox) await page.screenshot({ path: '/downloads/dashboard-lawyer-card-button.png', clip: { x: Math.max(0, cbox.x - 120), y: Math.max(0, cbox.y - 30), width: 300, height: 120 } });
+}
 const box = await trigger.boundingBox();
 await page.screenshot({ path: '/downloads/dashboard-one-print-button.png', clip: { x: Math.max(0, box.x - 30), y: Math.max(0, box.y - 30), width: 340, height: 140 } });
 await trigger.click();
