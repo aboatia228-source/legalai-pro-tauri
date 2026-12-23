@@ -120,6 +120,64 @@ jobs:
           $exe = Get-Item $final
           Write-Host ("INSTALLER_META: {0} | رقم رقمي {1}" -f $exe.VersionInfo.ProductVersion, $numeric)
 
+      - name: لقطات من المثبّت (شاشة 1366×768)
+        # القاعدة: اللقطات من البرنامج المثبّت نفسه مش من سيرفر التطوير.
+        # بنشغّل الـexe اللي اتبنى، بنستنى الشباك، بنثبّت مقاس 1366×768، وبنصوّر.
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $shots = Join-Path $env:RUNNER_TEMP 'shots'
+          New-Item -ItemType Directory -Force -Path $shots | Out-Null
+          # بيانات مؤقتة: البرنامج بيقرا من APPDATA بتاع المستخدم الحالي.
+          $appData = Join-Path $env:RUNNER_TEMP 'appdata-demo'
+          New-Item -ItemType Directory -Force -Path $appData | Out-Null
+          $exe = Get-ChildItem 'tauri/src-tauri/target/release' -Filter '*.exe' | Where-Object { $_.Name -notlike '*setup*' } | Select-Object -First 1
+          if (-not $exe) { Write-Error 'مفيش exe للتشغيل'; exit 1 }
+          Write-Host ("SHOT_EXE: {0}" -f $exe.FullName)
+          $env:APPDATA = $appData
+          # WebView2 بيسمح بتشغيل CDP على منفذ، فبنستخدمه نتنقّل ونصوّر الشاشات
+          # الأربعة جوّا البرنامج المثبّت نفسه (مش سيرفر تطوير).
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          $proc = Start-Process -FilePath $exe.FullName -PassThru
+          Start-Sleep -Seconds 20
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class W {
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+          }
+"@
+          $proc.Refresh()
+          $h = $proc.MainWindowHandle
+          if ($h -eq [IntPtr]::Zero) { Write-Error 'الشباك ما فتحش'; exit 1 }
+          [W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, 1366, 768, 0x0040) | Out-Null
+          [W]::SetForegroundWindow($h) | Out-Null
+          Start-Sleep -Seconds 3
+          $r = New-Object W+RECT
+          [W]::GetWindowRect($h, [ref]$r) | Out-Null
+          $w = $r.Right - $r.Left; $ht = $r.Bottom - $r.Top
+          Write-Host ("SHOT_WINDOW: {0}x{1}" -f $w, $ht)
+          # اللقطات الفعلية للشاشات الأربعة عبر CDP من نفس الشباك.
+          Push-Location 'office'
+          $env:SHOTS_DIR = $shots
+          npx playwright@1.47.0 --version | Out-Null
+          node scripts/uitest/installed-shots.mjs
+          if ($LASTEXITCODE -ne 0) { Write-Error 'لقطات المثبّت فشلت'; exit 1 }
+          Pop-Location
+          Write-Host ("SHOT_SAVED: {0}" -f ((Get-ChildItem $shots).Name -join ', '))
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+
+      - name: رفع لقطات المثبّت
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegalAI-Pro-T-windows-shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: warn
+
       - name: نشر الإصدار على GitHub
         # النشر فعل مقصود، مش نتيجة دفع. الدفع بيكمپايل ويرفع الملف بس،
         # والإصدار بيتنشر لما حد يشغّل الوركفلو بنفسه.
