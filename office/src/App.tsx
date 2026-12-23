@@ -4,15 +4,11 @@ import { UI } from './lib/uiText';
 import { getOfficeCacheReadFailure } from './renderer/core/officeCache';
 import { getSecureStoreInitError } from './lib/secureStore';
 import React, { useState, useEffect } from 'react';
-import { formatDate, formatSyncTime } from './lib/format';
 import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
-import { Sidebar } from './components/Sidebar';
 import { TopNavbar } from './components/TopNavbar';
-import { NotificationTicker } from './components/NotificationTicker';
 import { StorageHealthBanner } from './components/StorageHealthBanner';
-import { APP_VERSION } from './lib/appVersion';
 import { PushNotificationSystem } from './components/PushNotificationSystem';
-import { buildTickerNotices } from './lib/notificationFeed';
+import { useSpherePrint } from './hooks/useSpherePrint';
 import { DashboardTab } from './components/DashboardTab';
 import { ClientsTab } from './components/ClientsTab';
 import { CalendarSessionsTab } from './components/CalendarSessionsTab';
@@ -48,13 +44,14 @@ import { getHubBaseUrlResult, validateStoredHubAddress } from './lib/hubEndpoint
 import { CaseDetailsModal } from './components/Modals/CaseDetailsModal';
 import { TransactionModal } from './components/Modals/TransactionModal';
 import { ClientStatementModal } from './components/Modals/ClientStatementModal';
-import { MobileBottomNav } from './components/MobileBottomNav';
+import { BottomBar } from './components/BottomBar';
 import { isDemoMode } from './demo/demoMode';
 import { MoreMenuSheet } from './components/MoreMenuSheet';
 import { FloatingLegalRobot } from './components/FloatingLegalRobot';
 import { InputContextMenu } from './components/InputContextMenu';
 import { PhoneFilesModal } from './components/PhoneFilesModal';
 import { CaseDocumentScanner } from './components/CaseDocumentScanner';
+import { PullToRefresh } from './components/ui/PullToRefresh';
 
 import { useThemeAndSettings } from './hooks/useThemeAndSettings';
 import { useOfficeDataStore, SnapshotOverride } from './hooks/useOfficeDataStore';
@@ -80,6 +77,8 @@ import { listUsers } from './auth/usersRepo';
 import { readHubReachability } from './lib/hubReachability';
 
 export default function App() {
+  // الكورة مطبوعة جوه الكروت (التصميم المعتمد) — صورة واحدة مقسّمة على الكروت.
+  useSpherePrint();
   // Role & permission session: nothing renders until a role is known.
   const session = useSession();
   const roleProfile: RoleProfile | null = session.state.profile;
@@ -267,7 +266,6 @@ export default function App() {
   };
 
   // Arabic Clock for Footer
-  const [currentTimeStr, setCurrentTimeStr] = useState('');
   useEffect(() => {
     if (!isOfficeHostEdition()) return;
     const api = (window as any).hostApi;
@@ -289,16 +287,6 @@ export default function App() {
       clearInterval(timer);
     };
   }, []);
-  useEffect(() => {
-    const updateTime = () => {
-      setCurrentTimeStr(
-        formatDate(new Date())
-      );
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 60000);
-    return () => clearInterval(interval);
-  }, []);
 
   // -------------------------------------------------------------------------
   // Role & branch scoping. Every list the UI renders is filtered here first, so
@@ -317,12 +305,6 @@ export default function App() {
   const visibleExecutions = React.useMemo(() => scopeToBranch(store.executions, roleProfile), [store.executions, roleProfile]);
   const visibleBorrowings = React.useMemo(() => scopeToBranch(store.borrowings, roleProfile), [store.borrowings, roleProfile]);
   const visibleNotes = React.useMemo(() => scopeToBranch(store.notes, roleProfile), [store.notes, roleProfile]);
-
-  // إشعارات الشريط: التعديلات المستنية قرار المكتب، وبعدها جلسات النهارده وبكره.
-  const tickerNotices = React.useMemo(
-    () => buildTickerNotices({ sessions: visibleSessions, pendingApprovals: sync.pendingApprovals }),
-    [visibleSessions, sync.pendingApprovals]
-  );
 
   // آخر ما تمت مزامنته: أحدث السجلات من كل نوع، لعرضها في شاشة المزامنة على التليفون.
   const recentSyncItems = React.useMemo(() => {
@@ -539,13 +521,62 @@ export default function App() {
     return <SessionGate session={session} />;
   }
 
+  // حالة الاتصال — مصدر واحد: حبّة نص في البار العلوي + زرار أيقونة واحد
+  // بيفتح السب وإعادة المحاولة. نفس منطق السطر القديم، بس محسوب مرة واحدة.
+  const connState = (() => {
+    const localOnly = Boolean(session.state.localOnly);
+    const problem = sync.syncStatus === 'error';
+    const offline = !problem && (localOnly || Boolean(session.state.offline) || sync.syncStatus === 'offline');
+    const causeText = (() => {
+      switch (sync.syncErrorKind) {
+        case 'offline': return 'لا يوجد إنترنت — شغّال محلي';
+        case 'unreachable': return readHubReachability()?.reason || 'المكتب غير متاح — بمحاولة تلقائية';
+        case 'auth': return 'الربط مرفوض — أعد الربط';
+        case 'server': return 'المكتب رد بخطأ';
+        case 'endpoint': return 'راجع عنوان المكتب والمنفذ';
+        case 'permissions': return 'المكتب رفض الصلاحية';
+        case 'payload': return 'طلب المزامنة كبير';
+        default: return 'المكتب مش متاح — بنحاول تلقائياً';
+      }
+    })();
+    const lastUpload = sync.lastSuccessfulUploadAt
+      ? `آخر رفع ناجح: ${new Date(sync.lastSuccessfulUploadAt).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}`
+      : 'لسه مفيش رفع ناجح';
+    const pendingCount = Number((sync as any).pendingSyncCount) || 0;
+    const officeHost = isOfficeHostEdition();
+    if (officeHost) {
+      return officeStatus === 'active'
+        ? { tone: 'ok' as const, label: 'متصل', title: 'الإنترنت وشبكة المكتب شغالين.', detail: 'البرنامج شغال على بيانات المكتب على الجهاز ده.', lastUpload }
+        : { tone: 'bad' as const, label: 'غير متصل', title: 'الإنترنت أو شبكة المكتب واقفة.', detail: 'البرنامج شغال عادي على بيانات الجهاز ده.', lastUpload };
+    }
+    if (problem) {
+      return { tone: 'bad' as const, label: 'غير متصل', title: sync.syncErrorDetail || 'آخر محاولة مزامنة فشلت.', detail: causeText, lastUpload };
+    }
+    if (offline) {
+      return {
+        tone: 'bad' as const,
+        label: 'غير متصل',
+        title: localOnly ? 'الجهاز ده غير مربوط بالمكتب بعد.' : 'المكتب مش متاح دلوقتي.',
+        detail: sync.syncErrorKind === 'auth' ? causeText : pendingCount > 0 ? `فيه ${pendingCount} سجل مستني المزامنة` : 'شغّال على البيانات المحلية، وهيزامن لوحده أول ما المكتب يرجع.',
+        lastUpload,
+      };
+    }
+    return {
+      tone: 'ok' as const,
+      label: 'متصل',
+      title: sync.lastSyncTime ? `آخر مزامنة: ${sync.lastSyncTime}` : 'متصل بالمكتب',
+      detail: sync.syncStatus === 'syncing' ? 'بيزامن دلوقتي…' : 'البيانات متزامنة مع المكتب.',
+      lastUpload,
+    };
+  })();
+
   return (
     <div
       style={{ height: 'calc(100dvh / var(--ui-zoom, 1))' }}
       className={`app-zoom-root relative overflow-hidden flex flex-col antialiased text-right theme-${settings.themeMode} palette-${settings.palette} ${
         settings.themeMode === 'light'
           ? 'bg-gradient-to-br from-slate-100/90 via-amber-50/20 to-sky-50/30 text-slate-900'
-          : 'bg-[#030712] text-slate-100'
+          : 'bg-[var(--app-bg)] text-slate-100'
       }`}
     >
       {/* Liquid Glass Dynamic Ambient Background Orbs */}
@@ -573,36 +604,8 @@ export default function App() {
         />
       )}
 
-      {/* المكتب مش واصل: الشل بيفتح محلياً، ولازم يقولها صريح — مش يسيب
-          المستخدم فاكر إن شغله وصل المكتب. */}
-      {!isOfficeHostEdition() && !sync.firstLoadPending && (sync.syncStatus === 'offline' || sync.syncStatus === 'error') && (
-        <div
-          data-offline-local-mode="1"
-          role="status"
-          className="relative z-20 mx-2 mt-1 rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-1.5 text-[11.5px] leading-5 text-amber-900 dark:text-amber-200"
-        >
-          <b>المكتب مش واصل — شغال على البيانات المحلية.</b> كل تعديل بيتسجل على الجهاز ده،
-          وأول ما المكتب يرجع هيتزامن تلقائياً. آخر مزامنة ناجحة: {sync.lastSyncTime || 'لسه مفيش'}.
-        </div>
-      )}
-
       {/* Main App Wrapper */}
       <div className={`relative z-10 flex flex-1 min-h-0 overflow-hidden${sync.firstLoadPending ? ' invisible' : ''}`}>
-        {/* Sidebar */}
-        <Sidebar
-          activeTab={activeTab}
-          onSelectTab={setActiveTab}
-          brandTitle={settings.profile.name || UI.t02}
-          tomorrowSessionCount={store.tomorrowCount}
-          reviewCasesCount={store.reviewCases.length}
-          pendingApprovalsCount={sync.pendingMeshApprovalsCount}
-          themeMode={settings.themeMode}
-          isCollapsed={settings.isSidebarCollapsed}
-          onToggleCollapse={settings.handleToggleSidebar}
-          profile={roleProfile}
-          hidePcOnly={isNativeShell()}
-        />
-
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col overflow-hidden min-w-0">
           {/* Top Navbar */}
@@ -635,20 +638,28 @@ export default function App() {
             pendingApprovals={sync.pendingApprovals}
             onNavigateToApprovals={sync.handleNavigateToApprovals}
             roleProfile={roleProfile}
+            connState={connState}
+            onRetrySync={() => void sync.handleManualSync()}
+            onOpenDesignerSignature={() => modals.setShowDesignerSignature(true)}
+            onOpenMenu={() => setIsMoreMenuOpen(true)}
           />
 
-          {/* شريط الإشعارات: سطر واحد تحت الهيدر، الإشعارات بتعدي فيه واحدة ورا التانية */}
+          {/* سطر الاعتماد على التليفون: الشريط ضيق فاسم المصمم بينزل تحته
+              بعرض الشاشة بخط صغير — نفس سطر الاعتماد اللي في النسخ الموزّعة. */}
+          <button
+            type="button"
+            onClick={() => modals.setShowDesignerSignature(true)}
+            className="app-credit-strip"
+            title="توقيع المصمم"
+          >
+            <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" />
+            <span>تصميم: <b>المحامي محمد عطية</b></span>
+          </button>
+
+          {/* مفيش سطر إشعارات تحت الهيدر: التنبيهات بقت قايمة منبثقة (تنبيه رول
+              الغد جوه كارت الجلسات، والباقي في قايمة الجرس). أول حاجة تحت
+              الهيدر هي الكروت، على الكمبيوتر والتليفون. */}
           <StorageHealthBanner />
-      <NotificationTicker
-            notices={tickerNotices}
-            onOpen={(notice) => {
-              if (notice.kind === 'approval') {
-                sync.handleNavigateToApprovals();
-                return;
-              }
-              if (notice.sessionDate) modals.handleNavigateToSession(notice.sessionDate, notice.sessionId);
-            }}
-          />
 
           {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
           {!isNativeShell() && <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />}
@@ -656,12 +667,14 @@ export default function App() {
 
           {/* Tab Views Container */}
           <main
-            className={`flex-1 min-h-0 w-full max-w-full p-2 sm:p-3 md:p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-4 bg-slate-50 dark:bg-[#030712] ${
+            id="app-main"
+            className={`flex-1 min-h-0 w-full max-w-full p-2 sm:p-3 md:p-4 pb-[calc(var(--status-strip-h)+var(--plate-lift)+4.75rem+env(safe-area-inset-bottom))] bg-slate-50 dark:bg-[var(--app-bg)] ${
               activeTab === 'gov-browser'
                 ? 'flex flex-col overflow-hidden'
                 : 'overflow-y-auto overflow-x-hidden max-md:pb-0'
             }`}
           >
+            <PullToRefresh onRefresh={() => void sync.handleManualSync()} />
             {activeTab === 'dashboard' && (
               <DashboardTab
                 profile={settings.profile}
@@ -683,6 +696,17 @@ export default function App() {
                 onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onNotify={showToast}
                 canAccess={canAccess}
+                connectionLabel={connState.label}
+                lastSyncLabel={sync.lastSyncTime || ''}
+                onSetSessionStatus={(sessionId, status) => {
+                  // الاختيار اليدوي بيتكتب على سجل الجلسة نفسه (نفس حقل status
+                  // المتزامن)، فيغلب أي استنتاج تلقائي في شاشة الجلسات.
+                  const target = store.sessions.find((item) => item.id === sessionId);
+                  if (!target) return;
+                  const { id: _sessionId, ...rest } = target;
+                  store.handleSaveSession({ ...rest, status }, sessionId);
+                  showToast(`✅ حالة الجلسة اتسجلت: ${status === 'تأجيل' ? 'مؤجلة' : status}`);
+                }}
               />
             )}
 
@@ -1215,179 +1239,6 @@ export default function App() {
       </div>
 
       {/* Desktop Workstation Bottom Status Bar */}
-      <footer className={`h-9 shrink-0 liquid-glass border-t border-slate-200/70 dark:border-white/10 px-2 sm:px-4 flex items-center justify-between gap-2 text-[11px] select-none z-20 overflow-hidden whitespace-nowrap max-md:mb-14 ${demoMode ? 'hidden' : ''}`}>
-        <div className="flex items-center gap-2 sm:gap-3">
-          {/* سطر حالة واحد بدل مؤشرين: محلي/غير متصل، متصل، أو مشكلة مزامنة */}
-          {(() => {
-            const localOnly = Boolean(session.state.localOnly);
-            const problem = sync.syncStatus === 'error';
-            const offline = !problem && (localOnly || Boolean(session.state.offline) || sync.syncStatus === 'offline');
-            // السبب الحقيقي للعطل في نص قصير يبان على التليفون كمان (مفيش hover هناك).
-            const causeText = (() => {
-              switch (sync.syncErrorKind) {
-                case 'offline':
-                  return 'لا يوجد إنترنت — شغّال محلي';
-                case 'unreachable':
-                  // السبب الحقيقي من آخر فحص اتصال (Tailscale، العنوان، إنترنت…)
-                  return readHubReachability()?.reason || 'المكتب غير متاح — بمحاولة تلقائية';
-                case 'auth':
-                  return 'الربط مرفوض — أعد الربط';
-                case 'server':
-                  return 'المكتب رد بخطأ';
-                case 'endpoint':
-                  return 'راجع عنوان المكتب والمنفذ';
-                case 'permissions':
-                  return 'المكتب رفض الصلاحية';
-                case 'payload':
-                  return 'طلب المزامنة كبير';
-                default:
-                  // مش بنقول «ما كملتش» على انقطاع اتصال: الجهاز لسه مربوط،
-                  // والمحاولة شغالة لوحدها. النص بيقول الحقيقة: بنحاول تاني.
-                  return 'المكتب مش متاح — بنحاول تلقائياً';
-              }
-            })();
-            const officeHost = isOfficeHostEdition();
-            if (officeHost && !problem) {
-              // نسخة المكتب: مفيش سطر حالة اتصال. اللي بيتبعت هو حالة المخزن
-              // على الجهاز ده — مفيش «مربوط»، مفيش عدّاد أجهزة، مفيش وصلة.
-              return (
-                <div
-                  data-office-store-state="1"
-                  className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 ${officeStatus === 'active' ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300' : 'bg-rose-500/10 border-rose-500/25 text-rose-300'}`}
-                  title={officeStatus === 'active' ? 'الإنترنت وشبكة المكتب شغالين.' : 'الإنترنت أو شبكة المكتب واقفة. البرنامج شغال عادي على الجهاز ده.'}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${officeStatus === 'active' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
-                  <span className="truncate">{officeStatus === 'active' ? 'متصل' : 'غير متصل'}</span>
-                </div>
-              );
-            }
-            if (officeHost && problem) {
-              // المكتب الرئيسي هو المكتب: ما ينفعش يقول عن نفسه «غير متاح» لأن خطوة
-              // رفع فشلت (مالية مثلًا) وهو بيقرا ويكتب عادي. الغلط بيتقال باسمه
-              // وباللون الكهرماني، مش أحمر «فقد الاتصال».
-              return (
-                <div
-                  className="flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0"
-                  style={{ backgroundColor: '#fff4d5', color: '#713f12', borderColor: '#e4a93f' }}
-                  title={sync.syncErrorDetail || 'خطوة في دورة المزامنة الداخلية فشلت. سجل المكتب على القرص سليم.'}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                  <span className="truncate">حفظ على ملف البيانات — خطوة فشلت: {causeText}</span>
-                </div>
-              );
-            }
-            const phoneUploadLabel = sync.lastSuccessfulUploadAt
-              ? `آخر رفع ناجح: ${new Date(sync.lastSuccessfulUploadAt).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}`
-              : 'لسه مفيش رفع ناجح';
-            const state = problem
-              ? {
-                  text: causeText,
-                  cls: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
-                  dot: 'bg-rose-500',
-                  // السبب الحقيقي بدل رسالة عامة: يبان في التلميح، وبضغطة يظهر كتنبيه.
-                  title: sync.syncErrorDetail
-                    ? `آخر محاولة فشلت: ${sync.syncErrorDetail} — البيانات المحلية سليمة، وسيُعاد المحاولة تلقائياً.`
-                    : 'آخر محاولة مزامنة فشلت. البيانات المحلية سليمة، وسيُعاد المحاولة تلقائياً.',
-                }
-              : offline
-              ? {
-                  text:
-                    sync.syncErrorKind === 'auth'
-                      ? causeText
-                      : (sync as any).pendingSyncCount > 0
-                      ? `غير متصل بالمكتب — ${(sync as any).pendingSyncCount} سجل مستني المزامنة`
-                      : 'بيانات محلية — غير متصل بالمكتب',
-                  cls: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
-                  dot: 'bg-rose-500',
-                  title: sync.syncErrorKind === 'auth' ? causeText : localOnly
-                    ? 'هذا الجهاز غير مربوط بالمكتب بعد. الربط من الإعدادات ← الربط والمزامنة.'
-                    : 'جهاز المكتب غير متاح الآن. البرنامج يعمل من البيانات المحلية وسيزامن تلقائياً عند عودة الاتصال.',
-                }
-              : {
-                  text: sync.syncStatus === 'syncing' ? 'جاري المزامنة…' : sync.syncStatus === 'synced' ? (isNativeShell() ? phoneUploadLabel : 'متصل بالمكتب') : 'مستني أول اتصال بالمكتب',
-                  cls: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
-                  dot: 'bg-emerald-500',
-                  title: isNativeShell() && sync.lastSuccessfulUploadAt
-                    ? `آخر رفع ناجح: ${formatSyncTime(sync.lastSuccessfulUploadAt)}`
-                    : (sync.lastSyncTime ? `آخر مزامنة: ${sync.lastSyncTime}` : 'لسه مفيش مزامنة مؤكدة'),
-                };
-            return (
-              <div
-                className={`flex items-center gap-2 px-2.5 py-1 rounded-lg border min-w-0 ${state.cls} ${problem ? 'cursor-pointer' : ''}`}
-                title={state.title}
-                dir="rtl"
-                onClick={
-                  problem
-                    ? () => showToast(state.title)
-                    : undefined
-                }
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className={`relative inline-flex rounded-full h-2 w-2 ${state.dot} shadow-[0_0_8px_rgba(16,185,129,0.6)] ${offline || problem ? '' : 'animate-pulse'}`}></span>
-                </span>
-                <span className="font-bold text-[11px] truncate max-w-[54vw] sm:max-w-none">{state.text}</span>
-                {problem && (
-                  <button
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void sync.handleManualSync();
-                    }}
-                    className="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-[10px] font-bold cursor-pointer transition-colors"
-                    title="إعادة المحاولة الآن"
-                  >
-                    ↻ حاول تاني
-                  </button>
-                )}
-              </div>
-            );
-          })()}
-
-          <div className="hidden xl:flex items-center gap-2 text-slate-500 dark:text-slate-400 text-[10px]">
-            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300">Ctrl+F</span> بحث
-            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300">Ctrl+N</span> إضافة
-            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300">Ctrl+P</span> طباعة
-            <span className="bg-white/5 px-1.5 py-0.5 rounded border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300">F2</span> الرول
-          </div>
-        </div>
-
-        <div className="hidden md:flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-300">
-          <span className="hover:text-amber-400 cursor-pointer" onClick={() => setActiveTab('clients')}>
-            الموكلون: <strong className="text-amber-400 tabular-nums">{store.clients.length}</strong>
-          </span>
-          <span className="text-white/20">•</span>
-          <span className="hover:text-sky-400 cursor-pointer" onClick={() => setActiveTab('cases')}>
-            القضايا: <strong className="text-sky-400 tabular-nums">{store.cases.length}</strong>
-          </span>
-          <span className="text-white/20">•</span>
-          <span className="hover:text-emerald-400 cursor-pointer" onClick={() => setActiveTab('calendar-sessions')}>
-            رول الغد: <strong className="text-emerald-400 tabular-nums">{store.tomorrowCount}</strong>
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => modals.setShowDesignerSignature(true)}
-              title="توقيع المصمم"
-              className="flex items-center gap-1.5 rounded px-1 hover:bg-white/5 transition-colors cursor-pointer"
-            >
-              <img
-                src="/designer-signature.jpg"
-                alt="شعار المصمم محمد عطية المحامي"
-                className="h-5 w-5 rounded object-cover object-center hidden sm:block"
-              />
-              <strong className="text-[color:var(--accent-text)] font-bold tracking-wide dir-ltr text-left whitespace-nowrap text-[10px] sm:text-[11px]">
-                <span className="hidden sm:inline">Designed by </span>
-                <span>Counselor Mohamed Attia</span>
-              </strong>
-            </button>
-            <span className="text-slate-500 dark:text-slate-400 hidden sm:inline">| LegalAI Pro © 2026</span>
-            <span className="text-slate-500 dark:text-slate-300 tabular-nums" title="نسخة التطبيق اللي شغالة دلوقتي" dir="ltr">{APP_VERSION}</span>
-          </div>
-          <div className="font-medium text-slate-500 dark:text-slate-400 border-r border-slate-200/70 dark:border-white/10 pr-3 mr-1 hidden sm:block shrink-0">{currentTimeStr}</div>
-        </div>
-      </footer>
 
       {/* Designer signature */}
       {modals.showDesignerSignature && (
@@ -1420,13 +1271,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Bottom Navigation */}
-      <MobileBottomNav
+      {/* شريط التنقل السفلي: الشريط الوحيد للتنقل (كمبيوتر وتليفون) */}
+      <BottomBar
         profile={roleProfile}
         activeTab={activeTab}
         onSelectTab={(tab) => { setActiveTab(tab); setIsMoreMenuOpen(false); }}
         tomorrowSessionCount={store.tomorrowCount}
-        onOpenMore={() => setIsMoreMenuOpen(true)}
+        pendingApprovalsCount={sync.pendingMeshApprovalsCount}
+        onOpenMore={() => setIsMoreMenuOpen((v) => !v)}
         isMoreOpen={isMoreMenuOpen}
       />
 
@@ -1441,8 +1293,7 @@ export default function App() {
         hidePcOnly={isNativeShell()}
       />
 
-      {/* الإشعارات الظاهرة بقت في شريط واحد تحت الهيدر (NotificationTicker).
-          ده بيفضل مربوط عشان النغمة والتنبيه بس، ومخفي تماماً: مفيش نافذة
+      {/* نظام الإشعارات ده مربوط للنغمة والتنبيه بس، ومخفي تماماً: مفيش نافذة
           منبثقة ولا مودال بيغطي الشاشة. */}
       {!demoMode && !androidNotices && (
         <div className="hidden" aria-hidden="true">

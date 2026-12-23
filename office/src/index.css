@@ -20,7 +20,7 @@
    (rgba(15,23,42,0.34)) فمنطقة البادينج أسفل المحتوى فوق شريط التنقل كانت
    تبان رمادية/بيضا على كل شاشات التليفون. */
 html.theme-dark body {
-  background-color: #030712 !important;
+  background-color: var(--app-bg, #030712) !important;
 }
 html.theme-light body {
   background-color: #f6f7f9 !important;
@@ -550,11 +550,8 @@ html.theme-light body {
   color: #ffffff !important;
 }
 
-.theme-dark .border-slate-200:not(.print-paper-sheet):not(.print-paper-sheet *),
-.theme-dark .border-slate-200\/90:not(.print-paper-sheet):not(.print-paper-sheet *),
-.theme-dark .border-slate-200\/80:not(.print-paper-sheet):not(.print-paper-sheet *),
-.theme-dark .border-slate-200\/60:not(.print-paper-sheet):not(.print-paper-sheet *),
-.theme-dark .border-slate-300:not(.print-paper-sheet):not(.print-paper-sheet *) {
+/* كروت التطبيق ليها حدود البلِت من التوكن، مش الحد الرمادي الشفاف ده */
+.theme-dark :is(.border-slate-200, .border-slate-200\/90, .border-slate-200\/80, .border-slate-200\/60, .border-slate-300):not(.print-paper-sheet):not(.print-paper-sheet *):not(.liquid-glass-card):not(.dash-kpi):not(.dash-card):not(.dash-panel) {
   border-color: rgba(255, 255, 255, 0.14) !important;
 }
 
@@ -1277,13 +1274,15 @@ html.native-shell .mobile-bottomnav .nav-item svg {
   --accent-gradient: linear-gradient(135deg, #C9A16B 0%, #B98A57 45%, #A9773F 100%);
 }
 .palette-elight {
-  --accent-primary: #B8860B;
-  --accent-primary-hover: #96690A;
-  --accent-glow: rgba(184, 134, 11, 0.22);
-  --accent-border: rgba(184, 134, 11, 0.40);
-  --accent-bg-subtle: rgba(184, 134, 11, 0.10);
-  --accent-text: #8A6408;
-  --accent-rgb: 184, 134, 11;
+  /* الذهبي اتشال هنا كمان: الأكسنت بني وقور زي PALETTE_CONFIGS.elight،
+     ولازم الأرقام تفضل مطابقة عشان النص الأبيض على الزر يفضل مقروء. */
+  --accent-primary: #8A6A46;
+  --accent-primary-hover: #6F5436;
+  --accent-glow: rgba(138, 106, 70, 0.22);
+  --accent-border: rgba(138, 106, 70, 0.40);
+  --accent-bg-subtle: rgba(138, 106, 70, 0.10);
+  --accent-text: #6F5436;
+  --accent-rgb: 138, 106, 70;
   --app-on-primary: #FFFFFF;
   --accent-gradient: none;
 }
@@ -1322,15 +1321,51 @@ html.native-shell .mobile-bottomnav .nav-item svg {
   --accent-gradient: linear-gradient(135deg, #7A2740 0%, #5C1A2B 55%, #451320 100%);
 }
 
+
+.palette-rburgundydark {
+  /* قيم المواصفة الحرفية (٢٣ ديسمبر): سبج غامق، حدود #2b2728، نص رملي دافي */
+  --app-bg: #111011;
+  --app-surface: #171516;
+  --app-text: #d4cbc4;
+  --app-muted: #9c918b;
+  --app-border: #2b2728;
+  --conn-ok: #34d399;
+  /* برجندي دافي غامق: لازم يطابق PALETTE_CONFIGS.rburgundydark */
+  --accent-primary: #8A3348;
+  --accent-primary-hover: #A04059;
+  --accent-glow: rgba(196, 96, 124, 0.26);
+  --accent-border: rgba(214, 140, 158, 0.34);
+  --accent-bg-subtle: rgba(196, 96, 124, 0.14);
+  --accent-text: #F0B7C3;
+  --accent-rgb: 196, 96, 124;
+  --app-on-primary: #FFF6F4;
+  --accent-gradient: linear-gradient(135deg, #9A3A52 0%, #7A2A3C 55%, #5C1D2B 100%);
+}
+
+/* ألوان الحالة (شرائح حالة الجلسة + عدّاد تنبيه الرول): مكان واحد، وبتتقلب
+   مع الوضع عشان التباين يفضل مقروء على كل بلِت (فاتح أو غامق). */
+:root {
+  --chip-ok-ink: #0B6B44;
+  --chip-wait-ink: #7A5417;
+  --chip-late-ink: #9B2439;
+  --roll-amber-bg: #E0A96D;
+  --roll-amber-ink: #2B1A06;
+}
+html.theme-dark {
+  --chip-ok-ink: #8FE3B8;
+  --chip-wait-ink: #E7C089;
+  --chip-late-ink: #F2A9B6;
+}
+
 /* أسطح عامة حسب الوضع: فاتح = فاتح، غامق = غامق (نفس قاعدة useThemeAndSettings) */
-.theme-light {
+html.theme-light {
   --app-bg: #F7F7F4;
   --app-surface: #FFFFFF;
   --app-text: #101828;
   --app-muted: #5C6472;
   --app-border: #E6E6E0;
 }
-.theme-dark {
+html.theme-dark {
   --app-bg: #080D16;
   --app-surface: #111A27;
   --app-text: #F5F7FA;
@@ -1410,71 +1445,6 @@ body {
   font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* شريط الإشعارات: سطر واحد رفيع تحت الهيدر، نص بيمشي من الشمال لليمين. */
-.notification-ticker {
-  height: 26px;
-  overflow: hidden;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.28);
-  background: linear-gradient(90deg, rgba(251, 191, 36, 0.10), rgba(56, 189, 248, 0.08));
-}
-.notification-ticker__track {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding-inline: 18px;
-  cursor: pointer;
-  text-align: start;
-  overflow: hidden;
-}
-.notification-ticker__dot {
-  position: absolute;
-  inset-inline-start: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: #f59e0b;
-}
-.notification-ticker__text {
-  position: absolute;
-  top: 50%;
-  inset-inline-start: 18px;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  color: #92400e;
-  animation: notification-ticker-ltr 18s linear infinite;
-}
-.notification-ticker__count {
-  position: absolute;
-  inset-inline-end: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 10px;
-  font-weight: 700;
-  color: #64748b;
-  font-variant-numeric: tabular-nums;
-}
-/* من الشمال لليمين: النص بيبدأ برّه الشمال وبيخرج من اليمين. */
-@keyframes notification-ticker-ltr {
-  from { transform: translate(calc(-100% - 100vw), -50%); }
-  to { transform: translate(100vw, -50%); }
-}
-.dark .notification-ticker__text { color: #fcd34d; }
-.dark .notification-ticker { border-bottom-color: rgba(255, 255, 255, 0.10); }
-@media (prefers-reduced-motion: reduce) {
-  .notification-ticker__text {
-    animation: none;
-    transform: translateY(-50%);
-    max-width: calc(100% - 60px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
 /* ── التليفون: نفس الشكل في الطول والعرض ───────────────────────────────────
    على التليفون المربوط الشريط الجانبي مش موجود أصلاً، وشريط التنقل السفلي
    بيظهر في الاتجاهين. من غير كده الشاشات كانت بتظهر لما التليفون يتلفّ. */
@@ -1519,3 +1489,1030 @@ html.native-shell .app-topbar .topbar-label { display: inline !important; }
 .theme-dark.palette-lgreen { --accent-text: #9FD8B4; }
 .theme-dark.palette-cblue { --accent-text: #9EC1E8; }
 .theme-dark.palette-rburgundy { --accent-text: #E8A3AE; }
+
+/* ============================================================================
+   مراجعة تصميم — UI UX Pro Max (Legal / Case Management Dashboard)
+   القواعد المطبَّقة من مكتبة nextlevelbuilder/ui-ux-pro-max-skill:
+   • Typography / Font Size Scale  : مقياس واحد (11 / 12.5 / 14 / 16 / 20) بدل مقاسات عشوائية.
+   • Responsive / Readable Font Size: ممنوع نص أصغر من ~11px، والجداول 12.5px.
+   • Accessibility / Color Contrast : 4.5:1 على الأقل للنص العادي على خلفيته.
+   • Accessibility / Focus Appearance: إطار تركيز 2px واضح للكيبورد.
+   لا تغيير في أي منطق — طبقة عرض فقط.
+   ============================================================================ */
+
+/* 1) مقياس الخط العربي ------------------------------------------------------ */
+.theme-light table,
+.theme-dark table {
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.theme-light thead,
+.theme-dark thead {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.theme-light th,
+.theme-dark th {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-weight: 700;
+}
+.theme-light td,
+.theme-dark td {
+  padding-top: 9px;
+  padding-bottom: 9px;
+  font-variant-numeric: tabular-nums;
+}
+/* الأرقام في البطاقات والإحصاءات بعرض ثابت عشان ما ترقصش */
+.tabular-nums,
+[class*="font-mono"] {
+  font-variant-numeric: tabular-nums;
+}
+/* أصغر مقاسين كانوا 10 و10.5px — أصغر من حد القراية على عربي Cairo */
+.theme-light .text-\[10px\],
+.theme-dark .text-\[10px\] {
+  font-size: 11px;
+}
+.theme-light .text-\[10\.5px\],
+.theme-dark .text-\[10\.5px\] {
+  font-size: 11.5px;
+}
+
+/* 2) تباين النص الثانوي ----------------------------------------------------- */
+/* في الفاتح: slate-400/500 على أبيض كان 3.4–4.4:1 — تحت حد 4.5 */
+.theme-light :is(.text-slate-400, .text-slate-500) {
+  color: #4b5563;
+}
+.theme-light .text-slate-600 {
+  color: #374151;
+}
+/* في الغامق: slate-500 على #030712 كان ~4:1 */
+.theme-dark :is(.text-slate-400, .text-slate-500) {
+  color: #a8b3c4;
+}
+
+/* 3) شريط التنقل السفلي ----------------------------------------------------- */
+nav.mobile-bottomnav {
+  height: 3.75rem;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+nav.mobile-bottomnav .nav-item > span:not(.absolute) {
+  font-size: 10.5px;
+  line-height: 1.25;
+  max-width: 100%;
+  white-space: nowrap;
+}
+nav.mobile-bottomnav .nav-item svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+/* 4) إطار التركيز للكيبورد -------------------------------------------------- */
+:where(button, a, [role='button'], input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent-primary, #1e3a5f);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* ============================================================================
+   شريط التنقل السفلي + «المزيد» المجمّع + الحركات (UI UX Pro Max / UI Moments)
+   القواعد: Navigation ثابت في مكان واحد، أهداف لمس ≥44px، RTL بالاتجاه الصحيح،
+   الحركة بتخدم وظيفة (تأكيد/تحديث/عدّ) وبتتحترم prefers-reduced-motion.
+   ============================================================================ */
+.app-bottombar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 45;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  gap: 2px;
+  height: calc(4rem + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: color-mix(in srgb, var(--app-surface) 93%, transparent);
+  backdrop-filter: blur(14px) saturate(1.15);
+  border-top: 1px solid var(--app-border);
+  box-shadow: 0 -12px 30px -20px rgba(15, 23, 42, 0.45);
+}
+.app-bottombar__item {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--app-muted);
+  font-family: 'Cairo', system-ui, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.app-bottombar__item:hover { color: var(--app-text); }
+.app-bottombar__item.is-active { color: var(--accent-text); font-weight: 800; }
+.app-bottombar__item.is-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 24%;
+  right: 24%;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: var(--accent-primary);
+}
+.app-bottombar__icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  transition: background 0.15s ease;
+}
+.app-bottombar__item.is-active .app-bottombar__icon { background: var(--accent-bg-subtle); }
+.app-bottombar__icon svg { width: 1.15rem; height: 1.15rem; }
+.app-bottombar__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-bottombar__badge {
+  position: absolute;
+  top: -4px;
+  inset-inline-start: -7px;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+  color: var(--app-on-primary);
+  font-size: 9.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (min-width: 768px) {
+  .app-bottombar { height: calc(4.25rem + env(safe-area-inset-bottom)); }
+  .app-bottombar__item { font-size: 12.5px; }
+  .app-bottombar__icon svg { width: 1.25rem; height: 1.25rem; }
+}
+
+/* «المزيد»: خمس مجموعات بدل 18 عنصر */
+.more-groups { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
+.more-groups__backdrop { position: absolute; inset: 0; background: rgba(2, 6, 23, 0.55); animation: mg-fade 0.15s ease; }
+.more-groups__panel {
+  position: relative;
+  width: 100%;
+  max-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--app-surface);
+  color: var(--app-text);
+  border: 1px solid var(--app-border);
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 -24px 60px -24px rgba(2, 6, 23, 0.55);
+  animation: mg-up 0.18s ease;
+}
+.more-groups__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--app-border);
+  font-weight: 800;
+  font-size: 13px;
+}
+.more-groups__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--app-border);
+  background: transparent;
+  color: var(--app-muted);
+  cursor: pointer;
+}
+.more-groups__close svg { width: 16px; height: 16px; }
+.more-groups__body { overflow-y: auto; padding: 12px 14px calc(5.5rem + env(safe-area-inset-bottom)); }
+.more-groups__section + .more-groups__section { margin-top: 14px; }
+.more-groups__section h3 {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--app-muted);
+}
+.more-groups__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.more-groups__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--app-border);
+  background: color-mix(in srgb, var(--app-surface) 86%, var(--app-bg));
+  color: var(--app-text);
+  font-family: 'Cairo', system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.more-groups__item:hover { border-color: var(--accent-border); background: var(--accent-bg-subtle); }
+.more-groups__item svg { width: 1.1rem; height: 1.1rem; color: var(--accent-text); flex: 0 0 auto; }
+.more-groups__badge {
+  position: absolute;
+  top: 6px;
+  inset-inline-start: 6px;
+  min-width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: var(--accent-primary);
+  color: var(--app-on-primary);
+  font-size: 9.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (min-width: 768px) {
+  .more-groups { align-items: center; justify-content: flex-start; }
+  .more-groups__panel { width: 430px; max-height: 82vh; margin: 0 18px; border-radius: 18px; }
+  .more-groups__body { padding-bottom: 14px; }
+  .more-groups__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@keyframes mg-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mg-up { from { transform: translateY(14px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* الحالة الفاضية */
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 18px; text-align: center; }
+.empty-state.is-compact { padding: 22px 14px; }
+.empty-state__icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 3rem; height: 3rem; border-radius: 16px;
+  background: var(--accent-bg-subtle); color: var(--accent-text); border: 1px solid var(--accent-border);
+}
+.empty-state__icon svg { width: 1.35rem; height: 1.35rem; }
+.empty-state__title { margin: 0; font-size: 13.5px; font-weight: 800; color: var(--app-text); }
+.empty-state__hint { margin: 0; font-size: 12px; line-height: 1.75; color: var(--app-muted); max-width: 36ch; }
+.empty-state__action {
+  margin-top: 4px; min-height: 40px; padding: 0 18px; border-radius: 11px; border: 0;
+  background: var(--accent-primary); color: var(--app-on-primary);
+  font-family: 'Cairo', system-ui, sans-serif; font-size: 12.5px; font-weight: 800; cursor: pointer;
+}
+.empty-state__action:hover { background: var(--accent-primary-hover); }
+
+/* اسحب للتأكيد (RTL: من اليمين للشمال) */
+.swipe-confirm {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  min-width: 190px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+  border: 1px solid var(--accent-border);
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+}
+.swipe-confirm__label { position: relative; z-index: 2; font-size: 12px; font-weight: 800; color: var(--accent-text); pointer-events: none; }
+.swipe-confirm__fill {
+  position: absolute; inset-inline-start: 0; top: 0; bottom: 0; z-index: 1;
+  background: color-mix(in srgb, var(--accent-primary) 20%, transparent);
+}
+.swipe-confirm__handle {
+  position: absolute; inset-inline-start: 2px; top: 2px; bottom: 2px; width: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 999px; z-index: 3;
+  background: var(--accent-primary); color: var(--app-on-primary);
+  cursor: grab; touch-action: none;
+}
+.swipe-confirm__handle svg { width: 18px; height: 18px; }
+.swipe-confirm.is-done .swipe-confirm__handle { background: #047857; }
+.swipe-confirm.is-disabled { opacity: 0.55; }
+.swipe-confirm.is-disabled .swipe-confirm__handle { cursor: not-allowed; }
+
+/* اسحب لأسفل للتحديث */
+.pull-refresh {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  overflow: hidden; font-size: 11.5px; font-weight: 700; color: var(--app-muted);
+  transition: height 0.18s ease, opacity 0.18s ease;
+}
+.pull-refresh svg { width: 15px; height: 15px; transition: transform 0.2s ease; }
+.pull-refresh.is-ready svg { transform: rotate(180deg); }
+.pull-refresh.is-spinning svg { animation: ptr-spin 0.9s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+
+/* مقياس خط الموبايل: 14px أساسي، والجداول الكثيفة 12.5px أدنى حد */
+@media (max-width: 767px) {
+  body { font-size: 14px; }
+  .text-xs { font-size: 13px; line-height: 1.6; }
+  .theme-light .text-\[11px\], .theme-dark .text-\[11px\] { font-size: 12px; }
+  .theme-light table, .theme-dark table { font-size: 12.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more-groups__panel, .more-groups__backdrop { animation: none; }
+  .pull-refresh, .pull-refresh svg { transition: none; }
+  .app-bottombar__item, .app-bottombar__icon { transition: none; }
+}
+
+/* ============================================================================
+   لوحة الألوان الدلالية: الذهبي اتشال بالكامل — «amber» في Tailwind كانت
+   بتطلّع ذهبي في كل زرار وأيقونة. اتعاد تعريف التدرّج كله بني قضائي هادي،
+   والأزرق بقى كحلي كلاسيكي، والأخضر/الأحمر اغمقوا لحد 4.5:1 على الأبيض.
+   نقطة واحدة بتغطي كل الشاشات (Utilities بتقرا من متغيّرات الثيم).
+   ============================================================================ */
+:root {
+  --color-amber-50: #faf5ee;
+  --color-amber-100: #f2e7d6;
+  --color-amber-200: #e3cdb0;
+  --color-amber-300: #b79a78;
+  --color-amber-400: #8a6a46;
+  --color-amber-500: #8a6a46;
+  --color-amber-600: #7c5533;
+  --color-amber-700: #63432a;
+  --color-amber-800: #4c3421;
+  --color-amber-900: #382718;
+  --color-amber-950: #241a10;
+
+  --color-sky-300: #7ea9d4;
+  --color-sky-400: #3b6ea5;
+  --color-sky-500: #2f5b8a;
+  --color-sky-600: #274c74;
+
+  --color-emerald-300: #6fbfa1;
+  --color-emerald-400: #0f7a5a;
+  --color-emerald-500: #0c6a4e;
+
+  --color-rose-300: #d98a98;
+  --color-rose-400: #b33347;
+  --color-rose-500: #9b2b3d;
+
+  --color-orange-400: #a9550a;
+  --color-orange-500: #8f4708;
+}
+
+/* الوضع الغامق: سطح الزجاج كان فاتح شوية فالنص الفاتح عليه يبقى رمادي على رمادي.
+   بقى زجاج غامق شفاف، والنص الفاتح عليه 12:1 تقريبًا. */
+.theme-dark .liquid-glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0%, rgba(148, 163, 184, 0.05) 100%);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f1f5f9;
+}
+.theme-dark .text-amber-500 { color: #c9a67f; }
+.theme-dark .text-amber-600 { color: #d6b78c; }
+.theme-dark .text-amber-700 { color: #e0c8a6; }
+
+/* ============================================================================
+   مقياس الموبايل النهائي (قرار المستخدم): 16px أساسي — «الأحدث والأريح».
+   الهندسة واحدة في الليلي والنهاري: نفس المقاسات والمسافات وارتفاعات الصفوف،
+   اللي بيتغير بين الثيمين اللون بس.
+   ============================================================================ */
+@media (max-width: 767px) {
+  html, body { font-size: 16px; }
+  body { line-height: 1.6; }
+  .text-xs { font-size: 14px; line-height: 1.6; }
+  .text-sm { font-size: 15px; line-height: 1.6; }
+  .theme-light .text-\[11px\], .theme-dark .text-\[11px\] { font-size: 12.5px; }
+  .theme-light .text-\[11\.5px\], .theme-dark .text-\[11\.5px\] { font-size: 13px; }
+  /* الجداول الكثيفة على التليفون: 13px أدنى حد، وأي ضيق بيتحل بسكرول أفقي
+     للجدول نفسه — مش بتصغير الخط تاني. */
+  .theme-light table, .theme-dark table { font-size: 13px; min-width: 560px; }
+  div:has(> table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+
+/* بطاقات المالية على التليفون: عمود واحد، فمافيش خلية فاضية تحت كارت قصير
+   جنب كارت طويل (كان بيسيب «خرق» تحت رصيد الخزينة). */
+@media (max-width: 767px) {
+  .finance-kpi-grid {
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .finance-kpi-grid > * { width: 100%; }
+}
+
+/* ============================================================================
+   شريط الحالة الرقيق: توقيع المصمم + حالة الاتصال — تحت شريط التنقل مباشرة.
+   هو السطر الوحيد للحالة في البرنامج (مش شريط تاني بينافس التنقل).
+   الارتفاع في متغير واحد عشان التنقل والمحتوى وزر المساعد يتحركوا معاه.
+   ============================================================================ */
+:root { --status-strip-h: 38px; }
+@media (min-width: 768px) { :root { --status-strip-h: 24px; } }
+
+.app-status-strip {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: var(--status-strip-h);
+  padding-inline: 8px;
+  background: var(--app-surface);
+  border-top: 1px solid var(--app-border);
+  color: var(--app-muted);
+  font-family: 'Cairo', system-ui, sans-serif;
+  font-size: 11px;
+  line-height: 1.15;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.app-status-strip > div { min-width: 0; }
+.app-status-strip__credit { justify-content: flex-end; }
+
+/* التليفون: سطرين رقيقين بدل ما النص يتعصر — الحالة فوق، التوقيع تحت */
+@media (max-width: 767px) {
+  .app-status-strip {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 1px;
+    padding-block: 3px;
+  }
+  .app-status-strip > div { width: 100%; }
+  .app-status-strip__stats, .app-status-strip__hints { display: none !important; }
+  .app-status-strip__credit { justify-content: flex-start; }
+}
+
+/* شريط التنقل يقف فوق شريط الحالة بدل ما يغطيه */
+.app-bottombar { bottom: var(--status-strip-h); }
+
+/* ============================================================================
+   عدّاد الإشعارات: حبّة ممتلئة بالرقم بدل نقطة ٦px.
+   الرقم نفسه لازم يتقرا: ١١px، أرقام جدولية، حبّة ١٨px بحلقة بلون سطح الشريط
+   عشان ما تلتحمش بخطّ الأيقونة. ألوان محسوبة: الفاتح 6.03:1، الغامق 8.94:1.
+   ============================================================================ */
+:root {
+  --badge-bg: #B33347;
+  --badge-fg: #FFFFFF;
+  --badge-ring: var(--app-surface, #FFFFFF);
+}
+.theme-dark {
+  --badge-bg: #F2A9B6;
+  --badge-fg: #3B0B15;
+  --badge-ring: var(--app-surface, #18222F);
+}
+.app-count-badge {
+  position: absolute;
+  top: -3px;
+  inset-inline-start: -7px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  box-shadow: 0 0 0 2px var(--badge-ring), 0 2px 6px rgba(2, 6, 23, 0.28);
+  font-family: 'Cairo', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.app-bottombar .app-count-badge { top: -7px; inset-inline-start: -10px; }
+
+/* ============================================================================
+   الاتجاه المعتمد لأزرار الشريطين: «لوح بارز» (UI UX Pro Max / ux-guidelines
+   Interaction/Active States + glassmorphism Z-depth) — لكن بهدوء «العراقة الحديثة»:
+   ظل ناعم بدل توهج، وحدود محسوبة، ومساحة ١٨px فوق الشريط عشان اللوح ما يتقصّش.
+   ============================================================================ */
+:root { --plate-lift: 18px; }
+
+/* 1) مساحة اللوح: الشريط نفسه بياخد ١٨px فاضية فوقه، والمحتوى بيتزحزح بنفسها */
+.app-bottombar {
+  padding-top: var(--plate-lift);
+  height: calc(4rem + var(--plate-lift) + env(safe-area-inset-bottom));
+  overflow: visible;
+}
+@media (min-width: 768px) {
+  .app-bottombar { height: calc(4.25rem + var(--plate-lift) + env(safe-area-inset-bottom)); }
+}
+.app-bottombar__item { overflow: visible; }
+
+/* 2) اللوح: عرضه محدود عشان ما يلمسش الخانة اللي جنبه (الخانة ≈ ٦١px على ٣٩٠px) */
+.app-bottombar__item.is-active::before { display: none; }
+.app-bottombar__item.is-active .app-bottombar__icon {
+  margin-top: calc(var(--plate-lift) * -1);
+  width: min(2.85rem, calc(100% - 12px));
+  height: 2.05rem;
+  border-radius: 999px;
+  background: linear-gradient(160deg, var(--accent-primary) 0%, color-mix(in srgb, var(--accent-primary) 74%, #000) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 45%, #ffffff 55%);
+  box-shadow:
+    0 10px 18px -12px rgba(15, 23, 42, 0.55),
+    0 2px 6px -3px rgba(15, 23, 42, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  color: var(--app-on-primary);
+  transition: box-shadow 0.18s ease, margin-top 0.18s ease;
+}
+.app-bottombar__item.is-active .app-bottombar__icon svg { stroke: currentColor; }
+.app-bottombar__item.is-active { color: var(--accent-text); font-weight: 800; }
+
+/* العدّاد على اللوح: بيتزحلق ٤px لداخل اللوح عشان ما يقعش على حافته */
+.app-bottombar__item.is-active .app-count-badge {
+  top: -1px;
+  inset-inline-start: -5px;
+  box-shadow: 0 0 0 2px var(--accent-primary), 0 2px 6px rgba(2, 6, 23, 0.3);
+}
+
+/* 3) الشريط العلوي: نفس اللوح من غير رفع (مفيش مساحة فوقه) — للحالة النشطة بس */
+.app-topbar button[aria-pressed='true'] {
+  background: linear-gradient(160deg, var(--accent-primary) 0%, color-mix(in srgb, var(--accent-primary) 74%, #000) 100%);
+  border-color: color-mix(in srgb, var(--accent-primary) 45%, #ffffff 55%);
+  color: var(--app-on-primary);
+  box-shadow:
+    0 8px 16px -10px rgba(15, 23, 42, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.app-topbar button[aria-pressed='true'] svg { color: var(--app-on-primary); }
+
+/* ============================================================================
+   البار العلوي: حالة الاتصال نص على قد الكلمة + زرار واحد للتفاصيل،
+   واسم المكتب/المصمم في نفس البار. شريط الحالة السفلي اتشال خلاص.
+   ============================================================================ */
+:root { --status-strip-h: 0px; }
+
+.app-conn-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: 'Cairo', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.app-conn-pill.is-ok {
+  /* لون «متصل» في مكان واحد: --conn-ok. المواصفة طلبت أخضر بنقطة،
+     ولو رجع برجندي يتغيّر من المتغير ده بس. */
+  background: color-mix(in srgb, var(--conn-ok, #34d399) 14%, transparent);
+  border-color: color-mix(in srgb, var(--conn-ok, #34d399) 45%, transparent);
+  color: var(--conn-ok, #34d399);
+}
+.app-conn-pill.is-ok::before {
+  content: '';
+  display: inline-block;
+  width: 6px; height: 6px;
+  margin-inline-end: 5px;
+  border-radius: 999px;
+  background: var(--conn-ok, #34d399);
+  vertical-align: middle;
+}
+.app-conn-pill.is-bad {
+  background: color-mix(in srgb, var(--badge-bg) 12%, transparent);
+  border-color: color-mix(in srgb, var(--badge-bg) 42%, transparent);
+  color: var(--badge-bg);
+}
+
+.app-conn-btn {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--app-border);
+  background: color-mix(in srgb, var(--app-surface) 60%, transparent);
+  color: var(--accent-text);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.app-conn-btn:hover { background: color-mix(in srgb, var(--app-surface) 90%, transparent); }
+.app-conn-btn svg { width: 15px; height: 15px; stroke-width: 1.9; }
+.app-conn-btn.has-flag::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  inset-inline-start: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  box-shadow: 0 0 0 2px var(--app-surface);
+}
+
+.app-conn-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-start: 0;
+  z-index: 80;
+  width: min(320px, 86vw);
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  box-shadow: 0 22px 50px -26px rgba(2, 6, 23, 0.55), 0 2px 8px -4px rgba(2, 6, 23, 0.25);
+  color: var(--app-text);
+  font-family: 'Cairo', system-ui, sans-serif;
+  white-space: normal;
+}
+.app-conn-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.app-conn-panel__head strong { font-size: 12px; font-weight: 800; }
+.app-conn-panel__detail { margin: 0 0 6px; font-size: 11px; line-height: 1.5; color: var(--app-muted); }
+.app-conn-panel__upload { margin: 0 0 9px; font-size: 11px; font-weight: 700; }
+.app-conn-panel__actions { display: flex; gap: 8px; }
+.app-conn-panel__actions button {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--app-border);
+  background: transparent;
+  color: var(--app-text);
+  cursor: pointer;
+}
+.app-conn-panel__actions button.is-primary {
+  background: var(--accent-primary);
+  border-color: transparent;
+  color: var(--app-on-primary);
+}
+
+.app-credit {
+  display: flex;
+  align-items: center;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-width: 0;
+  font-family: 'Cairo', system-ui, sans-serif;
+}
+.app-credit:hover { background: color-mix(in srgb, var(--app-surface) 60%, transparent); }
+.app-credit__logo { width: 20px; height: 20px; border-radius: 6px; object-fit: cover; flex: 0 0 auto; }
+.app-credit__txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; }
+.app-credit__txt strong { font-size: 10.5px; font-weight: 800; color: var(--accent-text); white-space: nowrap; }
+.app-credit__txt span { font-size: 9px; color: var(--app-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* التوقيع الكامل جوه الشريط على الشاشات الواسعة، وعلى التليفون السطر اللي
+   تحت الشريط (.app-credit-strip) هو اللي شايل اللوجو والاسم — فالعلامة
+   الصغيرة جوه الشريط اتشالت عشان ميبقاش فيه لوجو المصمم مرتين. */
+.app-credit--full { display: none; }
+.app-credit--mark { display: none; }
+@media (min-width: 768px) {
+  .app-credit--full { display: flex; }
+}
+
+/* سطر الاعتماد على التليفون: تحت الشريط العلوي مباشرة، بعرض الشاشة، بخط
+   صغير هادي — الاسم واللوجو، مش شريط إشعارات. على الكمبيوتر بيبقى جوه
+   الشريط (.app-credit--full) فالسطر ده مخفي. */
+.app-credit-strip {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 2px 8px 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--app-muted, #94a3b8);
+}
+.app-credit-strip img { width: 14px; height: 14px; border-radius: 4px; object-fit: cover; flex: 0 0 auto; }
+.app-credit-strip b { font-weight: 800; color: var(--accent-text, #8A6A46); }
+@media (max-width: 767px) { .app-credit-strip { display: flex; } }
+
+/* على التليفون اللوحة بتتثبت على عرض الشاشة — الشريط ضيق والحبّة على الطرف */
+@media (max-width: 767px) {
+  .app-conn-panel {
+    position: fixed;
+    top: 54px;
+    left: 8px;
+    right: 8px;
+    inset-inline-start: auto;
+    width: auto;
+    z-index: 95;
+  }
+}
+
+/* ==========================================================================
+   SPHERE PRINTED INTO THE CARDS (approved design, Dec 23 2026)
+   صورة واحدة ثابتة على قد الشاشة، وكل كارت بيعرض الشريحة اللي مقابله منها،
+   فالكروت اللي جنب بعض بيكمّلوا الميزان. الأبعاد بتيجي من useSpherePrint.
+   ========================================================================== */
+html[data-sphere-print="on"] .liquid-glass-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background-image: var(--sp-img);
+  background-repeat: no-repeat;
+  background-size: var(--sp-s, 0) var(--sp-s, 0);
+  background-position: var(--sp-x, 0) var(--sp-y, 0);
+  opacity: 0.26;
+  mix-blend-mode: multiply;
+}
+
+html.theme-dark[data-sphere-print="on"] .liquid-glass-card::after {
+  opacity: 0.17;
+  mix-blend-mode: screen;
+}
+
+/* أرضية الصفحة: نفس صورة الكورة بنفس التحويل، فبتكمّل النقش في الفراغات
+   والهوامش. شفافية أهدى عشان تتحس أرضية مش رسمة تانية. */
+#sphere-floor {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  opacity: 0.30;
+  mix-blend-mode: multiply;
+}
+html.theme-dark #sphere-floor {
+  opacity: 0.26;
+  mix-blend-mode: screen;
+}
+
+/* ==========================================================================
+   لوحة المعلومات — تصميم المرجع المعتمد (٢٣ ديسمبر)
+   أربع مؤشرات فوق، وبعدين عمود جانبي (مواعيد حرجة / مزامنة / توزيع) وجدول
+   الجلسات القادمة. على التليفون العمود الجانبي بييجي الأول والجدول بعده.
+   ========================================================================== */
+.dash-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 16px;
+}
+.dash-kpi__label { font-size: 11.5px; font-weight: 700; color: var(--app-muted, #64748b); }
+.dash-kpi__value { font-size: 25px; font-weight: 900; line-height: 1.15; color: var(--app-text, #0f172a); }
+.dash-kpi__delta { font-size: 11px; font-weight: 600; color: var(--accent-text, #8A6A46); }
+
+/* سطح واحد لكل كروت لوحة المعلومات: الـKPI والكروت التلاتة على الشمال وكارت
+   الجلسات. كانوا شفافين، فطبقة أرضية الصفحة والكورة كانت بتعدي من وراهم
+   وتلوّن العمود الشمال بلون مختلف (يخضر في الغامق ويزرق في الفاتح). بقوا
+   على سطح البلِت الصريح، والكورة بتفضل مطبوعة فيهم من الطبقة ::after. */
+/* كل كارت في التطبيق على نفس السطح: سطح البلِت الصريح، حدود البلِت، نفس
+   الاستدارة. كان الكروت شفافة فطبقة الأرضية والكورة كانت بتعدي من وراها
+   وتلوّن كل شاشة بشكل مختلف. الكورة نفسها لسه مطبوعة جوه الكارت (::after). */
+.app-zoom-root .liquid-glass-card,
+.app-zoom-root .dash-kpi,
+.app-zoom-root .dash-card,
+.app-zoom-root .dash-panel {
+  background: var(--app-surface, #171516) !important;
+  border: 1px solid var(--app-border, #2b2728) !important;
+  border-radius: var(--glass-radius, 20px);
+  isolation: isolate;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.dash-split { display: grid; gap: 12px; align-items: start; }
+.dash-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dash-side {
+  display: flex; flex-direction: column; gap: 12px; min-width: 0; order: -1;
+  /* مفيش حاوية: العمود كان <aside> فكان بياخد بلاطة السايدبار (لون البلِت
+     الغامق) كخلفية، فتظهر أخضر/أزرق/برجندي حسب الثيم. الكروت عايمة على
+     أرضية الشاشة مباشرة. */
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+@media (min-width: 1024px) {
+  .dash-split { grid-template-columns: minmax(0, 1fr) 320px; }
+  .dash-side { order: 0; }
+}
+
+.dash-card { padding: 14px; border-radius: 16px; display: flex; flex-direction: column; gap: 10px; }
+.dash-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dash-card__title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--app-text, #0f172a); }
+.dash-card__add {
+  width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center;
+  font-size: 16px; font-weight: 800; line-height: 1; cursor: pointer;
+  color: var(--accent-text, #8A6A46); background: var(--accent-bg-subtle, rgba(138,106,70,.12));
+  border: 1px solid var(--accent-border, rgba(138,106,70,.35));
+}
+.dash-card__count { font-size: 12px; font-weight: 800; color: var(--app-muted, #64748b); }
+
+.dash-dates { display: flex; flex-direction: column; }
+.dash-dates__row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--app-border, #e2e8f0) 70%, transparent);
+}
+.dash-dates__row:first-child { border-top: 0; }
+.dash-dates__title { display: block; font-size: 12.5px; font-weight: 700; color: var(--app-text, #0f172a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-dates__src { display: block; font-size: 10.5px; color: var(--app-muted, #64748b); }
+.dash-dates__pill {
+  flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+  color: var(--accent-text, #8A6A46); background: var(--accent-bg-subtle, rgba(138,106,70,.12));
+  border: 1px solid var(--accent-border, rgba(138,106,70,.35));
+}
+.dash-dates__pill.is-now { color: var(--app-on-primary, #fff); background: var(--accent-primary, #5C1A2B); border-color: var(--accent-primary, #5C1A2B); }
+.dash-dates__empty { font-size: 11.5px; color: var(--app-muted, #64748b); padding: 6px 0; }
+
+.dash-date-form { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.dash-date-form__save {
+  grid-column: 1 / -1; padding: 6px 10px; border-radius: 9px; cursor: pointer;
+  font-size: 12px; font-weight: 800; color: var(--app-on-primary, #fff);
+  background: var(--accent-primary, #5C1A2B); border: 1px solid var(--accent-primary, #5C1A2B);
+}
+
+.dash-sync__badge {
+  font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+  color: var(--app-muted, #64748b);
+  background: color-mix(in srgb, var(--app-muted, #64748b) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--app-muted, #64748b) 30%, transparent);
+}
+.dash-sync__badge.is-ok { color: var(--accent-text, #8A6A46); background: var(--accent-bg-subtle, rgba(138,106,70,.12)); border-color: var(--accent-border, rgba(138,106,70,.35)); }
+.dash-sync__rows { display: flex; flex-direction: column; gap: 6px; }
+.dash-sync__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--app-muted, #64748b); }
+.dash-sync__row b { color: var(--app-text, #0f172a); font-weight: 700; }
+
+.dash-bars { display: flex; flex-direction: column; gap: 9px; }
+.dash-bars__row { display: flex; align-items: center; gap: 8px; }
+.dash-bars__label { width: 44px; flex-shrink: 0; font-size: 11.5px; font-weight: 700; color: var(--app-muted, #64748b); }
+.dash-bars__track { flex: 1; height: 7px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--app-border, #e2e8f0) 65%, transparent); }
+.dash-bars__fill { display: block; height: 100%; border-radius: 999px; background: var(--accent-gradient, var(--accent-primary, #5C1A2B)); }
+.dash-bars__num { width: 38px; text-align: left; font-size: 11.5px; font-weight: 800; color: var(--app-text, #0f172a); }
+
+/* مكان محفوظ لشريحة حالة الجلسة — لسه مش مبنية، والعمود محجوز */
+.dash-chip-slot {
+  display: inline-block; width: 58px; height: 18px; border-radius: 999px;
+  border: 1px dashed color-mix(in srgb, var(--app-border, #e2e8f0) 85%, transparent);
+}
+
+/* العمود الرئيسي بياخد باقي الطول عشان مفيش فراغ ميت تحت الجدول */
+.dash-split { align-items: stretch; }
+.dash-main > :last-child { flex: 1 1 auto; }
+
+/* رأس جدول الجلسات في الدارك ياخد لون السطح الدافي بدل الأزرق */
+.theme-dark .dash-main thead { background: color-mix(in srgb, var(--app-surface, #221717) 88%, transparent); }
+.theme-dark .dash-main thead th { color: var(--app-text, #f7e9e6); }
+
+/* الصفحة بتنتهي عند المحتوى: العمود الرئيسي بيملأ الباقي فمفيش فراغ ميت */
+.dash-split { flex: 1 1 auto; min-height: 0; }
+
+/* خلفية الصفحة الحقيقية: .app-zoom-root هو اللي بيرسم تحت كل حاجة، وكان
+   لونه ثابت #080D16 فمهما كان الباليت الخلفية تفضل زرقاء. */
+.app-zoom-root { background-color: var(--app-bg, #080d16) !important; }
+#app-main { background-color: transparent !important; }
+
+/* شريحة حالة الجلسة — عمود واحد، والاختيار اليدوي بيغلب الاستنتاج التلقائي */
+.dash-chip {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.6;
+  cursor: pointer;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.dash-chip.is-ok { color: var(--chip-ok-ink); background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.38); }
+.dash-chip.is-wait { color: var(--chip-wait-ink); background: rgba(201, 154, 84, 0.16); border-color: rgba(201, 154, 84, 0.40); }
+.dash-chip.is-late { color: var(--chip-late-ink); background: rgba(226, 120, 142, 0.16); border-color: rgba(226, 120, 142, 0.40); }
+.dash-chip__menu {
+  position: absolute;
+  z-index: 40;
+  margin-top: 4px;
+  min-width: 130px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--app-surface, #171516);
+  border: 1px solid var(--app-border, #2b2728);
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.8);
+}
+.dash-chip__opt {
+  display: block;
+  width: 100%;
+  text-align: right;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--app-text, #d4cbc4);
+  background: transparent;
+  cursor: pointer;
+}
+.dash-chip__opt:hover { background: color-mix(in srgb, var(--app-border, #2b2728) 60%, transparent); }
+
+/* ألوان أشرطة التوزيع حسب المواصفة */
+/* أشرطة التوزيع من أكسنت البلِت نفسه: الأول كامل، والتاني والتالت درجات
+   أهدى منه ممزوجة بسطح البلِت — مفيش أخضر ولا أزرق غريب في أي ثيم. */
+.dash-bars__fill.tone-rose { background: var(--accent-primary, #5C1A2B); }
+.dash-bars__fill.tone-plum { background: color-mix(in srgb, var(--accent-primary, #5C1A2B) 62%, var(--app-surface, #fff)); }
+.dash-bars__fill.tone-taupe { background: color-mix(in srgb, var(--accent-primary, #5C1A2B) 34%, var(--app-surface, #fff)); }
+
+/* تبديل مقطعي فوق جدول الجلسات */
+.dash-seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-border, #2b2728) 55%, transparent);
+  border: 1px solid var(--app-border, #2b2728);
+}
+.dash-seg__btn {
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--app-muted, #9c918b);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.dash-seg__btn.is-on { color: var(--app-text, #d4cbc4); background: color-mix(in srgb, var(--app-text, #d4cbc4) 16%, transparent); }
+
+/* تنبيه رول الغد: نافذة صغيرة فوق المحتوى، مش شريط بعرض الصفحة */
+.dash-roll { position: relative; z-index: 30; }
+@media (max-width: 639px) {
+  /* على التليفون رأس الكارت بيبقى صفوف: العنوان، التبديل بعرض الكارت،
+     تنبيه الرول في صف مستقل، وبعده أزرار الطباعة والعرض الكامل. */
+  .dash-agenda-head { flex-direction: column; align-items: stretch; gap: 8px; }
+  .dash-agenda-ctl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .dash-agenda-ctl > * { min-width: 0; }
+  .dash-agenda-ctl .dash-seg { order: 1; grid-column: 1 / -1; }
+  .dash-roll { order: 2; grid-column: 1 / -1; width: 100%; }
+  .dash-roll__btn { width: 100%; justify-content: center; }
+  .dash-roll__pop { width: 100%; }
+  .dash-agenda-ctl > .relative { order: 3; }
+  .dash-agenda-fs { order: 4; }
+  .dash-agenda-cal { order: 5; grid-column: 1 / -1; justify-content: center; }
+  .dash-agenda-ctl > .relative > button,
+  .dash-agenda-ctl > .dash-agenda-fs { width: 100%; justify-content: center; }
+}
+.dash-roll__btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 800;
+  color: var(--app-text, #d4cbc4);
+  background: color-mix(in srgb, var(--app-surface, #171516) 88%, transparent);
+  border: 1px solid var(--app-border, #2b2728);
+  box-shadow: 0 10px 24px -16px rgba(0,0,0,.9);
+  cursor: pointer;
+}
+.dash-roll__count {
+  min-width: 18px; padding: 0 5px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 900; text-align: center;
+  color: var(--roll-amber-ink); background: var(--roll-amber-bg);
+}
+.dash-roll__pop {
+  width: min(300px, calc(100vw - 24px));
+  padding: 10px 12px; border-radius: 14px;
+  background: var(--app-surface, #171516);
+  border: 1px solid var(--app-border, #2b2728);
+  box-shadow: 0 18px 40px -20px rgba(0,0,0,.9);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.dash-roll__head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--app-text, #d4cbc4); }
+.dash-roll__x { font-size: 16px; line-height: 1; color: var(--app-muted, #9c918b); background: transparent; cursor: pointer; }
+.dash-roll__list { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--app-muted, #9c918b); }
+.dash-roll__list b { color: var(--app-text, #d4cbc4); }
+.dash-roll__actions { display: flex; gap: 6px; }
+.dash-roll__go {
+  flex: 1; padding: 6px 10px; border-radius: 9px; font-size: 11.5px; font-weight: 800;
+  color: var(--app-on-primary, #fff); background: var(--accent-primary, #8A3348); cursor: pointer;
+}
+.dash-roll__read {
+  padding: 6px 10px; border-radius: 9px; font-size: 11.5px; font-weight: 800;
+  color: var(--app-text, #d4cbc4); background: transparent;
+  border: 1px solid var(--app-border, #2b2728); cursor: pointer;
+}
+.dash-roll__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dash-roll__one {
+  flex-shrink: 0; padding: 2px 8px; border-radius: 7px; font-size: 10.5px; font-weight: 800;
+  color: var(--app-text, #d4cbc4); background: transparent;
+  border: 1px solid var(--app-border, #2b2728); cursor: pointer;
+}

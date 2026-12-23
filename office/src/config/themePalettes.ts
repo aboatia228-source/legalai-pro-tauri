@@ -48,8 +48,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     label: 'البني الوقور',
     mode: 'dark',
     // بني وقور فاتح كفاية إن النص الغامق عليه يبقى مقروء (٥.٣:١ مقاسة).
-    primary: '#B98A57',
-    primaryHover: '#C09563',
+    primary: '#BB8954',
+    primaryHover: '#C2955F',
     glow: 'rgba(185, 138, 87, 0.30)',
     border: 'rgba(185, 138, 87, 0.48)',
     bgSubtle: 'rgba(185, 138, 87, 0.16)',
@@ -62,7 +62,7 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     gradient: 'linear-gradient(135deg, #C9A16B 0%, #B98A57 45%, #A9773F 100%)',
     gradientDark: 'linear-gradient(135deg, #B98A57 0%, #A9773F 55%, #8A5A33 100%)',
     appBg: '#0F1622',
-    appSurface: '#18222F',
+    appSurface: '#171D2B',
     appSidebar: '#0B111A',
     appText: '#F3EDE1',
     appMuted: '#8A94A6',
@@ -80,15 +80,15 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   elight: {
     label: 'الفاتح الأنيق',
     mode: 'light',
-    primary: '#B8860B',
-    primaryHover: '#96690A',
-    glow: 'rgba(184, 134, 11, 0.22)',
-    border: 'rgba(184, 134, 11, 0.40)',
-    bgSubtle: 'rgba(184, 134, 11, 0.10)',
-    text: '#8A6408',
+    primary: '#8A6A46',
+    primaryHover: '#6F5436',
+    glow: 'rgba(138, 106, 70, 0.22)',
+    border: 'rgba(138, 106, 70, 0.40)',
+    bgSubtle: 'rgba(138, 106, 70, 0.10)',
+    text: '#6F5436',
     // في الوضع الغامق لون الأكسنت لازم يفتح عشان يبان على الخلفية الغامقة.
-    textDark: '#E6C46A',
-    rgb: '184, 134, 11',
+    textDark: '#D9BFA0',
+    rgb: '138, 106, 70',
     appBg: '#F6F7F9',
     appSurface: '#FFFFFF',
     appSidebar: '#1B2330',
@@ -96,7 +96,7 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     appMuted: '#6C7688',
     appBorder: '#E4E8EF',
     appOnPrimary: '#FFFFFF',
-    buttonBg: '#96690A',
+    buttonBg: '#7A5C3C',
     glassFill: 'rgba(255, 255, 255, 0.66)',
     glassFillSoft: 'rgba(255, 255, 255, 0.55)',
     glassEdge: 'rgba(255, 255, 255, 0.60)',
@@ -161,6 +161,37 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     sidebarText: '#E9EEF7',
     sidebarMuted: '#9BA8C0',
   },
+  rburgundydark: {
+    // برجندي دافي غامق (المرجع اللي المستخدم بعته، ٢٣ ديسمبر): نفس هوية البرجندي
+    // بس على خلفية دافية غامقة — برجندي محروق مش أزرق.
+    label: 'السبج الغامق (المرجع)',
+    mode: 'dark',
+    primary: '#8A3348',
+    primaryHover: '#A04059',
+    glow: 'rgba(196, 96, 124, 0.26)',
+    border: 'rgba(214, 140, 158, 0.34)',
+    bgSubtle: 'rgba(196, 96, 124, 0.14)',
+    text: '#F0B7C3',
+    textDark: '#F0B7C3',
+    rgb: '196, 96, 124',
+    gradient: 'linear-gradient(135deg, #9A3A52 0%, #7A2A3C 55%, #5C1D2B 100%)',
+    gradientDark: 'linear-gradient(135deg, #8A3348 0%, #6B2233 60%, #4A1522 100%)',
+    appBg: '#111011',
+    appSurface: '#171516',
+    appSidebar: '#0D0C0D',
+    appText: '#D4CBC4',
+    appMuted: '#9C918B',
+    appBorder: '#2B2728',
+    appOnPrimary: '#FFF6F4',
+    buttonBg: '#8A3348',
+    glassFill: 'rgba(255, 255, 255, 0.055)',
+    glassFillSoft: 'rgba(255, 255, 255, 0.035)',
+    glassEdge: 'rgba(255, 236, 232, 0.10)',
+    glassShadow: '0 18px 44px -20px rgba(0, 0, 0, 0.80), 0 2px 10px -4px rgba(0, 0, 0, 0.55)',
+    glassInset: 'inset 0 1px 0 rgba(255, 236, 232, 0.08)',
+    sidebarText: '#F7E9E6',
+    sidebarMuted: '#B79B98',
+  },
   rburgundy: {
     label: 'البرجندي الملكي',
     mode: 'light',
@@ -193,7 +224,7 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   },
 };
 
-export const THEME_ORDER: Palette[] = ['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy'];
+export const THEME_ORDER: Palette[] = ['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy', 'rburgundydark'];
 
 export const PALETTE_LABELS: Record<Palette, string> = THEME_ORDER.reduce(
   (acc, id) => {

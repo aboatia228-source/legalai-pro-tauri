@@ -1,28 +1,29 @@
+import { APP_VERSION } from '../lib/appVersion';
 import { ROLE_LABELS } from '../auth/roles';
-import { ENTITY_LABELS } from '../lib/entityLabels';
+import { isDemoMode } from '../demo/demoMode';
 import { UI } from '../lib/uiText';
 import { AndroidNoticeDrawer } from './AndroidNoticeDrawer';
 import type { OfficeNoticesUI } from '../lib/officeNotices';
 import React, { useState, useRef, useEffect } from 'react';
-import {
-  Search,
-  MessageSquare,
-  Sun,
-  Moon,
-  Bell,
-  BellRing,
-  Clock,
-  PlayCircle,
-  Cloud,
-  RefreshCw,
-  BrainCircuit,
-  ClipboardCheck,
-} from 'lucide-react';
+import { Search, Zap, ChevronDown, UserPlus, FolderPlus, CalendarPlus, Stamp, HandHelping, MessageSquare, Sun, Moon, StickyNote, Coins, Bell, BellRing, Clock, PlayCircle, Cloud, RefreshCw, Smartphone, BrainCircuit, ClipboardCheck, Menu } from 'lucide-react';
 import { Client, CaseItem, Session, ExecutionItem, LawyerProfile, ThemeMode, PendingApprovalItem, DocumentItem } from '../types';
 import { ApproachingSessionInfo } from './PushNotificationSystem';
 import { SyncStatusMenu } from './SyncStatusMenu';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
+import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
+
+const ENTITY_LABELS: Record<string, string> = {
+  client: 'موكل',
+  case: 'قضية',
+  session: 'جلسة',
+  document: 'مستند',
+  archive: 'أرشيف',
+  execution: UI.t05,
+  borrow: 'إعارة مستند',
+  note: 'ملاحظة',
+  audio_note: 'تسجيل صوتي',
+};
 
 interface Props {
   clients: Client[];
@@ -35,8 +36,15 @@ interface Props {
   signedIn?: { displayName?: string; role?: string } | null;
   themeMode: ThemeMode;
   onToggleTheme: () => void;
+  onOpenClientModal: () => void;
+  onOpenCaseModal: () => void;
+  onOpenSessionModal: () => void;
+  onOpenExecutionModal: () => void;
+  onOpenBorrowModal: () => void;
+  onOpenNoteModal?: () => void;
   onOpenClientDossier: (client: Client) => void;
   onSendWhatsAppSummary: () => void;
+  onOpenTransactionModal?: () => void;
   approachingSessions?: ApproachingSessionInfo[];
   onSimulatePushNotification?: () => void;
   onNavigateToSession?: (date: string, sessionId?: string) => void;
@@ -50,7 +58,14 @@ interface Props {
   onTriggerSync?: () => void;
   onOpenPhoneFiles?: () => void;
   onOpenAIAssistant?: () => void;
+  roleProfile?: RoleProfile | null;
   pendingApprovals?: PendingApprovalItem[];
+  /** حالة الاتصال محسوبة في App — مصدر واحد للحبّة والزرار. */
+  connState?: { tone: 'ok' | 'bad'; label: string; title: string; detail: string; lastUpload: string };
+  onRetrySync?: () => void;
+  onOpenDesignerSignature?: () => void;
+  /** زر القائمة (drawer) في الهيدر — بيفتح نفس لوحة «المزيد». */
+  onOpenMenu?: () => void;
   androidNotices?: OfficeNoticesUI;
   onNavigateToApprovals?: () => void;
 }
@@ -62,6 +77,13 @@ export const TopNavbar: React.FC<Props> = ({
   sessions,
   themeMode,
   onToggleTheme,
+  onOpenClientModal,
+  onOpenCaseModal,
+  onOpenSessionModal,
+  onOpenExecutionModal,
+  onOpenBorrowModal,
+  onOpenNoteModal,
+  onOpenTransactionModal,
   onOpenClientDossier,
   onSendWhatsAppSummary,
   approachingSessions = [],
@@ -75,14 +97,44 @@ export const TopNavbar: React.FC<Props> = ({
   onTriggerSync,
   onOpenPhoneFiles,
   onOpenAIAssistant,
+  roleProfile = null,
   pendingApprovals = [],
   onNavigateToApprovals,
   androidNotices,
   signedIn,
+  connState,
+  onRetrySync,
+  onOpenDesignerSignature,
+  onOpenMenu,
 }) => {
+  // الديمو بس: طابور الاعتماد الحقيقي فاضي (مفيش سيرفر) وشاشة الاعتماد بتقرا من
+  // fixture، فبنضيف عدده للعدّاد هنا. الإنتاج مايشوفهوش: الشرط بيتحوّل false وقت
+  // البناء، والملف نفسه مايدخلش الحزمة.
+  const DEMO_BUILD = String((import.meta as any).env?.VITE_DEMO_MODE || '') === '1';
+  const [demoPendingCount, setDemoPendingCount] = useState(0);
+  useEffect(() => {
+    if (!DEMO_BUILD || !isDemoMode()) return;
+    let alive = true;
+    void import('../demo/approvalFixture').then((mod) => {
+      if (alive) setDemoPendingCount((mod.DEMO_REVIEWS as unknown[]).length);
+    });
+    return () => { alive = false; };
+  }, []);
+
   // سحب زر المزامنة لأسفل = تحديث فوري (pull to refresh)، في النسختين.
   const [pullStartY, setPullStartY] = React.useState<number | null>(null);
   const [pullOffset, setPullOffset] = React.useState(0);
+  // لوحة حالة الاتصال: السب + آخر رفع ناجح + إعادة المحاولة — كلها جوّه الزرار.
+  const [isConnOpen, setIsConnOpen] = React.useState(false);
+  const connRef = React.useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!isConnOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (connRef.current && !connRef.current.contains(e.target as Node)) setIsConnOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [isConnOpen]);
   const beginPull = (y: number) => {
     setPullStartY(y);
     setPullOffset(0);
@@ -100,19 +152,25 @@ export const TopNavbar: React.FC<Props> = ({
   };
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [isQuickOpen, setIsQuickOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
   // شيت واحد بس: أي شيت تاني يتفتح يقفل شيتات الشريط العلوي.
-  useEffect(() => onOtherSheetOpen(['notifications'], () => {
+  useEffect(() => onOtherSheetOpen(['notifications', 'quick'], () => {
+    setIsQuickOpen(false);
     setIsNotificationOpen(false);
   }), []);
   const [showSearchResults, setShowSearchResults] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationDropdownRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   // Close dropdowns on click outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsQuickOpen(false);
+      }
       if (notificationDropdownRef.current && !notificationDropdownRef.current.contains(e.target as Node)) {
         setIsNotificationOpen(false);
       }
@@ -155,19 +213,6 @@ export const TopNavbar: React.FC<Props> = ({
 
   return (
     <header className="app-topbar liquid-glass border-b border-slate-200/70 dark:border-white/10 px-3 sm:px-4 flex items-center justify-between gap-3 sm:gap-4 select-none z-30 fast-gpu">
-      {/* التليفون: مين داخل على الجهاز ده — بالاسم والدور، من المكتب مش من إعدادات محلية */}
-      {signedIn?.displayName || signedIn?.role ? (
-        <div className="flex md:hidden items-center gap-1.5 min-w-0">
-          <span className="truncate text-[11px] font-bold text-amber-500 dark:text-amber-300 max-w-[45vw]">
-            {signedIn?.displayName || 'مستخدم'}
-          </span>
-          {signedIn?.role && (
-            <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-[9.5px] font-bold text-amber-600 dark:text-amber-300">
-              {ROLE_LABELS[signedIn.role as keyof typeof ROLE_LABELS] || signedIn.role}
-            </span>
-          )}
-        </div>
-      ) : null}
       {/* Search Input Box */}
       <div className="topbar-search relative flex-1 max-w-md hidden md:block" ref={searchContainerRef}>
         <Search className="w-4 h-4 text-amber-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -349,13 +394,15 @@ export const TopNavbar: React.FC<Props> = ({
         {/* Push Notification System Bell & Drawer */}
         <div className="relative" ref={notificationDropdownRef}>
           {(() => {
-            const totalNotifications = androidNotices ? androidNotices.feed.items.length : approachingSessions.length + pendingApprovals.length;
+            const totalNotifications = androidNotices ? androidNotices.feed.items.length : approachingSessions.length + pendingApprovals.length + demoPendingCount;
             return (
+              <>
               <button
-                onClick={() => { const next = !isNotificationOpen; setIsNotificationOpen(next); if (next) { announceSheetOpen('notifications'); void androidNotices?.sync(true); } }}
+                onClick={() => { const next = !isNotificationOpen; setIsNotificationOpen(next); setIsQuickOpen(false); if (next) { announceSheetOpen('notifications'); void androidNotices?.sync(true); } }}
+                aria-pressed={isNotificationOpen}
                 className={`relative p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer ${
                   totalNotifications > 0
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)] animate-pulse'
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)]'
                     : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-amber-400 border-slate-200/70 dark:border-white/10'
                 }`}
                 title="الإشعارات التلقائية (بيانات بانتظار الاعتماد وجلسات الـ 24 ساعة القادمة)"
@@ -366,13 +413,19 @@ export const TopNavbar: React.FC<Props> = ({
                   <Bell className="w-4 h-4" />
                 )}
 
-                {totalNotifications > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-black text-white shadow">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                    <span className="relative">{totalNotifications}</span>
-                  </span>
-                )}
               </button>
+              {/* العدّاد بره زرار الجرس: الزرار عليه liquid-glass-btn وده بيقص
+                  أي حاجة خارجة بره حدوده، فالرقم كان بيتقطع نص دايرة. */}
+              {totalNotifications > 0 && (
+                <span
+                  className="app-count-badge app-count-badge--bell"
+                  aria-label={`${totalNotifications} إشعار`}
+                  title={`${totalNotifications} إشعار`}
+                >
+                  {totalNotifications > 99 ? '+99' : totalNotifications}
+                </span>
+              )}
+              </>
             );
           })()}
 
@@ -523,6 +576,93 @@ export const TopNavbar: React.FC<Props> = ({
         >
           <MessageSquare className="w-3.5 h-3.5" />
           <span className="topbar-label hidden sm:inline">واتساب جدول الغد</span>
+        </button>
+
+        {/* حالة الاتصال: نص على قد الكلمة + زرار واحد فيه السب وإعادة المحاولة */}
+        {connState && (
+          <div className="relative flex items-center gap-1.5" ref={connRef}>
+            <button
+              type="button"
+              onClick={() => setIsConnOpen((v) => !v)}
+              className={`app-conn-pill ${connState.tone === 'ok' ? 'is-ok' : 'is-bad'}`}
+              title={connState.title}
+              aria-expanded={isConnOpen}
+            >
+              {connState.label}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsConnOpen((v) => !v)}
+              className={`app-conn-btn${connState.tone === 'ok' ? '' : ' has-flag'}`}
+              title="حالة الاتصال — التفاصيل وإعادة المحاولة"
+              aria-label="حالة الاتصال"
+              aria-expanded={isConnOpen}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 8.2v5" />
+                <circle cx="12" cy="16.6" r=".7" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+            {isConnOpen && (
+              <div className="app-conn-panel" dir="rtl">
+                <div className="app-conn-panel__head">
+                  <strong>الاتصال بالمكتب</strong>
+                  <span className={`app-conn-pill ${connState.tone === 'ok' ? 'is-ok' : 'is-bad'}`}>{connState.label}</span>
+                </div>
+                <p className="app-conn-panel__detail">{connState.detail}</p>
+                <p className="app-conn-panel__upload">{connState.lastUpload}</p>
+                <div className="app-conn-panel__actions">
+                  <button type="button" className="is-primary" onClick={() => { onRetrySync?.(); setIsConnOpen(false); }}>
+                    ↻ حاول تاني
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(`${connState.title} — ${connState.detail} — ${connState.lastUpload}`);
+                      setIsConnOpen(false);
+                    }}
+                  >
+                    نسخ التفاصيل
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* اسم المكتب/المصمم في نفس البار — ما بقاش سطر لوحده تحت */}
+        <button
+          type="button"
+          onClick={() => onOpenDesignerSignature?.()}
+          className="app-credit app-credit--full"
+          title="توقيع المصمم"
+        >
+          <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" className="app-credit__logo" />
+          <span className="app-credit__txt">
+            <strong>تصميم: المحامي محمد عطية</strong>
+            <span>LegalAI Pro · {APP_VERSION}</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onOpenDesignerSignature?.()}
+          className="app-credit app-credit--mark"
+          title="توقيع المصمم"
+          aria-label="توقيع المصمم"
+        >
+          <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" className="app-credit__logo" />
+        </button>
+
+        {/* زر القائمة (drawer) — نفس لوحة «المزيد» اللي في الشريط السفلي */}
+        <button
+          type="button"
+          onClick={() => onOpenMenu?.()}
+          className="p-2 liquid-glass-btn bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 rounded-xl transition-all cursor-pointer border-slate-200/70 dark:border-white/10"
+          title="القائمة"
+          aria-label="فتح القائمة"
+        >
+          <Menu className="w-4 h-4" />
         </button>
 
         {/* Theme Toggle Button */}

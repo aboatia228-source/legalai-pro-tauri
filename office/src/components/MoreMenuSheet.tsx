@@ -1,29 +1,44 @@
-import { isFullAccessRole } from '../auth/roles';
 import React, { useEffect } from 'react';
-import { Radio, X,
-} from 'lucide-react';
-import { TabId } from '../types';
+import { X } from 'lucide-react';
+import type { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
-import { visibleNavItems } from '../lib/navFilter';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
-import { NAV_ITEMS, MORE_SHEET_IDS, PHONE_HIDDEN_TABS } from '../config/navigation';
+import { NAV_ITEMS } from '../config/navigation';
 import { isNativeShell } from '../lib/hubEndpoint';
+import { bottomBarIds } from './BottomBar';
 
-interface MoreSection {
-  id: TabId;
-  label: string;
-  icon: React.ElementType;
-}
+/**
+ * «المزيد»: باقي الشاشات مجمّعة في خمس مجموعات بدل ١٨ عنصر مفرودين.
+ * كل شاشة في NAV_ITEMS ليها مجموعة هنا؛ أي شاشة مش في الشريط السفلي لازم
+ * تظهر في مجموعة — مفيش شاشة بتضيع من التنقل.
+ */
+type GroupTitle = 'القضايا' | 'الجلسات' | 'المالية' | 'المكتب' | 'إعدادات';
 
-/** الأقسام اللي مش في الشريط السفلي، بأسمائها المختصرة من قائمة التنقل. */
-// على التليفون: الشاشات اللي مكانها المكتب مش بتظهر في القائمة خالص.
-const VISIBLE_IDS = MORE_SHEET_IDS.filter((id) => !isNativeShell() || !PHONE_HIDDEN_TABS.includes(id));
-const SECTIONS: MoreSection[] = VISIBLE_IDS.map((id) => {
-  const entry = NAV_ITEMS.find((item) => item.id === id);
-  return { id, label: entry ? entry.shortLabel : id, icon: entry ? entry.icon : Radio };
-});
+const GROUP_ORDER: GroupTitle[] = ['القضايا', 'الجلسات', 'المالية', 'المكتب', 'إعدادات'];
 
-const PC_ONLY_MODULES: TabId[] = [];
+const CATEGORY: Record<string, GroupTitle> = {
+  dashboard: 'القضايا',
+  clients: 'القضايا',
+  cases: 'القضايا',
+  'folder-tree': 'القضايا',
+  'case-document-scanner': 'القضايا',
+  'review-cases': 'القضايا',
+  approvals: 'القضايا',
+  'calendar-sessions': 'الجلسات',
+  'execution-notices': 'الجلسات',
+  finance: 'المالية',
+  'field-expenses': 'المالية',
+  borrowing: 'المالية',
+  notes: 'المكتب',
+  'ai-assistant': 'المكتب',
+  'gov-browser': 'المكتب',
+  encyclopedia: 'المكتب',
+  settings: 'إعدادات',
+  'users-sync': 'إعدادات',
+  'users-permissions': 'إعدادات',
+  'mesh-sync': 'إعدادات',
+  backup: 'إعدادات',
+};
 
 interface Props {
   open: boolean;
@@ -42,62 +57,80 @@ export const MoreMenuSheet: React.FC<Props> = ({
   profile = null,
   reviewCasesCount = 0,
   pendingApprovalsCount = 0,
-  hidePcOnly = false,
 }) => {
   useEffect(() => {
     if (!open) return;
     announceSheetOpen('more');
-    return onOtherSheetOpen('more', onClose);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const unsubscribe = onOtherSheetOpen('more', onClose);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      unsubscribe();
+    };
   }, [open, onClose]);
 
   if (!open) return null;
 
-  const items = visibleNavItems(SECTIONS, profile, { hidePcOnly, pcOnlyModules: PC_ONLY_MODULES });
+  const inBar = new Set(bottomBarIds(profile));
+  const rest = NAV_ITEMS.filter((item) => {
+    if (inBar.has(item.id)) return false;
+    if (!canAccessModule(profile, item.id)) return false;
+    // شاشات النسخ الاحتياطي مكانها المكتب مش التليفون.
+    if (isNativeShell() && item.id === 'backup') return false;
+    return true;
+  });
+
+  const groups = GROUP_ORDER.map((title) => ({
+    title,
+    items: rest.filter((item) => (CATEGORY[item.id] || 'المكتب') === title),
+  })).filter((group) => group.items.length > 0);
+
+  const badgeFor = (id: TabId) => (id === 'review-cases' ? reviewCasesCount : id === 'approvals' ? pendingApprovalsCount : 0);
 
   return (
-    <div className="md:hidden fixed inset-x-0 top-0 bottom-14 z-[80]" dir="rtl">
-      <div className="absolute inset-0 bg-slate-950/50 animate-fade-in" onClick={onClose} />
-      <div className="more-sheet absolute bottom-14 left-0 right-0 max-h-[70vh] overflow-y-auto rounded-t-2xl border-t border-slate-200 dark:border-white/10 shadow-[0_-18px_40px_-18px_rgba(15,23,42,0.45)] p-3">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-black">المزيد</span>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-slate-100 dark:bg-white/10 cursor-pointer"
-            aria-label="إغلاق"
-          >
-            <X className="w-4 h-4" />
+    <div className="more-groups" dir="rtl" role="dialog" aria-modal="true" aria-label="المزيد من الشاشات">
+      <div className="more-groups__backdrop" onClick={onClose} />
+      <div className="more-groups__panel">
+        <div className="more-groups__head">
+          <span>كل الشاشات</span>
+          <button type="button" onClick={onClose} aria-label="إغلاق" className="more-groups__close">
+            <X />
           </button>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          {items.map((item) => {
-            const Icon = item.icon;
-            const badge =
-              item.id === 'review-cases' ? reviewCasesCount
-              : item.id === 'users-sync' ? pendingApprovalsCount
-              : 0;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  onSelectTab(item.id);
-                  onClose();
-                }}
-                className="relative flex items-center gap-2 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-white/5 px-2.5 py-2.5 text-[11px] font-semibold text-right cursor-pointer transition-colors hover:bg-slate-100 dark:hover:bg-white/10"
-              >
-                <Icon className="w-4 h-4 shrink-0 text-slate-600 dark:text-slate-300" />
-                <span className="leading-tight">{item.label}</span>
-                {badge > 0 && (
-                  <span className="absolute top-1 left-1 min-w-4 h-4 px-1 rounded-full bg-amber-400 text-slate-950 text-[9px] font-bold flex items-center justify-center">
-                    {badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="more-groups__body">
+          {groups.map((group) => (
+            <section key={group.title} className="more-groups__section">
+              <h3>{group.title}</h3>
+              <div className="more-groups__grid">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const badge = badgeFor(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectTab(item.id);
+                        onClose();
+                      }}
+                      className="more-groups__item"
+                    >
+                      <Icon />
+                      <span>{item.shortLabel}</span>
+                      {badge > 0 && <span className="more-groups__badge">{badge}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       </div>
     </div>
   );
 };
+
+export default MoreMenuSheet;

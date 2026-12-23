@@ -20,6 +20,10 @@ import {
 } from 'lucide-react';
 import { LawyerProfile, Session, ExecutionItem, Client, CaseItem } from '../types';
 import { printLawyerProfilePdf, printSessionsRollPdf } from '../lib/printPdfUtils';
+import { useCountUp } from '../hooks/useCountUp';
+import { DEMO_DASH } from '../demo/dashboardFixture';
+import { readOfficeCache, writeOfficeCache } from '../renderer/core/officeCache';
+import { isDemoMode } from '../demo/demoMode';
 import {
   getTodayDateStr,
   getTomorrowDateStr,
@@ -42,6 +46,12 @@ interface Props {
   onNotify?: (msg: string) => void;
   /** Shared permission matrix; cards the role cannot open are not rendered. */
   canAccess?: (module: string) => boolean;
+  /** حالة الاتصال بالمكتب كما تظهر في الشريط العلوي. */
+  connectionLabel?: string;
+  /** آخر مزامنة ناجحة (نص جاهز من الشريط العلوي). */
+  lastSyncLabel?: string;
+  /** كتابة حالة الجلسة على سجل الجلسة نفسه (نفس حقل status المتزامن). */
+  onSetSessionStatus?: (sessionId: string, status: string) => void;
 }
 
 export const DashboardTab: React.FC<Props> = ({
@@ -60,8 +70,21 @@ export const DashboardTab: React.FC<Props> = ({
   onOpenClientDossier,
   onNotify,
   canAccess = (_module: string) => true,
+  connectionLabel = '',
+  lastSyncLabel = '',
+  onSetSessionStatus,
 }) => {
   const [isAgendaFullscreen, setIsAgendaFullscreen] = useState(false);
+  // مواعيد حرجة بإدخال يدوي — بتتخزن على الجهاز لحد ما يبقى ليها مكان في المكتب.
+  const [manualCritical, setManualCritical] = React.useState<{ id: string; title: string; date: string; source: string }[]>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('legalai_critical_dates_v1') || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch { return []; }
+  });
+  const [newCriticalOpen, setNewCriticalOpen] = React.useState(false);
+  const [newCriticalTitle, setNewCriticalTitle] = React.useState('');
+  const [newCriticalDate, setNewCriticalDate] = React.useState('');
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -90,6 +113,23 @@ export const DashboardTab: React.FC<Props> = ({
   // تنبيه رول الغد: الضغط على «عرض رول الجلسات» بيخفيه فورًا، وبيرجع تاني بعد 5 ساعات
   // لو لسه فيه جلسات بكرة. وقت آخر إخفاء مخزّن محليًا فالدورة بتكمل بعد إعادة التشغيل،
   // واليوم الجديد بيبدأ من الأول.
+  // علامة «مقروء» بتتخزن في نفس طبقة حفظ المكتب، ومربوطة بهوية التنبيه نفسه
+  // (معرّف الجلسة/الإجراء) مش بترتيبه في القايمة — عشان لو السجل اتغيّر أو
+  // القايمة اتحركت التنبيه ما يرجعش تاني. وبتفضل بعد إغلاق البرنامج وفتحه.
+  const ROLL_READS_KEY = 'pro_roll_notice_reads_v1';
+  const [readNoticeIds, setReadNoticeIds] = React.useState<string[]>(() => {
+    try {
+      const raw = readOfficeCache(ROLL_READS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch { return []; }
+  });
+  const [rollPopupOpen, setRollPopupOpen] = React.useState(false);
+  const markNoticesRead = (ids: string[]) => {
+    const next = Array.from(new Set([...readNoticeIds, ...ids]));
+    setReadNoticeIds(next);
+    try { writeOfficeCache(ROLL_READS_KEY, JSON.stringify(next)); } catch {}
+  };
   const ROLL_ALERT_KEY = 'legalai_roll_alert_snoozed_at';
   const ROLL_ALERT_SNOOZE_MS = 5 * 60 * 60 * 1000;
   const [snoozedAt, setSnoozedAt] = React.useState<number>(() => {
@@ -133,6 +173,13 @@ export const DashboardTab: React.FC<Props> = ({
   };
 
   const [nowTick, setNowTick] = React.useState<number>(() => Date.now());
+  // عدّادات متحركة: الرقم بيوصل لقيمته في ~0.65 ثانية — حركة بتقول «الرقم ده اتحدّث».
+  const kpiClients = useCountUp(clients.length);
+  const kpiTomorrow = useCountUp(tomorrowSessions.length);
+  const kpiCases = useCountUp(cases.length);
+  const kpiExecutions = useCountUp(executions.length);
+  const kpiBorrowings = useCountUp(borrowingsCount);
+  const kpiIncome = useCountUp(Number(financeIncome || 0));
   React.useEffect(() => {
     const timer = setInterval(() => setNowTick(Date.now()), 60_000);
     return () => clearInterval(timer);
@@ -149,204 +196,129 @@ export const DashboardTab: React.FC<Props> = ({
     }
   }, []);
 
+
+  // ===== لوحة المعلومات (تصميم المرجع المعتمد، ٢٣ ديسمبر) =====
+  // مؤشرات علوية: القيمة + سطر فرق تحتها.
+  const monthKey = todayStr.slice(0, 7);
+  const newCasesThisMonth = cases.filter((c) => String(c.created_at || c.updated_at || '').startsWith(monthKey)).length;
+  const newClientsThisMonth = clients.filter((c) => String(c.created_at || c.updated_at || '').startsWith(monthKey)).length;
+  const todaySessions = sessions.filter((s) => s.date === todayStr && !s.isDeleted);
+  const todayCourts = new Set(todaySessions.map((s) => s.court).filter(Boolean)).size;
+  const todayAppeals = todaySessions.filter((s) => s.litigationDegree === 'استئناف' || /استئناف/.test(String(s.court || ''))).length;
+
+  const kpis = [
+    { key: 'cases', label: 'إجمالي القضايا', value: formatNumber(cases.filter((c) => !c.isDeleted && !c.isArchived).length), delta: `+${formatNumber(newCasesThisMonth)} هذا الشهر`, go: () => onNavigateTab('cases') },
+    { key: 'today', label: 'جلسات اليوم', value: formatNumber(todaySessions.length), delta: `${formatNumber(todayCourts)} محاكم · ${formatNumber(todayAppeals)} استئناف`, go: () => onNavigateTab('calendar-sessions') },
+    { key: 'clients', label: 'الموكلون', value: formatNumber(clients.filter((c) => !c.isDeleted).length), delta: `+${formatNumber(newClientsThisMonth)} جديد`, go: () => onNavigateTab('clients') },
+    { key: 'treasury', label: 'خزينة الأتعاب', value: `${formatNumber(kpiIncome)} ج.م`, delta: lastSyncLabel ? `آخر تحديث ${lastSyncLabel}` : 'المحصّل المسجّل', go: () => onNavigateTab('finance') },
+  ];
+
+  // ===== المواعيد الحرجة =====
+  // المحسوب: جلسة قادمة مسجّلة على القضية، وميعاد الطعن بالاستئناف (٤٠ يومًا من
+  // تاريخ قيد الطعن — ميعاد قانوني ثابت). الباقي إدخال يدوي من نفس الكارت.
+  const MANUAL_DATES_KEY = 'legalai_critical_dates_v1';
+  const dayMs = 86400000;
+  const daysUntil = (dateStr: string) => {
+    const d = new Date(`${dateStr}T00:00:00`);
+    const t = new Date(`${todayStr}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return null;
+    return Math.round((d.getTime() - t.getTime()) / dayMs);
+  };
+  const relLabel = (n: number | null) => {
+    if (n === null) return '';
+    if (n === 0) return 'اليوم';
+    if (n === 1) return 'غداً';
+    if (n < 0) return `فات ${Math.abs(n)} يوم`;
+    return `بعد ${n} ${n === 2 ? 'يومين' : n <= 10 ? 'أيام' : 'يومًا'}`;
+  };
+  const computedCritical = [
+    ...cases
+      .filter((c) => !c.isDeleted && !c.isArchived && c.next_session_date)
+      .map((c) => ({ id: `s-${c.id}`, title: `جلسة ${c.no || 'قضية'}`, date: String(c.next_session_date), source: 'جلسة قادمة' })),
+    ...cases
+      .filter((c) => !c.isDeleted && !c.isArchived && c.appealDate)
+      .map((c) => {
+        const d = new Date(`${c.appealDate}T00:00:00`);
+        d.setDate(d.getDate() + 40);
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return { id: `a-${c.id}`, title: `ميعاد طعن — ${c.no || 'قضية'}`, date: iso, source: '٤٠ يومًا من قيد الطعن' };
+      }),
+  ];
+  const criticalDates = [...computedCritical, ...manualCritical]
+    .map((item) => ({ ...item, days: daysUntil(item.date) }))
+    .filter((item) => item.days !== null && item.days >= 0 && item.days <= 30)
+    .sort((a, b) => (a.days as number) - (b.days as number))
+    .slice(0, 4);
+
+  // ===== توزيع القضايا =====
+  const caseKinds: { key: string; label: string; match: RegExp }[] = [
+    { key: 'civil', label: 'مدني', match: /مدني|تعويض|عقد|إيجار|ملكية/ },
+    { key: 'criminal', label: 'جنائي', match: /جنائي|جنايات|جنح|مخالفات/ },
+    { key: 'family', label: 'أسرة', match: /أسرة|نفقة|حضانة|طلاق|ميراث|وصية/ },
+    { key: 'admin', label: 'إداري', match: /إداري|مجلس الدولة|قضاء إداري/ },
+    { key: 'commercial', label: 'تجاري', match: /تجاري|شركات|شيك|إفلاس/ },
+  ];
+  const activeCases = cases.filter((c) => !c.isDeleted && !c.isArchived);
+  const distribution = caseKinds
+    .map((k) => ({ label: k.label, count: activeCases.filter((c) => k.match.test(`${c.sub || ''} ${c.court || ''}`)).length }))
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 4);
+  const distributionMax = Math.max(1, ...distribution.map((r) => r.count));
+
+  // قايمة تنبيهات رول الغد: الهوية من السجل نفسه، والمقروء بيتفلتر بالهوية.
+  const rollNotices = [
+    ...tomorrowSessions.map((x) => ({ id: `roll-session-${x.id}`, text: `جلسة ${x.no || ''} — ${x.client || ''} (${x.court || ''})`.trim() })),
+    ...tomorrowExecutions.map((x) => ({ id: `roll-exec-${x.id}`, text: `إجراء تنفيذي/خبير — ${(x as any).client || (x as any).no || ''}`.trim() })),
+  ].filter((n) => !readNoticeIds.includes(n.id));
+
+  // وضع العرض: عيّنة المواصفة (٧ صفوف + أرقام المرجع) — مفيش بيانات وهمية في الإنتاج.
+  const DEMO_BUILD = String((import.meta as any).env?.VITE_DEMO_MODE || '') === '1';
+  const demoDash = DEMO_BUILD && isDemoMode() ? DEMO_DASH : null;
+  const kpiCards = demoDash ? demoDash.kpis : kpis;
+  // شريحة الحالة: القيمة المخزّنة زي ما هي، والعرض بيترجم «تأجيل» إلى «مؤجلة»
+  const chipLabel = (st: string) => (st === 'تأجيل' ? 'مؤجلة' : st);
+  const chipTone = (st: string) => (st === 'مؤكدة' ? 'ok' : st === 'تأجيل' ? 'late' : 'wait');
+  const [chipPicker, setChipPicker] = React.useState<string | null>(null);
+  // تبديل مقطعي فوق الجدول: الكل / اليوم / غدًا (المواصفة طلبت اليوم·غدًا،
+  // وزدنا «الكل» عشان مفيش جلسات تختفي افتراضيًا)
+  const [dayFilter, setDayFilter] = React.useState<'all' | 'today' | 'tomorrow'>('all');
+  const CHIP_OPTIONS: { value: string; label: string }[] = [
+    { value: 'مؤكدة', label: 'مؤكدة' },
+    { value: 'بانتظار مذكرة', label: 'بانتظار مذكرة' },
+    { value: 'تأجيل', label: 'مؤجلة' },
+  ];
+
   return (
-    <div className="gap-3 sm:gap-4 flex flex-col">
-      {/* Live Alert Bar if tomorrow has sessions */}
-      {totalTomorrow > 0 && !rollAlertSnoozed && (
-        <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-slate-950 font-bold rounded-xl shadow-md text-xs">
-          <div className="flex items-start gap-2 min-w-0">
-            <BellRing className="w-4 h-4 animate-bounce shrink-0" />
-            <span>
-              تنبيه رول الغد ({tomorrowStr}): لديك مسجل ({tomorrowSessions.length}) جلسة محكمة و({tomorrowExecutions.length}) إجراء تنفيذي/خبير لغدٍ!
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => {
-                dismissRollAlert();
-                onNavigateTab('calendar-sessions');
-              }}
-              className="px-2.5 py-1 bg-slate-950 text-amber-400 hover:bg-slate-900 rounded-lg text-xs font-bold transition-colors cursor-pointer"
-            >
-              عرض رول الجلسات
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Welcome Hero Banner with Liquid Glass Refraction */}
-      <div className="shrink-0 p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-xl fast-gpu border border-white/15">
-        <div className="min-w-0">
-          <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider block mb-1">
-            نظام إدارة مكاتب المحاماة الرقمي • Liquid Glass
-          </span>
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 drop-shadow-sm">
-            {welcomeUser || profile.name ? `مرحباً بك، ${welcomeUser || profile.name}` : 'مرحباً بك في نظام إدارة المكتب الرقمي'}
-          </h2>
-          <p className="text-xs text-slate-800 dark:text-slate-300/80 font-medium mt-1 max-w-2xl leading-relaxed break-words [overflow-wrap:anywhere]">
-            {welcomeRole || UI.t30}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
+    <div className="gap-3 sm:gap-4 flex flex-col flex-1 min-h-0">
+      {/* مؤشرات علوية: أربع كروت، القيمة وتحتها سطر الفرق */}
+      <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
+        {kpiCards.map((k) => (
           <button
-            onClick={onOpenSessionModal}
-            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-xl text-xs font-bold transition-all border-amber-400/40 shadow-[0_0_15px_var(--accent-glow)] cursor-pointer whitespace-nowrap shrink-0"
+            key={k.key}
+            type="button"
+            onClick={k.go}
+            className="dash-kpi liquid-glass liquid-glass-card text-right cursor-pointer"
           >
-            <span>+ قيد جلسة بالرول</span>
+            <span className="dash-kpi__label">{k.label}</span>
+            <span className="dash-kpi__value tabular-nums">{k.value}</span>
+            <span className="dash-kpi__delta">{k.delta}</span>
           </button>
-        </div>
+        ))}
       </div>
 
-      {/* KPI Stats Grid */}
-      <div className="shrink-0 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 md:gap-3">
-        <div 
-          onClick={() => onNavigateTab('clients')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-sky-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
-        >
-          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
-            <Users className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
-            <span className="font-semibold">الموكلين</span>
-          </div>
-          <span className="text-lg md:text-2xl font-black text-sky-400 block drop-shadow-[0_0_8px_rgba(56,189,248,0.3)]">{clients.length}</span>
-        </div>
-
-        <div 
-          onClick={() => onNavigateTab('calendar-sessions')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-amber-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
-        >
-          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
-            <CalendarClock className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
-            <span className="font-semibold">جلسات الغد</span>
-          </div>
-          <span className="text-lg md:text-2xl font-black text-amber-400 block drop-shadow-[0_0_8px_var(--accent-glow)]">{tomorrowSessions.length}</span>
-        </div>
-
-        <div 
-          onClick={() => onNavigateTab('cases')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-emerald-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
-        >
-          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
-            <FolderGit2 className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
-            <span className="font-semibold">القضايا النشطة</span>
-          </div>
-          <span className="text-lg md:text-2xl font-black text-emerald-400 block drop-shadow-[0_0_8px_rgba(16,185,129,0.3)]">{cases.length}</span>
-        </div>
-
-        <div 
-          onClick={() => canAccess('execution-notices') && onNavigateTab('execution-notices')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-orange-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
-        >
-          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
-            <Stamp className="w-4 h-4 text-orange-400 group-hover:scale-110 transition-transform" />
-            <span className="font-semibold">إعلانات وتنفيذ</span>
-          </div>
-          <span className="text-lg md:text-2xl font-black text-orange-400 block drop-shadow-[0_0_8px_var(--accent-glow)]">{executions.length}</span>
-        </div>
-
-        <div 
-          onClick={() => canAccess('borrowing') && onNavigateTab('borrowing')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-rose-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
-        >
-          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
-            <HandHelping className="w-4 h-4 text-rose-400 group-hover:scale-110 transition-transform" />
-            <span className="font-semibold">أوراق معارة</span>
-          </div>
-          <span className="text-lg md:text-2xl font-black text-rose-400 block drop-shadow-[0_0_8px_rgba(244,63,94,0.3)]">{borrowingsCount}</span>
-        </div>
-
-        {canAccess('finance') && (
-        <div 
-          onClick={() => onNavigateTab('finance')}
-          className="p-2.5 md:p-4 liquid-glass liquid-glass-card hover:border-amber-400/40 rounded-2xl cursor-pointer transition-all text-center group border border-slate-200/70 dark:border-white/10 shadow-lg"
-        >
-          <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-[10px] md:text-xs mb-1.5">
-            <Coins className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
-            <span className="font-semibold">خزينة الأتعاب</span>
-          </div>
-          <span className="text-base md:text-xl font-black text-amber-400 block drop-shadow-[0_0_8px_var(--accent-glow)] font-mono">
-            {`${formatNumber(Number(financeIncome || 0))} ج.م`}
-          </span>
-        </div>
-        )}
-      </div>
-
-      {/* Official Lawyer ID Card with Liquid Glass Gold Accents */}
-      <div 
-        onClick={() => !profile.name && onNavigateTab('settings')}
-        className="shrink-0 p-3 sm:p-5 liquid-glass liquid-glass-card rounded-2xl relative overflow-hidden shadow-xl fast-gpu border border-amber-500/30 group"
-      >
-        <div className="flex items-start justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base md:text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <span>{profile.name || 'بطاقة هوية المحامي والرقم النقابي'}</span>
-              </h3>
-              {!profile.name && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/30 animate-pulse">
-                  بانتظار إدخال البيانات
-                </span>
-              )}
-            </div>
-            <p className="text-xs font-semibold text-amber-500 mt-0.5">
-              {profile.title || 'انقر لتسجيل اللقب القضائي وبيانات القيد بالنقابة وعنوان المكتب في الإعدادات'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              data-print-trigger="dashboard:lawyer-card"
-              onClick={(e) => {
-                e.stopPropagation();
-                void printLawyerProfilePdf({ profile, onNotify });
-              }}
-              title="طباعة بطاقة بيانات المحامي PDF"
-              aria-label="طباعة بطاقة بيانات المحامي"
-              className="p-2.5 liquid-glass-btn rounded-xl text-amber-500 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500 hover:text-slate-950 shadow-[0_0_15px_var(--accent-glow)] transition-all cursor-pointer flex items-center gap-1.5"
-            >
-              <Scale className="w-5 h-5" />
-              <Printer className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 md:gap-3 mt-3 md:mt-4">
-          <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
-            <span className="text-[11px] text-amber-500 font-bold block mb-1">رقم القيد بالنقابة</span>
-            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 tracking-wider">
-              {profile.union || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
-            </span>
-          </div>
-          <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
-            <span className="text-[11px] text-amber-500 font-bold block mb-1">الرقم القومي</span>
-            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 tracking-wider">
-              {profile.national || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
-            </span>
-          </div>
-          <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
-            <span className="text-[11px] text-amber-500 font-bold block mb-1">رقم الهاتف / WhatsApp</span>
-            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 dir-ltr text-right block">
-              {profile.phone || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
-            </span>
-          </div>
-          <div className="p-3.5 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10">
-            <span className="text-[11px] text-amber-500 font-bold block mb-1">عنوان المكتب الرئيسي</span>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-300 truncate block">
-              {profile.address || <span className="text-slate-500 dark:text-slate-400 font-normal text-xs">— غير مسجل —</span>}
-            </span>
-          </div>
-        </div>
-      </div>
-
+      <div className="dash-split">
+        <div className="dash-main">
       {/* Upcoming Court & Expert Agenda Quick Preview with Liquid Glass Table */}
       <div
         className={
           isAgendaFullscreen
             ? 'fixed inset-0 z-[100] p-3 sm:p-5 overflow-hidden bg-slate-50/98 dark:bg-slate-950/98 backdrop-blur-2xl flex flex-col animate-in fade-in duration-150'
-            : 'p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl flex flex-col'
+            : 'dash-panel p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl flex flex-col'
         }
       >
         <div className={isAgendaFullscreen ? 'liquid-glass liquid-glass-card rounded-2xl p-4 sm:p-6 border border-slate-200/80 dark:border-white/10 shadow-xl flex-1 flex flex-col min-h-0 gap-3 overflow-hidden' : 'flex flex-col gap-3'}>
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2">
+        <div className="dash-agenda-head shrink-0 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Calendar className="w-4 h-4 text-amber-400" />
             <span>مواعيد الجلسات والإعلانات القادمة ({upcomingSessions.length})</span>
@@ -356,7 +328,66 @@ export const DashboardTab: React.FC<Props> = ({
               </span>
             )}
           </h3>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="dash-agenda-ctl flex items-center gap-2 flex-wrap">
+            {/* تنبيه رول الغد جوه كارت الرول نفسه، جنب التبديل المقطعي — مش عايم فوق المحتوى */}
+      {rollNotices.length > 0 && (
+        <div className="dash-roll">
+          {!rollPopupOpen ? (
+            <button
+              type="button"
+              className="dash-roll__btn"
+              onClick={() => setRollPopupOpen(true)}
+              aria-expanded={false}
+              title="تنبيه رول الغد"
+            >
+              <BellRing className="w-4 h-4" />
+              <span>تنبيه رول الغد</span>
+              <span className="dash-roll__count">{rollNotices.length}</span>
+            </button>
+          ) : (
+            <div className="dash-roll__pop" role="dialog" aria-label="تنبيهات رول الغد">
+              <div className="dash-roll__head">
+                <strong>تنبيهات رول الغد</strong>
+                <button type="button" className="dash-roll__x" onClick={() => setRollPopupOpen(false)} aria-label="إغلاق">×</button>
+              </div>
+              <ul className="dash-roll__list">
+                {rollNotices.map((n) => (
+                  <li key={n.id} className="dash-roll__item">
+                    <span>{n.text}</span>
+                    <button type="button" className="dash-roll__one" onClick={() => markNoticesRead([n.id])}>تم</button>
+                  </li>
+                ))}
+              </ul>
+              <div className="dash-roll__actions">
+                <button
+                  type="button"
+                  className="dash-roll__go"
+                  onClick={() => { onNavigateTab('calendar-sessions'); setRollPopupOpen(false); }}
+                >
+                  عرض رول الجلسات
+                </button>
+                <button type="button" className="dash-roll__read" onClick={() => { markNoticesRead(rollNotices.map((n) => n.id)); setRollPopupOpen(false); }}>
+                  تم، مقروء
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+            <div className="dash-seg" role="group" aria-label="تصفية الجلسات">
+              {([['all', 'الكل'], ['today', 'اليوم'], ['tomorrow', 'غدًا']] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setDayFilter(key)}
+                  aria-pressed={dayFilter === key}
+                  className={`dash-seg__btn${dayFilter === key ? ' is-on' : ''}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <div className="relative">
               <button
                 type="button"
@@ -394,7 +425,7 @@ export const DashboardTab: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setIsAgendaFullscreen((prev) => !prev)}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`dash-agenda-fs flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border cursor-pointer whitespace-nowrap shrink-0 ${
                 isAgendaFullscreen
                   ? 'bg-amber-500 text-slate-950 border-amber-400'
                   : 'liquid-glass-btn bg-white/[0.04] hover:bg-white/[0.1] text-amber-400 hover:text-amber-300 border-slate-200/70 dark:border-white/10'
@@ -409,7 +440,7 @@ export const DashboardTab: React.FC<Props> = ({
                 setIsAgendaFullscreen(false);
                 onNavigateTab('calendar-sessions');
               }}
-              className="text-xs text-slate-500 dark:text-slate-300 hover:text-amber-400 flex items-center gap-1 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="dash-agenda-cal text-xs text-slate-500 dark:text-slate-300 hover:text-amber-400 flex items-center gap-1 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>التقويم والرول</span>
               <ArrowUpLeft className="w-3.5 h-3.5" />
@@ -445,11 +476,12 @@ export const DashboardTab: React.FC<Props> = ({
           </ul>
           <table className={`hidden sm:table w-full table-fixed text-right text-[11.5px] ${upcomingSessions.length === 0 ? 'h-full' : ''}`}>
             <colgroup>
-              <col style={{ width: '18%' }} />
-              <col style={{ width: '23%' }} />
+              <col style={{ width: '15%' }} />
               <col style={{ width: '20%' }} />
-              <col style={{ width: '21%' }} />
+              <col style={{ width: '19%' }} />
               <col style={{ width: '18%' }} />
+              <col style={{ width: '15%' }} />
+              <col style={{ width: '13%' }} />
             </colgroup>
             <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
               <tr>
@@ -458,19 +490,32 @@ export const DashboardTab: React.FC<Props> = ({
                 <th className="px-1.5 sm:px-2 py-2 whitespace-normal leading-snug text-[10.5px]">اسم الموكل</th>
                 <th className="px-1.5 sm:px-2 py-2 whitespace-normal leading-snug text-[10.5px]">المحكمة / الجهة</th>
                 <th className="px-1.5 sm:px-2 py-2 whitespace-normal leading-snug text-[10.5px]">المطلوب / القرار</th>
+                <th className="px-1.5 sm:px-2 py-2 whitespace-normal leading-snug text-[10.5px]">الحالة</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {upcomingSessions.length === 0 ? (
+              {demoDash ? demoDash.rows.filter((r) => dayFilter === 'all' || (dayFilter === 'today' ? r.when.startsWith('اليوم') : r.when.startsWith('غدًا'))).map((r) => (
+                <tr key={r.no} className="hover:bg-white/[0.05] transition-colors">
+                  <td className="px-1.5 sm:px-2.5 py-2 font-semibold tabular-nums align-top text-[var(--app-text)]">{r.when}</td>
+                  <td className="px-1.5 sm:px-2 py-2 align-top font-semibold tabular-nums text-[var(--app-text)]">{r.no}</td>
+                  <td className="px-1.5 sm:px-2.5 py-2 align-top text-[var(--app-muted)]">{r.client}</td>
+                  <td className="px-1.5 sm:px-2.5 py-2 align-top text-[var(--app-muted)]">{r.court}</td>
+                  <td className="px-1.5 sm:px-2.5 py-2 align-top text-[var(--app-muted)]">—</td>
+                  <td className="px-1.5 sm:px-2 py-2 align-top">
+                    <span className={`dash-chip is-${chipTone(r.status)}`}>{chipLabel(r.status)}</span>
+                  </td>
+                </tr>
+              )) : null}
+              {!demoDash && upcomingSessions.length === 0 ? (
                 <tr className="h-full">
-                  <td colSpan={5} className="p-6 text-center text-slate-500 dark:text-slate-400 align-middle">
+                  <td colSpan={6} className="p-6 text-center text-slate-500 dark:text-slate-400 align-middle">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <Calendar className="w-8 h-8 opacity-40 text-amber-400" />
                       <span className="text-xs">لا توجد جلسات قادمة في الرول الحالي. جميع الجلسات السابقة محفوظة في التقويم والأرشيف.</span>
                     </div>
                   </td>
                 </tr>
-              ) : (
+              ) : demoDash ? null : (
                 upcomingSessions.map((s) => (
                   <tr key={s.id} className="hover:bg-white/[0.05] transition-colors">
                     <td className="px-1.5 sm:px-2.5 py-2 font-semibold text-amber-700 dark:text-amber-400 tabular-nums align-top">
@@ -508,6 +553,30 @@ export const DashboardTab: React.FC<Props> = ({
                     <td className="px-1.5 sm:px-2.5 py-2 align-top">
                       <div className="max-w-[14rem] whitespace-normal [overflow-wrap:anywhere] leading-snug text-slate-500 dark:text-slate-300" title={s.action}>{s.action}</div>
                     </td>
+                    <td className="px-1.5 sm:px-2 py-2 align-top relative">
+                      <button
+                        type="button"
+                        onClick={() => setChipPicker((cur) => (cur === s.id ? null : s.id))}
+                        className={`dash-chip is-${chipTone(s.status || 'مؤكدة')}`}
+                        title="اختَر حالة الجلسة"
+                      >
+                        {chipLabel(s.status || 'مؤكدة')}
+                      </button>
+                      {chipPicker === s.id && (
+                        <div className="dash-chip__menu">
+                          {CHIP_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              className="dash-chip__opt"
+                              onClick={() => { onSetSessionStatus?.(s.id, opt.value); setChipPicker(null); }}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 ))
               )}
@@ -516,6 +585,134 @@ export const DashboardTab: React.FC<Props> = ({
         </div>
         </div>
       </div>
+        </div>{/* /dash-main */}
+
+        <div className="dash-side">
+          {/* المواعيد الحرجة */}
+          <section className="liquid-glass liquid-glass-card dash-card">
+            <div className="dash-card__head">
+              <h3 className="dash-card__title">
+                <CalendarClock className="w-4 h-4 text-[var(--accent-text)]" />
+                <span>المواعيد الحرجة</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setNewCriticalOpen((v) => !v)}
+                aria-expanded={newCriticalOpen}
+                className="dash-card__add"
+                title="إضافة ميعاد يدوي"
+              >
+                +
+              </button>
+            </div>
+
+            {newCriticalOpen && (
+              <form
+                className="dash-date-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newCriticalTitle.trim() || !newCriticalDate) return;
+                  const item = { id: `m-${Date.now()}`, title: newCriticalTitle.trim(), date: newCriticalDate, source: 'إدخال يدوي' };
+                  const next = [...manualCritical, item];
+                  setManualCritical(next);
+                  try { localStorage.setItem(MANUAL_DATES_KEY, JSON.stringify(next)); } catch {}
+                  setNewCriticalTitle('');
+                  setNewCriticalDate('');
+                  setNewCriticalOpen(false);
+                }}
+              >
+                <input
+                  type="text"
+                  value={newCriticalTitle}
+                  onChange={(e) => setNewCriticalTitle(e.target.value)}
+                  placeholder="اسم الميعاد"
+                  className="liquid-glass-input rounded-lg px-2 py-1 text-[12px] w-full"
+                />
+                <input
+                  type="date"
+                  value={newCriticalDate}
+                  onChange={(e) => setNewCriticalDate(e.target.value)}
+                  className="liquid-glass-input rounded-lg px-2 py-1 text-[12px] w-full"
+                />
+                <button type="submit" className="dash-date-form__save">حفظ</button>
+              </form>
+            )}
+
+            <ul className="dash-dates">
+              {demoDash ? demoDash.critical.map((c) => (
+                <li key={c.title} className="dash-dates__row">
+                  <div className="min-w-0">
+                    <span className="dash-dates__title">{c.title}</span>
+                  </div>
+                  <span className={`dash-dates__pill${c.soon ? ' is-now' : ''}`}>{c.rel}</span>
+                </li>
+              )) : null}
+              {!demoDash && criticalDates.length === 0 && (
+                <li className="dash-dates__empty">مفيش مواعيد حرجة في الـ٣٠ يوم الجايين.</li>
+              )}
+              {!demoDash && criticalDates.map((item) => (
+                <li key={item.id} className="dash-dates__row">
+                  <div className="min-w-0">
+                    <span className="dash-dates__title" title={item.title}>{item.title}</span>
+                    <span className="dash-dates__src">{item.source}</span>
+                  </div>
+                  <span className={`dash-dates__pill${(item.days as number) <= 1 ? ' is-now' : ''}`}>{relLabel(item.days)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* حالة المزامنة */}
+          <section className="liquid-glass liquid-glass-card dash-card">
+            <div className="dash-card__head">
+              <h3 className="dash-card__title">
+                <FolderGit2 className="w-4 h-4 text-[var(--accent-text)]" />
+                <span>حالة المزامنة</span>
+              </h3>
+              <span className={`dash-sync__badge${connectionLabel && !/غير/.test(connectionLabel) ? ' is-ok' : ''}`}>
+                {connectionLabel || 'غير معروف'}
+              </span>
+            </div>
+            <div className="dash-sync__rows">
+              <div className="dash-sync__row"><span>الأجهزة</span><b>{demoDash ? demoDash.sync.devices : '—'}</b></div>
+              <div className="dash-sync__row"><span>آخر مزامنة</span><b>{demoDash ? demoDash.sync.lastSync : (lastSyncLabel || '—')}</b></div>
+              <div className="dash-sync__row"><span>النسخ الاحتياطي</span><b>{demoDash ? demoDash.sync.backup : 'تلقائي يوميًا'}</b></div>
+            </div>
+          </section>
+
+          {/* توزيع القضايا */}
+          <section className="liquid-glass liquid-glass-card dash-card">
+            <div className="dash-card__head">
+              <h3 className="dash-card__title">
+                <Scale className="w-4 h-4 text-[var(--accent-text)]" />
+                <span>توزيع القضايا</span>
+              </h3>
+              <span className="dash-card__count tabular-nums">{formatNumber(activeCases.length)}</span>
+            </div>
+            <ul className="dash-bars">
+              {demoDash ? demoDash.distribution.map((row) => (
+                <li key={row.label} className="dash-bars__row">
+                  <span className="dash-bars__label">{row.label}</span>
+                  <span className="dash-bars__track">
+                    <span className={`dash-bars__fill tone-${row.tone}`} style={{ width: `${row.pct}%` }} />
+                  </span>
+                  <span className="dash-bars__num tabular-nums">{row.count}</span>
+                </li>
+              )) : null}
+              {!demoDash && distribution.length === 0 && <li className="dash-dates__empty">مفيش قضايا مسجّلة لسه.</li>}
+              {!demoDash && distribution.map((row) => (
+                <li key={row.label} className="dash-bars__row">
+                  <span className="dash-bars__label">{row.label}</span>
+                  <span className="dash-bars__track">
+                    <span className="dash-bars__fill" style={{ width: `${Math.round((row.count / distributionMax) * 100)}%` }} />
+                  </span>
+                  <span className="dash-bars__num tabular-nums">{formatNumber(row.count)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>{/* /dash-split */}
     </div>
   );
 };

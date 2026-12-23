@@ -89,7 +89,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     const read = readPreferenceResult('app_active_theme');
     if (!read.ok) initialPreferenceReads.current = { ok: false, error: read.error };
-    return (read.value as ThemeMode) || 'light';
+    return (read.value as ThemeMode) || 'dark';
   });
   const [preferencesReadable] = useState<boolean>(() => initialPreferenceReads.current.ok);
 
@@ -99,7 +99,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     const saved = read.value || '';
     if (THEME_ORDER.includes(saved as Palette)) return saved as Palette;
     // الافتراضي بقى الأزرق المؤسسي بدل الذهبي (المستخدم ما بيطيقش الكهرماني).
-    return LEGACY_PALETTE_MAP[saved] || 'cblue';
+    return LEGACY_PALETTE_MAP[saved] || 'rgold';
   });
 
   const [opacity, setOpacity] = useState<number>(() => {
@@ -255,9 +255,12 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     // عليها طبقات تايلويند، فمنطقة البادينج أسفل المحتوى فوق شريط التنقل كانت
     // تطلع رمادية/بيضا على كل شاشات التليفون. هنا بنحطها inline بأولوية important.
     try {
+      // خلفية الصفحة بلون الباليت نفسه، مش لون ثابت — عشان الثيم الدافي الغامق
+      // (والبرجندي) ما يطلعوش خلفية زرقاء تحت الزجاج.
+      const bgCfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.rgold;
       document.body.style.setProperty(
         'background-color',
-        themeMode === 'dark' ? '#030712' : '#f6f7f9',
+        bgCfg.appBg || (themeMode === 'dark' ? '#030712' : '#f6f7f9'),
         'important'
       );
     } catch {}
@@ -270,7 +273,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     const glassAlphaSecondary = (0.02 + level * 0.38).toFixed(3);
     const glassAlphaStrip = (0.05 + level * 0.44).toFixed(3);
     const glassAlphaInput = (0.1 + level * 0.48).toFixed(3);
-    const glassBlur = `${Math.round(18 + level * 10)}px`;
+    const glassBlur = `${Math.round(8 + level * 8)}px`;
 
     root.style.setProperty('--glass-level', level.toFixed(3));
     root.style.setProperty('--glass-opacity', glassAlpha);

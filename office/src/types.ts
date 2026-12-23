@@ -318,7 +318,7 @@ export interface DeviceRecord {
   count: number;
 }
 
-export type Palette = 'rgold' | 'elight' | 'lgreen' | 'cblue' | 'rburgundy';
+export type Palette = 'rgold' | 'elight' | 'lgreen' | 'cblue' | 'rburgundy' | 'rburgundydark';
 export type ThemeMode = 'dark' | 'light';
 
 export interface DocumentItem {

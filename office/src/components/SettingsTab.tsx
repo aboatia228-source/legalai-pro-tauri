@@ -1,7 +1,9 @@
 import { downloadOfficeDiagnostics } from '../lib/officeDiagnosticExport';
 import type { OfficeSyncReport } from '../hooks/useOfficeSyncEngine';
 import { formatSyncTime } from '../lib/format';
+import { Printer } from 'lucide-react';
 import { UI } from '../lib/uiText';
+import { printLawyerProfilePdf } from '../lib/printPdfUtils';
 import React, { useState, useRef, useEffect } from 'react';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { readReminderSettings, writeReminderSettings, DEFAULT_REMINDER_SETTINGS } from '../lib/sessionReminders';
@@ -789,6 +791,16 @@ export const SettingsTab: React.FC<Props> = ({
 
         <div className="flex items-center gap-2 pt-2">
           <button
+              type="button"
+              onClick={() => { void printLawyerProfilePdf({ profile: prof, onNotify }); }}
+              title="طباعة بطاقة بيانات المحامي PDF"
+              aria-label="طباعة بطاقة بيانات المحامي"
+              className="px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-slate-950 text-xs font-bold transition-all flex items-center gap-1.5"
+            >
+              <Printer className="w-4 h-4" />
+              <span>طباعة البطاقة</span>
+            </button>
+            <button
             onClick={() => onSaveProfile(prof)}
             className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
           >

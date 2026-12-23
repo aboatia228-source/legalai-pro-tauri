@@ -7,6 +7,7 @@ import { ActionMenu } from './ActionMenu';
 import { normalizePartyName, countCasesPerClientName } from '../lib/folderUtils';
 import { openWhatsApp } from '../lib/whatsappUtils';
 import { PaginationControls } from './PaginationControls';
+import { EmptyState } from './ui/EmptyState';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
@@ -80,6 +81,7 @@ export const ClientsTab: React.FC<Props> = ({
     <WorkspaceCardShell
       isFullscreen={isFullscreen}
       onCloseFullscreen={() => setIsFullscreen(false)}
+      fitContentHeight
     >
       <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <SectionHeaderBar
@@ -114,10 +116,11 @@ export const ClientsTab: React.FC<Props> = ({
       <DataTableContainer
         isEmpty={filtered.length === 0}
         emptyState={
-          <div className="space-y-2 text-slate-500 dark:text-slate-400 text-xs">
-            <Users className="w-8 h-8 mx-auto opacity-50 text-amber-400" />
-            <p className="font-semibold">لا يوجد موكلون مسجلون يطابقون البحث.</p>
-          </div>
+          <EmptyState
+            icon={Users}
+            title="لا يوجد موكلون مسجلون يطابقون البحث."
+            hint="جرّب اسم تاني، أو أضف موكلاً جديداً من زر «موكل جديد» فوق."
+          />
         }
         pagination={
           <PaginationControls
@@ -131,7 +134,7 @@ export const ClientsTab: React.FC<Props> = ({
         {/* تليفون: كروت بدل جدول سطح المكتب */}
         <div className="md:hidden space-y-2 p-2">
           {visibleClients.length === 0 && (
-            <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">لا يوجد موكلون مسجلون يطابقون البحث.</p>
+            <EmptyState compact icon={Users} title="لا يوجد موكلون مطابقون للبحث." hint="جرّب اسم تاني أو أضف موكلاً جديداً." />
           )}
           {visibleClients.map((client) => {
             const linkedCount = caseCountsByClient.get(normalizePartyName(client.name)) || 0;

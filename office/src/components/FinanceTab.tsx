@@ -344,7 +344,7 @@ export const FinanceTab: React.FC<Props> = ({
 
           {/* 2. Top Financial KPI Cards */}
           {!isFullscreen && (
-            <div className="shrink-0 grid grid-cols-2 md:grid-cols-5 gap-3 px-4 pt-3">
+            <div className="finance-kpi-grid shrink-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 items-start gap-3 px-4 pt-3">
         {/* Total Income */}
         <div className="p-4.5 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg text-center relative overflow-hidden group">
           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-xs mb-1">
@@ -374,7 +374,7 @@ export const FinanceTab: React.FC<Props> = ({
         </div>
 
         {/* Net Profit */}
-        <div className="p-4.5 liquid-glass liquid-glass-card rounded-2xl border border-amber-500/20 shadow-lg text-center relative overflow-hidden group">
+        <div className="p-4.5 self-start liquid-glass liquid-glass-card rounded-2xl border border-amber-500/20 shadow-lg text-center relative overflow-hidden group">
           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-xs mb-1">
             <Wallet className="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
             <span className="font-bold">صافي رصيد الخزينة</span>
