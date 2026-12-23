@@ -538,6 +538,11 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
   const [backups, setBackups] = useState<LocalBackupInfo[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
+  // سبب فشل قراءة سجل المزامنة — السجل الفاضي من غير سبب كان بيخلي الشاشة
+  // تبان «مفيهاش حاجة» وهي أصلاً فشلت في القراءة.
+  const [auditError, setAuditError] = useState('');
+  // حالة شبكة Tailscale كما هي على الجهاز ده (عنوان + هل الواجهة موجودة).
+  const [meshNet, setMeshNet] = useState<{ dedicatedMeshIp?: string | null; hasDedicatedMesh?: boolean; localIp?: string; error?: string }>({});
 
   const [loading, setLoading] = useState(true);
   const [savingConfig, setSavingConfig] = useState(false);
@@ -558,7 +563,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
 
   const [isBackupsExpanded, setIsBackupsExpanded] = useState(true);
-  const [isAuditLogExpanded, setIsAuditLogExpanded] = useState(false);
+  const [isAuditLogExpanded, setIsAuditLogExpanded] = useState(true);
 
   const [deviceActionBusyId, setDeviceActionBusyId] = useState<string | null>(null);
 
@@ -583,14 +588,24 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     // الهاتف لا يقرأ إعدادات الشبكة ولا إدارتها: شاشته مسح كود وحالة فقط.
     if (isPhone) return;
     setLoading(true);
+    let auditReadError = '';
     try {
+      // سجل المزامنة وحالة الشبكة بيتقروا لوحدهم عشان لو فشلوا نعرض السبب
+      // العربي على الشاشة بدل قائمة فاضية من غير تفسير.
+      const auditPromise = fetchMeshAuditLog(60).catch((e: any) => {
+        auditReadError = String(e?.message || e || 'فشل غير معروف');
+        return [] as AuditLogEntry[];
+      });
+      const netPromise = fetch('/api/p2p/network-info', { headers: { Accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .catch((e: any) => ({ error: String(e?.message || e || 'فشل غير معروف') }));
       const [cfgRes, devList, pendingListRaw, shownListRaw, bkpList, auditList, statusRes] = await Promise.all([
         fetchMeshConfig(),
         listLawyerDevices(),
         listPendingApprovals('pending_review'),
         approvalFilter === 'pending_review' ? Promise.resolve(null) : listPendingApprovals(approvalFilter),
         listLocalBackups(),
-        fetchMeshAuditLog(60).catch(() => []),
+        auditPromise,
         getP2pStatus().catch(() => null),
       ]);
       const pendingList = (pendingListRaw || []).filter(Boolean);
@@ -606,6 +621,8 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       onApprovalsListChange?.(pendingList);
       setBackups(bkpList);
       setAuditEntries(auditList);
+      setAuditError(auditReadError);
+      setMeshNet((await netPromise) || {});
     } catch (err: any) {
       onNotify?.(`تعذر تحميل إعدادات شبكة Mesh: ${err?.message || ''}`);
     } finally {
@@ -991,6 +1008,44 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       {/* حالة الأجهزة والمزامنة: آخر فحص، آخر مزامنة، والزمن المقاس — فوق كل حاجة. */}
       <SyncHealthPanel onNotify={onNotify} />
 
+      {/* حالة Tailscale على الجهاز ده: العنوان والحالة وزر إعادة الاتصال.
+          «غير متصل» الغامضة مش كفاية — لازم يبان هل الواجهة موجودة أصلاً. */}
+      <div className="shrink-0 liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2 min-w-0">
+          <Activity className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-100">حالة Tailscale على الجهاز ده</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-300 leading-relaxed">
+              {meshNet.error
+                ? `مقدرناش نقرأ حالة الشبكة: ${meshNet.error}`
+                : meshNet.dedicatedMeshIp
+                ? `متصل — عنوان الجهاز على الشبكة: ${meshNet.dedicatedMeshIp}`
+                : `مش متصل — مفيش واجهة Tailscale على الجهاز (العنوان المحلي: ${meshNet.localIp || 'غير معروف'}). لو الخدمة مش متسطبة، سطّبها من tailscale.com/download وسجّل الدخول، وبعدها اضغط «إعادة الاتصال».`}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+              meshNet.dedicatedMeshIp
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+            }`}
+          >
+            {meshNet.dedicatedMeshIp ? 'متصل' : 'غير متصل'}
+          </span>
+          <button
+            type="button"
+            onClick={handleListenerControl}
+            disabled={listenerBusy}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 text-[11px] font-semibold cursor-pointer transition disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${listenerBusy ? 'animate-spin' : ''}`} />
+            <span>إعادة الاتصال</span>
+          </button>
+        </div>
+      </div>
+
       {/* Top Status Strip */}
       <div className="shrink-0 liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
@@ -1282,6 +1337,15 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             <span className="text-rose-300 font-semibold">
               ملغاة: {devices.filter((d) => d.status === 'revoked' || d.isActive === false).length}
             </span>
+            <button
+              type="button"
+              onClick={() => onOpenUsersPermissions?.()}
+              className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-400 text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition"
+              title="افتح شاشة الإقران وأضف جهاز جديد بكود أو QR"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>أضف جهاز</span>
+            </button>
             <button
               type="button"
               onClick={() => onOpenUsersPermissions?.()}
@@ -1630,8 +1694,8 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           title={isAuditLogExpanded ? 'اضغط لضم السجل' : 'اضغط لعرض سجل تغييرات البيانات'}
         >
           <div>
-            <h3 className="text-sm font-bold text-slate-100">5. سجل تغييرات البيانات (Audit Log)</h3>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">يسجل نوع العملية ووقتها ومعرّف السجل فقط، دون حفظ محتوى ملفات الموكلين.</p>
+            <h3 className="text-sm font-bold text-slate-100">5. سجل المزامنة (مين / إمتى / إيه)</h3>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">كل عملية مزامنة أو تغيير في البيانات: نوعها، وقتها، ومعرّف السجل — دون حفظ محتوى ملفات الموكلين.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md border border-slate-200/70 dark:border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] text-slate-500 dark:text-slate-300 tabular-nums">
@@ -1731,7 +1795,13 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                 </div>
               ))}
             </div>
-          ) : <p className="text-xs text-slate-600 dark:text-slate-400">لا توجد تغييرات مسجلة بعد.</p>
+          ) : auditError ? (
+            <p className="text-xs text-rose-300 leading-relaxed">
+              مقدرناش نقرأ سجل المزامنة: {auditError} — جرّب «تحديث السجل»، ولو الفشل مستمر راجع اتصال المكتب.
+            </p>
+          ) : (
+            <p className="text-xs text-slate-600 dark:text-slate-400">مفيش عمليات مزامنة لسه — أول عملية مزامنة أو تعديل هتظهر هنا بوقتها.</p>
+          )
         )}
       </section>
       </div>
