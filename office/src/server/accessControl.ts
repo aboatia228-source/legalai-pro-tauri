@@ -78,6 +78,8 @@ export const OFFICE_AUTHORITY_PROFILE: RoleProfile = {
 /** أسباب رفض السجلات عند المصدر — كل سبب بعدّده ومسمّى. */
 export interface PushRefusals {
   module: number;
+  /** هوية غير صالحة: كل صفوف الدفعة اترفضت قبل أي دمج. */
+  identity?: number;
   /** المحامي المساعد ما بيكتبش على بيانات الموكلين خالص. */
   clientData?: number;
   /** تغيير في بيانات القضية الأساسية (رقم، محكمة، نوع، خصم). */
@@ -138,6 +140,43 @@ function actorFromReq(req: Request): { deviceId: string; uid: string } {
     deviceId: readHeader(req, 'x-legalai-device-id') || readHeader(req, 'x-device-id'),
     uid: readHeader(req, 'x-legalai-uid'),
   };
+}
+
+/**
+ * عدد الصفوف الفعلية في دفعة: كل مصفوفة = صفوفها، وخرائط الحذف
+ * (deletedIds/deleted_ids/tombstones) = عدد مفاتيحها، والحاويات المتداخلة
+ * بتتعدّ مرة واحدة (من غير عدّ مزدوج). أي مجموعة مش معروفة بتتعدّ صفوفها
+ * زي أي مجموعة — العدد لازم يعكس اللي اترفض فعلًا.
+ */
+const NON_ROW_KEYS = new Set([
+  'updated_at',
+  'updatedAt',
+  'deviceId',
+  'device_id',
+  'settings',
+  'applicationSettings',
+  'profile',
+  'clientAgreedFees',
+  'clientSettlements',
+]);
+const DELETION_MAP_KEYS = new Set(['deletedIds', 'deleted_ids', 'tombstones']);
+
+function countPushRows(value: any, seen: Set<any> = new Set()): number {
+  if (!value || typeof value !== 'object' || seen.has(value)) return 0;
+  seen.add(value);
+  if (Array.isArray(value)) return value.length;
+  let total = 0;
+  for (const [key, child] of Object.entries(value as Record<string, any>)) {
+    if (!child || typeof child !== 'object') continue;
+    if (NON_ROW_KEYS.has(key)) continue;
+    if (DELETION_MAP_KEYS.has(key)) {
+      total += Object.keys(child as Record<string, any>).length;
+      continue;
+    }
+    // أي مصفوفة تانية = صفوف (حتى لو مجموعة مش معروفة): الدفعة بتترفض كلها.
+    total += countPushRows(child, seen);
+  }
+  return total;
 }
 
 export function createAccessController(options: AccessControllerOptions): AccessController {
@@ -246,7 +285,10 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
     if (mode !== 'enforce') return body;
     const actor: ResolvedActor | undefined = (req as any).legalaiActor;
     const profile = actor?.profile;
-    if (!isActiveProfile(profile)) return body;
+    // المكتب الموثق لا يعتمد على وجود حساب في users.
+    if (actor?.source === 'office') return body;
+    // غياب الهوية أو عدم صلاحيتها لا يمنح قراءة نسخة المكتب.
+    if (!isActiveProfile(profile)) return {};
     if (profile.role === 'general_manager' || profile.role === 'office') return body;
 
     let filtered: any = filterPayloadForProfile(body as OfficePayload, profile);
@@ -266,7 +308,16 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
     if (mode !== 'enforce' || !data || typeof data !== 'object') return { data, dropped: 0 };
     const actor: ResolvedActor | undefined = (req as any).legalaiActor;
     const profile = actor?.profile || null;
-    if (!isActiveProfile(profile)) return { data, dropped: 0 };
+    // دفاع إضافي: لا تمرر أي صف لمخزن المكتب دون profile نشط ومعروف.
+    // والعدّاد لازم يقول الحقيقة: كل صفوف الدفعة اترفضت، مش صفر.
+    if (!isActiveProfile(profile)) {
+      const dropped = countPushRows(data);
+      return {
+        data: {},
+        dropped,
+        refused: { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [], identity: dropped },
+      };
+    }
     // جهاز المكتب: كل حاجة مسموحة له إلا إدخال مصروف ميداني — القاعدة إن
     // المصروف الميداني بيتسجل من تليفون المحامي وبيطلع للمكتب، والمكتب
     // بيتابعه ويصرفه. الرفض هنا بالاسم، مش زر مخفي.
@@ -277,6 +328,7 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
         managerOnly: 0,
         finance: 0,
         financeIds: [],
+        identity: 0,
         fieldFromOffice: 0,
         fieldFromOfficeIds: [],
       };
@@ -299,7 +351,7 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
 
     let dropped = 0;
     // كل سبب لوحده: الرقم العام مش بيقول للمستخدم ليه سجله مرفوض.
-    const refused: PushRefusals = { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [] };
+    const refused: PushRefusals = { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [], identity: 0 };
     // financeTransactions مش "وحدة مقفولة" للمحامي: المالية مقفولة عليه، لكن
     // المصروف الميداني بيتبعت منها وبيتقبل بالفلترة اللي تحت. من غير الاستثناء
     // ده التليفون كان بيقول للمحامي «سجل في وحدة مش مفتوحة لدورك» وهو رافع

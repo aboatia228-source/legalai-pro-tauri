@@ -55,7 +55,11 @@ import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { scanClientRoot, scanClientDir, buildDriftReport } from './server/folderTree';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
-import { isActiveProfile, roleDefaultModules } from './src/auth/roles';
+import {
+  isActiveProfile,
+  isFullAccessRole,
+  roleDefaultModules,
+} from './src/auth/roles';
 import { canReadOfficeFinance } from './src/lib/financeVisibility';
 import { makeNoticeFeed } from './src/server/noticeFeed';
 
@@ -898,8 +902,6 @@ async function startServer() {
 
   // ---------- المستخدمون: يُعرَّفون هنا فقط، وتُدفع أدوارهم للأجهزة ----------
   const HUB_ROLES = ['office', 'general_manager', 'assistant_lawyer'];
-  // المكتب والرئيس: نفس الصلاحيات بالكامل. الفرق مين الحساب، مش إيه المسموح.
-  const isFullAccessRole = (role: any) => ['office', 'general_manager'].includes(String(role || ''));
   const HUB_MODULES = [
     'dashboard',
     'clients',
@@ -3666,7 +3668,7 @@ async function startServer() {
     if (total > 0) {
       pushed.dropped = (pushed.dropped || 0) + total;
       pushed.refused = {
-        ...(pushed.refused || { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [] }),
+        ...(pushed.refused || { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [], identity: 0 }),
         ...counts,
       };
       console.warn('[sync] lawyer-write-refused', JSON.stringify(counts));
@@ -3703,7 +3705,19 @@ async function startServer() {
           access_status: callerAuth.accessStatus || undefined,
         });
       }
-      const isOffice = isLoopbackRequest(req);
+      const syncActor = (req as any).legalaiActor;
+      if (
+        syncActor?.source !== 'office' &&
+        !isActiveProfile(syncActor?.profile)
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: 'SYNC_ACTOR_UNAUTHORIZED',
+          message: 'هوية الجهاز أو حساب المكتب غير صالحة للمزامنة. أعد الربط أو راجع صلاحيات الحساب.',
+        });
+      }
+      // سلطة المكتب مصدرها إثبات واجهته، لا عنوان الاتصال أو loopback.
+      const isOffice = syncActor.source === 'office';
       const deviceId = reqDeviceId(req)
         || String(callerAuth?.device?.deviceId || '')
         || String((rawBody as any).deviceId || (rawBody as any).device_id || '')
@@ -6408,39 +6422,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     if (!Array.isArray(officeDbStore.lawyerDevices)) {
       officeDbStore.lawyerDevices = [];
     }
-    // صف جهاز مربوط من غير حساب: الربط القديم كان بيكتب صف الجهاز بلا uid،
-    // فيفضل التوكن صالح والجهاز «مربوط» في نظر الهاتف، لكن /whoami بيرجع
-    // غير مربوط والمزامنة تمر كأن الجهاز مجهول. بنربط الصفوف دي بحساب
-    // المدير العام مرة واحدة (من غير ما نرجّع جهازاً ملغى أو محظوراً).
-    try {
-      if (Array.isArray(officeDbStore.users) && officeDbStore.users.length > 0) {
-        const owner =
-          officeDbStore.users.find((u: any) => u && isFullAccessRole(u.role) && !u.disabled) ||
-          officeDbStore.users.find((u: any) => u && !u.disabled);
-        if (owner) {
-          officeDbStore.lawyerDevices = officeDbStore.lawyerDevices.map((d: any) => {
-            if (!d || typeof d !== 'object') return d;
-            if (d.revokedAt || d.status === 'revoked' || d.status === 'blocked') return d;
-            const linked = officeDbStore.users.some(
-              (u: any) => u && (u.uid === d.uid || (Array.isArray(u.deviceIds) && u.deviceIds.includes(d.deviceId)))
-            );
-            if (linked) return d;
-            return {
-              ...d,
-              uid: owner.uid,
-              lawyerId: owner.uid,
-              role: d.role || owner.role,
-              branchId: d.branchId || owner.branchId || 'main',
-              isActive: true,
-              status: 'active',
-              linkedAt: d.linkedAt || new Date().toISOString(),
-            };
-          });
-        }
-      }
-    } catch (err) {
-      console.warn('[store] device account link migration skipped:', String(err));
-    }
+    // غياب ربط الجهاز لا يعني حذفه ولا يجيز إسناده لحساب آخر.
+    // تظل صفوف الأجهزة كما هي إلى أن تتم إعادة ربطها بإجراء صريح موثّق.
     if (!Array.isArray(officeDbStore.pendingApprovals)) {
       officeDbStore.pendingApprovals = [];
     }

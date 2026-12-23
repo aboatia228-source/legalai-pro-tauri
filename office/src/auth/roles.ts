@@ -24,9 +24,8 @@ export const OFFICE_AUTHORITY_LABEL = 'المكتب الرئيسي';
  * المكتب والرئيس: نفس الصلاحيات بالكامل، ومفيش دور بيلغي قرار التاني.
  * الفرق إن المكتب هو جهاز المكتب الرئيسي، والرئيس حساب شخص.
  */
-// مشتق من القائمة الواحدة: المحامي المساعد هو الدور المحدود الوحيد، فأي دور
-// تاني بيبقى صلاحيات كاملة. إضافة دور جديد ما بتحتاجش تعديل هنا.
-export const FULL_ACCESS_ROLES: UserRole[] = USER_ROLES.filter((role) => role !== 'assistant_lawyer');
+// قائمة سماح صريحة: أي دور جديد يظل محدودًا حتى يُعتمد صراحةً.
+export const FULL_ACCESS_ROLES: UserRole[] = ['office', 'general_manager'];
 
 export function isFullAccessRole(role: string | null | undefined): boolean {
   return (FULL_ACCESS_ROLES as string[]).includes(String(role || ''));
