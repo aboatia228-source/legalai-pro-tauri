@@ -51,12 +51,19 @@ export function useSpherePrint(enabled = true) {
       floor = document.createElement('div');
       floor.id = 'sphere-floor';
       floor.setAttribute('aria-hidden', 'true');
-      const host = document.querySelector('.app-zoom-root') || document.body;
-      host.insertBefore(floor, host.firstChild);
     }
+    // الطبقة لازم تعيش جوه .app-zoom-root: الـroot ده ليه خلفية معتمة، وأي طبقة
+    // بره بتترسم تحته فبتختفي في أي مساحة فاضية (زي تحت جدول الجلسات). ولو
+    // الـhook اشتغل قبل ما الـroot يترسم بننقلها له أول ما يظهر.
+    const host = document.querySelector('.app-zoom-root');
+    if (host && floor.parentElement !== host) host.insertBefore(floor, host.firstChild);
+    else if (!host && !floor.parentElement) document.body.insertBefore(floor, document.body.firstChild);
 
     const paint = () => {
       raf = 0;
+      // كل فريم: لو الـroot ظهر بعد أول رسم، انقل الأرضية جواه (فوق خلفيته).
+      const rootHost = document.querySelector('.app-zoom-root');
+      if (floor && rootHost && floor.parentElement !== rootHost) rootHost.insertBefore(floor, rootHost.firstChild);
       const g = sphereBox(isPhone());
       const size = `${g.s.toFixed(1)}px`;
       if (floor) {
