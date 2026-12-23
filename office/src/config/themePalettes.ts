@@ -39,6 +39,21 @@ export interface PaletteCssConfig {
   /** تدرّج معدني اختياري للأسطح الملوّنة (هيدر/زر) بدل التعبئة المسطحة. */
   gradient?: string;
   gradientDark?: string;
+  /**
+   * بنية الثيم الليلي لكل بلِت (طلبت جولة التصميم: كل لون له نسخة ليلية).
+   * الحقول محجوزة ومربوطة بالمتغيرات، والدرجات نفسها بتتحدد من قرار التصميم
+   * (نفس اللون بدرجة أغمق؟ ولا أرضية غامقة موحّدة والأكسنت بس بيتغيّر؟).
+   * القيمة الافتراضية = نفس قيمة الفاتح مؤقتًا، فمفيش كسر للفاتحين.
+   */
+  dark?: {
+    bg?: string;
+    surface?: string;
+    text?: string;
+    muted?: string;
+    border?: string;
+    glassFill?: string;
+    glassAlpha?: number;
+  };
 }
 
 export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {

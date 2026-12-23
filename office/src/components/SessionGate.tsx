@@ -32,6 +32,9 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   };
 
   const deviceId = ensureDeviceId();
+  // الربط بينجح والتوكن بيتحفظ، ولو التحقق بعده فشل المستخدم لازم يعرف ليه —
+  // إعادة تحميل واحدة، وبعدها سبب مكتوب بدل حلقة صامتة.
+  const [pairStuck, setPairStuck] = React.useState<string>('');
   // شجرة المكتب: مفيش نسخة تانية ومفيش ربط بجهاز مكتب — الجهاز ده هو المكتب.
   // المكتب هو نفسه السلطة، فمافيش «دخول جهاز» ولا «أول مرة» بحساب.
   const isOfficePc = !isNativeShell() && !getHubBaseUrl();
@@ -217,15 +220,37 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   return card(
     <div className="space-y-4">
       {state.error && <p className="text-[11px] text-amber-200 leading-relaxed">{state.error}</p>}
+      {pairStuck && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-100">
+          <b>الربط تم، بس الدخول ما كملش.</b> السبب: {pairStuck}. جرّب «إعادة المحاولة»، ولو اتكرر اتأكد إن التليفون على نفس شبكة المكتب.
+        </div>
+      )}
       <PairingForm
         onPaired={() => {
+          setPairStuck('');
           void run(session.refresh);
-          // الربط بينجح والتوكن بيتحفظ، بس لو التحقق اللي بعده فشل بصمت الجهاز
-          // بيفضل واقف على نفس الشاشة (اللي حصل على التليفون). إعادة تحميل
-          // كاملة بتقرا التوكن والعنوان المحفوظين من الأول فبتدخّل على الرئيسية.
           window.setTimeout(() => {
-            if (document.body.innerText.includes('دخول الأجهزة')) window.location.reload();
-          }, 2000);
+            if (!document.body.innerText.includes('دخول الأجهزة')) {
+              try { sessionStorage.removeItem('legalai_pair_reloaded'); } catch { /* ignore */ }
+              return;
+            }
+            let reloaded = false;
+            try { reloaded = sessionStorage.getItem('legalai_pair_reloaded') === '1'; } catch { /* ignore */ }
+            if (!reloaded) {
+              try { sessionStorage.setItem('legalai_pair_reloaded', '1'); } catch { /* ignore */ }
+              window.location.reload();
+              return;
+            }
+            const st = state.status;
+            const reason = st === 'revoked' || state.revoked
+              ? 'المكتب رفض الجهاز ده (الربط اتلغى من عنده)'
+              : st === 'hub_outdated'
+                ? 'نسخة المكتب أقدم من نسخة التطبيق، فمش بتعرف تتحقق من الجهاز'
+                : state.error
+                  ? state.error
+                  : 'المكتب مش راد على التحقق بعد الربط';
+            setPairStuck(reason);
+          }, 2200);
         }}
       />
       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
