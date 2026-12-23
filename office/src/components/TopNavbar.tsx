@@ -649,7 +649,7 @@ export const TopNavbar: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onOpenMenu?.()}
-          className="p-2 liquid-glass-btn bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 rounded-xl transition-all cursor-pointer border-slate-200/70 dark:border-white/10"
+          className="p-2 app-icon-btn rounded-xl transition-all cursor-pointer"
           title="القائمة"
           aria-label="فتح القائمة"
         >
@@ -659,7 +659,7 @@ export const TopNavbar: React.FC<Props> = ({
         {/* Theme Toggle Button */}
         <button
           onClick={onToggleTheme}
-          className="p-2 liquid-glass-btn bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 rounded-xl text-xs transition-all cursor-pointer border-slate-200/70 dark:border-white/10"
+          className="p-2 app-icon-btn rounded-xl text-xs transition-all cursor-pointer"
           title={themeMode === 'dark' ? 'التحويل للوضع الفاتح' : 'التحويل للوضع الداكن'}
         >
           {themeMode === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-400" />}

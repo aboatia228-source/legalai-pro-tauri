@@ -2593,7 +2593,7 @@ html.theme-dark #sphere-floor {
    (نفس لون الأكسنت بشفافية ١٢٪) عشان تفضل خفيفة على العين في الوضعين.
    ============================================================================ */
 .app-zoom-root {
-  background-color: var(--app-bg) !important;
+  background-color: var(--floor-bg, var(--app-bg)) !important;
   background-image:
     radial-gradient(1100px 520px at 85% -8%, var(--accent-bg-subtle, transparent), transparent 62%),
     radial-gradient(900px 460px at 8% 106%, var(--accent-bg-subtle, transparent), transparent 60%) !important;
@@ -2604,3 +2604,16 @@ html.floor-tint-soft .app-zoom-root {
     radial-gradient(1100px 520px at 85% -8%, color-mix(in srgb, var(--accent-bg-subtle, transparent) 50%, transparent), transparent 62%),
     radial-gradient(900px 460px at 8% 106%, color-mix(in srgb, var(--accent-bg-subtle, transparent) 50%, transparent), transparent 60%) !important;
 }
+
+
+/* أزرار الشريط العلوي (القائمة/الثيم/الإشعارات): كانت بنص فاتح على ثيم فاتح
+   فبتطلع داكنة أو مش باينة — بقت من ألوان البلِت نفسه. */
+.app-icon-btn {
+  background: color-mix(in srgb, var(--app-surface, #fff) 70%, transparent);
+  color: var(--app-text, #0f172a);
+  border: 1px solid var(--app-glass-edge, var(--app-border, #e4e8ef));
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+}
+.app-icon-btn:hover { background: color-mix(in srgb, var(--app-surface, #fff) 90%, transparent); }
+.app-icon-btn svg { color: currentColor; stroke: currentColor; }

@@ -17,7 +17,19 @@ const arg = (name, fallback) => {
 const GATE = process.argv.includes('--gate');
 const PALETTES = arg('palette', 'all') === 'all' ? ['rgold', 'lgreen', 'cblue', 'rburgundy'] : [arg('palette')];
 const MODES = arg('mode', 'all') === 'all' ? ['light', 'dark'] : [arg('mode')];
-const SCREENS = ['الرئيسية وبطاقة المحامي', 'الموكلون والملفات الشاملة', 'ملفات القضايا والدعاوى', 'المالية وحسابات الموكلين', 'المفكرة وملاحظات القضايا'];
+// اسم الشاشة = اسم الزر في الشريط السفلي بالظبط. التسمية الوصفية القديمة كانت
+// بتخلي كل «الشاشات» تقيس نفس الشاشة (الرئيسية) من غير ما حد ياخد باله.
+const SCREENS = [
+  { name: 'الرئيسية وبطاقة المحامي', nav: 'الرئيسية' },
+  { name: 'الموكلون والملفات الشاملة', nav: 'الموكلون' },
+  { name: 'ملفات القضايا والدعاوى', nav: 'القضايا' },
+  { name: 'الرول وجلسات المكتب', nav: 'الرول' },
+  { name: 'المالية وحسابات الموكلين', nav: 'المالية' },
+  { name: 'قيد الاطلاع والمراجعة', nav: 'قيد الاطلاع' },
+  { name: 'المتصفح والخدمات', nav: 'المتصفح' },
+  { name: 'الذكاء القضائي', nav: 'الذكاء القضائي' },
+  { name: 'المفكرة وملاحظات القضايا', nav: 'المفكرة' },
+];
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/contrast-${Date.now()}`;
@@ -153,9 +165,15 @@ for (const palette of PALETTES) {
     await page.waitForTimeout(4500);
     const applied = await page.evaluate(() => document.documentElement.className);
     console.log(`THEME_APPLIED ${palette}/${mode} => ${applied}`);
+    let lastScreenText = '';
     for (const screen of SCREENS) {
-      const nav = page.getByRole('button', { name: screen, exact: false }).first();
-      if (await nav.count().catch(() => 0)) { await nav.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(1200); }
+      const nav = page.getByRole('button', { name: screen.nav, exact: true }).first();
+      const clicked = await nav.count().catch(() => 0) ? await nav.click({ timeout: 3000 }).then(() => true).catch(() => false) : false;
+      await page.waitForTimeout(1300);
+      const screenText = await page.evaluate(() => (document.getElementById('app-main')?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 60));
+      // لازم الشاشة تتغيّر فعلًا، وإلا الرقم بيبقى لشاشة تانية
+      if (clicked && screenText === lastScreenText) console.log(`SCREEN_NOT_CHANGED ${palette}/${mode} | ${screen.name}`);
+      lastScreenText = screenText;
       const pairs = await page.evaluate(MEASURE);
       const bad = pairs.filter((p) => !p.ok).sort((a, b) => a.ratio - b.ratio);
       const worst = bad[0];

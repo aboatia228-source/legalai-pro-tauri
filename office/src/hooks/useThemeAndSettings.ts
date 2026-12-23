@@ -315,12 +315,32 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     // Surfaces and type for the five-theme glass set.
     // الوضع فاتح = أسطح فاتحة في كل اللوحات، وغامق = أسطح غامقة في كل اللوحات.
     // لون اللوحة يفضل في الأكسنت والهيدر والأزرار والشرائح بس، مش في خلفية الكروت.
-    const surfaces =
-      isDarkMode === (cfg.mode === 'dark')
-        ? { bg: cfg.appBg, surface: cfg.appSurface, text: cfg.appText, muted: cfg.appMuted, border: cfg.appBorder, glass: cfg.glassFill, glassSoft: cfg.glassFillSoft, edge: cfg.glassEdge }
-        : isDarkMode
-        ? { bg: '#080D16', surface: '#111A27', text: '#F5F7FA', muted: '#94A3B8', border: '#22303F', glass: 'rgba(255,255,255,0.08)', glassSoft: 'rgba(255,255,255,0.05)', edge: 'rgba(255,255,255,0.12)' }
-        : { bg: '#F7F7F4', surface: '#FFFFFF', text: '#101828', muted: '#5C6472', border: '#E6E6E0', glass: 'rgba(255,255,255,0.72)', glassSoft: 'rgba(255,255,255,0.58)', edge: 'rgba(255,255,255,0.66)' };
+    // أسطح الثيم: كل بلِت عنده نسخته النهارية والليلية المسحوبة من صور المستخدم،
+    // والقيم دي هي اللي بتوصل للأرضية والكروت — مش رمادي/أسود محايد.
+    const surfaces = isDarkMode
+      ? {
+          bg: cfg.dark?.bg || '#080D16',
+          surface: cfg.dark?.surface || '#111A27',
+          text: cfg.dark?.text || '#F5F7FA',
+          muted: cfg.dark?.muted || '#94A3B8',
+          border: cfg.dark?.border || '#22303F',
+          glass: 'rgba(255,255,255,0.08)',
+          glassSoft: 'rgba(255,255,255,0.05)',
+          edge: 'rgba(255,255,255,0.14)',
+        }
+      : {
+          bg: cfg.appBg,
+          surface: cfg.appSurface,
+          text: cfg.appText,
+          muted: cfg.appMuted,
+          border: cfg.appBorder,
+          glass: cfg.glassFill,
+          glassSoft: cfg.glassFillSoft,
+          edge: cfg.glassEdge,
+        };
+    // لون الأرضية الصريح من الصورة المرجعية (مش من أي طبقة وسيطة) — الأرضية
+    // كانت بتطلع بيضا في النهاري رغم إن التوكن موجود.
+    root.style.setProperty('--floor-bg', isDarkMode ? (cfg.dark?.bg || '#080D16') : cfg.appBg);
     root.style.setProperty('--app-bg', surfaces.bg);
     root.style.setProperty('--app-surface', surfaces.surface);
     root.style.setProperty('--app-sidebar', cfg.appSidebar);

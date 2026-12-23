@@ -222,25 +222,15 @@ export const LEGACY_PALETTE_MAP: Record<string, Palette> = {
   rburgundydark: 'rburgundy',
 };
 
-export const ORB_BACKGROUNDS_BY_PALETTE: Record<Palette, { orb1: string; orb2: string; orb3: string }> = {
-  rgold: {
-    orb1: 'radial-gradient(circle, rgba(212, 160, 23, 0.55) 0%, rgba(212, 160, 23, 0.14) 60%, transparent 80%)',
-    orb2: 'radial-gradient(circle, rgba(126, 96, 24, 0.45) 0%, rgba(60, 48, 20, 0.12) 60%, transparent 80%)',
-    orb3: 'radial-gradient(circle, rgba(243, 237, 225, 0.18) 0%, rgba(212, 160, 23, 0.10) 60%, transparent 80%)',
-  },
-  lgreen: {
-    orb1: 'radial-gradient(circle, rgba(31, 81, 54, 0.28) 0%, rgba(31, 81, 54, 0.07) 60%, transparent 80%)',
-    orb2: 'radial-gradient(circle, rgba(120, 145, 120, 0.28) 0%, rgba(120, 145, 120, 0.06) 60%, transparent 80%)',
-    orb3: 'radial-gradient(circle, rgba(222, 230, 220, 0.55) 0%, rgba(190, 205, 188, 0.10) 60%, transparent 80%)',
-  },
-  cblue: {
-    orb1: 'radial-gradient(circle, rgba(30, 58, 95, 0.28) 0%, rgba(30, 58, 95, 0.07) 60%, transparent 80%)',
-    orb2: 'radial-gradient(circle, rgba(125, 145, 175, 0.28) 0%, rgba(125, 145, 175, 0.06) 60%, transparent 80%)',
-    orb3: 'radial-gradient(circle, rgba(221, 228, 239, 0.55) 0%, rgba(190, 202, 220, 0.10) 60%, transparent 80%)',
-  },
-  rburgundy: {
-    orb1: 'radial-gradient(circle, rgba(126, 31, 46, 0.28) 0%, rgba(126, 31, 46, 0.07) 60%, transparent 80%)',
-    orb2: 'radial-gradient(circle, rgba(160, 120, 125, 0.28) 0%, rgba(160, 120, 125, 0.06) 60%, transparent 80%)',
-    orb3: 'radial-gradient(circle, rgba(237, 223, 220, 0.55) 0%, rgba(214, 194, 190, 0.10) 60%, transparent 80%)',
-  },
-};
+export const ORB_BACKGROUNDS_BY_PALETTE: Record<Palette, { orb1: string; orb2: string; orb3: string }> =
+  THEME_ORDER.reduce((acc, id) => {
+    // الأورب بتاخد لون البلِت نفسه — كانت أبيض/رمادي فبتغسل صبغة الأرضية
+    // وتخليها تبان بيضا في النهاري.
+    const rgb = PALETTE_CONFIGS[id].rgb;
+    acc[id] = {
+      orb1: `radial-gradient(circle, rgba(${rgb}, 0.16) 0%, rgba(${rgb}, 0.05) 60%, transparent 80%)`,
+      orb2: `radial-gradient(circle, rgba(${rgb}, 0.10) 0%, rgba(${rgb}, 0.03) 60%, transparent 80%)`,
+      orb3: `radial-gradient(circle, rgba(${rgb}, 0.08) 0%, rgba(${rgb}, 0.02) 60%, transparent 80%)`,
+    };
+    return acc;
+  }, {} as Record<Palette, { orb1: string; orb2: string; orb3: string }>);
