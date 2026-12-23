@@ -52,8 +52,16 @@ for (const palette of PALETTES) {
         if (!own) return;
         const cs = getComputedStyle(n);
         if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return;
-        const col = parse(cs.color);
-        if (!col || col.a === 0) return;
+        // المتصفح بيرسم النص بـ-webkit-text-fill-color لو محدد؛ لو ده transparent
+        // والنص متلوّن بتدرّج (background-clip:text) فالمطبوع بيطلع لون الورق —
+        // الحالة دي فشل مقروء مش نص سليم.
+        const fillRaw = cs.webkitTextFillColor || cs.color;
+        const col = parse(fillRaw);
+        if (!col) return;
+        if (col.a === 0) {
+          out.push({ text: own.slice(0, 40), color: [255, 255, 255], size: parseFloat(cs.fontSize) || 14, weight: cs.fontWeight, cls: (n.className || '').toString().slice(0, 60), why: 'fill=transparent' });
+          return;
+        }
         out.push({ text: own.slice(0, 40), color: col.rgb, size: parseFloat(cs.fontSize) || 14, weight: cs.fontWeight, cls: (n.className || '').toString().slice(0, 60) });
       });
       return out;

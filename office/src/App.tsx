@@ -513,6 +513,39 @@ export default function App() {
     return () => { document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('focus', onVisible); };
   }, [store.sessions, visibleSessions, roleProfile, reminderSettingsVersion, session.state.revoked, session.state.status]);
 
+  // الطباعة: خلفية الورق أبيض دايمًا. لون خلفية body بيتحط inline بـ!important
+  // من إعدادات الثيم، وأي قاعدة CSS بتخسر قصاده — فبنحفظه ونبدّله وقت الطباعة
+  // ونرجّعه بعده، عشان الورق ما يطلعش غامق والنص الغامق يبان.
+  React.useEffect(() => {
+    let saved = '';
+    const toPaper = () => {
+      try {
+        saved = document.body.style.getPropertyValue('background-color');
+        document.body.style.setProperty('background-color', '#ffffff', 'important');
+        document.body.style.setProperty('background-image', 'none', 'important');
+      } catch { /* ignore */ }
+    };
+    const backToScreen = () => {
+      try {
+        if (saved) document.body.style.setProperty('background-color', saved, 'important');
+        else document.body.style.removeProperty('background-color');
+      } catch { /* ignore */ }
+    };
+    window.addEventListener('beforeprint', toPaper);
+    window.addEventListener('afterprint', backToScreen);
+    // مش كل المسارات بتطلق beforeprint (معاينة داخلية/محاكاة طباعة)، فبنراقب
+    // تغيّر الوسيط نفسه كمان.
+    const mq = window.matchMedia('print');
+    const onMedia = (e: MediaQueryListEvent) => (e.matches ? toPaper() : backToScreen());
+    try { mq.addEventListener('change', onMedia); } catch { /* متصفح قديم */ }
+    if (mq.matches) toPaper();
+    return () => {
+      window.removeEventListener('beforeprint', toPaper);
+      window.removeEventListener('afterprint', backToScreen);
+      try { mq.removeEventListener('change', onMedia); } catch { /* ignore */ }
+    };
+  }, []);
+
   React.useEffect(() => {
     if (!modals.selectedDossierClient && !modals.selectedCaseForDetails) return;
     void syncOnOpen(
