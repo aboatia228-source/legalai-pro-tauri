@@ -181,7 +181,7 @@ export const Sidebar: React.FC<Props> = ({
 
                     {/* Compact Badge on icon */}
                     {item.badge !== undefined && (
-                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-amber-500 text-slate-950 font-black text-[9px] rounded-full flex items-center justify-center border-2 border-slate-900 shadow">
+                      <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-amber-500 text-[var(--accent-contrast)] font-black text-[9px] rounded-full flex items-center justify-center border-2 border-slate-900 shadow">
                         {item.badge}
                       </span>
                     )}
@@ -192,7 +192,7 @@ export const Sidebar: React.FC<Props> = ({
                     <div className="flex items-center gap-1.5">
                       <span>{item.label}</span>
                       {item.badge !== undefined && (
-                        <span className="px-1.5 py-0.2 bg-amber-400 text-slate-950 rounded-full font-extrabold text-[10px]">
+                        <span className="px-1.5 py-0.2 bg-amber-400 text-[var(--accent-contrast)] rounded-full font-extrabold text-[10px]">
                           {item.badge}
                         </span>
                       )}
@@ -231,7 +231,7 @@ export const Sidebar: React.FC<Props> = ({
                 {item.badge !== undefined && (
                   <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full shrink-0 shadow-sm ${
                     isDark
-                      ? 'bg-amber-400 text-slate-950 shadow-[0_0_10px_var(--accent-glow)]'
+                      ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-[0_0_10px_var(--accent-glow)]'
                       : 'bg-amber-500 text-white shadow-sm'
                   }`}>
                     {item.badge}

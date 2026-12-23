@@ -499,7 +499,7 @@ export const DashboardTab: React.FC<Props> = ({
               onClick={() => setIsAgendaFullscreen((prev) => !prev)}
               className={`dash-agenda-fs flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border cursor-pointer whitespace-nowrap shrink-0 ${
                 isAgendaFullscreen
-                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-400'
                   : 'liquid-glass-btn bg-white/[0.04] hover:bg-white/[0.1] text-amber-400 hover:text-amber-300 border-slate-200/70 dark:border-white/10'
               }`}
               title={isAgendaFullscreen ? 'إنهاء العرض الكامل (Esc)' : UI.t19}
@@ -594,7 +594,7 @@ export const DashboardTab: React.FC<Props> = ({
                       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 min-w-0">
                         <span className="max-w-full [overflow-wrap:anywhere] leading-snug">{formatDateAr(s.date)}</span>
                         {s.date === todayStr && (
-                          <span className="px-1 py-0.2 rounded bg-amber-400 text-slate-950 text-[9px] font-extrabold">
+                          <span className="px-1 py-0.2 rounded bg-amber-400 text-[var(--accent-contrast)] text-[9px] font-extrabold">
                             اليوم
                           </span>
                         )}

@@ -814,7 +814,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                 <div
                   className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-line ${
                     m.from === 'user'
-                      ? 'bg-amber-500 text-slate-950 rounded-br-sm font-medium'
+                      ? 'bg-amber-500 text-[var(--accent-contrast)] rounded-br-sm font-medium'
                       : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/10 rounded-bl-sm'
                   }`}
                 >
@@ -921,7 +921,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
               type="submit"
               disabled={!input.trim() || typing}
               aria-label="إرسال"
-              className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+              className="w-9 h-9 rounded-xl bg-amber-500 text-[var(--accent-contrast)] flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
             >
               <Send className="w-4 h-4 -scale-x-100" />
             </button>

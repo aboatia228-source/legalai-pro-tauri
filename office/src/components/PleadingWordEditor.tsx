@@ -108,7 +108,7 @@ const ToolButton: React.FC<{
     onClick={onClick}
     className={`p-1.5 rounded-md border transition cursor-pointer shrink-0 ${
       active
-        ? 'bg-amber-500 text-slate-950 border-amber-500'
+        ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-500'
         : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
     }`}
   >

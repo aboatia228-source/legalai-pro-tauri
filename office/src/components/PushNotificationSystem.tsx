@@ -574,7 +574,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                           setBusyApprovalId(null);
                         }
                       }}
-                      className="flex items-center gap-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                      className="flex items-center gap-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs transition cursor-pointer disabled:opacity-50"
                       title="اعتماد السجل مباشرة"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />

@@ -124,7 +124,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
         )}
         <button
           onClick={() => void repairAndReload()}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-[var(--accent-contrast)] text-xs font-bold hover:bg-amber-400"
         >
           <RotateCcw className="w-4 h-4" />
           <span>مسح الكاش وتحديث الصفحة</span>

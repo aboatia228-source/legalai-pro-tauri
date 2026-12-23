@@ -401,7 +401,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={handleOpenPicker}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold rounded-xl text-xs transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>اختيار قضايا من المسجلة بالمكتب</span>
@@ -788,7 +788,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     selectedCaseIds.length === 0
                       ? 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm'
+                      : 'bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] shadow-sm'
                   }`}
                 >
                   إضافة المحدد للقائمة ({selectedCaseIds.length})

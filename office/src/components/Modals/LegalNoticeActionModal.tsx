@@ -450,7 +450,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               onClick={() => setActiveSubTab('templates')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
                 activeSubTab === 'templates'
-                  ? 'bg-amber-400 text-slate-950 shadow-sm'
+                  ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-sm'
                   : 'text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -462,7 +462,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               onClick={() => setActiveSubTab('calculator')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
                 activeSubTab === 'calculator'
-                  ? 'bg-amber-400 text-slate-950 shadow-sm'
+                  ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-sm'
                   : 'text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -474,7 +474,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               onClick={() => setActiveSubTab('rules')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
                 activeSubTab === 'rules'
-                  ? 'bg-amber-400 text-slate-950 shadow-sm'
+                  ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-sm'
                   : 'text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -542,7 +542,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                     <button
                       id="copy-template-btn"
                       onClick={handleCopyTemplate}
-                      className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition shadow-sm cursor-pointer"
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[var(--accent-contrast)] text-xs font-bold transition shadow-sm cursor-pointer"
                       title="نسخ الصيغة القانونية بالكامل"
                     >
                       {copied ? <Check className="w-3.5 h-3.5 text-slate-950" /> : <Copy className="w-3.5 h-3.5" />}
@@ -675,7 +675,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                             onClose();
                             onOpenAddNoticeModal();
                           }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition shadow-sm cursor-pointer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[var(--accent-contrast)] text-xs font-bold transition shadow-sm cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>إدراج هذا الميعاد في جدول إعلانات ومأموريات المحضرين</span>

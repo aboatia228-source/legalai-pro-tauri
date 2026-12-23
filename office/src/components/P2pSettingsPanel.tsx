@@ -437,7 +437,7 @@ const PhonePairingView: React.FC<{
                       setConfirmUnpair(false);
                       onUnpair();
                     }}
-                    className="px-3.5 py-2 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg bg-amber-500 text-[var(--accent-contrast)] text-[11px] font-bold cursor-pointer"
                   >
                     نعم، افصل الربط
                   </button>
@@ -1096,7 +1096,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               type="button"
               onClick={() => onTriggerSync()}
               disabled={syncStatus === 'syncing'}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-60"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] text-xs font-bold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
               <span>{syncStatus === 'syncing' ? 'جارِ المزامنة...' : 'مزامنة المكتب الآن'}</span>
@@ -1262,7 +1262,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             <button
               type="submit"
               disabled={savingConfig}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] text-xs font-bold cursor-pointer transition"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{savingConfig ? 'جارِ الحفظ...' : 'حفظ وإعادة ربط المنفذ'}</span>
@@ -1340,7 +1340,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onOpenUsersPermissions?.()}
-              className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 hover:bg-amber-400 text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition"
+              className="px-3 py-1.5 rounded-lg bg-amber-500 text-[var(--accent-contrast)] hover:bg-amber-400 text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition"
               title="افتح شاشة الإقران وأضف جهاز جديد بكود أو QR"
             >
               <Users className="w-3.5 h-3.5" />
@@ -1473,7 +1473,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                   onClick={() => setApprovalFilter(tab.id)}
                   className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition whitespace-nowrap ${
                     approvalFilter === tab.id
-                      ? 'bg-amber-500 text-slate-950'
+                      ? 'bg-amber-500 text-[var(--accent-contrast)]'
                       : 'text-slate-500 dark:text-slate-300 hover:text-amber-300'
                   }`}
                 >

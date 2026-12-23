@@ -437,7 +437,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             type="button"
             disabled={expired}
             onClick={() => void copyPairText(offer.pairing)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold hover:bg-amber-400 disabled:opacity-40"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-[var(--accent-contrast)] text-[11px] font-bold hover:bg-amber-400 disabled:opacity-40"
           >
             <Copy className="w-3.5 h-3.5" />
             <span>{pairCopied ? 'تم النسخ' : 'نسخ الكود والعنوان'}</span>
@@ -698,7 +698,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                     type="button"
                     disabled={busyKey === conflict.id}
                     onClick={() => handleResolve(conflict.id, 'incoming')}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold hover:bg-amber-400 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 text-[var(--accent-contrast)] text-[11px] font-bold hover:bg-amber-400 disabled:opacity-50"
                   >
                     اعتماد نسخة الجهاز
                   </button>

@@ -104,7 +104,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           onClick={() => setActiveFilter('ALL')}
           className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'ALL'
-              ? 'bg-amber-400 text-slate-950 font-bold shadow-[0_0_12px_var(--accent-glow)]'
+              ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold shadow-[0_0_12px_var(--accent-glow)]'
               : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >

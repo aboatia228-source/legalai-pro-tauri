@@ -249,7 +249,7 @@ export const ExecutionModal: React.FC<Props> = ({
                   onClick={() => setType(t)}
                   className={`py-2 px-2 rounded-xl text-center font-bold text-[11px] transition-all cursor-pointer border ${
                     type === t
-                      ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
+                      ? 'bg-amber-400 text-[var(--accent-contrast)] border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
                       : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border-white/10'
                   }`}
                 >
@@ -331,7 +331,7 @@ export const ExecutionModal: React.FC<Props> = ({
                       }}
                       className={`text-right px-2.5 py-1 rounded-lg text-xs transition-all flex items-center gap-1.5 cursor-pointer border ${
                         isSelected
-                          ? 'bg-amber-400 text-slate-950 font-bold border-amber-300 shadow-sm'
+                          ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold border-amber-300 shadow-sm'
                           : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
                       }`}
                     >

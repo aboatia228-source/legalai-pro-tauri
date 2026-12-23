@@ -125,7 +125,7 @@ export const ActionMenu: React.FC<Props> = ({
         }}
         className={`flex items-center justify-center gap-1 px-2 py-1 liquid-glass-btn rounded-lg text-xs font-semibold transition-all border cursor-pointer ${
           isOpen
-            ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
+            ? 'bg-amber-400 text-[var(--accent-contrast)] border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
             : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-slate-100 border-slate-200/70 dark:border-white/10'
         }`}
         title={title}

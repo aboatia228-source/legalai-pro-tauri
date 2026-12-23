@@ -969,7 +969,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                     }}
                     className={`px-3 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap ${
                       activeDegreeTab === 'first_instance'
-                        ? 'bg-amber-500 text-slate-950 shadow-xs'
+                        ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-xs'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -1004,7 +1004,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                       onClick={() => setSessionFilter('all')}
                       className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer tabular-nums ${
                         sessionFilter === 'all'
-                          ? 'bg-amber-500 text-slate-950 shadow-xs'
+                          ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -1015,7 +1015,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                       onClick={() => setSessionFilter('upcoming')}
                       className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer tabular-nums ${
                         sessionFilter === 'upcoming'
-                          ? 'bg-amber-500 text-slate-950 shadow-xs'
+                          ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -1026,7 +1026,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                       onClick={() => setSessionFilter('archived')}
                       className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer tabular-nums ${
                         sessionFilter === 'archived'
-                          ? 'bg-amber-500 text-slate-950 shadow-xs'
+                          ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -1154,7 +1154,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                   className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
                     activeDegreeTab === 'appeal'
                       ? 'bg-indigo-600 hover:bg-indigo-500 text-white'
-                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                      : 'bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)]'
                   }`}
                 >
                   <Plus className="w-4 h-4" />
@@ -1230,7 +1230,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                           <span 
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                               timing.isToday
-                                ? 'bg-amber-500 text-slate-950 border-amber-400'
+                                ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-400'
                                 : timing.isTomorrow
                                 ? 'bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-500/30'
                                 : isEnded

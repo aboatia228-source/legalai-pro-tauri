@@ -388,7 +388,7 @@ export const SettingsTab: React.FC<Props> = ({
                   onClick={() => onUpdateUiZoom?.(preset.value)}
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                     isActive
-                      ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_var(--accent-glow)] scale-105'
+                      ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-[0_0_12px_var(--accent-glow)] scale-105'
                       : 'liquid-glass-btn bg-white/[0.05] text-slate-500 dark:text-slate-300 hover:bg-white/[0.1] border border-slate-200/70 dark:border-white/10'
                   }`}
                 >

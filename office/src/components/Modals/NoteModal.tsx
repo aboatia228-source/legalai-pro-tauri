@@ -194,7 +194,7 @@ export const NoteModal: React.FC<Props> = ({
                 onClick={() => setIsPinned(!isPinned)}
                 className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
                   isPinned
-                    ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_12px_var(--accent-glow)]'
+                    ? 'bg-amber-400 text-[var(--accent-contrast)] border-amber-300 shadow-[0_0_12px_var(--accent-glow)]'
                     : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
                 }`}
                 title={isPinned ? 'مثبتة في القمة' : UI.t14}

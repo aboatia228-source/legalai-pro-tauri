@@ -757,7 +757,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               onClick={() => setIsFullscreenTable((prev) => !prev)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
                 isFullscreenTable
-                  ? 'bg-amber-500 text-slate-950 font-bold border-amber-400 shadow-[0_0_15px_var(--accent-glow)]'
+                  ? 'bg-amber-500 text-[var(--accent-contrast)] font-bold border-amber-400 shadow-[0_0_15px_var(--accent-glow)]'
                   : 'liquid-glass-btn bg-white dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 border-slate-300 dark:border-white/10'
               }`}
               title={isFullscreenTable ? 'تصغير وخروج من العرض الكامل (Esc)' : UI.t19}
@@ -793,7 +793,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                 onClick={() => setDatePreset('upcoming')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                   datePreset === 'upcoming'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
+                    ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-amber-500'
                 }`}
                 title="عرض جلسات اليوم والقادمة مرتبة تصاعدياً مع إخفاء الأيام المنتهية"
@@ -839,7 +839,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>تصفية متقدمة</span>
               {activeFiltersCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-[10px] flex items-center justify-center">
+                <span className="w-5 h-5 rounded-full bg-amber-400 text-[var(--accent-contrast)] font-extrabold text-[10px] flex items-center justify-center">
                   {activeFiltersCount}
                 </span>
               )}
@@ -1168,7 +1168,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                         <div className="flex items-center gap-1">
                           <span>{s.date}</span>
                           {s.date === todayStr && (
-                            <span className="px-1 py-0.2 rounded bg-amber-400 text-slate-950 text-[9px] font-extrabold">
+                            <span className="px-1 py-0.2 rounded bg-amber-400 text-[var(--accent-contrast)] text-[9px] font-extrabold">
                               اليوم
                             </span>
                           )}

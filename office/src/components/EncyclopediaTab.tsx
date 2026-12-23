@@ -217,14 +217,14 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
                        placeholder={`ابحث داخل ${library.title}…`}
                        className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 pr-9 pl-3 py-2 text-xs text-slate-800 dark:text-slate-100" />
               </div>
-              <button onClick={() => void runSearch(library)} className="px-3 rounded-xl bg-amber-500 text-slate-950 text-xs font-black cursor-pointer">بحث</button>
+              <button onClick={() => void runSearch(library)} className="px-3 rounded-xl bg-amber-500 text-[var(--accent-contrast)] text-xs font-black cursor-pointer">بحث</button>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
               {KIND_FILTERS.map((filter) => (
                 <button key={filter.id || 'all'} onClick={() => void applyKind(library, filter.id)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                          kind === filter.id ? 'bg-amber-500 text-slate-950 border-amber-400' : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
+                          kind === filter.id ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-400' : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
                         }`}>{filter.label}</button>
               ))}
             </div>
@@ -280,7 +280,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
                    placeholder="ابحث في كل المكتبة…"
                    className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 pr-9 pl-3 py-2 text-xs text-slate-800 dark:text-slate-100" />
           </div>
-          <button onClick={() => void runSearch(undefined)} className="px-3 rounded-xl bg-amber-500 text-slate-950 text-xs font-black cursor-pointer">بحث</button>
+          <button onClick={() => void runSearch(undefined)} className="px-3 rounded-xl bg-amber-500 text-[var(--accent-contrast)] text-xs font-black cursor-pointer">بحث</button>
         </div>
 
         {error && (

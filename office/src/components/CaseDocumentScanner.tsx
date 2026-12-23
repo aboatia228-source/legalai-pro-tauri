@@ -432,7 +432,7 @@ export function CaseDocumentScanner({
                   onClick={() => setActiveCategoryFilter('all')}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     activeCategoryFilter === 'all'
-                      ? 'bg-amber-500 text-slate-950 font-bold'
+                      ? 'bg-amber-500 text-[var(--accent-contrast)] font-bold'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
                   }`}
                 >
@@ -450,7 +450,7 @@ export function CaseDocumentScanner({
                       onClick={() => setActiveCategoryFilter(cat.id)}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                         activeCategoryFilter === cat.id
-                          ? 'bg-amber-500 text-slate-950 font-bold'
+                          ? 'bg-amber-500 text-[var(--accent-contrast)] font-bold'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
                       }`}
                     >

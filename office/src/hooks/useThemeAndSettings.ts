@@ -303,6 +303,19 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     root.style.setProperty('--accent-primary-hover', (isDarkMode && cfg.primaryHoverDark) || cfg.primaryHover);
     root.style.setProperty('--accent-glow', cfg.glow);
     root.style.setProperty('--accent-border', cfg.border);
+    // لون النص المقروء على الأكسنت — محسوب من سطوع الأكسنت نفسه، فأي أكسنت
+    // جديد بيظبط لوحده بدل ما كل زرار يحدد نصه بإيده.
+    const accentHex = (isDarkMode && cfg.primaryDark) || cfg.primary;
+    const accentLum = (() => {
+      const m = String(accentHex).replace('#', '');
+      const r = parseInt(m.slice(0, 2), 16) / 255;
+      const g = parseInt(m.slice(2, 4), 16) / 255;
+      const b = parseInt(m.slice(4, 6), 16) / 255;
+      const f = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    })();
+    const accentContrast = (1.05 / (accentLum + 0.05)) >= ((accentLum + 0.05) / 0.05) ? '#FFFFFF' : '#141414';
+    root.style.setProperty('--accent-contrast', accentContrast);
     root.style.setProperty('--accent-bg-subtle', cfg.bgSubtle);
     root.style.setProperty('--accent-text', (isDarkMode && cfg.textDark) || cfg.text);
     root.style.setProperty('--accent-rgb', cfg.rgb);

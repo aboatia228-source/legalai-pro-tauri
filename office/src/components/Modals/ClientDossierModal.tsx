@@ -242,7 +242,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                 data-print-trigger="client-dossier"
               type="button"
               onClick={handlePrintClientPdf}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-extrabold transition-all border border-amber-400/50 shadow-xs cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] rounded-xl text-xs font-extrabold transition-all border border-amber-400/50 shadow-xs cursor-pointer"
               title="معاينة وطباعة تقرير بيانات الموكل وقضاياه"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -310,7 +310,7 @@ export const ClientDossierModal: React.FC<Props> = ({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={() => onOpenFolder(clientFolderPath, `مجلد الموكل: ${client.name}`)}
-                className="flex items-center gap-1 px-3 py-1.5 liquid-glass-btn bg-amber-400 text-slate-950 font-bold rounded-lg text-xs hover:bg-amber-300 transition-all cursor-pointer shadow-xs"
+                className="flex items-center gap-1 px-3 py-1.5 liquid-glass-btn bg-amber-400 text-[var(--accent-contrast)] font-bold rounded-lg text-xs hover:bg-amber-300 transition-all cursor-pointer shadow-xs"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
                 <span>فتح مجلد الموكل</span>
@@ -402,7 +402,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                     onClick={() => setViewByOpponent(true)}
                     className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                       viewByOpponent
-                        ? 'bg-amber-400 text-slate-950 font-bold shadow-xs'
+                        ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold shadow-xs'
                         : 'text-slate-300 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
@@ -413,7 +413,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                     onClick={() => setViewByOpponent(false)}
                     className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                       !viewByOpponent
-                        ? 'bg-amber-400 text-slate-950 font-bold shadow-xs'
+                        ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold shadow-xs'
                         : 'text-slate-300 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >

@@ -125,6 +125,7 @@ const MEASURE = () => {
       kind,
       cls: String(el.className || '').slice(0, 70),
       parentCls,
+      html: String(el.outerHTML || '').slice(0, 160),
       elId,
       elTag,
       chain,
@@ -189,7 +190,7 @@ for (const palette of PALETTES) {
       const worst = bad[0];
       summary.push({ palette, mode, screen, checked: pairs.length, failing: bad.length, worst });
       const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
-      if (process.argv.includes('--verbose')) for (const b of bad) console.log(`  LOW ${b.ratio}:1 [${b.kind}] "${b.text}" fg=${b.fg} bg=${b.bg} size=${b.size} cls="${b.cls}" id="${b.elId}" tag="${b.elTag}" chain="${b.chain}"`);
+      if (process.argv.includes('--verbose')) for (const b of bad) console.log(`  LOW ${b.ratio}:1 [${b.kind}] "${b.text}" fg=${b.fg} bg=${b.bg} size=${b.size} cls="${b.cls}" id="${b.elId}" tag="${b.elTag}" html="${b.html}"`);
       console.log(`PAIR ${palette}/${mode} | ${screen} | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}" parent="${worst.parentCls}"` : ''));
     }
     // لوحة حالة الأجهزة والمزامنة: شاشة جوه شاشة (المستخدمون والمزامنة ← الربط والمزامنة).
@@ -205,7 +206,7 @@ for (const palette of PALETTES) {
       const pairs = await page.evaluate(MEASURE);
       const bad = pairs.filter((p) => !p.ok).sort((a, b) => a.ratio - b.ratio);
       const worst = bad[0];
-      if (process.argv.includes('--verbose')) for (const b of bad) console.log(`  LOW ${b.ratio}:1 [${b.kind}] "${b.text}" fg=${b.fg} bg=${b.bg} size=${b.size} cls="${b.cls}" id="${b.elId}" tag="${b.elTag}" chain="${b.chain}"`);
+      if (process.argv.includes('--verbose')) for (const b of bad) console.log(`  LOW ${b.ratio}:1 [${b.kind}] "${b.text}" fg=${b.fg} bg=${b.bg} size=${b.size} cls="${b.cls}" id="${b.elId}" tag="${b.elTag}" html="${b.html}"`);
       const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
       summary.push({ palette, mode, screen: 'حالة الأجهزة والمزامنة', checked: pairs.length, failing: bad.length, worst });
       console.log(`PAIR ${palette}/${mode} | حالة الأجهزة والمزامنة | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}"` : ''));

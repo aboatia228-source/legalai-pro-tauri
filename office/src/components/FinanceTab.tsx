@@ -461,7 +461,7 @@ export const FinanceTab: React.FC<Props> = ({
             onClick={() => setActiveSubTab('clients-accounts')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeSubTab === 'clients-accounts'
-                ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+                ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-md font-black'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
             }`}
           >
@@ -473,7 +473,7 @@ export const FinanceTab: React.FC<Props> = ({
             onClick={() => setActiveSubTab('transactions-ledger')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeSubTab === 'transactions-ledger'
-                ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+                ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-md font-black'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
             }`}
           >
@@ -485,7 +485,7 @@ export const FinanceTab: React.FC<Props> = ({
             onClick={() => setActiveSubTab('analytics')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeSubTab === 'analytics'
-                ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+                ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-md font-black'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
             }`}
           >
@@ -1217,7 +1217,7 @@ export const FinanceTab: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={handleSaveFee}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold shadow-md"
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] rounded-xl text-xs font-bold shadow-md"
                 >
                   حفظ الأتعاب
                 </button>

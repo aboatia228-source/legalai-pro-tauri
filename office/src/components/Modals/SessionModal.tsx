@@ -705,7 +705,7 @@ export const SessionModal: React.FC<Props> = ({
                   onClick={() => applyCaseWithDegree(activeMatchedCase, 'first_instance')}
                   className={`px-3 py-2 rounded-xl border text-right transition-all cursor-pointer ${
                     litigationDegree === 'first_instance'
-                      ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-xs'
+                      ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-400 font-bold shadow-xs'
                       : 'bg-white/70 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-amber-400/50'
                   }`}
                 >
@@ -852,7 +852,7 @@ export const SessionModal: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={handleAddFollowUpRow}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-xs cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] transition shadow-xs cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>إضافة جلسة تالية</span>

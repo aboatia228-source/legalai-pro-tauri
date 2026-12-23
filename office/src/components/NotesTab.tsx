@@ -268,7 +268,7 @@ export const NotesTab: React.FC<Props> = ({
               onClick={() => setShowPinnedOnly(!showPinnedOnly)}
               className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                 showPinnedOnly
-                  ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-[0_0_10px_var(--accent-glow)]'
+                  ? 'bg-amber-400 text-[var(--accent-contrast)] border-amber-300 shadow-[0_0_10px_var(--accent-glow)]'
                   : 'bg-white/5 hover:bg-white/10 text-slate-500 dark:text-slate-300 border-slate-200/70 dark:border-white/10'
               }`}
             >
@@ -302,7 +302,7 @@ export const NotesTab: React.FC<Props> = ({
                 onClick={() => setSelectedCategory(cat)}
                 className={`text-xs px-3 py-1 rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer border ${
                   selectedCategory === cat
-                    ? 'bg-amber-400 text-slate-950 font-bold border-amber-400 shadow-sm'
+                    ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold border-amber-400 shadow-sm'
                     : 'bg-white/5 hover:bg-white/10 text-slate-500 dark:text-slate-300 border-slate-200/70 dark:border-white/10'
                 }`}
               >
@@ -335,7 +335,7 @@ export const NotesTab: React.FC<Props> = ({
                       : undefined
                   )
                 }
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs transition-all shadow-[0_0_12px_var(--accent-glow)] cursor-pointer mt-2"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[var(--accent-contrast)] font-bold text-xs transition-all shadow-[0_0_12px_var(--accent-glow)] cursor-pointer mt-2"
               >
                 <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>إضافة ملاحظة جديدة الآن</span>
@@ -376,7 +376,7 @@ export const NotesTab: React.FC<Props> = ({
                           )}
 
                           {note.isPinned && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 flex items-center gap-1 shadow-xs">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-400 text-[var(--accent-contrast)] flex items-center gap-1 shadow-xs">
                               <Pin className="w-2.5 h-2.5 fill-current" />
                               مثبتة
                             </span>

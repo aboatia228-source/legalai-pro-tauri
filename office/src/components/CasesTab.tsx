@@ -485,7 +485,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                                 (cs.appealNo && n.caseNo === cs.appealNo)
                             ).length;
                             return caseNotesCount > 0 ? (
-                              <span className="text-[9.5px] font-mono px-1 rounded bg-amber-400 text-slate-950 font-bold tabular-nums">
+                              <span className="text-[9.5px] font-mono px-1 rounded bg-amber-400 text-[var(--accent-contrast)] font-bold tabular-nums">
                                 {caseNotesCount}
                               </span>
                             ) : (

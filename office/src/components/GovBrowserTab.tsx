@@ -1152,7 +1152,7 @@ export const GovBrowserTab: React.FC<{
                     type="button"
                     disabled={nativeStarting}
                     onClick={() => void openNativeWebView(currentUrl)}
-                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs cursor-pointer"
                   >
                     {nativeStarting ? 'جاري فتح النافذة…' : 'فتح الموقع في المتصفح الداخلي'}
                   </button>
