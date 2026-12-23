@@ -1019,7 +1019,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               {meshNet.error
                 ? `مقدرناش نقرأ حالة الشبكة: ${meshNet.error}`
                 : meshNet.dedicatedMeshIp
-                ? `متصل — عنوان الجهاز على الشبكة: ${meshNet.dedicatedMeshIp}`
+                ? `متصل — عنوان Tailscale: ${meshNet.dedicatedMeshIp}`
                 : `مش متصل — مفيش واجهة Tailscale على الجهاز (العنوان المحلي: ${meshNet.localIp || 'غير معروف'}). لو الخدمة مش متسطبة، سطّبها من tailscale.com/download وسجّل الدخول، وبعدها اضغط «إعادة الاتصال».`}
             </p>
           </div>
