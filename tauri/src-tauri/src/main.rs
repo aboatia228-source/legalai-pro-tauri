@@ -1195,10 +1195,52 @@ fn window_size(app: &tauri::AppHandle) -> (f64, f64) {
     (width, height)
 }
 
+/// مجلدات الكاش في بروفايل WebView2 (اسم المجلد = معرّف التطبيق في tauri.conf).
+/// الكاش والسيرفس وركر بيفضلوا بين النسخ لأن الأصل واحد (localhost:PORT)، فبعد
+/// التحديث الواجهة القديمة كانت بتتقدّم من الـprecache بدل ملفات النسخة الجديدة.
+/// بنمسح مجلدات الكاش بس — localStorage والكوكيز مكانها برّه (عشان ما نفقدش
+/// هوية الجهاز ولا بياناته المحلية).
+const WEBVIEW_CACHE_DIRS: [&str; 4] = ["Service Worker", "Cache", "Code Cache", "GPUCache"];
+
+fn clear_webview_caches_if_version_changed(office_dir: &Path) {
+    let marker = office_dir.join(".webview_cache_version");
+    let stale = std::fs::read_to_string(&marker)
+        .map(|v| v.trim() != DISPLAY_VERSION)
+        .unwrap_or(true);
+    if !stale {
+        return;
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        let profile = Path::new(&local)
+            .join("com.legalai.lawyerpro.tauri")
+            .join("EBWebView")
+            .join("Default");
+        for sub in WEBVIEW_CACHE_DIRS {
+            let dir = profile.join(sub);
+            if !dir.exists() {
+                continue;
+            }
+            match std::fs::remove_dir_all(&dir) {
+                Ok(_) => append_hub_log(office_dir, &format!("webview cache cleared: {sub}")),
+                Err(err) => append_hub_log(
+                    office_dir,
+                    &format!("webview cache clear failed {sub}: {err}"),
+                ),
+            }
+        }
+    }
+    let _ = std::fs::create_dir_all(office_dir);
+    let _ = std::fs::write(&marker, DISPLAY_VERSION);
+    append_hub_log(office_dir, &format!("webview cache version stamped: {DISPLAY_VERSION}"));
+}
+
 fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf) {
     // نفتح على أصل الهب نفسه (localhost:PORT) — نفس أصل إلكترون بالحرف،
     // لأن الـlocalStorage والكوكي مربوطين بالأصل.
     let url = format!("http://localhost:{}", port);
+    // قبل ما الـwebview يتولد: لو النسخة اتغيّرت، امسح كاشها (سيرفس وركر +
+    // precache) عشان ما تتقدّمش واجهة قديمة من الكاش.
+    clear_webview_caches_if_version_changed(&log_dir);
     let script = bridge_script(secret, DISPLAY_VERSION, port);
     let handle = app.clone();
     // النافذة بتتبني على الخيط الرئيسي دايمًا. من مسار الإعداد الطلب بييجي من
