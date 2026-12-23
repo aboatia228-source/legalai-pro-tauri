@@ -485,7 +485,7 @@ html.theme-light body {
 
 .theme-dark .text-slate-700:not(.print-paper-sheet *),
 .theme-dark .text-gray-700:not(.print-paper-sheet *) {
-  color: #f1f5f9 !important;
+  color: var(--app-text, #f1f5f9) !important;
 }
 
 .theme-dark .text-slate-600:not(.print-paper-sheet *),
@@ -844,19 +844,23 @@ html.theme-light body {
   box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.7), 0 0 30px rgba(245, 158, 11, 0.1);
 }
 
+/* القوائم المنسدلة: نفس زجاج الكروت — سطح الثيم بشفافية + blur + حد زجاجي.
+   كانت سطح مصمت (#fff / #111827) فبقت «لوح» مختلف عن باقي الواجهة. */
 .dropdown-surface-clean {
-  background: #ffffff;
-  color: #0f172a;
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  box-shadow: 0 20px 35px -5px rgba(15, 23, 42, 0.15), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  background: color-mix(in srgb, var(--app-surface, #ffffff) 86%, transparent);
+  color: var(--app-text, #0f172a);
+  border: 1px solid var(--app-glass-edge, rgba(226, 232, 240, 0.95));
+  box-shadow: var(--app-glass-inset, inset 0 1px 0 rgba(255, 255, 255, 0.6)), 0 22px 44px -22px rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
   transform: translateZ(0);
 }
 
 .theme-dark .dropdown-surface-clean {
-  background: #111827;
-  color: #f8fafc;
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  box-shadow: 0 20px 40px -5px rgba(0, 0, 0, 0.8), 0 0 20px rgba(245, 158, 11, 0.12);
+  background: color-mix(in srgb, var(--app-surface, #111827) 86%, transparent);
+  color: var(--app-text, #f8fafc);
+  border: 1px solid var(--app-glass-edge, rgba(255, 255, 255, 0.14));
+  box-shadow: var(--app-glass-inset, inset 0 1px 0 rgba(255, 255, 255, 0.10)), 0 22px 44px -22px rgba(0, 0, 0, 0.8);
 }
 
 /* Custom smooth glass scrollbar */
@@ -1433,7 +1437,7 @@ table td, table th { overflow-wrap: anywhere; word-break: break-word; }
 
 /* قوائم منسدلة على سطح صلب: لون الخط من نفس الثيم، مهما كانت كلاسات الأبناء. */
 .dropdown-surface-clean :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]):not([class*="text-slate-500"]) {
-  color: #0f172a !important;
+  color: var(--app-text, #0f172a) !important;
 }
 .theme-dark .dropdown-surface-clean :where(h1, h2, h3, h4, p, span, div, button, strong, small, li, label):not([class*="text-amber"]):not([class*="text-emerald"]):not([class*="text-rose"]):not([class*="text-sky"]):not([class*="text-red"]) {
   color: #f1f5f9 !important;
@@ -2580,4 +2584,23 @@ html.theme-dark #sphere-floor {
   }
   svg { color: #111 !important; stroke: #111 !important; }
   @page { size: A4; margin: 12mm; }
+}
+
+
+/* ============================================================================
+   أرضية مشبعة بلون الثيم على خفيف: الأرضية كانت رمادية/سوداء محايدة، والمستخدم
+   طلب صبغة خفيفة من نفس لون البلِت فوق الحياد. بنستخدم --accent-bg-subtle
+   (نفس لون الأكسنت بشفافية ١٢٪) عشان تفضل خفيفة على العين في الوضعين.
+   ============================================================================ */
+.app-zoom-root {
+  background-color: var(--app-bg) !important;
+  background-image:
+    radial-gradient(1100px 520px at 85% -8%, var(--accent-bg-subtle, transparent), transparent 62%),
+    radial-gradient(900px 460px at 8% 106%, var(--accent-bg-subtle, transparent), transparent 60%) !important;
+}
+/* درجة أخف (نص الصبغة) — للمقارنة مع المستخدم */
+html.floor-tint-soft .app-zoom-root {
+  background-image:
+    radial-gradient(1100px 520px at 85% -8%, color-mix(in srgb, var(--accent-bg-subtle, transparent) 50%, transparent), transparent 62%),
+    radial-gradient(900px 460px at 8% 106%, color-mix(in srgb, var(--accent-bg-subtle, transparent) 50%, transparent), transparent 60%) !important;
 }
