@@ -172,6 +172,11 @@ export const GovBrowserTab: React.FC<{
     catch { setNativeOpenMessage('نافذة التصفح الداخلية ما اتفتحتش. جرّب «متصفح الجهاز» لفتح الرابط مباشرة.'); }
     finally { setNativeStarting(false); }
   };
+  // في نسخة Tauri: المتصفح بيتفتح كـchild webview جوه اللوحة نفسها (مش نافذة
+  // منفصلة ومش iframe — مواقع الحكومة بترفض الإطارات).
+  const govEmbedApi = typeof window !== 'undefined' ? (window as any).hostApi?.govEmbed : null;
+  const isTauriShell = Boolean(govEmbedApi);
+  const govEmbedRef = useRef<HTMLDivElement | null>(null);
   const isLocalHost =
     typeof window !== 'undefined' &&
     ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -203,6 +208,48 @@ export const GovBrowserTab: React.FC<{
     autoOpenedNativeRef.current = currentUrl;
     void openNativeWebView(currentUrl);
   }, [isNativeShell, isElectron, currentUrl]);
+
+  // فتح الـchild webview أول ما اللوحة تترسم، ومزامنة حدوده مع الـDOM
+  // (resize/scroll/zoom/fullscreen) — الغلاف بيرسمه فوق الـplaceholder.
+  useEffect(() => {
+    if (!isTauriShell) return;
+    const el = govEmbedRef.current;
+    const api = govEmbedApi;
+    if (!el || !api) return;
+    let opened = false;
+    const bounds = () => {
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.left), y: Math.round(r.top), width: Math.max(1, Math.round(r.width)), height: Math.max(1, Math.round(r.height)) };
+    };
+    const sync = () => {
+      const b = bounds();
+      if (!opened) {
+        opened = true;
+        void Promise.resolve(api.open({ url: currentUrl, ...b })).catch(() => { opened = false; });
+      } else {
+        void Promise.resolve(api.bounds(b)).catch(() => {});
+      }
+    };
+    sync();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener('resize', sync);
+    window.addEventListener('scroll', sync, true);
+    const timer = window.setInterval(sync, 1500);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('scroll', sync, true);
+      window.clearInterval(timer);
+      void Promise.resolve(api.close()).catch(() => {});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTauriShell]);
+
+  useEffect(() => {
+    if (!isTauriShell || !govEmbedApi) return;
+    void Promise.resolve(govEmbedApi.navigate({ url: currentUrl })).catch(() => {});
+  }, [currentUrl, isTauriShell, govEmbedApi]);
 
   const webHistoryRef = useRef<{ stack: string[]; index: number }>({
     stack: [initialPortal.url],
@@ -410,6 +457,7 @@ export const GovBrowserTab: React.FC<{
   };
 
   const handleGoBack = () => {
+    if (isTauriShell && govEmbedApi) { void Promise.resolve(govEmbedApi.action({ action: 'back' })).catch(() => {}); }
     if (isElectron && webviewRef.current) {
       try {
         if (webviewRef.current.canGoBack()) {
@@ -1026,7 +1074,7 @@ export const GovBrowserTab: React.FC<{
 
         {/* Browser Screen Viewport */}
         <div className="relative w-full bg-white/95 overflow-hidden flex-1 min-h-0">
-          {isElectron ? (
+          {isElectron && !isTauriShell ? (
             /* Official Native Chromium Embedded Browser in Desktop Electron EXE */
             React.createElement('webview', {
               ref: webviewRef,
@@ -1038,6 +1086,9 @@ export const GovBrowserTab: React.FC<{
               className: 'w-full h-full border-0 bg-white',
               style: { display: 'inline-flex', width: '100%', height: '100%' },
             })
+          ) : isTauriShell ? (
+            /* نسخة Tauri: child webview من الغلاف بيترسم فوق المكان ده */
+            <div ref={govEmbedRef} className="w-full h-full bg-white" data-gov-embed="1" />
           ) : (
             /* على التليفون: نافذة تصفح حقيقية بدل الإطار */
             isNativeShell ? (

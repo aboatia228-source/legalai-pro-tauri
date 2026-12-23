@@ -330,6 +330,106 @@ fn open_gov_window(app: tauri::AppHandle, url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// المتصفح الحكومي كـchild webview جوه نافذة المكتب نفسها.
+///
+/// مواقع الحكومة بترفض الإطارات (X-Frame-Options) وفتح نافذة منفصلة بيقطع
+/// سياق المكتب، فالحل: webview حقيقي من الغلاف (Tauri 2 `Window::add_child`)
+/// بيترسم فوق مكان محدد في الصفحة، والواجهة بتبعت حدوده من الـDOM.
+fn gov_embed_webview(app: &tauri::AppHandle) -> Option<tauri::Webview<tauri::Wry>> {
+    app.get_webview("gov")
+}
+
+#[tauri::command]
+fn gov_embed_open(
+    app: tauri::AppHandle,
+    url: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    let parsed = url
+        .trim()
+        .parse::<tauri::Url>()
+        .map_err(|err| format!("عنوان غير صالح: {err}"))?;
+    if let Some(existing) = gov_embed_webview(&app) {
+        let _ = existing.close();
+    }
+    let handle = app.clone();
+    app.run_on_main_thread(move || {
+        let Some(window) = handle.get_window("main") else {
+            append_hub_log(&offices_root(), "gov embed: main window missing");
+            return;
+        };
+        let builder = tauri::webview::WebviewBuilder::new("gov", WebviewUrl::External(parsed));
+        let position = tauri::LogicalPosition::new(x, y);
+        let size = tauri::LogicalSize::new(width.max(1.0), height.max(1.0));
+        if let Err(err) = window.add_child(builder, position, size) {
+            append_hub_log(&offices_root(), &format!("gov embed failed: {err}"));
+        }
+    })
+    .map_err(|err| format!("النافذة الداخلية ما اتفتحتش: {err}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn gov_embed_bounds(
+    app: tauri::AppHandle,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    let Some(webview) = gov_embed_webview(&app) else {
+        return Ok(());
+    };
+    webview
+        .set_position(tauri::LogicalPosition::new(x, y))
+        .map_err(|err| format!("حدود النافذة ما اتظبطتش: {err}"))?;
+    webview
+        .set_size(tauri::LogicalSize::new(width.max(1.0), height.max(1.0)))
+        .map_err(|err| format!("حدود النافذة ما اتظبطتش: {err}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn gov_embed_navigate(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    let Some(webview) = gov_embed_webview(&app) else {
+        return Ok(());
+    };
+    let parsed = url
+        .trim()
+        .parse::<tauri::Url>()
+        .map_err(|err| format!("عنوان غير صالح: {err}"))?;
+    webview
+        .navigate(parsed)
+        .map_err(|err| format!("التنقل ما تمش: {err}"))
+}
+
+#[tauri::command]
+fn gov_embed_action(app: tauri::AppHandle, action: String) -> Result<(), String> {
+    let Some(webview) = gov_embed_webview(&app) else {
+        return Ok(());
+    };
+    let js = match action.as_str() {
+        "back" => "history.back()",
+        "forward" => "history.forward()",
+        "reload" => "location.reload()",
+        other => return Err(format!("إجراء غير معروف: {other}")),
+    };
+    webview
+        .eval(js)
+        .map_err(|err| format!("الإجراء ما تمش: {err}"))
+}
+
+#[tauri::command]
+fn gov_embed_close(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(webview) = gov_embed_webview(&app) {
+        let _ = webview.close();
+    }
+    Ok(())
+}
+
 /// من غير العلم ده ويندوز بيفتح نافذة كونسول سوداء مع كل عملية بنشغّلها من
 /// الغلاف (الهب والنسخة الاحتياطية). نفس اللي مستخدم تحت في open_external:
 /// العملية بتشتغل مخفية، ومخرجاتها بتتقرا من الـpipe زي ما هي، فالسجل ما بيخسرش حاجة.
@@ -863,6 +963,44 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
       if (!invoke) throw new Error('الغلاف مش جاهز');
       return invoke('open_gov_window', {{ url: String(target || '') }});
     }},
+    // المتصفح الحكومي كـchild webview جوه اللوحة نفسها.
+    govEmbed: {{
+      open: async (args) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        const a = args || {{}};
+        return invoke('gov_embed_open', {{
+          url: String(a.url || ''),
+          x: Number(a.x) || 0,
+          y: Number(a.y) || 0,
+          width: Number(a.width) || 1,
+          height: Number(a.height) || 1,
+        }});
+      }},
+      bounds: async (args) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        const a = args || {{}};
+        return invoke('gov_embed_bounds', {{
+          x: Number(a.x) || 0,
+          y: Number(a.y) || 0,
+          width: Number(a.width) || 1,
+          height: Number(a.height) || 1,
+        }});
+      }},
+      navigate: async (args) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        const a = args || {{}};
+        return invoke('gov_embed_navigate', {{ url: String(a.url || '') }});
+      }},
+      action: async (args) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        const a = args || {{}};
+        return invoke('gov_embed_action', {{ action: String(a.action || '') }});
+      }},
+      close: async () => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        return invoke('gov_embed_close');
+      }},
+    }},
     getOfficeUiSecret: () => readSecret(),
     getAppVersion: () => Promise.resolve({version:?}),
     getPorts: () => Promise.resolve({{ hub: {port}, ui: {port} }}),
@@ -1327,7 +1465,7 @@ fn main() {
         }))
         .manage(HubProcess(Mutex::new(None)))
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot, open_external, backup_job])
+        .invoke_handler(tauri::generate_handler![pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
