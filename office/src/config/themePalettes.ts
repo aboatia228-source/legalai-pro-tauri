@@ -165,7 +165,7 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
   rburgundydark: {
     // برجندي دافي غامق (المرجع اللي المستخدم بعته، ٢٣ ديسمبر): نفس هوية البرجندي
     // بس على خلفية دافية غامقة — برجندي محروق مش أزرق.
-    label: 'السبج الغامق (المرجع)',
+    label: 'البرجندي الغامق',
     mode: 'dark',
     primary: '#8A3348',
     primaryHover: '#A04059',
@@ -226,6 +226,18 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
 };
 
 export const THEME_ORDER: Palette[] = ['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy', 'rburgundydark'];
+
+/**
+ * قرار صاحب المكتب (٢٣ ديسمبر): الوضع الليلي **مجموعتين بس** — البني الوقور
+ * والبرجندي الغامق. مفيش «نسخة ليلية» من كل ثيم فاتح؛ الثيمات الفاتحة فاضلة
+ * زي ما هي في الوضع الفاتح.
+ */
+export const PALETTES_BY_MODE: Record<'light' | 'dark', Palette[]> = {
+  light: ['elight', 'lgreen', 'cblue', 'rburgundy'],
+  dark: ['rgold', 'rburgundydark'],
+};
+export const palettesForMode = (mode: 'light' | 'dark'): Palette[] => PALETTES_BY_MODE[mode] || PALETTES_BY_MODE.light;
+
 
 export const PALETTE_LABELS: Record<Palette, string> = THEME_ORDER.reduce(
   (acc, id) => {

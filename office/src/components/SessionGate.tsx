@@ -217,7 +217,17 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   return card(
     <div className="space-y-4">
       {state.error && <p className="text-[11px] text-amber-200 leading-relaxed">{state.error}</p>}
-      <PairingForm onPaired={() => void run(session.refresh)} />
+      <PairingForm
+        onPaired={() => {
+          void run(session.refresh);
+          // الربط بينجح والتوكن بيتحفظ، بس لو التحقق اللي بعده فشل بصمت الجهاز
+          // بيفضل واقف على نفس الشاشة (اللي حصل على التليفون). إعادة تحميل
+          // كاملة بتقرا التوكن والعنوان المحفوظين من الأول فبتدخّل على الرئيسية.
+          window.setTimeout(() => {
+            if (document.body.innerText.includes('دخول الأجهزة')) window.location.reload();
+          }, 2000);
+        }}
+      />
       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
         لو المكتب شغّال والاتصال سليم، الربط بيفتح البرنامج على طول. لو لسه مش واصل، جرّب «إعادة المحاولة» بعد ما تتأكد من العنوان.
       </p>

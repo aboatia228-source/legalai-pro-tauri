@@ -22,6 +22,7 @@ function clampUiZoom(value: unknown): number {
 import { DEFAULT_LAWYER_PROFILE } from '../data/defaultData';
 import {
   PALETTE_CONFIGS,
+  palettesForMode,
   PALETTE_LABELS,
   ORB_BACKGROUNDS_BY_PALETTE,
   THEME_ORDER,
@@ -390,18 +391,32 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     });
   }, []);
 
-  const handleToggleTheme = useCallback(() => {
-    setThemeMode((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('app_active_theme', next);
+  // تبديل الوضع بيصحّح البلِت لو الحالي مش من مجموعة الوضع الجديد
+  // (الليلي: بني وقور أو برجندي غامق بس).
+  const snapPaletteToMode = useCallback((mode: ThemeMode) => {
+    setPalette((prev) => {
+      const allowed = palettesForMode(mode);
+      if (allowed.includes(prev)) return prev;
+      const next = allowed[0];
+      localStorage.setItem('app_system_palette', next);
       return next;
     });
   }, []);
 
+  const handleToggleTheme = useCallback(() => {
+    setThemeMode((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('app_active_theme', next);
+      snapPaletteToMode(next);
+      return next;
+    });
+  }, [snapPaletteToMode]);
+
   const handleUpdateThemeMode = useCallback((mode: ThemeMode) => {
     setThemeMode(mode);
     localStorage.setItem('app_active_theme', mode);
-  }, []);
+    snapPaletteToMode(mode);
+  }, [snapPaletteToMode]);
 
   const handleUpdatePalette = useCallback((pal: Palette) => {
     setPalette(pal);
