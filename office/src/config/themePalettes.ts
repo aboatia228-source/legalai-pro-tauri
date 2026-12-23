@@ -84,7 +84,7 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     appText: '#302820',
     appMuted: '#686058',
     appBorder: '#E2E1E0',
-    appOnPrimary: '#FFFFFF',
+    appOnPrimary: '#1A1A1A',
     buttonBg: '#A88030',
     glassFill: 'rgba(255, 255, 255, 0.09)',
     glassFillSoft: 'rgba(255, 255, 255, 0.06)',

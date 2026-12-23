@@ -2649,3 +2649,20 @@ html.floor-tint-soft .app-zoom-root {
 /* نص غامق مثبّت على سطح فاتح مثبّت (شرائح البوابات): قاعدة الليلي العامة
    بتحوّل أي text-slate-900 لأبيض، وده بيكسر الشرائح البيضا — فالاستثناء صريح. */
 [data-fixed-dark-text] { color: #0f172a !important; }
+
+/* نص أزرار الأكسنت: بيتحسب لكل بلِت (--app-on-primary) — الأبيض على الأخضر/الأزرق/
+   البرجندي، والغامق على الذهبي. قبل كده كان مثبّت فكان بيفشل في لونين. */
+:is(.bg-amber-500, .bg-amber-600, .bg-amber-400) {
+  background-color: var(--accent-button, var(--accent-primary)) !important;
+  color: var(--app-on-primary, #1A1A1A) !important;
+}
+/* نفس القاعدة للنوافذ اللي بتترسم بـportal بره .app-zoom-root (المودالات). */
+:is(.modal-root, [role="dialog"], .fixed) :is(.bg-amber-500, .bg-amber-600, .bg-amber-400) {
+  color: var(--app-on-primary, #1A1A1A) !important;
+}
+
+/* أزرار الأكسنت جوه النوافذ (modal-surface-clean): نفس قاعدة نص الزر. */
+.modal-surface-clean :is(.bg-amber-500, .bg-amber-600, .bg-amber-400),
+.modal-surface-clean :is(.bg-amber-500, .bg-amber-600, .bg-amber-400) * {
+  color: var(--app-on-primary, #1A1A1A) !important;
+}
