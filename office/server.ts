@@ -3290,6 +3290,17 @@ async function startServer() {
         block_reason: callerAuth.blockReason || undefined,
       });
     }
+    // نفس بوابة الرفع: هوية الجهاز لازم تكون صالحة قبل أي قراءة.
+    // المكتب الموثق مصدره إثبات واجهته، والجهاز الصالح بلا بيانات في نطاقه
+    // بيفضل 200 مع snapshot فاضي — ده مش رفض هوية.
+    const readActor = (req as any).legalaiActor;
+    if (readActor?.source !== 'office' && !isActiveProfile(readActor?.profile)) {
+      return res.status(403).json({
+        success: false,
+        error: 'SYNC_ACTOR_UNAUTHORIZED',
+        message: 'هوية الجهاز أو حساب المكتب غير صالحة للمزامنة. أعد الربط أو راجع صلاحيات الحساب.',
+      });
+    }
     // المخزن اللي على القرص ما اتحمّلش: مفيش خدمة «مكتب فاضي» كأنه الحقيقة.
     // قبل كده كنا بنبني مخزن فاضي في الذاكرة ونخدمه للأجهزة، فأي جهاز يسحب في
     // الحالة دي يشوف مكتب فاضي — وده أخطر من إن السحب يفشل.
