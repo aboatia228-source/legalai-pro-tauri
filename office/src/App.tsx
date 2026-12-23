@@ -72,6 +72,7 @@ import {
 } from './auth/roles';
 import { SessionGate } from './components/SessionGate';
 import { getHubBaseUrl, isNativeShell, isOfficeHostEdition } from './lib/hubEndpoint';
+import { PALETTE_CONFIGS } from './config/themePalettes';
 import { clearDeviceToken, getDeviceIdReadFailure, hubUnbindDevice, readHubIdentity } from './auth/hubClient';
 import { UsersPermissionsTab } from './components/UsersPermissionsTab';
 import { FieldExpensesTab } from './components/FieldExpensesTab';
@@ -1327,7 +1328,25 @@ export default function App() {
           فالشريط كان بيتأثر بالاتنين (يطلع بره الشاشة على DPI 125%، ويتقصّ).
           الـportal على body بيخليهم في إحداثيات الشاشة الحقيقية في كل الشاشات. */}
       {createPortal(
-        <div className={`theme-${settings.themeMode} palette-${settings.palette}`} dir="rtl">
+        <div
+          className={`theme-${settings.themeMode} palette-${settings.palette}`}
+          dir="rtl"
+          style={(() => {
+            // الشريطان بره .app-zoom-root، فقواعد CSS بتاعة الثيم بتتغلب على
+            // المتغيرات اللي على :root — بنحطها هنا صريح عشان ألوان الليلي
+            // (الباهت/السطح/الحدود) توصل للشريطين في كل بلِت.
+            const cfg: any = PALETTE_CONFIGS[settings.palette as keyof typeof PALETTE_CONFIGS] || PALETTE_CONFIGS.rgold;
+            const d = settings.themeMode === 'dark' ? cfg?.dark : null;
+            const vars: Record<string, string | undefined> = d
+              ? { '--app-bg': d.bg, '--app-surface': d.surface, '--app-text': d.text, '--app-muted': d.muted, '--app-border': d.border }
+              : { '--app-bg': cfg?.appBg, '--app-surface': cfg?.appSurface, '--app-text': cfg?.appText, '--app-muted': cfg?.appMuted, '--app-border': cfg?.appBorder };
+            // خلفية الشريط السفلي بلون سطح الثيم نفسه في الوضعين — مش لون ثابت.
+            vars['--app-bottombar-bg'] = d ? d.surface : cfg?.appSurface;
+            const clean: Record<string, string> = {};
+            for (const [k, v] of Object.entries(vars)) if (v) clean[k] = v;
+            return Object.keys(clean).length ? (clean as React.CSSProperties) : undefined;
+          })()}
+        >
           <div className="app-status-strip" dir="rtl" role="status">
             <div className="flex items-center gap-1.5 min-w-0">
               <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${connState.tone === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />

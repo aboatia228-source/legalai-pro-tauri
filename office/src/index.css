@@ -2527,3 +2527,7 @@ html.theme-dark #sphere-floor {
 #app-main {
   padding-bottom: calc((var(--status-strip-h) + var(--app-bottombar-h) + 14px) / var(--ui-zoom, 1)) !important;
 }
+
+/* اسم القسم المفتوح في الشريط: لون نص الثيم نفسه — ألوان الأكسنت الفاتحة
+   كانت بتطلع 2:1 على شريط غامق في بعض البلِتات. */
+.app-bottombar__item.is-active .app-bottombar__label { color: var(--app-text) !important; }
