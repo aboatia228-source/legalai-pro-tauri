@@ -198,7 +198,7 @@ export const DashboardTab: React.FC<Props> = ({
   }, []);
 
 
-  // ===== لوحة المعلومات (تصميم المرجع المعتمد، ٢٣ ديسمبر) =====
+  // ===== لوحة المعلومات (تصميم المرجع المعتمد، 23 ديسمبر) =====
   // مؤشرات علوية: القيمة + سطر فرق تحتها.
   const monthKey = todayStr.slice(0, 7);
   const newCasesThisMonth = cases.filter((c) => String(c.created_at || c.updated_at || '').startsWith(monthKey)).length;
@@ -215,7 +215,7 @@ export const DashboardTab: React.FC<Props> = ({
   ];
 
   // ===== المواعيد الحرجة =====
-  // المحسوب: جلسة قادمة مسجّلة على القضية، وميعاد الطعن بالاستئناف (٤٠ يومًا من
+  // المحسوب: جلسة قادمة مسجّلة على القضية، وميعاد الطعن بالاستئناف (40 يومًا من
   // تاريخ قيد الطعن — ميعاد قانوني ثابت). الباقي إدخال يدوي من نفس الكارت.
   const MANUAL_DATES_KEY = 'legalai_critical_dates_v1';
   const dayMs = 86400000;
@@ -242,7 +242,7 @@ export const DashboardTab: React.FC<Props> = ({
         const d = new Date(`${c.appealDate}T00:00:00`);
         d.setDate(d.getDate() + 40);
         const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        return { id: `a-${c.id}`, title: `ميعاد طعن — ${c.no || 'قضية'}`, date: iso, source: '٤٠ يومًا من قيد الطعن' };
+        return { id: `a-${c.id}`, title: `ميعاد طعن — ${c.no || 'قضية'}`, date: iso, source: '40 يومًا من قيد الطعن' };
       }),
   ];
   const criticalDates = [...computedCritical, ...manualCritical]
@@ -273,7 +273,7 @@ export const DashboardTab: React.FC<Props> = ({
     ...tomorrowExecutions.map((x) => ({ id: `roll-exec-${x.id}`, text: `إجراء تنفيذي/خبير — ${(x as any).client || (x as any).no || ''}`.trim() })),
   ].filter((n) => !readNoticeIds.includes(n.id));
 
-  // وضع العرض: عيّنة المواصفة (٧ صفوف + أرقام المرجع) — مفيش بيانات وهمية في الإنتاج.
+  // وضع العرض: عيّنة المواصفة (7 صفوف + أرقام المرجع) — مفيش بيانات وهمية في الإنتاج.
   const DEMO_BUILD = String((import.meta as any).env?.VITE_DEMO_MODE || '') === '1';
   const demoDash = DEMO_BUILD && isDemoMode() ? DEMO_DASH : null;
   const kpiCards = demoDash ? demoDash.kpis : kpis;
@@ -389,6 +389,19 @@ export const DashboardTab: React.FC<Props> = ({
                 </button>
               ))}
             </div>
+            {/* زرار طباعة بطاقة المحامي منفصل (قرار صاحب المكتب 18 ديسمبر):
+                مخرج واحد = زرار واحد، وما يتجمّعش مع قائمة الرول. */}
+            <button
+              type="button"
+              data-print-trigger="dashboard:lawyer-card"
+              onClick={() => { void printLawyerProfilePdf({ profile, onNotify }); }}
+              title="طباعة بطاقة بيانات المحامي PDF"
+              aria-label="طباعة بطاقة بيانات المحامي"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-amber-500 text-slate-200 hover:text-slate-950 border border-slate-200/70 dark:border-white/10 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>البطاقة</span>
+            </button>
             <div className="relative">
               <button
                 type="button"
@@ -649,7 +662,7 @@ export const DashboardTab: React.FC<Props> = ({
                 </li>
               )) : null}
               {!demoDash && criticalDates.length === 0 && (
-                <li className="dash-dates__empty">مفيش مواعيد حرجة في الـ٣٠ يوم الجايين.</li>
+                <li className="dash-dates__empty">مفيش مواعيد حرجة في الـ30 يوم الجايين.</li>
               )}
               {!demoDash && criticalDates.map((item) => (
                 <li key={item.id} className="dash-dates__row">

@@ -802,6 +802,7 @@ export const SettingsTab: React.FC<Props> = ({
         <div className="flex items-center gap-2 pt-2">
           <button
               type="button"
+              data-print-trigger="settings:lawyer-card"
               onClick={() => { void printLawyerProfilePdf({ profile: prof, onNotify }); }}
               title="طباعة بطاقة بيانات المحامي PDF"
               aria-label="طباعة بطاقة بيانات المحامي"

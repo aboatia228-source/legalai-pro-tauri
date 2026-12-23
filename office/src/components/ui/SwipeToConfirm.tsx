@@ -32,7 +32,7 @@ export const SwipeToConfirm: React.FC<Props> = ({
   const limit = React.useRef(160);
   const dragging = React.useRef(false);
 
-  // مسافة السحب محدودة (٢٦٠px كحد أقصى) عشان السحب ما يبقاش بعرض الشاشة كلها
+  // مسافة السحب محدودة (260px كحد أقصى) عشان السحب ما يبقاش بعرض الشاشة كلها
   // على الديسكتوب، وما يبقاش قصير أوي على التليفون.
   const maxOffset = () => Math.min(260, Math.max(56, (trackRef.current?.clientWidth || 220) - 48));
 
