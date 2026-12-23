@@ -2537,3 +2537,47 @@ html.theme-dark #sphere-floor {
 /* اسم القسم المفتوح في الشريط: لون نص الثيم نفسه — ألوان الأكسنت الفاتحة
    كانت بتطلع 2:1 على شريط غامق في بعض البلِتات. */
 .app-bottombar__item.is-active .app-bottombar__label { color: var(--app-text) !important; }
+
+/* ============================================================================
+   قاعدة الطباعة العامة: ورق أبيض ونص غامق دايمًا، مهما كان الثيم فاتح أو ليلي
+   أو زجاج. صفحة «توثيق التراخيص» كانت بتطلع بيضا ونصها باهت لأن ألوان الثيم
+   (نص فاتح/باهت) كانت بتتطبع على الورق الأبيض.
+   ============================================================================ */
+@media print {
+  /* القواعد القديمة اللي بتثبّت ألوان الثيم بـ!important بتتغلب على «body *»،
+     فبنتسلح بمحدِّد أعلى (عنصرين بـclass) عشان الطباعة تكسب دايمًا. */
+  html body [class][class], html body [class][class] * {
+    color: #111 !important;
+    -webkit-text-fill-color: #111 !important;
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    opacity: 1 !important;
+  }
+  html, body, body * {
+    color: #111 !important;
+    -webkit-text-fill-color: #111 !important;
+    background: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    opacity: 1 !important;
+  }
+  html, body { background: #fff !important; }
+  /* أدوات الشاشة مش ورق: البارات والقوائم والبانرات ما تتطبعش. */
+  .app-topbar, .app-bottombar, .app-status-strip, .app-topbar *,
+  .app-bottombar *, .app-status-strip *, .storage-banner, .backup-banner {
+    display: none !important;
+  }
+  a, a * { color: #0b3a6f !important; text-decoration: underline !important; }
+  table, th, td, .dash-card, .dash-panel, .liquid-glass, .liquid-glass-card {
+    border-color: #bbb !important;
+  }
+  svg { color: #111 !important; stroke: #111 !important; }
+  @page { size: A4; margin: 12mm; }
+}
