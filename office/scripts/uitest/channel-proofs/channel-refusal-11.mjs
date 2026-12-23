@@ -64,7 +64,13 @@ check('٣-ب الرفض ما كتبش قضية', !casesInStore().includes('k_ch_
 // ٤ محامي على قناته: يعدّي ويكتب
 const lawOkLoop = await push(loop, '/api/sync', hdr('ph_l1'), newCase('k_ch_own_loop'));
 check('٤-أ محامي من اللوب-باك على قناته', lawOkLoop.status === 200, `HTTP ${lawOkLoop.status} ${lawOkLoop.body.error || ''}`);
-check('٤-ب القضية اتكتبت فعلاً', casesInStore().includes('k_ch_own_loop'), `cases=${casesInStore()}`);
+// سلطة المكتب مش من اللوب-باك: المحامي على قناته بيتبعت (٢٠٠)، لكن صف نواة القضية
+// مرفوض بالاسم ومش بيتخزن. قبل إصلاح مصدر الهوية كان الطلب بيتحسب «مكتب» لأن
+// مصدره loopback، فالصف كان بيتكتب — والفحص القديم كان بيقيس العيب نفسه.
+const lawReasons = (lawOkLoop.body?.rejectedReasons || []).map((r) => `${r.collection}:${r.error}`);
+check('٤-ب صف القضية مرفوض بالاسم CASE_CORE_OFFICE_ONLY ومش متخزن',
+  !casesInStore().includes('k_ch_own_loop') && lawReasons.includes('cases:CASE_CORE_OFFICE_ONLY'),
+  `cases=${casesInStore()} rejected=${JSON.stringify(lawReasons)}`);
 
 // ٥ مدير عام على قناته من اللوب-باك
 const gmOkLoop = await push(loop, '/api/sync', hdr('pc_gm'), newCase('k_ch_gm_loop'));
