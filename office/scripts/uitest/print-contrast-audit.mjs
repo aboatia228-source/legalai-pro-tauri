@@ -10,7 +10,7 @@ const arg = (name, def) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > -1 ? process.argv[i + 1] : def;
 };
-const PALETTES = arg('palette', 'all') === 'all' ? ['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy'] : [arg('palette')];
+const PALETTES = arg('palette', 'all') === 'all' ? ['rgold', 'lgreen', 'cblue', 'rburgundy'] : [arg('palette')];
 const MODES = arg('mode', 'all') === 'all' ? ['light', 'dark'] : [arg('mode')];
 
 const clients = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, name: `موكل ${i + 1}`, phone: `0100000${1000 + i}`, status: 'active', branchId: 'main' }));

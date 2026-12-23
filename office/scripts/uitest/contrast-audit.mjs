@@ -15,7 +15,7 @@ const arg = (name, fallback) => {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };
 const GATE = process.argv.includes('--gate');
-const PALETTES = arg('palette', 'all') === 'all' ? ['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy'] : [arg('palette')];
+const PALETTES = arg('palette', 'all') === 'all' ? ['rgold', 'lgreen', 'cblue', 'rburgundy'] : [arg('palette')];
 const MODES = arg('mode', 'all') === 'all' ? ['light', 'dark'] : [arg('mode')];
 const SCREENS = ['الرئيسية وبطاقة المحامي', 'الموكلون والملفات الشاملة', 'ملفات القضايا والدعاوى', 'المالية وحسابات الموكلين', 'المفكرة وملاحظات القضايا'];
 

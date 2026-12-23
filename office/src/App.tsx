@@ -184,7 +184,7 @@ export default function App() {
       if (data.basePath) settings.setBasePath(data.basePath);
       if (data.clientsBasePath) settings.setClientsBasePath(data.clientsBasePath);
       if (data.themeMode === 'light' || data.themeMode === 'dark') settings.setThemeMode(data.themeMode);
-      if (['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy'].includes(data.palette)) settings.setPalette(data.palette);
+      if (['rgold', 'lgreen', 'cblue', 'rburgundy'].includes(data.palette)) settings.setPalette(data.palette);
       if (Number.isFinite(Number(data.opacity))) {
         settings.setOpacity(Math.max(0, Math.min(1, Number(data.opacity))));
       }
