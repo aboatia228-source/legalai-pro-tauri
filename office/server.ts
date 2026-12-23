@@ -692,21 +692,9 @@ async function startServer() {
       if (!token) return false;
       const auth = authenticateMeshReq(req, { requireToken: true });
       if (!auth?.valid || !auth.device || String(auth.device.deviceId || '') !== deviceId) return false;
-      // الهوية شرط في استثناء المكتب: توكن بلا رقم قناة مسموح لدور «office» بس،
-      // ولازم يكون لصاحبه حساب مكتبي فعلي بدور office وغير موقوف. صف بيقول عن
-      // نفسه office من غير حساب = مفيش هوية، فالطلب مرفوض.
-      const channelNumber = Number(parseDeviceToken(token)?.c || 0);
-      if (!channelNumber) {
-        const officeUid = String(auth.device?.uid || '').trim();
-        const officeUsers: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
-        const owner = officeUid ? officeUsers.find((u: any) => u && String(u.uid || '') === officeUid) : null;
-        const ownerRole = String(owner?.role || '').trim();
-        if (ownerRole !== 'office' || owner?.disabled === true || owner?.isActive === false) {
-          console.log('[access] channel-less device token without an office identity', { deviceId });
-          return false;
-        }
-      }
-      return !tokenChannelRefusal(req, auth.device, token);
+      // الهوية كلها من الستور: authenticateMeshReq ضامن إن الجهاز مربوط بحساب
+      // نشط، وdeviceTokenCheck بيضمن التوقيع والجهاز. مفيش دور ولا قناة في التوكن.
+      return !deviceTokenCheck(req, auth.device, token);
     },
     trustUidHeader: String(process.env.LEGALAI_TRUST_UID_HEADER || '') === '1',
     logger: (message, detail) => console.warn(message, detail || ''),
@@ -3901,7 +3889,7 @@ async function startServer() {
         return String(owner?.role || '');
       })();
       // الحساب هو الأصل: الدور من صف المستخدم عند المكتب، وبعده صف الجهاز.
-      const deviceRole = String(officeUserRole || deviceRow?.role || callerAuth?.device?.role || 'assistant_lawyer');
+      const deviceRole = String(officeUserRole || accountRoleForDevice(deviceRow) || 'assistant_lawyer');
       const deviceIsManager = isFullAccessRole(deviceRole);
 
       // ── قاعدة الصلاحيات على الخادم، مش إخفاء زرار في الشاشة ──
@@ -4018,22 +4006,10 @@ async function startServer() {
           /* اللوج مايكسرش الرد */
         }
       };
-      const tokenRefusal = tokenChannelRefusal(req, deviceRow, bearerToken);
+      const tokenRefusal = deviceTokenCheck(req, deviceRow, bearerToken);
       if (tokenRefusal) {
         logRefusal(String((tokenRefusal as any).error || 'TOKEN_REFUSED'), tokenRefusal as any);
         return res.status(403).json({ success: false, ...tokenRefusal });
-      }
-      const tokenClaims = parseDeviceToken(bearerToken);
-      const tokenChannel = CHANNEL_NAME_BY_NUMBER[Number(tokenClaims?.c || 0)] || '';
-      if (tokenChannel && deviceRole && tokenChannel !== syncChannelOfRole(deviceRole)) {
-        logRefusal('TOKEN_CHANNEL_MISMATCH', { tokenChannelName: tokenChannel });
-        return res.status(403).json({
-          success: false,
-          error: 'TOKEN_CHANNEL_MISMATCH',
-          message: 'قناة التوكن مش قناة دور الجهاز عند المكتب. الطلب ما اتنفذش.',
-          expectedChannel: channelNumberForRole(deviceRole),
-          expectedChannelName: tokenChannel,
-        });
       }
       const wrongChannel = channelRefusal(req, rawBody, deviceRole);
       if (wrongChannel) {
@@ -7082,67 +7058,25 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     } catch { return ''; }
   }
 
-  function tokenChannelRefusal(
-    req: express.Request,
+  /**
+   * فحص التوكن مقابل صف الجهاز: التوقيع والجهاز وبس.
+   * الدور والقناة مش من التوكن — بيتقروا من مخزن المكتب في كل طلب، فتغيير
+   * الدور أو تعطيل الحساب أو إلغاء الجهاز بيسري على الطلب اللي بعده.
+   * ومفيش أي كتابة على الستور جوه فحص: طلب مرفوض ما بيغيّرش صف.
+   */
+  function deviceTokenCheck(
+    _req: express.Request,
     deviceRow: any,
     token: string
-  ): { error: string; message: string; expected?: number; declared?: number; expectedChannel?: number; expectedChannelName?: string } | null {
-    if (isLoopbackRequest(req) && !token) return null;
+  ): { error: string; message: string } | null {
+    // مفيش توكن: مفيش حاجة نفحصها. هوية الطلب جاية من إثبات واجهة المكتب،
+    // ومسار الجهاز ما بيوصلش هنا أصلًا من غير توكن (verifyDeviceRequest بيرفض).
+    if (!String(token || '').trim()) return null;
     const claims = parseDeviceToken(token);
     if (!claims) {
       return {
         error: 'TOKEN_INVALID',
         message: 'توكن الجهاز مش سليم. اربط الجهاز من جديد برمز من المكتب.',
-      };
-    }
-    const number = Number(claims.c || 0);
-    const rowRole = String(deviceRow?.role || '');
-    // صف الجهاز بيتبع حساب صاحبه في سجلات المكتب: لو المكتب غيّر دور الحساب،
-    // صف الجهاز بيتظبط من سجل المكتب نفسه (مش من التوكن).
-    const accountRole = accountRoleForDevice(deviceRow);
-    // المكتب مالهوش قناة، فالتوكن بتاعه بيطلع بـ c=0 وده مش نقص في التوكن.
-    // الاستثناء ده للدور المكتبي بس، والفحوصات اللي بعده كلها بتشتغل عليه زي
-    // أي جهاز: توقيع التوكن، تطابق الجهاز، الدور المسجّل، والإلغاء.
-    const officeHasNoChannel = String(accountRole || rowRole || '').trim() === 'office';
-    if (!number && !officeHasNoChannel) {
-      return {
-        error: 'TOKEN_CHANNEL_MISSING',
-        message: 'التوكن مش حامل رقم قناة. اربط الجهاز من جديد برمز من المكتب.',
-      };
-    }
-    if (accountRole && rowRole && accountRole !== rowRole) {
-      try {
-        (deviceRow as any).role = accountRole;
-        (deviceRow as any).roleFromAccountAt = new Date().toISOString();
-        persistOfficeDbStoreSync();
-        console.log('[sync] device-row-follows-account', JSON.stringify({ deviceId: deviceRow?.deviceId, from: rowRole, to: accountRole }));
-      } catch { /* التوفيق مايكسرش الطلب */ }
-    }
-    const officeRole = accountRole || rowRole;
-    // الدور من سجلات المكتب، مش من التوكن: التوكن مابيغيّرش صف الجهاز ولا صف
-    // المستخدم. جهاز بيقول عن نفسه «مدير عام» وهو مسجّل محامي مساعد، المكتب
-    // بيعتبره محامي مساعد — والفرق بيتسجل، مش بيتنفّذ.
-    if (officeRole && String(claims.r || '') !== officeRole) {
-      // الجهاز قال عن نفسه دور غير اللي المكتب حاططه للحساب: المكتب بيمشي على
-      // سجله ويرفض الطلب بالاسم، مش يسمع كلام الجهاز.
-      return {
-        error: 'ROLE_MISMATCH',
-        message: 'الدور اللي الجهاز قاله غير الدور المسجل للحساب عند المكتب. المكتب بيمشي على سجله، والطلب ما اتنفذش.',
-        expected: channelNumberForRole(officeRole),
-        declared: number,
-      };
-    }
-    const effectiveRole = String((deviceRow as any)?.role || officeRole);
-    const expectedChannelNumber = channelNumberForRole(effectiveRole);
-    // المكتب مالهوش قناة: دوره ما بيتطابقش مع أي رقم، فما فيش رفض بسببه.
-    if (expectedChannelNumber > 0 && normalizeChannelNumber(number) !== expectedChannelNumber) {
-      return {
-        error: 'TOKEN_CHANNEL_MISMATCH',
-        message: `قناة التوكن (${number}) مش قناة دور الجهاز (${expectedChannelNumber}). الطلب ما اتنفذش.`,
-        expected: expectedChannelNumber,
-        declared: number,
-        expectedChannel: expectedChannelNumber,
-        expectedChannelName: CHANNEL_NAME_BY_NUMBER[channelNumberForRole(rowRole)] || '',
       };
     }
     if (String(claims.d || '') && deviceRow && String(claims.d) !== String(deviceRow.deviceId || '')) {

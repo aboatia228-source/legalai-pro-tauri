@@ -23,12 +23,12 @@ function dir(users: any[], devices: any[]) {
 check('device bound by uid', dir(users1, [{ deviceId: 'd1', uid: 'user_gm' }]).getProfileByDeviceId('d1')?.role, 'general_manager');
 // 2) الربط القديم بيخزن الحساب في lawyerId
 check('device bound by lawyerId', dir(users1, [{ deviceId: 'd2', lawyerId: 'user_gm' }]).getProfileByDeviceId('d2')?.role, 'general_manager');
-// 3) ربط قديم جدًا: مفيش uid ولا دور مطابق، وفي المكتب مدير عام واحد
-check('legacy device, single owner', dir(users1, [{ deviceId: 'd3', lawyerId: 'lawyer-1' }]).getProfileByDeviceId('d3')?.role, 'general_manager');
+// 3) ربط قديم جدًا: مفيش حساب مطابق ⇒ مفيش هوية، حتى لو فيه مدير عام واحد
+check('legacy device, single owner: no identity', dir(users1, [{ deviceId: 'd3', lawyerId: 'lawyer-1' }]).getProfileByDeviceId('d3'), null);
 // 4) مكتب فيه أكتر من مدير عام: مفيش تخمين
 check('two owners, no guess', dir(users2, [{ deviceId: 'd4', lawyerId: 'lawyer-1' }]).getProfileByDeviceId('d4'), null);
-// 5) دور مخزّن على الجهاز
-check('device role assistant', dir(users1, [{ deviceId: 'd5', role: 'assistant_lawyer' }]).getProfileByDeviceId('d5')?.role, 'assistant_lawyer');
+// 5) دور مخزّن على الجهاز لوحده مش دليل ملكية
+check('device role alone: no identity', dir(users1, [{ deviceId: 'd5', role: 'assistant_lawyer' }]).getProfileByDeviceId('d5'), null);
 // 6) المكتب بيشوف كل الفروع — قاعدة صاحب المكتب (20 ديسمبر): المكتب والرئيس
 // صلاحياتهم واحدة بالكامل، ومفيش حاجة متخبية عن حد؛ القيد الوحيد على القراءة
 // هو قائمة قيد الاطلاع. يعني سجل من فرع تاني بيفضل ظاهر للمكتب.

@@ -35,14 +35,12 @@ const devices = [
   { deviceId: 'ph_branch', uid: 'u_bm', role: 'office', branchId: 'main', lawyerId: 'u_bm', lawyerName: 'المكتب', deviceName: 'تليفون المكتب', isActive: true, status: 'active' },
   { deviceId: 'ph_lawyer', uid: 'u_law', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_law', lawyerName: 'محامي مساعد', deviceName: 'تليفون محامي', isActive: true, status: 'active' },
   { deviceId: 'ph_unknown', uid: 'u_ghost', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_ghost', lawyerName: 'جهاز من غير حساب', deviceName: 'تليفون مش معروف', isActive: true, status: 'active' },
-  { deviceId: 'ph_branch2', uid: 'u_bm2', role: 'office', branchId: 'f2', lawyerId: 'u_bm2', lawyerName: 'المكتب المنصورة', deviceName: 'تليفون المكتب المنصورة', isActive: true, status: 'active' },
 ];
 const extraUsers = [
   { uid: 'u_gm', username: 'gm', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', isActive: true },
   { uid: 'u_bm', username: 'bm', displayName: 'المكتب', role: 'office', branchId: 'main', isActive: true },
   { uid: 'u_law', username: 'law', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', isActive: true },
   { uid: 'u_law2', username: 'law2', displayName: 'محامي تاني', role: 'assistant_lawyer', branchId: 'main', isActive: true },
-  { uid: 'u_bm2', username: 'bm2', displayName: 'المكتب المنصورة', role: 'office', branchId: 'f2', isActive: true },
 ];
 
 const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
@@ -91,15 +89,19 @@ try {
     check('٢ المحامي: مفيش مصاريف ميدانية', fieldRows.length === 0, `field=${fieldRows.length}`);
   }
 
-  // ── بند 1: المكتب تاني: مالية فرعه بس، ومفيش حاجة من المكتب الرئيسي ──
+  // ── بند 1: المكتب الرئيسي بياخد مالية كل الفروع، وزي المدير العام بالظبط ──
+  // مفيش «مدير فرع» في الموديل: الدور اتشال بقرار المستخدم في 20 ديسمبر (c83c04b)،
+  // والأدوار هي المكتب والمدير العام والمحامي. فالحالة الوحيدة للمكتب هي
+  // «كل الفروع»، ومفيش حالة مكتب في فرع.
   {
-    const r = await pull(lanBase, tokens.ph_branch2, 'ph_branch2');
+    const r = await pull(lanBase, tokens.ph_branch, 'ph_branch');
     const fin = Array.isArray(r.json.financeTransactions) ? r.json.financeTransactions : [];
     const ids = fin.map(row => row.id).sort();
-    const fromMain = fin.filter(row => String(row.branchId || 'main') === 'main');
-    check('١ المكتب تاني: صفوف فرعه بس، وصفر من المكتب الرئيسي',
-      ids.includes('f_f2_expense') && ids.includes('f_f2_income') && fromMain.length === 0,
-      `status=${r.status} ids=${ids.join(',')} from_main=${fromMain.length} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
+    // المجموعة الكاملة بالحرف: كل صفوف المالية من كل الفروع، ومفيش صف زايد أو ناقص.
+    const EXPECTED_ALL = ['f_f2_expense', 'f_f2_income', 'f_main_income', 'f_office'];
+    check('١ المكتب: مالية كل الفروع (المجموعة الكاملة)',
+      r.status === 200 && JSON.stringify(ids) === JSON.stringify(EXPECTED_ALL),
+      `status=${r.status} ids=${JSON.stringify(ids)} متوقع=${JSON.stringify(EXPECTED_ALL)} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
   }
 
   // ── بند 1: المدير العام بياخد مالية كل الفروع ──
@@ -107,8 +109,16 @@ try {
     const r = await pull(lanBase, tokens.pc_local, 'pc_local');
     const fin = Array.isArray(r.json.financeTransactions) ? r.json.financeTransactions : [];
     const ids = fin.map(row => row.id).sort();
-    check('١ المدير العام: مالية كل الفروع', ids.includes('f_main_income') && ids.includes('f_f2_income'),
-      `status=${r.status} ids=${ids.join(',')} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
+    const EXPECTED_ALL_GM = ['f_f2_expense', 'f_f2_income', 'f_main_income', 'f_office'];
+    check('١ المدير العام: مالية كل الفروع (المجموعة الكاملة)',
+      r.status === 200 && JSON.stringify(ids) === JSON.stringify(EXPECTED_ALL_GM),
+      `status=${r.status} ids=${JSON.stringify(ids)} متوقع=${JSON.stringify(EXPECTED_ALL_GM)} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
+    // نفس صفوف المكتب بالظبط — بشرط نجاح الاستجابتين، وإلا مقارنة فاشلتين بتعدّي.
+    const officeRes = await pull(lanBase, tokens.ph_branch, 'ph_branch');
+    const officeIds = (officeRes.json.financeTransactions || []).map(row => row.id).sort();
+    check('١ المكتب والمدير العام: نفس صفوف المالية بالظبط',
+      r.status === 200 && officeRes.status === 200 && JSON.stringify(officeIds) === JSON.stringify(ids),
+      `office(status=${officeRes.status})=${JSON.stringify(officeIds)} gm(status=${r.status})=${JSON.stringify(ids)}`);
   }
 
   // ── بند 1: جهاز دوره مش معروف (مفيش حساب) ما بياخدش مالية ──

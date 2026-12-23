@@ -79,7 +79,7 @@ export const OFFICE_AUTHORITY_PROFILE: RoleProfile = {
 export interface PushRefusals {
   module: number;
   /** هوية غير صالحة: كل صفوف الدفعة اترفضت قبل أي دمج. */
-  identity?: number;
+  identity: number;
   /** المحامي المساعد ما بيكتبش على بيانات الموكلين خالص. */
   clientData?: number;
   /** تغيير في بيانات القضية الأساسية (رقم، محكمة، نوع، خصم). */
@@ -326,10 +326,10 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
         refused: { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [], identity: dropped },
       };
     }
-    // جهاز المكتب: كل حاجة مسموحة له إلا إدخال مصروف ميداني — القاعدة إن
-    // المصروف الميداني بيتسجل من تليفون المحامي وبيطلع للمكتب، والمكتب
-    // بيتابعه ويصرفه. الرفض هنا بالاسم، مش زر مخفي.
-    if (String(actor?.source || '') === 'office') {
+    // المصروف الميداني بيتسجل من المحامي بس — القاعدة تتبع هوية صاحب الحساب،
+    // مش مصدر الطلب. المكتب والمدير العام بيترفضوا بنفس الكود من واجهة المكتب
+    // ومن هاتف مربوط بحسابهم، عشان ما يبقاش فيه فرق سلوك حسب source.
+    if (String(profile.role || '') !== 'assistant_lawyer') {
       const refusedOffice: PushRefusals = {
         module: 0,
         branch: 0,
@@ -535,26 +535,10 @@ export function createStoreRoleDirectory(getStore: () => any): RoleDirectory {
       const uid = device.uid || device.user_uid || device.lawyerId || device.lawyer_id || device.ownerUid || '';
       const profile = uid ? findUser((row) => row.uid === uid || row.id === uid) : null;
       if (profile) return profile;
-      // A device with a role but no linked account still maps to that role.
-      const role = device.role;
-      if (!['office', 'general_manager', 'assistant_lawyer'].includes(role)) {
-        // جهاز مربوط من غير حساب ولا دور (زي ربط قديم): في مكتب فيه مدير عام
-        // واحد بس، الجهاز ده بتاعه. ده بيمنع إن المالية تتقطع عن تليفون صاحب المكتب.
-        const users: any[] = Array.isArray(store.users) ? store.users : [];
-        const owners = users.filter((row) => row && (row.role === 'general_manager' || row.role === 'office') && !row.disabled);
-        if (owners.length === 1) {
-          const owner = findUser((row) => row === owners[0]);
-          if (owner) return owner;
-        }
-        return null;
-      }
-      return {
-        uid: String(device.ownerUid || device.uid || deviceId),
-        email: String(device.email || ''),
-        role,
-        branchId: String(device.branchId || 'main'),
-        disabled: false,
-      };
+      // مفيش حساب مطابق للجهاز: مفيش هوية. صف الجهاز مش دليل ملكية، وعدد
+      // حسابات الصلاحية الكاملة مش دليل ملكية. الربط الصريح بس (deviceIds
+      // أو uid/lawyerId لحساب موجود بدور مسموح) بيدّي هوية.
+      return null;
     },
   };
 }
