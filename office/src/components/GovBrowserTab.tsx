@@ -1064,7 +1064,7 @@ export const GovBrowserTab: React.FC<{
                   }}
                   className={`px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
                     useProxy
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/40'
                       : 'bg-white text-slate-700 border-slate-200'
                   }`}
                   title="التبديل بين وسيط التخطي الداخلي للروابط والاتصال المباشر"

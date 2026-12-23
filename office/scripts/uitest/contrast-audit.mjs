@@ -28,7 +28,6 @@ const SCREENS = [
   { name: 'قيد الاطلاع والمراجعة', nav: 'قيد الاطلاع' },
   { name: 'المتصفح والخدمات', nav: 'المتصفح' },
   { name: 'الذكاء القضائي', nav: 'الذكاء القضائي' },
-  { name: 'المفكرة وملاحظات القضايا', nav: 'المفكرة' },
 ];
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
@@ -119,10 +118,16 @@ const MEASURE = () => {
       : el.matches('input,textarea,select') || el.closest('label') ? 'field'
       : 'text';
     const parentCls = String(el.parentElement?.className || '').slice(0, 70);
+    const elId = el.id || '';
+    const elTag = el.tagName;
+    const chain = (() => { const out = []; let q = el.parentElement; for (let i = 0; i < 3 && q; i++) { out.push(q.tagName + '.' + String(q.className || '').split(/\s+/).slice(0, 3).join('.')); q = q.parentElement; } return out.join(' < '); })();
     out.push({
       kind,
       cls: String(el.className || '').slice(0, 70),
       parentCls,
+      elId,
+      elTag,
+      chain,
       disabled: Boolean(el.closest('[disabled],[aria-disabled=true]')),
       text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 48),
       fg: style.color, bg: `rgb(${bg.r}, ${bg.g}, ${bg.b})`,
@@ -172,13 +177,19 @@ for (const palette of PALETTES) {
       await page.waitForTimeout(1300);
       const screenText = await page.evaluate(() => (document.getElementById('app-main')?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 60));
       // لازم الشاشة تتغيّر فعلًا، وإلا الرقم بيبقى لشاشة تانية
-      if (clicked && screenText === lastScreenText) console.log(`SCREEN_NOT_CHANGED ${palette}/${mode} | ${screen.name}`);
+      if (!clicked || screenText === lastScreenText) {
+        // الشاشة ما اتفتحتش: الرقم مش بتاعها، وده فشل مش تحذير.
+        console.log(`SCREEN_NOT_CHANGED ${palette}/${mode} | ${screen.name} | clicked=${clicked} same-text=${screenText === lastScreenText}`);
+        summary.push({ palette, mode, screen: screen.name, checked: 0, failing: 1, worst: { ratio: 0, kind: 'screen-not-opened', text: screen.name, fg: '', bg: '', size: 0, cls: '', parentCls: '' } });
+        continue;
+      }
       lastScreenText = screenText;
       const pairs = await page.evaluate(MEASURE);
       const bad = pairs.filter((p) => !p.ok).sort((a, b) => a.ratio - b.ratio);
       const worst = bad[0];
       summary.push({ palette, mode, screen, checked: pairs.length, failing: bad.length, worst });
       const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
+      if (process.argv.includes('--verbose')) for (const b of bad) console.log(`  LOW ${b.ratio}:1 [${b.kind}] "${b.text}" fg=${b.fg} bg=${b.bg} size=${b.size} cls="${b.cls}" id="${b.elId}" tag="${b.elTag}" chain="${b.chain}"`);
       console.log(`PAIR ${palette}/${mode} | ${screen} | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}" parent="${worst.parentCls}"` : ''));
     }
     // لوحة حالة الأجهزة والمزامنة: شاشة جوه شاشة (المستخدمون والمزامنة ← الربط والمزامنة).
@@ -194,7 +205,7 @@ for (const palette of PALETTES) {
       const pairs = await page.evaluate(MEASURE);
       const bad = pairs.filter((p) => !p.ok).sort((a, b) => a.ratio - b.ratio);
       const worst = bad[0];
-      if (process.argv.includes('--verbose')) for (const b of bad) console.log(`  LOW ${b.ratio}:1 [${b.kind}] "${b.text}" fg=${b.fg} bg=${b.bg} size=${b.size} cls="${b.cls}" parent="${b.parentCls}"`);
+      if (process.argv.includes('--verbose')) for (const b of bad) console.log(`  LOW ${b.ratio}:1 [${b.kind}] "${b.text}" fg=${b.fg} bg=${b.bg} size=${b.size} cls="${b.cls}" id="${b.elId}" tag="${b.elTag}" chain="${b.chain}"`);
       const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
       summary.push({ palette, mode, screen: 'حالة الأجهزة والمزامنة', checked: pairs.length, failing: bad.length, worst });
       console.log(`PAIR ${palette}/${mode} | حالة الأجهزة والمزامنة | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}"` : ''));

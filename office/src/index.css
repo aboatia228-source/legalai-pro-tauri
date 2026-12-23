@@ -1278,19 +1278,7 @@ html.native-shell .mobile-bottomnav .nav-item svg {
   --app-on-primary: #2A1D00;
   --accent-gradient: linear-gradient(135deg, #C9A16B 0%, #B98A57 45%, #A9773F 100%);
 }
-.palette-elight {
-  /* الذهبي اتشال هنا كمان: الأكسنت بني وقور زي PALETTE_CONFIGS.elight،
-     ولازم الأرقام تفضل مطابقة عشان النص الأبيض على الزر يفضل مقروء. */
-  --accent-primary: #8A6A46;
-  --accent-primary-hover: #6F5436;
-  --accent-glow: rgba(138, 106, 70, 0.22);
-  --accent-border: rgba(138, 106, 70, 0.40);
-  --accent-bg-subtle: rgba(138, 106, 70, 0.10);
-  --accent-text: #6F5436;
-  --accent-rgb: 138, 106, 70;
-  --app-on-primary: #FFFFFF;
-  --accent-gradient: none;
-}
+
 .palette-lgreen {
   --accent-primary: #1F5136;
   --accent-primary-hover: #17402A;
@@ -1854,9 +1842,11 @@ nav.mobile-bottomnav .nav-item svg {
   --color-amber-100: #f2e7d6;
   --color-amber-200: #e3cdb0;
   --color-amber-300: #b79a78;
-  --color-amber-400: #8a6a46;
-  --color-amber-500: #8a6a46;
-  --color-amber-600: #7c5533;
+  /* ألوان الزرار = أكسنت البلِت نفسه. كانت مثبتة على بني واحد (#8a6a46)
+     فكل البلِتات كانت بتطلع نفس لون الزر، والنص الغامق عليه كان بيفشل. */
+  --color-amber-400: var(--accent-text, #A88030);
+  --color-amber-500: var(--accent-button, var(--accent-primary, #A88030));
+  --color-amber-600: var(--accent-primary-hover, #6F5436);
   --color-amber-700: #63432a;
   --color-amber-800: #4c3421;
   --color-amber-900: #382718;
@@ -2617,3 +2607,41 @@ html.floor-tint-soft .app-zoom-root {
 }
 .app-icon-btn:hover { background: color-mix(in srgb, var(--app-surface, #fff) 90%, transparent); }
 .app-icon-btn svg { color: currentColor; stroke: currentColor; }
+
+/* ============================================================================
+   ألوان دلالية (نجاح/خطر) كانت بتفشل بوابة التباين:
+   • نص rose-500 على سطح فاتح = 3.43:1 → بنستخدم rose-800 في الفاتح وrose-300 في الليلي.
+   • نص أبيض على emerald-600 (#009966) = 3.65:1 → بنغمّق التعبئة لـ#047857 (5.48:1).
+   ============================================================================ */
+:root:not(.theme-dark) :is(.text-rose-400, .text-rose-500, .text-rose-600, .text-rose-700) { color: #9F1239 !important; }
+.theme-dark :is(.text-rose-500, .text-rose-400) { color: #FDA4AF !important; }
+:root:not(.theme-dark) :is(.bg-emerald-600, .bg-emerald-500) { background-color: #047857 !important; }
+.theme-dark :is(.bg-emerald-600, .bg-emerald-500) { background-color: #047857 !important; }
+
+
+/* نص أخضر/أحمر دلالي على ثيم ليلي: الدرجات الغامقة (emerald-700) بتفشل على
+   خلفية غامقة — بنستخدم الدرجة الفاتحة في الليلي بس. */
+.theme-dark :is(.text-emerald-600, .text-emerald-700):not(.bg-emerald-50):not(.bg-emerald-100) { color: #6EE7B7 !important; }
+/* شرائح بوابات المتصفح: خلفيتها فاتحة في الوضعين، فنصها غامق دايمًا. */
+[id^="portal-btn-"] { color: #0f172a !important; }
+/* ملاحظة: ممنوع قلب كل الأسطح الفاتحة في الليلي — أوراق المستندات والمعاينات
+   لازم تفضل بيضا بنص أسود (زي ورقة الطباعة). بنصلح الشرائح المحددة بدل كده. */
+
+/* قوائم الاختيار الأصلية (select/option): المتصفح بيرسمها بألوان النظام، فكانت
+   بتطلع بيضا بنص أبيض في الليلي. بنفرض لون الثيم على القائمة وعناصرها. */
+.theme-dark select,
+.theme-dark select option,
+.theme-dark select optgroup {
+  background-color: var(--app-surface, #171D2B) !important;
+  color: var(--app-text, #F3EDE1) !important;
+}
+
+/* color-scheme: بيخلي عناصر النظام (قوائم select، سكرول بار) ترسم بالوضع الصح. */
+:root { color-scheme: light; }
+.theme-dark { color-scheme: dark; }
+
+/* شرائح بتدرّج فاتح (from-white / from-slate-200): تفضل فاتحة في الليلي كمان،
+   فنصّها لازم يفضل غامق — وإلا بيطلع أبيض على أبيض. */
+.theme-dark [class*="from-white"],
+.theme-dark [class*="from-slate-200"],
+.theme-dark [class*="from-slate-100"] { color: #0f172a !important; }
