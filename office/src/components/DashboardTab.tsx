@@ -297,7 +297,7 @@ export const DashboardTab: React.FC<Props> = ({
           <button
             key={k.key}
             type="button"
-            onClick={k.go}
+            onClick={() => (k as { go?: () => void }).go?.()}
             className="dash-kpi liquid-glass liquid-glass-card text-right cursor-pointer"
           >
             <span className="dash-kpi__label">{k.label}</span>

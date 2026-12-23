@@ -164,6 +164,9 @@ for (const palette of PALETTES) {
       console.log(`PAIR ${palette}/${mode} | ${screen} | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}" parent="${worst.parentCls}"` : ''));
     }
     // لوحة حالة الأجهزة والمزامنة: شاشة جوه شاشة (المستخدمون والمزامنة ← الربط والمزامنة).
+    // الشريط السفلي ٩ أقسام، و«المستخدمون والمزامنة» جوه لوحة «المزيد».
+    await clickText(page, 'المزيد');
+    await page.waitForTimeout(900);
     const openedUsersSync = await clickText(page, 'المستخدمون والمزامنة');
     await page.waitForTimeout(1200);
     const openedSyncTab = await clickText(page, 'الربط والمزامنة');

@@ -93,7 +93,8 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     appSurface: '#FFFFFF',
     appSidebar: '#1B2330',
     appText: '#1D2430',
-    appMuted: '#6C7688',
+    // غامق شوية عن الأصل (#6C7688) عشان يعدّي بوابة التباين: 4.27 → 6.3 على #F6F7F9.
+    appMuted: '#5C6472',
     appBorder: '#E4E8EF',
     appOnPrimary: '#FFFFFF',
     buttonBg: '#7A5C3C',
@@ -267,5 +268,11 @@ export const ORB_BACKGROUNDS_BY_PALETTE: Record<Palette, { orb1: string; orb2: s
     orb1: 'radial-gradient(circle, rgba(126, 31, 46, 0.28) 0%, rgba(126, 31, 46, 0.07) 60%, transparent 80%)',
     orb2: 'radial-gradient(circle, rgba(160, 120, 125, 0.28) 0%, rgba(160, 120, 125, 0.06) 60%, transparent 80%)',
     orb3: 'radial-gradient(circle, rgba(237, 223, 220, 0.55) 0%, rgba(214, 194, 190, 0.10) 60%, transparent 80%)',
+  },
+  // نسخة الغامق من نفس البلِت: نفس الدرجات بتركيز أعلى عشان تبان على السطح الغامق.
+  rburgundydark: {
+    orb1: 'radial-gradient(circle, rgba(126, 31, 46, 0.45) 0%, rgba(126, 31, 46, 0.12) 60%, transparent 80%)',
+    orb2: 'radial-gradient(circle, rgba(160, 120, 125, 0.35) 0%, rgba(160, 120, 125, 0.10) 60%, transparent 80%)',
+    orb3: 'radial-gradient(circle, rgba(237, 223, 220, 0.22) 0%, rgba(214, 194, 190, 0.06) 60%, transparent 80%)',
   },
 };

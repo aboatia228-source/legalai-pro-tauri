@@ -644,15 +644,6 @@ export const TopNavbar: React.FC<Props> = ({
             <span>LegalAI Pro · {APP_VERSION}</span>
           </span>
         </button>
-        <button
-          type="button"
-          onClick={() => onOpenDesignerSignature?.()}
-          className="app-credit app-credit--mark"
-          title="توقيع المصمم"
-          aria-label="توقيع المصمم"
-        >
-          <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" className="app-credit__logo" />
-        </button>
 
         {/* زر القائمة (drawer) — نفس لوحة «المزيد» اللي في الشريط السفلي */}
         <button

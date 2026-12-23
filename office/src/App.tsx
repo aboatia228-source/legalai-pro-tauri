@@ -1285,6 +1285,34 @@ export default function App() {
         </div>
       )}
 
+      {/* شريط حالة رفيع تحت الشريط السفلي مباشرة: الاتصال في طرف، والتوقيع
+          في الطرف التاني. */}
+      <div className="app-status-strip" dir="rtl" role="status">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${connState.tone === 'ok' ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+          <span className="truncate" title={connState.title}>{connState.label}</span>
+          {connState.tone !== 'ok' && (
+            <button
+              type="button"
+              onClick={() => void sync.handleManualSync()}
+              className="shrink-0 underline decoration-dotted"
+              title="إعادة المحاولة الآن"
+            >
+              ↻ حاول تاني
+            </button>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => modals.setShowDesignerSignature(true)}
+          className="app-status-strip__credit flex items-center gap-1.5 min-w-0"
+          title="توقيع المصمم"
+        >
+          <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" className="h-4 w-4 rounded-full object-cover shrink-0" />
+          <span className="truncate">تصميم: <b>المحامي محمد عطية</b></span>
+        </button>
+      </div>
+
       {/* شريط التنقل السفلي: الشريط الوحيد للتنقل (كمبيوتر وتليفون) */}
       <BottomBar
         profile={roleProfile}

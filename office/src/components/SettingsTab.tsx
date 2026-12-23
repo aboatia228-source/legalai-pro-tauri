@@ -790,17 +790,6 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
 
         <div className="flex items-center gap-2 pt-2">
-          <button
-              type="button"
-              data-print-trigger="settings:lawyer-card"
-              onClick={() => { void printLawyerProfilePdf({ profile: prof, onNotify }); }}
-              title="طباعة بطاقة بيانات المحامي PDF"
-              aria-label="طباعة بطاقة بيانات المحامي"
-              className="px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-slate-950 text-xs font-bold transition-all flex items-center gap-1.5"
-            >
-              <Printer className="w-4 h-4" />
-              <span>طباعة البطاقة</span>
-            </button>
             <button
             onClick={() => onSaveProfile(prof)}
             className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"

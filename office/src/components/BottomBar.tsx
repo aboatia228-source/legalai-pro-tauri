@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarDays, Coins, FolderTree, Home, Menu, Users, Wallet } from 'lucide-react';
+import { BrainCircuit, CalendarDays, Coins, Eye, FolderTree, Home, Landmark, Menu, Users, Wallet } from 'lucide-react';
 import type { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { navById } from '../config/navigation';
@@ -25,7 +25,7 @@ interface BarItem {
   icon: React.ElementType;
 }
 
-const PRIMARY_IDS: TabId[] = ['dashboard', 'clients', 'calendar-sessions', 'cases', 'finance'];
+const PRIMARY_IDS: TabId[] = ['dashboard', 'clients', 'cases', 'calendar-sessions', 'finance', 'review-cases', 'gov-browser', 'ai-assistant'];
 
 /** أسماء قصيرة للشريط نفسه: «الموكلون» مش «الموكلون والملفات الشاملة». */
 const BAR_LABELS: Partial<Record<TabId, string>> = {
@@ -35,6 +35,9 @@ const BAR_LABELS: Partial<Record<TabId, string>> = {
   cases: 'القضايا',
   finance: 'المالية',
   'field-expenses': 'مصروفاتي',
+  'review-cases': 'قيد الاطلاع',
+  'gov-browser': 'المتصفح',
+  'ai-assistant': 'الذكاء القضائي',
 };
 
 const ICONS: Partial<Record<TabId, React.ElementType>> = {
@@ -44,13 +47,17 @@ const ICONS: Partial<Record<TabId, React.ElementType>> = {
   cases: FolderTree,
   finance: Coins,
   'field-expenses': Wallet,
+  'review-cases': Eye,
+  'gov-browser': Landmark,
+  'ai-assistant': BrainCircuit,
 };
 
 /** الأقسام اللي بتقعد في الشريط نفسه — مصدر واحد للشريط ولقائمة «المزيد». */
 export function bottomBarIds(profile: RoleProfile | null): TabId[] {
   const wanted = PRIMARY_IDS.filter((id) => canAccessModule(profile, id));
   const withFallback = wanted.includes('finance') ? wanted : [...wanted, 'field-expenses' as TabId];
-  return withFallback.slice(0, 5);
+  // تمانية أقسام + «المزيد»: الشريط بيتضيّق بالـCSS مش بالقص.
+  return withFallback.slice(0, 8);
 }
 
 export const BottomBar: React.FC<Props> = ({
