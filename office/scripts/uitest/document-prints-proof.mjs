@@ -7,6 +7,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 
 // مجلد مؤقت من النظام: على ويندوز مفيش /tmp، والمسار الثابت كان بيوقّع البناء.
 const bundle = path.join(os.tmpdir(), 'printpdf.mjs');
@@ -71,7 +81,7 @@ for (const [name, html] of Object.entries(captured)) {
   const safe = name.replace(/[^\w\u0600-\u06FF-]/g, '_');
   // مكان الإخراج: /downloads على جهاز التطوير، ومجلد مؤقت في التكامل المستمر
   // (اللي مش فيه /downloads ولا صلاحية إنشاءه).
-  const outDir = process.env.PRINT_PROOF_DIR || '/downloads';
+  const outDir = process.env.PRINT_PROOF_DIR || SHOTS;
   await fs.promises.mkdir(outDir, { recursive: true });
   const out = `${outDir}/doc-${safe}.pdf`;
   const page = await browser.newPage();

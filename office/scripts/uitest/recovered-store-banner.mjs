@@ -8,6 +8,17 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep } from './harness.mjs';
 import { chromium } from 'playwright';
+import os from 'node:os';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/rec-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
 const storeFile = path.join(dir, '.office_sync_db.json');
@@ -33,7 +44,7 @@ const visible = await banner.count();
 console.log('BANNER_VISIBLE=' + visible);
 if (visible) {
   const box = await banner.boundingBox();
-  await page.screenshot({ path: '/downloads/recovered-store-banner.png', clip: { x: Math.max(0, box.x - 8), y: Math.max(0, box.y - 8), width: Math.min(1200, box.width + 16), height: box.height + 16 } });
+  await page.screenshot({ path: `${SHOTS}/recovered-store-banner.png`, clip: { x: Math.max(0, box.x - 8), y: Math.max(0, box.y - 8), width: Math.min(1200, box.width + 16), height: box.height + 16 } });
   console.log('BANNER_TEXT=' + (await banner.innerText()).replace(/\s+/g, ' ').slice(0, 160));
 }
 const ok = Boolean(health?.store?.recoveredFromBackup) && visible === 1;

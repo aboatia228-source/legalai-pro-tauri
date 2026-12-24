@@ -7,6 +7,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+import os from 'node:os';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/offline-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
@@ -64,7 +75,7 @@ for (const c of cases) {
   console.log(`CASE=${c.key} REACHED_SHELL=${reachedShell} LOCAL_DATA=${localDataVisible} OFFLINE_BANNER=${bannerVisible} MS=${elapsed}`);
   console.log(`BANNER_TEXT=${bannerText.slice(0, 220)}`);
   results.push({ key: c.key, reachedShell, localDataVisible, bannerVisible });
-  await page.screenshot({ path: `/downloads/offline-boot-${c.key}.png` });
+  await page.screenshot({ path: `${SHOTS}/offline-boot-${c.key}.png` });
   await ctx.close();
 }
 await browser.close(); office.stop();

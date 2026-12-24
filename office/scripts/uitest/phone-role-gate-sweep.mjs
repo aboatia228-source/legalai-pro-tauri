@@ -9,6 +9,17 @@ import path from 'node:path';
 import { officeRoot, makeSeed, sleep, officeSecretHeader } from './harness.mjs';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
+import os from 'node:os';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 
 const ROLES = ['general_manager', 'office', 'assistant_lawyer'];
 const CLIENT_TEXT = 'موكل مكتب 1';
@@ -72,7 +83,7 @@ for (const [i, role] of ROLES.entries()) {
     return { addClient: has('إضافة موكل'), text: document.body.innerText.slice(0, 400) };
   });
   const nav = await page.evaluate(() => document.body.innerText);
-  await page.screenshot({ path: `/downloads/phone-${role}.png` });
+  await page.screenshot({ path: `${SHOTS}/phone-${role}.png` });
   // قاعدة صاحب المكتب: المكتب والرئيس صلاحياتهم واحدة — الزرار بيظهر للاتنين.
   // المحامي المساعد هو الوحيد اللي ما بيشوفهوش. الاختبار كان بيعتبر ظهوره
   // للمكتب فشل، وده كان غلط في التوقع مش في الشاشة.

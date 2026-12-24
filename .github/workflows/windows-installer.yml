@@ -110,6 +110,14 @@ jobs:
       # مصفوفة القواعد اتنقلت لـAcceptance على لينكس (٢٤ ديسمبر): نفس الكوميت
       # كان بيعطي ١٦ خلية حمرا على runner ويندوز و١٤ منهم بيعدّوا على لينكس.
       # ويندوز بيبني بس؛ الحكم على لينكس.
+      # بوابة التباين بتفتح متصفح حقيقي؛ لما بوابة الواجهة اتنقلت للينكس،
+      # خطوة تنزيل المتصفح اتنقلت معاها، والتباين فضل هنا من غير متصفح
+      # (browserType.launch: Executable doesn't exist). بننزّله قبلها.
+      - name: تنزيل متصفح الفحص (للتباين)
+        working-directory: office
+        shell: bash
+        run: npx playwright install chromium
+
       - name: بوابة التباين (كل لوحة في الوضعين)
         working-directory: office
         shell: bash

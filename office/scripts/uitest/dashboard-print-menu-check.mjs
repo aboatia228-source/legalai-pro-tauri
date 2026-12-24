@@ -7,6 +7,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+import os from 'node:os';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 const clients = [{ id: 'c_print', name: 'موكل الطباعة', phone: '01000009555', status: 'active', branchId: 'main' }];
 const seed = makeSeed({ role: 'general_manager', clients, cases: [], sessions: [] });
 const dir = `/tmp/dashprint-${Date.now()}`;
@@ -33,17 +44,17 @@ if (!(await trigger.count())) { console.log('DASHBOARD_TRIGGER_MISSING'); await 
 if (cardTrigger > 0) {
   const cardBtn = page.locator('[data-print-trigger="dashboard:lawyer-card"]').first();
   const cbox = await cardBtn.boundingBox();
-  if (cbox) await page.screenshot({ path: '/downloads/dashboard-lawyer-card-button.png', clip: { x: Math.max(0, cbox.x - 120), y: Math.max(0, cbox.y - 30), width: 300, height: 120 } });
+  if (cbox) await page.screenshot({ path: `${SHOTS}/dashboard-lawyer-card-button.png`, clip: { x: Math.max(0, cbox.x - 120), y: Math.max(0, cbox.y - 30), width: 300, height: 120 } });
 }
 const box = await trigger.boundingBox();
-await page.screenshot({ path: '/downloads/dashboard-one-print-button.png', clip: { x: Math.max(0, box.x - 30), y: Math.max(0, box.y - 30), width: 340, height: 140 } });
+await page.screenshot({ path: `${SHOTS}/dashboard-one-print-button.png`, clip: { x: Math.max(0, box.x - 30), y: Math.max(0, box.y - 30), width: 340, height: 140 } });
 await trigger.click();
 await page.waitForTimeout(600);
 const menu = page.locator('[data-print-menu="dashboard:roll"]').first();
 const items = await menu.locator('button').allInnerTexts().catch(() => []);
 console.log('MENU_ITEMS=' + JSON.stringify(items.map((t) => t.trim())));
 const mbox = await menu.boundingBox();
-if (mbox) await page.screenshot({ path: '/downloads/dashboard-print-menu.png', clip: { x: Math.max(0, mbox.x - 20), y: Math.max(0, mbox.y - 70), width: Math.min(520, mbox.width + 60), height: mbox.height + 110 } });
+if (mbox) await page.screenshot({ path: `${SHOTS}/dashboard-print-menu.png`, clip: { x: Math.max(0, mbox.x - 20), y: Math.max(0, mbox.y - 70), width: Math.min(520, mbox.width + 60), height: mbox.height + 110 } });
 // مخرجين مختلفين = زرارين مسموحين (رول + كارت المحامي)، لكن مفيش زرارين لنفس المخرج.
 const ok = triggers === 2 && cardTrigger === 1 && items.length === 3;
 console.log(ok ? 'DASHBOARD_PRINT_MENU_OK' : 'DASHBOARD_PRINT_MENU_FAILED');

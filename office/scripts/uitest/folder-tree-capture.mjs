@@ -10,6 +10,16 @@ import path from 'node:path';
 import os from 'node:os';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 
 const seed = makeSeed({
   role: 'general_manager',
@@ -103,7 +113,7 @@ console.log('HEADING=' + heading);
 const body = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
 console.log('HAS_NILE=' + body.includes('شركة النيل للتجارة'));
 console.log('HAS_SHARED=' + body.includes('قضايا الخصوم المشتركة'));
-await page.screenshot({ path: '/downloads/folder-tree-screen.png' });
+await page.screenshot({ path: `${SHOTS}/folder-tree-screen.png` });
 
 // افتح الموكل عشان يبان الخصوم والقضايا
 const clientBtn = page.getByRole('button', { name: 'شركة النيل للتجارة', exact: false }).first();
@@ -113,7 +123,7 @@ if (await clientBtn.count().catch(() => 0)) {
   const oppBtn = page.getByRole('button', { name: 'محمد فتحي', exact: false }).first();
   if (await oppBtn.count().catch(() => 0)) { await oppBtn.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(1200); }
 }
-await page.screenshot({ path: '/downloads/folder-tree-expanded.png' });
+await page.screenshot({ path: `${SHOTS}/folder-tree-expanded.png` });
 
 // تقرير الانحراف
 const dr = page.getByRole('button', { name: 'تقرير الانحراف', exact: false }).first();
@@ -121,7 +131,7 @@ if (await dr.count().catch(() => 0)) { await dr.click({ timeout: 4000 }).catch((
 const driftText = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
 console.log('DRIFT_SHOWS_DROPPED=' + driftText.includes('محضر_جلسة_يدوي.pdf'));
 console.log('DRIFT_HAS_REGISTER_BTN=' + driftText.includes('سجّل الملف'));
-await page.screenshot({ path: '/downloads/folder-tree-drift.png' });
+await page.screenshot({ path: `${SHOTS}/folder-tree-drift.png` });
 
 console.log('FOLDER_TREE_CAPTURE_OK');
 await browser.close();

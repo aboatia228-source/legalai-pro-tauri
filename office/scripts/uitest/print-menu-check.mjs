@@ -1,6 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, openApp, sleep, startSeededOffice } from './harness.mjs';
+import os from 'node:os';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 const iso = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
 const clients = [{ id: 'c_p', name: 'موكل الطباعة', phone: '01000009555', status: 'active', branchId: 'main' }];
 const cases = [{ id: 'k_p', no: 'قضية طباعة 95002', client: 'موكل الطباعة', court: 'محكمة أسيوط', sub: 'تعويض', status: 'متداولة', branchId: 'main' }];
@@ -45,6 +56,6 @@ await page.evaluate(() => {
 await page.waitForTimeout(600);
 const menu = await page.evaluate(() => Array.from(document.querySelectorAll('button')).filter((b) => b.offsetParent !== null).map((b) => (b.textContent || '').trim()).filter((t) => /رول الأسبوع|رول الشهر|رول اليوم/.test(t)));
 console.log('PRINT_BUTTONS=' + printButtons + ' MENU_ITEMS=' + JSON.stringify(menu));
-await page.screenshot({ path: '/downloads/print-menu.png' });
+await page.screenshot({ path: `${SHOTS}/print-menu.png` });
 await browser.close(); office.stop();
 console.log('PRINT_MENU_OK');
