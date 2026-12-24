@@ -1986,8 +1986,9 @@ nav.mobile-bottomnav .nav-item svg {
   .app-status-strip__credit { justify-content: flex-start; }
 }
 
-/* شريط التنقل يقف فوق شريط الحالة بدل ما يغطيه */
-.app-bottombar { bottom: var(--status-strip-h); }
+/* شريط التنقل كان بيقف فوق شريط الحالة بـ`bottom` لما كان position:fixed.
+   بقى عنصر في العمود (position:relative) فالخاصية دي ميتة — اتشالت. */
+
 
 /* ============================================================================
    عدّاد الإشعارات: حبّة ممتلئة بالرقم بدل نقطة ٦px.
