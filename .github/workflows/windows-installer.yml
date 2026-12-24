@@ -52,8 +52,8 @@ jobs:
           npx tsx scripts/tests/programKnowledge.test.ts
           npx tsx scripts/tests/financePushScope.test.ts
           npx tsx scripts/tests/sectionsLock.test.ts
-          npx tsx scripts/tests/fieldExpenseRetention.test.ts
-          npx tsx scripts/tests/sessionReminders.test.ts
+          npx tsx scripts/tests/field-expense-retention.test.ts
+          npx tsx scripts/tests/session-reminders.test.ts
 
       - name: فحص الحزمة (كل ملف بيُقرأ وقت التشغيل لازم يكون جوه الـasar)
         working-directory: office
@@ -70,7 +70,7 @@ jobs:
           node scripts/verify-barcode-home.mjs
           npx tsx scripts/tests/pairingFill.test.ts
           npx tsx scripts/tests/storeShadow.test.ts
-          npx tsx scripts/tests/sessionReminders.test.ts
+          npx tsx scripts/tests/session-reminders.test.ts
 
       # بوابة بتوقف البناء: الانحدار والحمل جزء من نفس مجموعة البوابات اللي
       # لازم تعدّي قبل ما أي مثبّت يتعمل، مش فحص بعد النشر.
