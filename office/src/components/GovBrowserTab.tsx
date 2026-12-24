@@ -215,6 +215,7 @@ export const GovBrowserTab: React.FC<{
   // فتح الـchild webview أول ما اللوحة تترسم، ومزامنة حدوده مع الـDOM
   // (resize/scroll/zoom/fullscreen) — الغلاف بيرسمه فوق الـplaceholder.
   useEffect(() => {
+    try { fetch('/__bridge_ping?gov=effect&shell=' + (isTauriShell ? '1' : '0') + '&el=' + (govEmbedRef.current ? '1' : '0') + '&api=' + (govEmbedApi ? '1' : '0')); } catch (e) {}
     if (!isTauriShell) return;
     const el = govEmbedRef.current;
     const api = govEmbedApi;

@@ -63,9 +63,11 @@ export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNot
       // بينادي electronAPI.mesh.chooseBackupDirectory اللي مش موجود في الجسر،
       // فالكليك ما كانش بيعمل حاجة ولا بيقول للمستخدم أي سبب.
       const host = (window as any).hostApi;
+      try { fetch('/__bridge_ping?backup=pick_call&has=' + (host?.backup?.chooseFolder ? '1' : '0')); } catch (e) {}
       const chosen: string | null = host?.backup?.chooseFolder
         ? await host.backup.chooseFolder(folder || '')
         : await chooseBackupDirectory();
+      try { fetch('/__bridge_ping?backup=pick_ret&chosen=' + encodeURIComponent(String(chosen || ''))); } catch (e) {}
       if (!chosen) {
         if (!host?.backup?.chooseFolder) setError('اختيار المجلد من الغلاف مش متاح في النسخة دي.');
         return;
@@ -77,6 +79,7 @@ export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNot
       onNotify?.('تم اختيار مجلد النسخ السريعة.');
     } catch (e) {
       const raw = String((e as Error)?.message || e || '').replace(/^Error invoking remote method [^:]*: (Error: )?/, '');
+      try { fetch('/__bridge_ping?backup=pick_fail&msg=' + encodeURIComponent(raw)); } catch (e2) {}
       setError(raw || 'مش قادر أفتح نافذة اختيار المجلد.');
     }
     finally { setBusy(false); }
