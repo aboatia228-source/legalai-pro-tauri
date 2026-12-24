@@ -1,0 +1,198 @@
+# لقطات من البرنامج المثبّت على 1366×768 — سكربت مستقل بدل نص جوه YAML
+# (التعشيش في YAML كان بيبلع الأقواس ويفشل بـParserError).
+$ErrorActionPreference = 'Stop'
+
+$shots = Join-Path $env:RUNNER_TEMP 'shots'
+New-Item -ItemType Directory -Force -Path $shots | Out-Null
+$appData = Join-Path $env:RUNNER_TEMP 'appdata-demo'
+New-Item -ItemType Directory -Force -Path $appData | Out-Null
+
+$exe = Get-ChildItem 'tauri/src-tauri/target/release' -Filter '*.exe' |
+  Where-Object { $_.Name -notlike '*setup*' } | Select-Object -First 1
+if (-not $exe) { Write-Error 'مفيش exe للتشغيل'; exit 1 }
+Write-Host ("SHOT_EXE: {0}" -f $exe.FullName)
+$env:APPDATA = $appData
+
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type @"
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+public class Win {
+  public delegate bool EnumProc(IntPtr h, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref System.Drawing.Point p);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, IntPtr e);
+  public static List<IntPtr> Visible(uint target) {
+    var list = new List<IntPtr>();
+    EnumWindows((h, l) => {
+      uint pid; GetWindowThreadProcessId(h, out pid);
+      if (pid == target && IsWindowVisible(h)) {
+        var sb = new StringBuilder(512); GetWindowTextW(h, sb, 512);
+        if (sb.Length > 0) list.Add(h);
+      }
+      return true;
+    }, IntPtr.Zero);
+    return list;
+  }
+  public static string Title(IntPtr h) {
+    var sb = new StringBuilder(512); GetWindowTextW(h, sb, 512); return sb.ToString();
+  }
+}
+"@
+
+# وعي الـDPI قبل تشغيل البرنامج: العملية الابنة بتورثه.
+[Win]::SetProcessDPIAware() | Out-Null
+$proc = Start-Process -FilePath $exe.FullName -PassThru
+
+function Windows-Of($procId) { return [Win]::Visible([uint32]$procId) }
+
+function ClickIn($h, $fx, $fy) {
+  $cr = New-Object Win+RECT
+  [Win]::GetClientRect($h, [ref]$cr) | Out-Null
+  $cw = $cr.Right - $cr.Left
+  $ch = $cr.Bottom - $cr.Top
+  if ($cw -le 0 -or $ch -le 0) { Write-Host ("CLICK_SKIP: شباك بدون مساحة عميل ({0}x{1})" -f $cw, $ch); return }
+  $pt = New-Object System.Drawing.Point ([int]($cw * $fx)), ([int]($ch * $fy))
+  [Win]::ClientToScreen($h, [ref]$pt) | Out-Null
+  [Win]::SetForegroundWindow($h) | Out-Null
+  Start-Sleep -Milliseconds 250
+  [Win]::SetCursorPos($pt.X, $pt.Y) | Out-Null
+  Start-Sleep -Milliseconds 200
+  [Win]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
+  [Win]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
+  Start-Sleep -Milliseconds 1200
+  Write-Host ("CLICK_IN {0},{1} -> {2},{3} (client {4}x{5}) title={6}" -f $fx, $fy, $pt.X, $pt.Y, $cw, $ch, [Win]::Title($h))
+}
+
+function Shot($h, $name) {
+  $r2 = New-Object Win+RECT
+  [Win]::GetWindowRect($h, [ref]$r2) | Out-Null
+  $bw = $r2.Right - $r2.Left
+  $bh = $r2.Bottom - $r2.Top
+  if ($bw -le 0 -or $bh -le 0) { Write-Host ("SHOT_SKIP: {0} — شباك بدون مساحة" -f $name); return }
+  $bmp = New-Object System.Drawing.Bitmap $bw, $bh
+  $g = [System.Drawing.Graphics]::FromImage($bmp)
+  $g.CopyFromScreen($r2.Left, $r2.Top, 0, 0, $bmp.Size)
+  $bmp.Save((Join-Path $shots $name), [System.Drawing.Imaging.ImageFormat]::Png)
+  $g.Dispose()
+  $bmp.Dispose()
+  Write-Host ("SHOT_SAVED: {0} ({1}x{2})" -f $name, $bw, $bh)
+}
+
+$hubLog = Join-Path $appData 'LegalAIPro-Offices\hub.log'
+function Office-Is-Up() {
+  return (Test-Path $hubLog) -and (Select-String -Path $hubLog -Pattern 'opening office window' -Quiet)
+}
+
+# ١) استنى إما شباك المعالج (أول تشغيل) أو سطر قيام المكتب.
+$wiz = [IntPtr]::Zero
+$deadline = (Get-Date).AddSeconds(150)
+while ((Get-Date) -lt $deadline) {
+  foreach ($w in (Windows-Of $proc.Id)) {
+    if ([Win]::Title($w) -like '*إعداد المكتب*') { $wiz = $w }
+  }
+  if ($wiz -ne [IntPtr]::Zero) { break }
+  if (Office-Is-Up) { break }
+  Start-Sleep -Seconds 3
+}
+Write-Host ("SHOT_WIZARD_FOUND: {0}" -f ($wiz -ne [IntPtr]::Zero))
+foreach ($w in (Windows-Of $proc.Id)) { Write-Host ("WINDOW: " + [Win]::Title($w)) }
+Start-Sleep -Seconds 3
+
+# ٢) املأ المعالج في شباكه هو، وبعدين استنى المكتب يقوم.
+if ($wiz -ne [IntPtr]::Zero) {
+  ClickIn $wiz 0.654 0.418
+  [System.Windows.Forms.SendKeys]::SendWait('Demo Office')
+  Start-Sleep -Milliseconds 800
+  ClickIn $wiz 0.879 0.751
+  Start-Sleep -Milliseconds 1000
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Start-Sleep -Seconds 2
+  # شبكة محاولات حوالين الزرار لو الضغطة الأولى اتحسبت تفعيل للشباك بس.
+  $offsets = @( @(0,0), @(-30,0), @(30,0), @(0,-18), @(0,18), @(-30,-18), @(30,18) )
+  foreach ($off in $offsets) {
+    if (Office-Is-Up) { break }
+    $fx = 0.879 + ($off[0] / 1024.0)
+    $fy = 0.751 + ($off[1] / 720.0)
+    ClickIn $wiz $fx $fy
+    Start-Sleep -Seconds 1
+  }
+}
+
+$saveDeadline = (Get-Date).AddSeconds(150)
+while ((Get-Date) -lt $saveDeadline) {
+  if (Office-Is-Up) { break }
+  Start-Sleep -Seconds 3
+}
+Write-Host ("SHOT_OFFICE_OPEN: {0}" -f (Office-Is-Up))
+if (Test-Path $hubLog) { Get-Content $hubLog -Tail 10 | ForEach-Object { Write-Host ("HUBLOG: " + $_) } }
+
+# ٣) شباك المكتب: بالعنوان، وإلا الأكبر.
+$main = [IntPtr]::Zero
+foreach ($w in (Windows-Of $proc.Id)) {
+  if ([Win]::Title($w) -like '*إدارة مكتب*') { $main = $w; break }
+}
+if ($main -eq [IntPtr]::Zero) {
+  $best = 0
+  foreach ($w in (Windows-Of $proc.Id)) {
+    $r = New-Object Win+RECT
+    [Win]::GetWindowRect($w, [ref]$r) | Out-Null
+    $area = ($r.Right - $r.Left) * ($r.Bottom - $r.Top)
+    if ($area -gt $best) { $best = $area; $main = $w }
+  }
+}
+if ($main -eq [IntPtr]::Zero) { Write-Error 'مفيش شباك للمكتب'; exit 1 }
+Write-Host ("SHOT_MAIN_WINDOW: " + [Win]::Title($main))
+[Win]::SetWindowPos($main, [IntPtr]::Zero, 0, 0, 1366, 768, 0x0040) | Out-Null
+[Win]::SetForegroundWindow($main) | Out-Null
+Start-Sleep -Seconds 4
+$r = New-Object Win+RECT
+[Win]::GetWindowRect($main, [ref]$r) | Out-Null
+Write-Host ("SHOT_WINDOW: {0}x{1}" -f ($r.Right - $r.Left), ($r.Bottom - $r.Top))
+
+# ٤) الشاشات: الرئيسية، ثم الشريط السفلي (RTL: الرئيسية يمين… المزيد شمال).
+Shot $main '01-home.png'
+ClickIn $main 0.721 0.96
+Shot $main '02-cases.png'
+ClickIn $main 0.242 0.96
+Shot $main '03-judicial-ai.png'
+ClickIn $main 0.834 0.96
+Shot $main '04-clients.png'
+ClickIn $main 0.347 0.96
+Start-Sleep -Seconds 8
+Shot $main '05-gov-browser.png'
+
+# ٥) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
+ClickIn $main 0.075 0.96
+Start-Sleep -Seconds 2
+Shot $main '06-more-sheet.png'
+ClickIn $main 0.5 0.62
+Start-Sleep -Seconds 3
+Shot $main '07-backup.png'
+
+# ٦) سطر hub.log لأول gov_embed_open (أو NONE بصراحة).
+if (Test-Path $hubLog) {
+  $hit = Select-String -Path $hubLog -Pattern 'gov embed open' | Select-Object -First 1
+  if ($hit) { Write-Host ("HUB_LOG_GOV_EMBED_OPEN: " + $hit.Line) }
+  else {
+    Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NONE'
+    Get-Content $hubLog -Tail 20 | ForEach-Object { Write-Host ("HUBLOG: " + $_) }
+  }
+} else {
+  Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NO_LOG_FILE'
+}
+Write-Host ("SHOT_SAVED: {0}" -f ((Get-ChildItem $shots).Name -join ', '))
+Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
