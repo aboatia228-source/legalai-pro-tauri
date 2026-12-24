@@ -273,7 +273,7 @@ Write-Host ("SHOT_MAIN_WINDOW: " + [Win]::Title($main))
 Start-Sleep -Seconds 8
 $storageTitle = [Win]::Title($main)
 Write-Host ("STORAGE_CHECK_TITLE: " + $storageTitle)
-if ($storageTitle -like 'STORAGE_CHECK*') {
+if ($storageTitle -like 'STORAGE_CHECK*' -or $storageTitle -like 'DIAG*') {
   [Win]::SetWindowTextW($main, 'إدارة مكاتب المحاماة الرقمية — M-1.1.2') | Out-Null
   Start-Sleep -Seconds 2
 }

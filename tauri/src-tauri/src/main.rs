@@ -1038,6 +1038,15 @@ fn hub_proxy(request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Ve
 /// الصفحة القديمة (__origin_bridge) بتقرا مخزنها وتبعته، وهنا بنكتبه وبعدين
 /// بنعمل reload عشان الواجهة تبدأ والمخزن جاهز.
 const ORIGIN_MIGRATION_JS: &str = r#"(function () {
+  if (__DIAG__) {
+    var diag = function () {
+      try {
+        document.title = 'DIAG ' + location.href + ' api=' + (window.__TAURI__ ? 'Y' : 'N') + ' int=' + (window.__TAURI_INTERNALS__ ? 'Y' : 'N');
+      } catch (e) {}
+    };
+    diag();
+    setTimeout(diag, 4000);
+  }
   var port = __PORT__;
   var KEY = '__legalai_origin_migrated_v112';
   var isAppOrigin = location.hostname === 'app.localhost';
@@ -1101,7 +1110,9 @@ fn origin_migration_script(port: u16, check_storage: bool, seed_old: bool) -> St
     } else {
         ""
     };
+    let diag = check_storage || std::env::var("LEGALAI_DIAG_TITLE").ok().as_deref() == Some("1");
     ORIGIN_MIGRATION_JS
+        .replace("__DIAG__", if diag { "true" } else { "false" })
         .replace("__PORT__", &port.to_string())
         .replace("__CHECK__", check)
         .replace("__SEED__", if seed_old { "true" } else { "false" })
@@ -1637,8 +1648,17 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
       let log_dir_inner = log_dir_for_build.clone();
       let result = handle_for_queue.run_on_main_thread(move || {
         append_hub_log(&log_dir_inner, &format!("office window building on port {}", port));
+        // أصل التطبيق بيتفتح كـCustomProtocol مش External: Tauri بيعامل الـExternal
+        // كأصل خارجي فما بيحقنش سكربت الجسر ولا الأوامر، وده اللي كان بيخلي
+        // الواجهة تشوف نفسها «جهاز عميل» وتقف على كارت الجهاز.
+        let parsed_url: tauri::Url = url.parse().unwrap();
+        let window_url = if legacy_origin {
+            WebviewUrl::External(parsed_url)
+        } else {
+            WebviewUrl::CustomProtocol(parsed_url)
+        };
         let mut builder =
-            WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(url.parse().unwrap()))
+            WebviewWindowBuilder::new(&handle, "main", window_url)
                 .title(format!("إدارة مكاتب المحاماة الرقمية — {}", DISPLAY_VERSION))
                 .visible(false)
                 // النافذة بتفتح مكبّرة على طول: اللاب 1366x768 والشاشة الأكبر
