@@ -177,20 +177,18 @@ try {
 
   // ── 3) سحب أولي لكل جهاز ──────────────────────────────────────────────
   await Promise.all(devices.map((d) => d.pull()));
-  // القاعدة المتفق عليها: المكتب بيشوف كل قضايا وموكلين المكتب، والمحامي
-  // بيشوف فرعه بس. الفحص القديم كان بيتوقع إن المكتب ما يشوفش غير فرعه.
-  check('السحب الأولي: المدير ومديرو الفروع شافوا كل القضايا، والمحامي فرعه بس', () => {
-    const gm = devices[0];
-    assert((gm.cache.cases?.size || 0) >= CASES, `المدير العام شاف ${gm.cache.cases?.size} قضية من ${CASES}`);
-    for (const d of devices.filter((x) => x.role === 'office')) {
-      const seen = d.cache.cases?.size || 0;
-      assert(seen >= CASES, `${d.deviceId} (المكتب ${d.branchId}) شاف ${seen} من ${CASES} — المفروض يشوف كل قضايا المكتب`);
+  // قاعدة المستخدم (٢٠ ديسمبر، مؤكدة ٢٤ ديسمبر): مفيش فلتر فروع في القراءة.
+  // المحامي بيشوف كل الموكلين وكل القضايا؛ اللي بيتخصص لوحده قائمة «قيد
+  // الاطلاع» بس. الخلية القديمة كانت بتتوقع إن المحامي يشوف فرعه بس — قاعدة
+  // ملغية، فاتحوّلت لقياس القاعدة الحالية بدل ما تتشال.
+  check('السحب الأولي: كل الأجهزة (مكتب/رئيس/محامي) شافت كل قضايا وموكلين المكتب', () => {
+    for (const d of devices) {
+      const cases = d.cache.cases?.size || 0;
+      const clients = d.cache.clients?.size || 0;
+      assert(cases >= CASES, `${d.deviceId} (${d.role}/${d.branchId}) شاف ${cases} قضية من ${CASES}`);
+      assert(clients >= CLIENTS, `${d.deviceId} (${d.role}/${d.branchId}) شاف ${clients} موكل من ${CLIENTS}`);
     }
-    for (const d of devices.filter((x) => x.role === 'assistant_lawyer')) {
-      const seen = d.cache.cases?.size || 0;
-      assert(seen === 0, `${d.deviceId} (محامي ${d.branchId}) شاف ${seen} قضية من غير فرعه`);
-    }
-    return `المدير ${gm.cache.cases.size}، مديرو الفروع شافوا الكل، والمحامون 0 (صح)`;
+    return `كل الأجهزة ${devices.length}: ${CASES} قضية و${CLIENTS} موكل — مفيش فلتر فروع`;
   });
 
   // ── 4) إنشاء وتعديل متزامن من كل الأجهزة ─────────────────────────────
@@ -304,15 +302,58 @@ try {
     assert(gmDelete.status === 200, `الرد ${gmDelete.status}`);
     return `status ${gmDelete.status}`;
   });
-  const branchCase = (await officeReq('GET', '/api/sync')).body.cases.find((c) => c.branchId === 'br2');
-  // الفحص على جهاز محامي (بيشوف فرعه بس). المكتب بيشوف كل المكتب بالقاعدة.
-  const br1Dev = devices.find((d) => d.role === 'assistant_lawyer' && d.branchId === 'br1') || devices.find((d) => d.branchId === 'br1');
-  if (branchCase) {
-    await br1Dev.pull();
-    check('الأدوار: جهاز محامي مايشوفش سجلات فرع تاني', () => {
-      assert(!br1Dev.cache.cases?.has(branchCase.id), `${br1Dev.deviceId} شاف قضية فرع تاني ${branchCase.id}`);
-      return 'مفيش تسريب بين الفروع';
-    });
+  // ── صلاحيات المحامي المساعد: نداءات API مباشرة بتوكن جهازه ────────────
+  // الخلية القديمة (مايشوفش فرع تاني) كانت بتقيس قاعدة ملغية — اتحوّلت لقياس
+  // الصلاحيات الحقيقية. كل بند بيرجّع الكود اللي السيرفر رد بيه.
+  const lawyer = devices.find((d) => d.role === 'assistant_lawyer') || null;
+  const lawyer2 = devices.filter((d) => d.role === 'assistant_lawyer')[1] || null;
+  const gmDev = devices.find((d) => d.role === 'general_manager') || devices[0];
+  const devPush = async (dev, payload) => {
+    const res = await fetch(`${BASE}/api/sync`, { method: 'POST', headers: dev.headers(), body: JSON.stringify(payload) });
+    const body = await res.json().catch(() => null);
+    return { status: res.status, body };
+  };
+  const codesOf = (body) => (body?.rejectedReasons || []).map((x) => `${x.collection}:${x.error}`);
+  const permissionCells = [];
+  if (lawyer) {
+    const baseClient = { ...makeClient(9001, lawyer.branchId), id: 'c_perm', name: 'موكل صلاحيات', clientId: 'c_perm' };
+    const r1 = await devPush(lawyer, { clients: [baseClient] });
+    permissionCells.push({ cell: 'المحامي يعدّل بيانات موكل', expected: 'CLIENT_MANAGER_ONLY', got: codesOf(r1.body), ok: codesOf(r1.body).some((c) => c.endsWith('CLIENT_MANAGER_ONLY')) });
+    const coreCase = { ...makeCase(9001, 'c_perm', lawyer.branchId), id: 'k_perm', court: 'محكمة تانية', version: 1 };
+    const r2 = await devPush(lawyer, { cases: [coreCase] });
+    permissionCells.push({ cell: 'المحامي يعدّل حقل قضية أساسي', expected: 'CASE_CORE_OFFICE_ONLY', got: codesOf(r2.body), ok: codesOf(r2.body).some((c) => c.endsWith('CASE_CORE_OFFICE_ONLY')) });
+    const r3 = await devPush(lawyer, { deletedIds: { k_2: iso(Date.now()) } });
+    permissionCells.push({ cell: 'المحامي يمسح سجل', expected: 'DELETE_REQUIRES_MANAGER', got: `${r3.status} ${codesOf(r3.body).join(',')}`, ok: r3.status === 403 || codesOf(r3.body).some((c) => c.includes('DELETE_REQUIRES_MANAGER')) });
+    const r4 = await devPush(lawyer, { financeTransactions: [{ id: 'f_perm', type: 'expense', amount: 50, date: '2026-12-01', branchId: lawyer.branchId, updatedAt: now, updated_at: iso(now), version: 1 }] });
+    const officeFinanceIds = new Set(((await officeReq('GET', '/api/sync')).body.financeTransactions || []).map((f) => f.id));
+    permissionCells.push({ cell: 'المحامي يطلب/يرسل مالية', expected: 'مرفوض', got: `${r4.status} ${codesOf(r4.body).join(',')}`, ok: !officeFinanceIds.has('f_perm') });
+    const r5 = await devPush(lawyer, { sessions: [{ ...makeSession(9001, 'k_1', lawyer.branchId), id: 's_perm', caseId: 'k_1', case_id: 'k_1' }] });
+    const officeAfterSession = new Set(((await officeReq('GET', '/api/sync')).body.sessions || []).map((x) => x.id));
+    permissionCells.push({ cell: 'المحامي يضيف جلسة', expected: 'تنجح', got: `${r5.status} codes=${codesOf(r5.body).join(',') || '—'}`, ok: officeAfterSession.has('s_perm') });
+    const ownEdit = await devPush(lawyer, { sessions: [{ ...makeSession(9001, 'k_1', lawyer.branchId), id: 's_perm', caseId: 'k_1', case_id: 'k_1', purpose: 'تعديل صاحبه', updatedAt: now + 5, updated_at: iso(now + 5), version: 2 }] });
+    const ownOk = !codesOf(ownEdit.body).some((c) => c.includes('NOT_OWNER'));
+    let otherOk = null; let otherCodes = []; let otherStatus = null;
+    if (lawyer2) {
+      const otherEdit = await devPush(lawyer2, { sessions: [{ ...makeSession(9001, 'k_1', lawyer2.branchId), id: 's_perm', caseId: 'k_1', case_id: 'k_1', purpose: 'تعديل جهاز تاني', updatedAt: now + 9, updated_at: iso(now + 9), version: 3 }] });
+      otherCodes = codesOf(otherEdit.body);
+      otherStatus = otherEdit.status;
+      otherOk = otherCodes.some((c) => c.includes('NOT_OWNER') || c.includes('SESSION_OWNER_ONLY'));
+    }
+    permissionCells.push({ cell: 'المحامي يعدّل اللي دخّله بنفسه', expected: 'تنجح', got: `${ownEdit.status}`, ok: ownOk });
+    permissionCells.push({ cell: 'المحامي يعدّل اللي دخّله غيره', expected: 'NOT_OWNER', got: otherOk === null ? 'مفيش محامي تاني في التشكيلة' : `${otherStatus} ${JSON.stringify(otherCodes)}`, ok: otherOk === true });
+    const lawyerReviews = await fetch(`${BASE}/api/sync/reviews`, { headers: lawyer.headers() });
+    const officeReviews = await officeReq('GET', '/api/sync/reviews');
+    permissionCells.push({ cell: 'قيد الاطلاع مقفول للمحامي ومفتوح للمكتب', expected: '403/200', got: `${lawyerReviews.status}/${officeReviews.status}`, ok: lawyerReviews.status === 403 && officeReviews.status === 200 });
+    const gmClient = await devPush(gmDev, { clients: [{ ...makeClient(9002, gmDev.branchId), id: 'c_gm_perm', name: 'موكل الرئيس', clientId: 'c_gm_perm' }] });
+    const gmOk = (await officeReq('GET', '/api/sync')).body.clients.some((c) => c.id === 'c_gm_perm');
+    permissionCells.push({ cell: 'الرئيس يضيف موكل (كل حاجة مسموحة)', expected: 'تنجح', got: `${gmClient.status}`, ok: gmOk });
+    report.permissionCells = permissionCells;
+    for (const pc of permissionCells) {
+      check(`صلاحيات: ${pc.cell}`, () => {
+        assert(pc.ok, `متوقع ${pc.expected} — رجع ${JSON.stringify(pc.got)}`);
+        return `متوقع ${pc.expected} — رجع ${JSON.stringify(pc.got)}`;
+      });
+    }
   }
 
   // ── 9) التقارب: كل جهاز يشوف نفس اللي المكتب شايفه ────────────────────

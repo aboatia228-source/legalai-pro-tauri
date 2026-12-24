@@ -222,7 +222,15 @@ export function mergeCollection(
       report.unchanged += 1;
       continue;
     }
-    byId.set(id, { ...candidate, version: Math.max(incomingVersion, currentVersion) + 1 });
+    // حقول المكتب اللي بتتحات من الصف: الصف الجاي من الجهاز مش بيبعتها،
+    // والدمج كان بيحط الصف الجاي زي ما هو فيضيع «created_by_uid». النتيجة
+    // المقاسة: بعد ما صاحب الجلسة يعدّلها مرة واحدة، الملكية بتضيع، وأي محامي
+    // تاني يقدر يعدّلها. بتتحفظ من النسخة الحالية لو الجاي مش معاه.
+    const serverOwned: Record<string, any> = {};
+    for (const key of ['created_by_uid', 'createdByUid', 'uploaded_by_uid', 'ownerUid', 'created_at', 'createdAt']) {
+      if ((candidate as any)[key] == null && (current as any)[key] != null) serverOwned[key] = (current as any)[key];
+    }
+    byId.set(id, { ...candidate, ...serverOwned, version: Math.max(incomingVersion, currentVersion) + 1 });
     report.applied.push({ collection, id, change: 'updated' });
   }
   return [...byId.values()];

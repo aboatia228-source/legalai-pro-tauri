@@ -3558,17 +3558,12 @@ async function startServer() {
     const readerBranch = String(callerAuth?.device?.branchId || readerProfile?.branchId || 'main');
     if (!officeReader && !isFullAccessRole(readerRole)) {
       const scopedKeys = ['cases', 'clients', 'sessions', 'hearings', 'archive', 'documents', 'executions', 'borrowings', 'notes', 'legal_actions', 'document_loans', 'notebook_notes', 'audio_notes', 'fieldExpenses', 'financeTransactions'];
-      // مدير الفرع بيشوف كل موكلين وقضايا المكتب — مش فرعه بس. الفلترة بالفرع
-      // باقية على الجلسات والمستندات والمالية والمصاريف زي ما هي.
-      // أما المحامي المساعد (assistant_lawyer) فبيشوف فرعه بس في كل حاجة،
-      // بما فيها الموكلين والقضايا: الاستثناء اللي فوق كان بيتطبّق على كل دور
-      // مش كامل الصلاحية، فالمحامي كان بياخد قضايا وموكلين كل الفروع من
-      // السيرفر نفسه (مش مخفيين في الواجهة بس). بوابة الحمل كشفتها:
-      // «dev_5 (محامي br1) شاف 400 قضية من غير فرعه».
-      const isAssistantLawyerReader = String(readerRole || '') === 'assistant_lawyer';
-      const keysToScope = isAssistantLawyerReader
-        ? scopedKeys
-        : scopedKeys.filter((key) => key !== 'cases' && key !== 'clients');
+      // قاعدة المستخدم (٢٠ ديسمبر، مؤكدة ٢٤ ديسمبر): مفيش فروع في القراءة —
+      // المحامي بيشوف كل الموكلين وكل القضايا. اللي بيتخصص لوحده هو قائمة
+      // «قيد الاطلاع» بس («الحاجة الوحيدة اللي بتتخصص هي قائمة قضايا قيد
+      // الاطلاع»). الفلترة بالفرع باقية على الجلسات والمستندات والمالية
+      // والمصاريف زي ما هي.
+      const keysToScope = scopedKeys.filter((key) => key !== 'cases' && key !== 'clients');
       for (const key of keysToScope) {
         const list = deltaPayload[key];
         if (!Array.isArray(list)) continue;
@@ -3700,6 +3695,13 @@ async function startServer() {
         const owner = String(prev.created_by_uid || prev.createdByUid || prev.uploaded_by_uid || prev.ownerUid || '');
         if (owner && uid && owner !== uid) {
           counts.notOwner += 1;
+          // الرفض بيتسجّل بالاسم لكل صف كمان، مش بالعدد بس: rejectedReasons هو
+          // اللي الجهاز بيقراه ويعرضه، وrefusedNotOwnerCode كان لوحده فالسجل
+          // بيختفي من غير سبب ظاهر على الجهاز.
+          (pushed as any).namedRejections = [
+            ...(Array.isArray((pushed as any).namedRejections) ? (pushed as any).namedRejections : []),
+            { collection: key, id, error: 'SESSION_OWNER_ONLY', role },
+          ];
           return false;
         }
         // بنقارن الحقول اللي التعديل بيبعتها فعلاً، مش الصف كله: الصف الجاي من
@@ -3711,6 +3713,10 @@ async function startServer() {
         });
         if (touchesCore) {
           counts.caseCore += 1;
+          (pushed as any).namedRejections = [
+            ...(Array.isArray((pushed as any).namedRejections) ? (pushed as any).namedRejections : []),
+            { collection: key, id, error: 'CASE_CORE_OFFICE_ONLY', role },
+          ];
           return false;
         }
         return true;
