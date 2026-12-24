@@ -160,13 +160,43 @@ jobs:
           [W]::GetWindowRect($h, [ref]$r) | Out-Null
           $w = $r.Right - $r.Left; $ht = $r.Bottom - $r.Top
           Write-Host ("SHOT_WINDOW: {0}x{1}" -f $w, $ht)
-          # اللقطات الفعلية للشاشات الأربعة عبر CDP من نفس الشباك.
-          Push-Location 'office'
-          $env:SHOTS_DIR = $shots
-          npx playwright@1.47.0 --version | Out-Null
-          node scripts/uitest/installed-shots.mjs
-          if ($LASTEXITCODE -ne 0) { Write-Error 'لقطات المثبّت فشلت'; exit 1 }
-          Pop-Location
+          # اللقطات: نضغط على عناصر الشريط السفلي بإحداثيات محسوبة (الشباك مثبّت
+          # 1366×768)، ونصوّر بعد كل ضغطة. مفيش اعتماد على CDP — WebView2 على
+          # الرانر مش بيفتح منفذ التنقيح، فالحل بالماوس الحقيقي على الشباك.
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class M {
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, IntPtr e);
+          }
+          "@
+          Add-Type -AssemblyName System.Drawing
+          function Shot($name) {
+            $r2 = New-Object W+RECT
+            [W]::GetWindowRect($h, [ref]$r2) | Out-Null
+            $bw = $r2.Right - $r2.Left; $bh = $r2.Bottom - $r2.Top
+            $bmp = New-Object System.Drawing.Bitmap $bw, $bh
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($r2.Left, $r2.Top, 0, 0, $bmp.Size)
+            $bmp.Save((Join-Path $shots $name), [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+            Write-Host ("SHOT_SAVED: {0} ({1}x{2})" -f $name, $bw, $bh)
+          }
+          function ClickAt($x, $y) {
+            [W]::SetForegroundWindow($h) | Out-Null
+            [M]::SetCursorPos([int]$x, [int]$y) | Out-Null
+            Start-Sleep -Milliseconds 250
+            [M]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
+            [M]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
+            Start-Sleep -Milliseconds 1500
+          }
+          # الشريط السفلي RTL: الرئيسية يمين… المزيد شمال. الإحداثيات من قياس
+          # الشاشة على 1366×768 (نفس تخطيط الشريط في البرنامج).
+          Shot '01-home.png'
+          ClickAt 983 710;  Shot '02-cases.png'
+          ClickAt 230 710;  Shot '03-judicial-ai.png'
+          ClickAt 1134 710; Shot '04-clients.png'
           Write-Host ("SHOT_SAVED: {0}" -f ((Get-ChildItem $shots).Name -join ', '))
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
 
