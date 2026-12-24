@@ -12,9 +12,9 @@ await page.addInitScript(() => { localStorage.setItem('app_active_theme', 'light
 await page.goto(`${office.base}/`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(10000);
 const variants = [
-  { id: 'A', hex: '#F1F2F4', label: 'رمادي فاتح محايد' },
-  { id: 'B', hex: '#E9EAEC', label: 'رمادي أعمق قليلًا' },
-  { id: 'C', hex: '#F5F6F8', label: 'أبيض مائل للرمادي' },
+  { id: 'A', hex: '#EDEAE4', label: 'جريج فاتحة جدًا' },
+  { id: 'B', hex: '#E5E0D8', label: 'جريج متوسطة' },
+  { id: 'C', hex: '#DCD6CC', label: 'جريج أعمق شوية' },
 ];
 const lum = (hex) => { const c = hex.match(/\w\w/g).map(h => parseInt(h,16)/255).map(v => v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4)); return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2]; };
 const ratio = (a,b) => { const [x,y] = [lum(a),lum(b)].sort((m,n)=>n-m); return (x+0.05)/(y+0.05); };

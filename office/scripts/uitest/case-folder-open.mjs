@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep, startSeededOffice, makeChecker } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, startSeededOffice, makeChecker, requireCalls } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const seed = makeSeed({
@@ -78,7 +78,10 @@ try {
   const resolvedPaths = resolveCalls.map((c) => { try { return JSON.parse(c.body); } catch { return {}; } });
   const openedPaths = openCalls.map((c) => { try { return JSON.parse(c.body).folderPath || ''; } catch { return ''; } });
 
-  check('٢ الشاشة بتسأل السجل عن مجلد القضية', resolveCalls.length >= 2, `calls=${resolveCalls.length}`);
+  // البند السابع: قبل أي تأكيد على المحتوى، لازم نتأكد إن فيه نداءات فعلية.
+  // من غير السطر ده البوابة كانت بتطلع خضراء على صفر نداءات.
+  const reached = requireCalls(check, calls, 'المجلدات', { reused: office.reused, port: PORT });
+  check('٢ الشاشة بتسأل السجل عن مجلد القضية', reached && resolveCalls.length >= 2, `calls=${resolveCalls.length} all=${calls.length}`);
   check('٣ المسار اللي بيتفتح هو اللي رجع من السجل', openedPaths.length >= 2 && openedPaths.every((p) => String(p).includes('موكل المجلدات')), JSON.stringify(openedPaths));
   check('٤ قضية الخصم الواحد بتفتح مجلد الخصم', openedPaths.some((p) => String(p).includes('خصم واحد')), JSON.stringify(openedPaths));
   check('٥ القضية المشتركة بتفتح «قضايا الخصوم المشتركة»', openedPaths.some((p) => String(p).includes('قضايا الخصوم المشتركة')), JSON.stringify(openedPaths));

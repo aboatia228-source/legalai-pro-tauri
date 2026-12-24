@@ -204,6 +204,9 @@ export async function startSeededOffice({ seed, port, dataDir, captureLog = fals
     port,
     dataDir: dir,
     child,
+    // السيرفر ده اللي إحنا ولّدناه (startSeededOffice بيرفض البورت المشغول بـPORT_BUSY)،
+    // فالنداءات اللي بتعدّ عليه نداءات حقيقية. الفلاج موجود عشان الرسائل تفرّق.
+    reused: false,
     officeUiSecret: secret,
     lanBase: `http://127.0.0.1:${port}`,
     log: () => serverLog,
@@ -215,6 +218,24 @@ export async function startSeededOffice({ seed, port, dataDir, captureLog = fals
  * عدّاد الفحوص الموحّد: نفس شكل سطر PASS/FAIL في كل سكربت،
  * والعدّاد في `state.failures` عشان السكربت يقرر بنفسه رقم الخروج.
  */
+/**
+ * البند السابع: صفر نداءات = فشل صريح، مش نجاح على الفاضي.
+ *
+ * الحالتان مختلفتان ولازم يتفرّقوا في الرسالة:
+ *  - السيرفر كان شغّال واتعاد استخدامه (reused=true): النداءات اللي عدّت نداءات
+ *    حقيقية على سيرفر موجود، فلو فيه نداءات ده مش فشل.
+ *  - مفيش أي نداء خالص: الاختبار ما وصلش للسيرفر أصلًا (نقرة ضاعت، شاشة ما
+ *    فتحتش، سيرفر قديم على البورت) — ودي الحالة اللي كانت بتطلع «أخضر» على لا شيء.
+ */
+export function requireCalls(check, calls, label, { reused = false, port = '' } = {}) {
+  if (Array.isArray(calls) && calls.length > 0) return true;
+  const why = reused
+    ? `صفر نداءات مع سيرفر معاد استخدامه${port ? ' على ' + port : ''} — النداءات ما وصلتش للسيرفر`
+    : `صفر نداءات${port ? ' على ' + port : ''} — الاختبار ما وصلش للسيرفر أصلًا`;
+  check(`${label}: فيه نداءات حقيقية (مش صفر)`, false, why);
+  return false;
+}
+
 export function makeChecker() {
   const state = { failures: 0 };
   const check = (name, ok, detail = '') => {
