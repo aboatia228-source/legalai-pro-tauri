@@ -7,6 +7,10 @@ on:
         description: 'نسخة T — فاضية يعني من tauri.conf.json'
         required: false
         default: ''
+      publish:
+        description: 'انشر الإصدار على GitHub؟ (اتركها false للتجارب واللقطات)'
+        required: false
+        default: 'false'
   # أي دفع على الفرعين بيتصرّف: الكمپايل نفسه هو الفحص الوحيد المتاح لملفات
   # Rust. والنشر بيحصل بدفعة تاج (v*) أو بتشغيل يدوي — مش بأي كوميت عادي.
   push:
@@ -302,7 +306,9 @@ jobs:
       - name: نشر الإصدار على GitHub
         # النشر فعل مقصود، مش نتيجة دفع. الدفع بيكمپايل ويرفع الملف بس،
         # والإصدار بيتنشر لما حد يشغّل الوركفلو بنفسه.
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        # النشر بقى بإذن صريح: تشغيل اللقطات والتجارب ما بيمسحش الإصدار
+        # ولا بينشر فوقه. الإصدار بيتنشر لما input النشر = true.
+        if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true')
         working-directory: office
         shell: pwsh
         env:
@@ -330,7 +336,7 @@ jobs:
               Write-Error "التاج $tag موجود بالفعل — مش هنكتب فوقه"; exit 1
             }
           }
-          gh release create $tag $asset.FullName --title "Legal AI Pro — Windows M-$numeric" --notes "نسخة ويندوز M-$numeric للمكتب الرئيسي. المثبّت بيثبّت البرنامج، وأول تشغيل بيفتح مكتب جديد. بيانات النسخة القديمة بتفضل مكانها زي ما هي."
+          gh release create $tag $asset.FullName --target $env:GITHUB_SHA --title "Legal AI Pro — Windows M-$numeric" --notes "نسخة ويندوز M-$numeric للمكتب الرئيسي. المثبّت بيثبّت البرنامج، وأول تشغيل بيفتح مكتب جديد. بيانات النسخة القديمة بتفضل مكانها زي ما هي."
           if ($LASTEXITCODE -ne 0) { Write-Error 'نشر الإصدار فشل'; exit 1 }
           gh release view $tag --json assets --jq '.assets[].name' | Select-String -SimpleMatch $asset.Name | Out-Null
           if ($LASTEXITCODE -ne 0) { Write-Error 'الملف مش منشور على الإصدار'; exit 1 }
