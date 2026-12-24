@@ -197,7 +197,25 @@ if ($main -eq [IntPtr]::Zero) {
 }
 if ($main -eq [IntPtr]::Zero) { Write-Error 'مفيش شباك للمكتب'; exit 1 }
 Write-Host ("SHOT_MAIN_WINDOW: " + [Win]::Title($main))
-[Win]::SetWindowPos($main, [IntPtr]::Zero, 0, 0, 1366, 768, 0x0040) | Out-Null
+# المقاس المطلوب 1366×768 فعليًا على الشاشة. البرنامج مش DPI-aware فالقيم
+# بتتضاعف/تتصغّر — بنقيس الفرق ونعدّل الطلب لحد ما المقاس يبقى صح.
+$targetW = 1366
+$targetH = 768
+$reqW = $targetW
+$reqH = $targetH
+for ($i = 0; $i -lt 5; $i++) {
+  [Win]::SetWindowPos($main, [IntPtr]::Zero, 0, 0, $reqW, $reqH, 0x0040) | Out-Null
+  Start-Sleep -Seconds 1
+  $rr = New-Object Win+RECT
+  [Win]::GetWindowRect($main, [ref]$rr) | Out-Null
+  $aw = $rr.Right - $rr.Left
+  $ah = $rr.Bottom - $rr.Top
+  Write-Host ("RESIZE_TRY {0}: طلب {1}x{2} -> فعلي {3}x{4}" -f $i, $reqW, $reqH, $aw, $ah)
+  if ([Math]::Abs($aw - $targetW) -le 2 -and [Math]::Abs($ah - $targetH) -le 2) { break }
+  if ($aw -le 0 -or $ah -le 0) { break }
+  $reqW = [int][Math]::Round($reqW * ($targetW / [double]$aw))
+  $reqH = [int][Math]::Round($reqH * ($targetH / [double]$ah))
+}
 [Win]::SetForegroundWindow($main) | Out-Null
 Start-Sleep -Seconds 8
 $r = New-Object Win+RECT
@@ -209,18 +227,18 @@ Shot $main '01-home.png'
 ClickIn $main 0.721 0.96
 Start-Sleep -Seconds 2
 Shot $main '02-cases.png'
-ClickIn $main 0.242 0.96
+ClickIn $main 0.186 0.96
 Start-Sleep -Seconds 2
 Shot $main '03-judicial-ai.png'
 ClickIn $main 0.834 0.96
 Start-Sleep -Seconds 2
 Shot $main '04-clients.png'
-ClickIn $main 0.347 0.96
+ClickIn $main 0.286 0.96
 Start-Sleep -Seconds 10
 Shot $main '05-gov-browser.png'
 
 # ٥) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
-ClickIn $main 0.075 0.96
+ClickIn $main 0.059 0.96
 Start-Sleep -Seconds 2
 Shot $main '06-more-sheet.png'
 ClickIn $main 0.5 0.62
