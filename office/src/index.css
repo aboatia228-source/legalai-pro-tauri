@@ -119,8 +119,8 @@ html.theme-light body {
   /* ارتفاع الشريط السفلي وشريط التوقيع: بيتقاسوا من العناصر نفسها بـ
      ResizeObserver في main.tsx، ومش أرقام ثابتة — ارتفاع الشريط بيتغيّر مع
      المقاس وsafe-area على التليفون. الحشو السفلي للأرضية بيتحسب منهم. */
-  --bottom-bar-h: 4rem;
-  --bottom-strip-h: 0px;
+  /* شفافية شريط التنقل مستقلة عن البطاقات — مش مرتبطة بـ--card-alpha. */
+  --bar-alpha: 0.72;
   --card-alpha: 0;
   --glass-alpha: var(--card-alpha);
   --glass-alpha-secondary: 0;
@@ -1588,19 +1588,21 @@ nav.mobile-bottomnav .nav-item svg {
    الحركة بتخدم وظيفة (تأكيد/تحديث/عدّ) وبتتحترم prefers-reduced-motion.
    ============================================================================ */
 .app-bottombar {
-  position: fixed;
-  inset-inline: 0;
-  bottom: 0;
-  z-index: 45;
+  /* عنصر في العمود، مش عايم: المحتوى بيقف عنده فعلًا ومفيش حاجة بتمر تحته. */
+  position: relative;
+  flex: 0 0 auto;
+  order: 10;
   display: flex;
   align-items: stretch;
   justify-content: space-around;
   gap: 2px;
   height: calc(4rem + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
-  /* زجاج سائل زي باقي الواجهة: نفس سطح الثيم بشفافية + نفس الـblur والحد
-     اللمّاع — فاللوح يبان امتداد للأرضية مش لون تاني فوقها. */
-  background: var(--app-bottombar-bg, var(--app-surface));
+  /* زجاج بلون الثيم بقيمة مستقلة (--bar-alpha): مش وارث --card-alpha، لأن
+     الشفافية المطلوبة للبطاقات مش لشريط التنقل — لو ورث، عند صفر الشريط
+     يختفي والمستخدم ما يعرفش ينقل. الزجاج آمن هنا لأن اللي وراه خلفية
+     التطبيق بس: الشريط بقى عنصر في العمود مش عايم فوق المحتوى. */
+  background: rgb(from var(--app-surface, #111827) r g b / var(--bar-alpha, 0.72));
   backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
   -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
   border-top: 1px solid var(--app-glass-edge, var(--app-border));
@@ -2221,6 +2223,8 @@ nav.mobile-bottomnav .nav-item svg {
    صغير هادي — الاسم واللوجو، مش شريط إشعارات. على الكمبيوتر بيبقى جوه
    الشريط (.app-credit--full) فالسطر ده مخفي. */
 .app-credit-strip {
+  order: 11;
+  flex: 0 0 auto;
   display: none;
   align-items: center;
   justify-content: center;
@@ -2539,14 +2543,19 @@ html.theme-dark #sphere-floor {
    ============================================================================ */
 :root { --app-bottombar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { :root { --app-bottombar-h: calc(3.5rem + env(safe-area-inset-bottom)); } }
+/* الأرضية بتنتهي عند الشريط فعلًا: .app-zoom-root بيتقصّر بارتفاع الشريط
+   (وشريط التوقيع على التليفون)، فمفيش محتوى بيمتد تحته ومفيش حاجة للحشو
+   الكبير اللي كان بيداري المشكلة. */
+:root { --bottom-strip-h: 0px; }
+@media (max-width: 767px) { :root { --bottom-strip-h: 22px; } }
 #app-main {
-  padding-bottom: calc((var(--status-strip-h) + var(--app-bottombar-h) + 14px) / var(--ui-zoom, 1)) !important;
+  padding-bottom: 12px !important;
 }
 /* وأي حاوية سكرول جوّاه: كل قسم كان بيعمل scroller خاص بيه، فآخر عنصر في
    الصفحة كان بيقعد تحت الشريط السفلي (آخر زرار في الذكاء القضائي مثلًا).
    الحجز بقى على كل الحاويات من مكان واحد. */
 #app-main :is([class*="overflow-y-auto"], [class*="overflow-y-scroll"], [class*="overflow-auto"], [class*="overflow-scroll"]) {
-  padding-bottom: calc((var(--status-strip-h) + var(--app-bottombar-h) + 18px) / var(--ui-zoom, 1)) !important;
+  padding-bottom: 12px !important;
 }
 
 /* اسم القسم المفتوح في الشريط: لون نص الثيم نفسه — ألوان الأكسنت الفاتحة

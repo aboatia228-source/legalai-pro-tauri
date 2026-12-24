@@ -611,7 +611,9 @@ export default function App() {
 
   return (
     <div
-      style={{ height: 'calc(100dvh / var(--ui-zoom, 1))' }}
+      /* ارتفاع الهيكل بيقصّر بارتفاع شريط التنقل وشريط التوقيع: الأرضية
+         بتنتهي عندهم بدل ما تمتد تحتهم. */
+      style={{ height: 'calc((100dvh - var(--app-bottombar-h) - var(--bottom-strip-h, 0px)) / var(--ui-zoom, 1))' }}
       className={`app-zoom-root relative overflow-hidden flex flex-col antialiased text-right theme-${settings.themeMode} palette-${settings.palette} ${
         settings.themeMode === 'light'
           ? 'bg-gradient-to-br from-slate-100/90 via-amber-50/20 to-sky-50/30 text-slate-900'
@@ -756,7 +758,7 @@ export default function App() {
           {/* Tab Views Container */}
           <main
             id="app-main"
-            className={`flex-1 min-h-0 w-full max-w-full p-2 sm:p-3 md:p-4 pb-[calc(var(--bottom-bar-h)+var(--bottom-strip-h)+16px+env(safe-area-inset-bottom))] bg-slate-50 dark:bg-[var(--app-bg)] ${
+            className={`order-5 flex-1 min-h-0 w-full max-w-full p-2 sm:p-3 md:p-4 pb-2 sm:pb-3 md:pb-4 bg-slate-50 dark:bg-[var(--app-bg)] ${
               activeTab === 'gov-browser'
                 ? 'flex flex-col overflow-hidden'
                 : 'overflow-y-auto overflow-x-hidden'

@@ -77,7 +77,11 @@ try {
       });
       const over = m.deepest ? Math.round(m.deepest.bottom - m.barTop) : 0;
       const barAlpha = (() => { const p = (m.barBg || '').match(/[\d.]+/g)?.map(Number) ?? []; return p.length >= 4 ? p[3] : 1; })();
-      check(`[${w}x${h}] ${screen}: البار معتم (alpha=1)`, barAlpha >= 0.99, `barBg=${m.barBg} alpha=${barAlpha}`);
+      check(`[${w}x${h}] ${screen}: البار زجاجي بقيمة مستقلة (مش وارث --card-alpha)`,
+        Math.abs(barAlpha - 0.72) <= 0.05 && m.barCardAlpha === '0.000',
+        `barBg=${m.barBg} alpha=${barAlpha} cardAlpha_on_bar=${m.barCardAlpha}`);
+      check(`[${w}x${h}] ${screen}: الحاوية بتنتهي عند البار (main.bottom <= bar.top+1)`,
+        m.surfaceBottom <= m.barTop + 1, `surface.bottom=${m.surfaceBottom} bar.top=${m.barTop}`);
       check(`[${w}x${h}] ${screen}: آخر محتوى فوق البار`, !m.missing && over <= 0,
         m.missing ? `missing=${m.missing}` : `deepest.bottom=${m.deepest?.bottom} bar.top=${m.barTop} overlap=${over}px barH=${m.barH} pad=${m.padBottom} scrollers=${m.scrollerCount} barBg=${m.barBg} cardAlpha_on_bar=${m.barCardAlpha}`);
     }
