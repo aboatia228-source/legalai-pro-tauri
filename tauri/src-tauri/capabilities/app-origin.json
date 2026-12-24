@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "app-origin",
+  "description": "نافذة المكتب بتتحمّل من أصل التطبيق http://app.localhost عن طريق بروكسي الهب — لازم الأصل ده يبقى موثوق عشان الجسر والأوامر تشتغل",
+  "windows": ["main", "gov"],
+  "remote": { "urls": ["http://app.localhost", "http://app.localhost/*"] },
+  "permissions": ["core:default", "dialog:allow-open"]
+}
