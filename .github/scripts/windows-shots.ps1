@@ -327,6 +327,23 @@ Shot $main '03b-judicial-ai-bottom.png'
 ClickIn $main 0.758 0.94
 Start-Sleep -Seconds 2
 Shot $main '04-clients.png'
+# ٥ب) باقي الأقسام — لقطة لكل قسم من جوه البرنامج وهو فاضي.
+ClickIn $main 0.60 0.94
+Start-Sleep -Seconds 2
+Shot $main '10-roll.png'
+ClickIn $main 0.49 0.94
+Start-Sleep -Seconds 2
+Shot $main '11-finance.png'
+ClickIn $main 0.389 0.94
+Start-Sleep -Seconds 2
+Shot $main '12-review.png'
+# الإعدادات من شيت «المزيد».
+ClickIn $main 0.056 0.94
+Start-Sleep -Seconds 2
+ClickIn $main 0.895 0.674
+Start-Sleep -Seconds 3
+Shot $main '13-settings.png'
+
 # ٦) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
 ClickIn $main 0.056 0.94
 Start-Sleep -Seconds 2
