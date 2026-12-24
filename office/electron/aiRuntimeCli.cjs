@@ -14,7 +14,7 @@ const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
 const { MODEL, SETTINGS } = require('./aiModel.cjs');
-const { downloadFile } = require('./aiDownload.cjs');
+const { downloadFile, partialBytes } = require('./aiDownload.cjs');
 const { sha256File } = require('./fileDigest.cjs');
 
 const SERVER_HOST = '127.0.0.1';
@@ -27,6 +27,10 @@ function dataDir() {
   if (fromEnv) return fromEnv;
   const base = String(process.env.LOCALAPPDATA || '').trim() || path.join(os.homedir(), 'AppData', 'Local');
   return path.join(base, 'LegalAIPro-Main');
+}
+
+function partialBytesOf(target) {
+  return partialBytes(target);
 }
 
 function runtimeRoot() {
@@ -51,6 +55,14 @@ function serverDir() {
     } catch {}
   }
   return '';
+}
+
+/** سطر واضح في hub.log لكل خطوة مصيرية في تنزيل الموديل. */
+function hubLog(line) {
+  try {
+    fs.mkdirSync(dataDir(), { recursive: true });
+    fs.appendFileSync(path.join(dataDir(), 'hub.log'), `[${new Date().toISOString()}] ${line}\n`);
+  } catch {}
 }
 
 function writeState(patch) {
@@ -98,67 +110,98 @@ async function ensureModel() {
   const target = modelPath();
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const marker = `${target}.sha256`;
+
+  // 1) الملف كامل وموثّق؟ خلصنا.
   let size = 0;
-  try {
-    size = fs.statSync(target).size;
-  } catch {}
-  if (size === MODEL.sizeBytes && fs.existsSync(marker)) return target;
-  if (size === MODEL.sizeBytes) {
-    writeState({ state: 'verifying', progress: 100, detail: 'التحقق من سلامة الموديل' });
-    const hash = await sha256File(target);
-    if (hash === MODEL.sha256) {
-      try {
-        fs.writeFileSync(marker, hash);
-      } catch {}
-      return target;
-    }
-    try {
-      fs.unlinkSync(target);
-    } catch {}
-  } else if (size > 0) {
-    try {
-      fs.unlinkSync(target);
-    } catch {}
+  try { size = fs.statSync(target).size; } catch {}
+  if (size === MODEL.sizeBytes && fs.existsSync(marker)) {
+    hubLog(`ai model ready: ${MODEL.id} (${size} بايت)`);
+    return target;
   }
 
-  // مساحة كافية قبل ما نبدأ: رسالة بالعربي بدل ما التنزيل يموت عند ٩٠٪.
+  // 2) الملف موجود بحجمه الصح بس من غير بصمة: بنتحقق منه (بتقدّم).
+  if (size === MODEL.sizeBytes) {
+    hubLog(`ai model verifying: ${MODEL.id} (${size} بايت)`);
+    const hash = await sha256File(target, ({ progress }) => {
+      writeState({ state: 'verifying', progress, detail: `التحقق من ملف الموديل: ${progress}%` });
+    });
+    if (hash === MODEL.sha256) {
+      try { fs.writeFileSync(marker, hash); } catch {}
+      hubLog('ai model verified: بصمة الملف مطابقة');
+      return target;
+    }
+    hubLog('ai model hash mismatch: بصمة الملف مختلفة — الملف هيتشال ويتنزّل من جديد');
+    try { fs.unlinkSync(target); } catch {}
+  }
+
+  // 3) مساحة كافية قبل ما نبدأ.
   const free = freeBytes(runtimeRoot());
   if (free >= 0 && free < MIN_FREE_BYTES) {
     const need = (MODEL.sizeBytes / 1073741824).toFixed(2);
-    writeState({
-      state: 'error',
-      progress: 0,
-      detail: `مساحة القرص مش كافية: محتاج ${need} جيجا فاضية عشان ينزّل الموديل. فضّي مساحة وحاول تاني.`,
-    });
+    const detail = `مساحة القرص مش كافية: محتاج ${need} جيجا فاضية عشان ينزّل الموديل. فضّي مساحة وحاول تاني.`;
+    writeState({ state: 'error', progress: 0, detail });
+    hubLog(`ai model download blocked: ${detail}`);
     throw new Error('NOT_ENOUGH_DISK_SPACE');
   }
 
-  writeState({ state: 'downloading', progress: 0, downloadedBytes: 0, totalBytes: MODEL.sizeBytes, detail: `تنزيل موديل ${MODEL.id}` });
-  await downloadFile(MODEL.url, target, {
-    totalBytes: MODEL.sizeBytes,
-    timeoutMs: 180000,
-    onProgress: ({ downloadedBytes, totalBytes, progress }) => {
-      writeState({
-        state: 'downloading',
-        progress,
-        downloadedBytes,
-        totalBytes,
-        detail: `تنزيل موديل ${MODEL.id}: ${progress}%`,
-      });
-    },
-  });
-
-  writeState({ state: 'verifying', progress: 100, detail: 'التحقق من سلامة الموديل' });
-  const hash = await sha256File(target);
-  if (hash !== MODEL.sha256) {
+  // 4) التنزيل: محاولات متتالية بتكمل من نفس المكان (Range) بدل ما تقف.
+  const delaysMs = [0, 5000, 15000, 45000, 120000, 300000];
+  let lastError = '';
+  for (let attempt = 0; attempt < delaysMs.length; attempt += 1) {
+    if (delaysMs[attempt] > 0) {
+      const waitSec = Math.round(delaysMs[attempt] / 1000);
+      writeState({ state: 'downloading', progress: 0, detail: `استكمال تنزيل الموديل بعد ${waitSec} ثانية (محاولة ${attempt + 1})` });
+      hubLog(`ai model retry ${attempt + 1} after ${waitSec}s: ${lastError}`);
+      await new Promise((r) => setTimeout(r, delaysMs[attempt]));
+    }
+    const already = partialBytesOf(target);
+    hubLog(`ai model download attempt ${attempt + 1}: starting at ${already} من ${MODEL.sizeBytes} بايت`);
     try {
-      fs.unlinkSync(target);
-    } catch {}
-    throw new Error('بصمة الموديل اللي اتنزّل مش مطابقة، هيعيد التنزيل المرة الجاية.');
+      await downloadFile(MODEL.url, target, {
+        totalBytes: MODEL.sizeBytes,
+        timeoutMs: 180000,
+        onEvent: (e) => {
+          if (e.kind === 'response') hubLog(`ai model response: status=${e.status} startAt=${e.startAt} content-range=${e.contentRange || '-'} accept-ranges=${e.acceptRanges || '-'}`);
+          if (e.kind === 'restart') hubLog(`ai model resume unsupported: ${e.reason}`);
+        },
+        onProgress: ({ downloadedBytes, totalBytes, progress }) => {
+          writeState({
+            state: 'downloading',
+            progress,
+            downloadedBytes,
+            totalBytes,
+            detail: `تنزيل موديل ${MODEL.id}: ${progress}% (محاولة ${attempt + 1})`,
+          });
+        },
+      });
+      lastError = '';
+      break;
+    } catch (err) {
+      lastError = String((err && err.message) || err);
+      hubLog(`ai model download attempt ${attempt + 1} failed: ${lastError}`);
+      writeState({ state: 'downloading', progress: 0, detail: `التنزيل وقف: ${lastError} — بيكمّل تلقائيًا` });
+    }
   }
-  try {
-    fs.writeFileSync(marker, hash);
-  } catch {}
+  if (lastError) {
+    const detail = `تنزيل الموديل فشل بعد ${delaysMs.length} محاولات: ${lastError}`;
+    writeState({ state: 'error', progress: 0, detail });
+    hubLog(`ai model download gave up: ${detail}`);
+    throw new Error(detail);
+  }
+
+  // 5) البصمة بعد التنزيل — بتقدّم، ولو مختلفة الملف يتشال ويتنزّل تاني.
+  const hash = await sha256File(target, ({ progress }) => {
+    writeState({ state: 'verifying', progress, detail: `التحقق من ملف الموديل: ${progress}%` });
+  });
+  if (hash !== MODEL.sha256) {
+    try { fs.unlinkSync(target); } catch {}
+    const detail = 'بصمة الموديل اللي اتنزّل مش مطابقة — الملف اتشال، والتنزيل هيعيد من الأول.';
+    writeState({ state: 'error', progress: 0, detail });
+    hubLog(`ai model hash mismatch after download: ${hash} != ${MODEL.sha256}`);
+    throw new Error(detail);
+  }
+  try { fs.writeFileSync(marker, hash); } catch {}
+  hubLog(`ai model downloaded and verified: ${MODEL.id} (${MODEL.sizeBytes} بايت)`);
   return target;
 }
 
@@ -205,7 +248,17 @@ async function main() {
   const modelFile = await ensureModel();
   writeState({ state: 'loading', progress: 100, detail: 'تحميل الموديل في الذاكرة' });
   spawnServer(path.join(dir, 'llama-server.exe'), serverArgs(modelFile), dir);
-  const ok = await waitHealth(300000);
+  // تحميل ٣.٧B في الذاكرة على جهاز قديم بياخد دقايق — بنقول للمستخدم
+  // «بيجهّز الموديل» كل ٣٠ ثانية، ومبنستسلمش بعد ٥ دقايق زي الأول.
+  hubLog('ai engine loading model into memory');
+  const loadStart = Date.now();
+  const ticker = setInterval(() => {
+    const mins = Math.floor((Date.now() - loadStart) / 60000);
+    writeState({ state: 'loading', progress: 100, detail: `بيجهّز الموديل في الذاكرة… (${mins} دقيقة)` });
+  }, 30000);
+  const ok = await waitHealth(900000);
+  clearInterval(ticker);
+  hubLog(ok ? 'ai engine ready' : 'ai engine failed to become ready within 15 minutes');
   writeState(
     ok
       ? { state: 'ready', progress: 100, detail: `${MODEL.id} جاهز على ${SERVER_BASE}` }

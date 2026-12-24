@@ -33,6 +33,7 @@ function partialBytes(target) {
 function downloadFile(url, target, options) {
   const totalBytes = Number(options && options.totalBytes) || 0;
   const onProgress = (options && options.onProgress) || null;
+  const onEvent = (options && options.onEvent) || null;
   const timeoutMs = Number(options && options.timeoutMs) || 180000;
 
   const finish = (resolve, reject) => {
@@ -58,7 +59,9 @@ function downloadFile(url, target, options) {
       const lib = String(currentUrl).startsWith('https:') ? https : http;
       const headers = { 'User-Agent': 'LegalAI-Pro' };
       if (startAt > 0) headers.Range = `bytes=${startAt}-`;
-      const req = lib.get(currentUrl, { headers }, (res) => {
+      // request + end بدل get: معالج الخطأ بيتعلّق قبل أي I/O، فمفيش
+      // «socket hang up» بيطلع كاستثناء غير ملتقط لو الاتصال قطع فجأة.
+      const req = lib.request(currentUrl, { headers }, (res) => {
         const status = res.statusCode || 0;
         if ([301, 302, 303, 307, 308].includes(status) && res.headers.location) {
           res.resume();
@@ -74,7 +77,12 @@ function downloadFile(url, target, options) {
           return reject(new Error(`تنزيل الموديل رجع HTTP ${status}`));
         }
         const appending = status === 206 && startAt > 0;
-        if (!appending) startAt = 0;
+        if (onEvent) onEvent({ kind: 'response', status, startAt, contentRange: String(res.headers['content-range'] || ''), acceptRanges: String(res.headers['accept-ranges'] || '') });
+        if (!appending && startAt > 0) {
+          // السيرفر رد ٢٠٠ بعد تحويل: مش بيدعم الاستكمال، فبنبدأ من الأول.
+          if (onEvent) onEvent({ kind: 'restart', reason: `السيرفر رد ${status} بدل 206 — بنبدأ من أول بايت` });
+          startAt = 0;
+        }
         const out = fs.createWriteStream(partPath(target), { flags: appending ? 'a' : 'w' });
         let received = startAt;
         let lastReport = 0;
@@ -92,6 +100,7 @@ function downloadFile(url, target, options) {
           closedEarly = true;
           out.end(() => reject(new Error(`الاتصال قطع عند ${received} بايت — هيكمل من هنا`)));
         });
+        res.on('error', () => {});
         res.on('error', (err) => {
           closedEarly = true;
           out.end(() => reject(err));
@@ -103,8 +112,11 @@ function downloadFile(url, target, options) {
           out.close(() => finish(resolve, reject));
         });
       });
+      // مستمع إضافي بيمنع انهيار العملية لو المقبس اتقفل بعد ما الوعد خلص.
+      req.on('error', () => {});
       req.on('error', reject);
       req.setTimeout(timeoutMs, () => req.destroy(new Error('انتهت مهلة تنزيل الموديل')));
+      req.end();
     };
     request(url, 6);
   });
