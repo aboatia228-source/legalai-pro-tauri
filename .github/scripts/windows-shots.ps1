@@ -175,10 +175,16 @@ while ((Get-Date) -lt $saveDeadline) {
 Write-Host ("SHOT_OFFICE_OPEN: {0}" -f (Office-Is-Up))
 Show-Logs 12
 
-# ٣) شباك المكتب: بالعنوان، وإلا الأكبر.
+# ٣) شباك المكتب: نستنى العنوان الحقيقي (الشاشة الافتتاحية «جاري تشغيل
+# سيرفر المكتب» بتظهر قبل ما الواجهة تحمّل، ولقطتها بتطلع سبلايش مش شاشة).
 $main = [IntPtr]::Zero
-foreach ($w in (Windows-Of $proc.Id)) {
-  if ([Win]::Title($w) -like '*إدارة مكتب*') { $main = $w; break }
+$readyDeadline = (Get-Date).AddSeconds(150)
+while ((Get-Date) -lt $readyDeadline) {
+  foreach ($w in (Windows-Of $proc.Id)) {
+    if ([Win]::Title($w) -like '*إدارة مكتب*') { $main = $w }
+  }
+  if ($main -ne [IntPtr]::Zero) { break }
+  Start-Sleep -Seconds 3
 }
 if ($main -eq [IntPtr]::Zero) {
   $best = 0
@@ -193,7 +199,7 @@ if ($main -eq [IntPtr]::Zero) { Write-Error 'مفيش شباك للمكتب'; ex
 Write-Host ("SHOT_MAIN_WINDOW: " + [Win]::Title($main))
 [Win]::SetWindowPos($main, [IntPtr]::Zero, 0, 0, 1366, 768, 0x0040) | Out-Null
 [Win]::SetForegroundWindow($main) | Out-Null
-Start-Sleep -Seconds 4
+Start-Sleep -Seconds 8
 $r = New-Object Win+RECT
 [Win]::GetWindowRect($main, [ref]$r) | Out-Null
 Write-Host ("SHOT_WINDOW: {0}x{1}" -f ($r.Right - $r.Left), ($r.Bottom - $r.Top))
@@ -201,13 +207,16 @@ Write-Host ("SHOT_WINDOW: {0}x{1}" -f ($r.Right - $r.Left), ($r.Bottom - $r.Top)
 # ٤) الشاشات: الرئيسية، ثم الشريط السفلي (RTL: الرئيسية يمين… المزيد شمال).
 Shot $main '01-home.png'
 ClickIn $main 0.721 0.96
+Start-Sleep -Seconds 2
 Shot $main '02-cases.png'
 ClickIn $main 0.242 0.96
+Start-Sleep -Seconds 2
 Shot $main '03-judicial-ai.png'
 ClickIn $main 0.834 0.96
+Start-Sleep -Seconds 2
 Shot $main '04-clients.png'
 ClickIn $main 0.347 0.96
-Start-Sleep -Seconds 8
+Start-Sleep -Seconds 10
 Shot $main '05-gov-browser.png'
 
 # ٥) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
