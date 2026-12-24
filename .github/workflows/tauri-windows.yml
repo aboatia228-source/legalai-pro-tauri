@@ -221,29 +221,27 @@ jobs:
               $t = [Win]::Title($w)
               if ($t -like '*إعداد المكتب*') { $wiz = $w }
             }
-            if ($wiz -ne [IntPtr]::Zero) { break }
-            if ((Test-Path $hubLog) -and (Select-String -Path $hubLog -Pattern 'opening office window' -Quiet)) { break }
-            Start-Sleep -Seconds 3
-          }
-          Write-Host ("SHOT_WIZARD_FOUND: {0}" -f ($wiz -ne [IntPtr]::Zero))
-          foreach ($w in (Windows-Of $proc.Id)) { Write-Host ("WINDOW: " + [Win]::Title($w)) }
-          Start-Sleep -Seconds 3
-
-          # ٢) املأ المعالج في شباكه هو، واحفظ.
-          if ($wiz -ne [IntPtr]::Zero) {
-            ClickIn $wiz 0.669 0.489
+            if ($wiz -ne [IntPtr]::Zero) {
+            # إحداثيات جوه مساحة عميل شباك المعالج نفسها (مش من لقطة الشباك
+            # الكاملة — الفرق بينهم شريط العنوان بيودّي الضغطة تحت الزرار).
+            ClickIn $wiz 0.654 0.418
             Start-Sleep -Milliseconds 500
             [System.Windows.Forms.SendKeys]::SendWait('Demo Office')
             Start-Sleep -Milliseconds 800
-            # أول ضغطة على شباك مش نشِط بتفعّله بس ومش بتوصل للزرار، وكمان
-            # الحفظ ممكن يتطلب Enter — فبنعمل الاتنين.
+            ClickIn $wiz 0.879 0.751
+            Start-Sleep -Milliseconds 1200
             [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-            Start-Sleep -Milliseconds 800
-            ClickIn $wiz 0.893 0.812
-            Start-Sleep -Milliseconds 700
-            ClickIn $wiz 0.893 0.812
-            Start-Sleep -Milliseconds 700
-            [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+            Start-Sleep -Seconds 2
+            # لو الحفظ ما تمّش، بنجرّب شبكة صغيرة حوالين الزرار — الضغطة
+            # الواحدة على شباك مش نشِط بتتفهّم أحيانًا على إنها تفعيل بس.
+            $tryOffsets = @(@(0,0),@(-30,0),@(30,0),@(0,-18),@(0,18),@(-30,-18),@(30,18))
+            foreach ($off in $tryOffsets) {
+              if ((Test-Path $hubLog) -and (Select-String -Path $hubLog -Pattern 'opening office window' -Quiet)) { break }
+              $fx = 0.879 + ($off[0] / 1024.0)
+              $fy = 0.751 + ($off[1] / 720.0)
+              ClickIn $wiz $fx $fy
+              Start-Sleep -Seconds 1
+            }
           }
           $saveDeadline = (Get-Date).AddSeconds(150)
           $saved = $false
