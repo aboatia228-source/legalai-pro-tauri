@@ -47,9 +47,10 @@ for (const id of profile.samples) {
 }
 const dur = (profile.endTime - profile.startTime) / 1000;
 const rows = [...self.entries()].map(([k, v]) => ({ fn: k, ms: Math.round((v / total) * dur) })).sort((a, b) => b.ms - a.ms).slice(0, 14);
-const renders = await page.evaluate(() => window.__rollRenders || 0);
+const renderLog = await page.evaluate(() => window.__rollRenderLog || []);
 const after = await metricsOf();
-console.log(`RENDERS ${renders}`);
+console.log(`RENDERS ${renderLog.length}`);
+for (const r of renderLog) console.log(`  render @${r.t}ms changed=${JSON.stringify(r.changed)}`);
 console.log(`METRICS layout=${after.layoutMs - before.layoutMs}ms recalc=${after.recalcMs - before.recalcMs}ms script=${after.scriptMs - before.scriptMs}ms layouts=${after.layouts - before.layouts}`);
 console.log(`PROFILE wall=${elapsed}ms samples=${total} span=${Math.round(dur)}ms`);
 for (const r of rows) console.log(`${String(r.ms).padStart(6)}ms  ${r.fn}`);
