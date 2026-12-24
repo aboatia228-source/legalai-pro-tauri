@@ -1,5 +1,5 @@
 import React from 'react';
-import { Server, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Server, Loader2, AlertTriangle, CheckCircle2, Copy, RotateCw } from 'lucide-react';
 import { getHubBaseUrl } from '../lib/hubEndpoint';
 
 /**
@@ -17,6 +17,28 @@ const TIMEOUT_MS = 3000;
 export const OfficeServerStatus: React.FC = () => {
   const [state, setState] = React.useState<State>('checking');
   const [reason, setReason] = React.useState('');
+  const [lastAttempt, setLastAttempt] = React.useState('');
+  const [copied, setCopied] = React.useState(false);
+  const [nonce, setNonce] = React.useState(0);
+
+  // تقرير المشكلة اللي بيتنسخ: نوع المشكلة والسبب وآخر محاولة والعنوان —
+  // من غير أي سر أو توكن. اللي بيقراه لازم يقدر يتصرف من غير ما يسأل.
+  const report = [
+    `نوع المشكلة: سيرفر المكتب مش جاهز (${state})`,
+    `السبب: ${reason || 'مفيش رد من /api/health'}`,
+    `آخر محاولة: ${lastAttempt || new Date().toISOString()}`,
+    `عنوان المكتب: ${getHubBaseUrl() || '(مفيش عنوان محفوظ)'}`,
+    `النسخة: ${String((window as any).electronAPI?.getAppVersion ? 'غلاف مكتبي' : 'متصفح')}`,
+  ].join('\n');
+  const copyReport = async () => {
+    try {
+      await navigator.clipboard.writeText(report);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   React.useEffect(() => {
     let cancelled = false;
@@ -41,14 +63,18 @@ export const OfficeServerStatus: React.FC = () => {
           setTimeout(() => void probe(attempt + 1), 1500);
           return;
         }
-        if (!cancelled) { setState('problem'); setReason(msg === 'The operation was aborted.' ? 'مفيش رد خلال ٣ ثواني' : msg); }
+        if (!cancelled) {
+          setState('problem');
+          setReason(msg === 'The operation was aborted.' ? 'مفيش رد خلال ٣ ثواني' : msg);
+          setLastAttempt(new Date().toISOString());
+        }
       } finally {
         clearTimeout(timer);
       }
     };
     void probe(1);
     return () => { cancelled = true; };
-  }, []);
+  }, [nonce]);
 
   // أصناف ثابتة: Tailwind ما بيولّدش أسماء متحركة (text-${tone}-300) — كانت
   // هتطلع بلا لون خالص.
@@ -69,6 +95,24 @@ export const OfficeServerStatus: React.FC = () => {
         {label}
       </span>
       {reason ? <span className="opacity-80">— {reason}</span> : null}
+      <button
+        type="button"
+        onClick={() => setNonce((n) => n + 1)}
+        className="ms-auto inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-1 font-bold hover:bg-white/10"
+        title="إعادة المحاولة"
+      >
+        <RotateCw className="h-3 w-3" /> إعادة المحاولة
+      </button>
+      {state === 'problem' ? (
+        <button
+          type="button"
+          onClick={() => void copyReport()}
+          className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-1 font-bold hover:bg-white/10"
+          title="انسخ تقرير المشكلة"
+        >
+          <Copy className="h-3 w-3" /> {copied ? 'اتنسخ' : 'انسخ التقرير'}
+        </button>
+      ) : null}
     </div>
   );
 };
