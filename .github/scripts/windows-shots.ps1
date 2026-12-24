@@ -102,6 +102,7 @@ public class Win {
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
   [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern bool SetWindowTextW(IntPtr h, string t);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, IntPtr e);
   public static List<IntPtr> Visible(uint target) {
     var list = new List<IntPtr>();
@@ -127,6 +128,10 @@ public class Win {
 # مش في hub.log، ومن غيرها بنخم.
 $stdout = Join-Path $env:RUNNER_TEMP 'app-out.txt'
 $stderr = Join-Path $env:RUNNER_TEMP 'app-err.txt'
+# اختبار ترحيل التخزين: بنكتب مفتاح تجربة في أصل الهب القديم قبل الترحيل،
+# وبعد الترحيل السكربت بيقرا عنوان الشباك اللي بيقول المفتاح ده وصل ولا لأ.
+$env:LEGALAI_SEED_OLD_STORAGE = '1'
+$env:LEGALAI_STORAGE_CHECK = '1'
 $proc = Start-Process -FilePath $exe.FullName -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
 
 function Windows-Of($procId) { return [Win]::Visible([uint32]$procId) }
@@ -263,6 +268,15 @@ if ($main -eq [IntPtr]::Zero) { Write-Error 'مفيش شباك للمكتب'; ex
 Write-Host ("SHOT_MAIN_WINDOW: " + [Win]::Title($main))
 # النافذة بتفتح مكبّرة، والمكبّر ما بيتغيّرش مقاسه — بنفك التكبير الأول.
 [Win]::ShowWindow($main, 9) | Out-Null
+# ترحيل التخزين: العنوان بيقول عدد المفاتيح اللي وصلت للأصل الجديد والمفتاح
+# التجريبي. بعد ما نسجّله بنرجّع عنوان النافذة الحقيقي عشان اللقطات تبقى نظيفة.
+Start-Sleep -Seconds 8
+$storageTitle = [Win]::Title($main)
+Write-Host ("STORAGE_CHECK_TITLE: " + $storageTitle)
+if ($storageTitle -like 'STORAGE_CHECK*') {
+  [Win]::SetWindowTextW($main, 'إدارة مكاتب المحاماة الرقمية — M-1.1.2') | Out-Null
+  Start-Sleep -Seconds 2
+}
 Start-Sleep -Milliseconds 800
 
 $displayOk = Try-SetDisplay 1366 768

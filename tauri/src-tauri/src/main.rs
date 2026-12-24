@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem};
@@ -896,11 +897,221 @@ fn append_hub_log(dir: &Path, line: &str) {
     }
 }
 
+
+/// منفذ الهب اللي البروكسي بيحوّل عليه. بيتكتب قبل ما نافذة المكتب تتبني.
+static OFFICE_PORT: AtomicU16 = AtomicU16::new(0);
+
+fn plain_response(status: u16, message: &str) -> tauri::http::Response<Vec<u8>> {
+    tauri::http::Response::builder()
+        .status(status)
+        .header("content-type", "text/plain; charset=utf-8")
+        .body(message.as_bytes().to_vec())
+        .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+}
+
+/// بروكسي الهب لأصل التطبيق: الواجهة بتتحمّل من http://app.localhost
+/// (أصل Tauri الداخلي، فالـACL بيشتغل طبيعي على أوامر التطبيق)، وكل طلب
+/// — الصفحات والـ/api — بيتحوّل هنا لطلب HTTP على الهب نفسه 127.0.0.1:PORT.
+/// مفيش reqwest: طلب HTTP/1.1 مكتوب بالإيد على TcpStream وردّه بيتفكّ
+/// (Content-Length أو chunked أو لحد قفل الاتصال).
+fn hub_proxy(request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    let port = OFFICE_PORT.load(Ordering::Relaxed);
+    if port == 0 {
+        return plain_response(503, "hub not ready");
+    }
+    let path = request
+        .uri()
+        .path_and_query()
+        .map(|p| p.as_str().to_string())
+        .unwrap_or_else(|| "/".to_string());
+    let method = request.method().as_str().to_string();
+    let body = request.body().clone();
+    let mut lines = String::new();
+    for (name, value) in request.headers().iter() {
+        let key = name.as_str().to_ascii_lowercase();
+        if matches!(
+            key.as_str(),
+            "host" | "content-length" | "connection" | "accept-encoding" | "origin" | "referer"
+        ) {
+            continue;
+        }
+        if let Ok(text) = value.to_str() {
+            lines.push_str(&format!("{key}: {text}\r\n"));
+        }
+    }
+    // الهب بيتحقق من الأصل: الطلب لازم يبان جاي من نفس أصل الواجهة القديمة.
+    lines.push_str(&format!("host: localhost:{port}\r\n"));
+    lines.push_str(&format!("origin: http://localhost:{port}\r\n"));
+    lines.push_str("connection: close\r\n");
+    let mut raw = format!("{method} {path} HTTP/1.1\r\n{lines}content-length: {}\r\n\r\n", body.len()).into_bytes();
+    raw.extend_from_slice(&body);
+
+    let stream = match TcpStream::connect(("127.0.0.1", port)) {
+        Ok(s) => s,
+        Err(err) => return plain_response(502, &format!("hub unreachable: {err}")),
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
+    let mut writer = match stream.try_clone() {
+        Ok(w) => w,
+        Err(err) => return plain_response(502, &format!("hub stream failed: {err}")),
+    };
+    if let Err(err) = writer.write_all(&raw) {
+        return plain_response(502, &format!("hub write failed: {err}"));
+    }
+    let mut reader = BufReader::new(stream);
+    let mut status_line = String::new();
+    if reader.read_line(&mut status_line).is_err() || status_line.trim().is_empty() {
+        return plain_response(502, "hub closed the connection");
+    }
+    let status: u16 = status_line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse().ok())
+        .unwrap_or(502);
+    let mut response_headers: Vec<(String, String)> = Vec::new();
+    let mut content_length: Option<usize> = None;
+    let mut chunked = false;
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line).is_err() {
+            break;
+        }
+        let trimmed = line.trim_end_matches(['\r', '\n']);
+        if trimmed.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = trimmed.split_once(':') {
+            let key = name.trim().to_ascii_lowercase();
+            let value = value.trim().to_string();
+            match key.as_str() {
+                "content-length" => content_length = value.parse().ok(),
+                "transfer-encoding" => chunked = value.to_ascii_lowercase().contains("chunked"),
+                "connection" | "keep-alive" => {}
+                _ => response_headers.push((key, value)),
+            }
+        }
+    }
+    let mut payload: Vec<u8> = Vec::new();
+    if chunked {
+        loop {
+            let mut size_line = String::new();
+            if reader.read_line(&mut size_line).is_err() {
+                break;
+            }
+            let size_text = size_line.trim();
+            let size = usize::from_str_radix(size_text.split(';').next().unwrap_or("0").trim(), 16).unwrap_or(0);
+            if size == 0 {
+                let mut trailer = String::new();
+                let _ = reader.read_line(&mut trailer);
+                break;
+            }
+            let mut chunk = vec![0u8; size];
+            if reader.read_exact(&mut chunk).is_err() {
+                break;
+            }
+            payload.extend_from_slice(&chunk);
+            let mut crlf = String::new();
+            let _ = reader.read_line(&mut crlf);
+        }
+    } else if let Some(length) = content_length {
+        let mut buffer = vec![0u8; length];
+        if reader.read_exact(&mut buffer).is_ok() {
+            payload = buffer;
+        }
+    } else {
+        let _ = reader.read_to_end(&mut payload);
+    }
+    let mut builder = tauri::http::Response::builder().status(status);
+    for (name, value) in response_headers {
+        builder = builder.header(name, value);
+    }
+    builder
+        .header("content-length", payload.len().to_string())
+        .body(payload)
+        .unwrap_or_else(|_| plain_response(502, "bad hub response"))
+}
+
+/// ترحيل التخزين المحلي من أصل الهب القديم (localhost:PORT) للأصل الجديد
+/// (app.localhost): الأصل بيتغير في 1.1.2، والـlocalStorage مربوط بالأصل،
+/// فمن غير الترحيل ده كل مسودة وكل إعداد محفوظ في المتصفح بيضيع.
+/// الصفحة القديمة (__origin_bridge) بتقرا مخزنها وتبعته، وهنا بنكتبه وبعدين
+/// بنعمل reload عشان الواجهة تبدأ والمخزن جاهز.
+const ORIGIN_MIGRATION_JS: &str = r#"(function () {
+  var port = __PORT__;
+  var KEY = '__legalai_origin_migrated_v112';
+  var isAppOrigin = location.hostname === 'app.localhost';
+  if (!isAppOrigin) return;
+  if (localStorage.getItem(KEY)) { __CHECK__ return; }
+  var tries = 0;
+  try { tries = Number(sessionStorage.getItem(KEY + '_tries') || '0'); } catch (e) {}
+  if (tries >= 2) {
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    __CHECK__
+    return;
+  }
+  try { sessionStorage.setItem(KEY + '_tries', String(tries + 1)); } catch (e) {}
+  var settled = false;
+  var finish = function (payload) {
+    try {
+      if (payload) {
+        for (var k in payload) {
+          try { localStorage.setItem(k, payload[k]); } catch (e) {}
+        }
+      }
+      localStorage.setItem(KEY, '1');
+    } catch (e) {}
+    location.reload();
+  };
+  var asked = false;
+  var askDump = function () {
+    if (asked) return;
+    asked = true;
+    var frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.src = 'http://localhost:' + port + '/__origin_bridge.html';
+    window.addEventListener('message', function (ev) {
+      if (settled || !ev.data || ev.data.type !== 'legalai-origin-dump') return;
+      if (ev.source !== frame.contentWindow) return;
+      settled = true;
+      finish(ev.data.data || {});
+    });
+    (document.documentElement || document.body).appendChild(frame);
+  };
+  window.addEventListener('message', function (ev) {
+    if (ev.data && ev.data.type === 'legalai-origin-seeded') askDump();
+  });
+  if (__SEED__) {
+    try {
+      var seeder = document.createElement('iframe');
+      seeder.style.display = 'none';
+      seeder.src = 'http://localhost:' + port + '/__origin_bridge.html?seed=1';
+      (document.documentElement || document.body).appendChild(seeder);
+    } catch (e) { askDump(); }
+  } else {
+    askDump();
+  }
+  setTimeout(function () { if (!settled) { settled = true; location.reload(); } }, 8000);
+})();"#;
+
+fn origin_migration_script(port: u16, check_storage: bool, seed_old: bool) -> String {
+    let check = if check_storage {
+        "setTimeout(function () { var n = 0; try { for (var i = 0; i < localStorage.length; i++) { n++; } } catch (e) {} \
+         try { document.title = 'STORAGE_CHECK keys=' + n + ' draft=' + String(localStorage.getItem('legalai_test_draft')); } catch (e) {} }, 5000);"
+    } else {
+        ""
+    };
+    ORIGIN_MIGRATION_JS
+        .replace("__PORT__", &port.to_string())
+        .replace("__CHECK__", check)
+        .replace("__SEED__", if seed_old { "true" } else { "false" })
+}
+
 /// الجسر: نفس الشكل اللي الواجهة بتستدعيه، فالواجهة ما تتغيرش.
 fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     format!(
         r#"(function () {{
-  if (window !== window.top || location.origin !== 'http://localhost:{port}' || window.electronAPI) return;
+  if (window !== window.top || (location.origin !== 'http://localhost:{port}' && location.hostname !== 'app.localhost') || window.electronAPI) return;
   const baked = {secret:?};
   const setCookie = (value) => {{
     try {{
@@ -1388,13 +1599,31 @@ fn clear_webview_caches_if_version_changed(office_dir: &Path) {
 }
 
 fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf) {
-    // نفتح على أصل الهب نفسه (localhost:PORT) — نفس أصل إلكترون بالحرف،
-    // لأن الـlocalStorage والكوكي مربوطين بالأصل.
+    // 1.1.2: النافذة بتتحمّل من أصل التطبيق (http://app.localhost) عن طريق
+    // بروكسي في Rust بيحوّل كل طلب للهب. الأصل القديم (http://localhost:PORT)
+    // كان أصل خارجي عند Tauri، فالـACL كان بيرفض كل أوامر التطبيق — وده كان
+    // سبب «Command gov_embed_open not allowed by ACL». الترحيل في
+    // origin_migration_script بينقل الـlocalStorage للأصل الجديد.
+    let legacy_origin = std::env::var("LEGALAI_LEGACY_ORIGIN").ok().as_deref() == Some("1");
+    #[cfg(windows)]
+    let url = if legacy_origin {
+        format!("http://localhost:{}", port)
+    } else {
+        "http://app.localhost/".to_string()
+    };
+    #[cfg(not(windows))]
     let url = format!("http://localhost:{}", port);
+    OFFICE_PORT.store(port, Ordering::Relaxed);
     // قبل ما الـwebview يتولد: لو النسخة اتغيّرت، امسح كاشها (سيرفس وركر +
     // precache) عشان ما تتقدّمش واجهة قديمة من الكاش.
     clear_webview_caches_if_version_changed(&log_dir);
-    let script = bridge_script(secret, DISPLAY_VERSION, port);
+    let check_storage = std::env::var("LEGALAI_STORAGE_CHECK").ok().as_deref() == Some("1");
+    let seed_old = std::env::var("LEGALAI_SEED_OLD_STORAGE").ok().as_deref() == Some("1");
+    let script = format!(
+        "{}\n{}",
+        origin_migration_script(port, check_storage, seed_old),
+        bridge_script(secret, DISPLAY_VERSION, port)
+    );
     let handle = app.clone();
     // النافذة بتتبني على الخيط الرئيسي دايمًا. من مسار الإعداد الطلب بييجي من
     // خيط أمر مش الخيط الرئيسي، وبناء نافذة من خيط تاني بيفشل.
@@ -1484,6 +1713,12 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
+        // أصل التطبيق: كل طلب على http://app.localhost بيتحوّل للهب.
+        .register_asynchronous_uri_scheme_protocol("app", |_ctx, request, responder| {
+            std::thread::spawn(move || {
+                responder.respond(hub_proxy(request));
+            });
+        })
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job])
         .setup(|app| {
