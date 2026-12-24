@@ -142,20 +142,61 @@ function isUsableHubIPv4(ip: string): boolean {
  * adapter that actually reaches the network, so a link-local 169.254 fallback
  * never gets picked as the hub address.
  */
-function detectDefaultRouteIp(): string | null {
-  const probes = ['8.8.8.8', '1.1.1.1'];
-  for (const host of probes) {
+// نتيجة كشف واجهة المسار الافتراضي محفوظة، والسوكت بيتقفل جوّه الـconnect
+// callback. قبل كده كانت الدالة بتعمل سوكتين UDP في كل نداء من ٧ مسارات،
+// و`connect` غير متزامن فـ`close` كان بيسبقها، ومفيش `error` handler —
+// أي ENOBUFS كان بيطلع «Emitted 'error' event on Socket instance» ويوقّع
+// السيرفر كله (لوج المستخدم ٢٥ ديسمبر).
+let routeIpCache: { ip: string; at: number } = { ip: '', at: 0 };
+let routeProbeInFlight = false;
+const ROUTE_CACHE_MS = 60_000;
+
+function probeDefaultRouteIp(): void {
+  if (routeProbeInFlight) return;
+  routeProbeInFlight = true;
+  const hosts = ['8.8.8.8', '1.1.1.1'];
+  let index = 0;
+  const next = (): void => {
+    if (index >= hosts.length) { routeProbeInFlight = false; return; }
+    const host = hosts[index++];
+    let socket: any;
     try {
-      const socket = dgram.createSocket('udp4');
-      socket.connect(53, host);
-      const address = socket.address();
-      socket.close();
-      const ip = address && typeof address === 'object' ? String((address as any).address || '') : '';
-      if (isUsableHubIPv4(ip)) return ip;
+      socket = dgram.createSocket('udp4');
     } catch {
-      /* try the next probe */
+      next();
+      return;
     }
-  }
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      try { socket.close(); } catch { /* already closed */ }
+      next();
+    };
+    // خطأ على سوكت UDP مابيوقعش العملية: بيتسجّل وبيتجاهل، والكشف بيرجع
+    // للواجهة المحلية العادية في detectServerNetworkInterfaces.
+    socket.on('error', () => { finish(); });
+    socket.once('connect', () => {
+      try {
+        const address = socket.address();
+        const ip = address && typeof address === 'object' ? String((address as any).address || '') : '';
+        if (isUsableHubIPv4(ip)) routeIpCache = { ip, at: Date.now() };
+      } catch { /* socket closed under us */ }
+      finish();
+    });
+    try {
+      socket.connect(53, host);
+    } catch {
+      finish();
+    }
+  };
+  next();
+}
+
+function detectDefaultRouteIp(): string | null {
+  const fresh = routeIpCache.ip && Date.now() - routeIpCache.at < ROUTE_CACHE_MS;
+  if (!fresh) probeDefaultRouteIp();
+  if (routeIpCache.ip && isUsableHubIPv4(routeIpCache.ip)) return routeIpCache.ip;
   return null;
 }
 

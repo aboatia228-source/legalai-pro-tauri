@@ -614,7 +614,10 @@ export default function App() {
     <div
       /* ارتفاع الهيكل بيقصّر بارتفاع شريط التنقل وشريط التوقيع: الأرضية
          بتنتهي عندهم بدل ما تمتد تحتهم. */
-      style={{ height: 'calc((100dvh - var(--app-bottombar-h) - var(--bottom-strip-h, 0px)) / var(--ui-zoom, 1))' }}
+      /* الارتفاع من #root (عنده height:100% وبديل dvh)، مش من dvh هنا:
+         التعريف بـdvh على عنصر واحد مالوش بديل — WebView أقدم بيرميه كله
+         فيبقى الجذر بلا ارتفاع والشريطين بره الشاشة (عيب الأندرويد ٢٥ ديسمبر). */
+      style={{ height: 'calc((100% - var(--app-bottombar-h) - var(--bottom-strip-h, 0px)) / var(--ui-zoom, 1))' }}
       className={`app-zoom-root relative overflow-hidden flex flex-col antialiased text-right theme-${settings.themeMode} palette-${settings.palette} ${
         settings.themeMode === 'light'
           ? 'bg-gradient-to-br from-slate-100/90 via-amber-50/20 to-sky-50/30 text-slate-900'
@@ -1393,7 +1396,20 @@ export default function App() {
         <div
           className={`theme-${settings.themeMode} palette-${settings.palette}`}
           dir="rtl"
-          style={(() => {
+          /* الحاوية كانت div عادي في تدفّق body: الشريط السفلي (position
+             relative) كان بيتحط بعد #root اللي ارتفاعه ١٠٠٪، فبيقع تحت
+             الشاشة (قياس ٤١٢×٩١٥: top=915 في شاشة 915 — البار مش موجود).
+             الحاوية بقت مثبّتة على قاع الشاشة الحقيقي وعمود flex، فالشريطين
+             فوق بعض جوه الشاشة على أي WebView. الـportal نفسه سايب زي ما هو
+             لأن الجذر عليه zoom، وأي عنصر جوّه بيتصغّر معاه. */
+          style={{
+            position: 'fixed',
+            insetInline: 0,
+            bottom: 0,
+            zIndex: 60,
+            display: 'flex',
+            flexDirection: 'column-reverse',
+            ...(() => {
             // الشريطان بره .app-zoom-root، فقواعد CSS بتاعة الثيم بتتغلب على
             // المتغيرات اللي على :root — بنحطها هنا صريح عشان ألوان الليلي
             // (الباهت/السطح/الحدود) توصل للشريطين في كل بلِت.
@@ -1411,7 +1427,8 @@ export default function App() {
             const clean: Record<string, string> = {};
             for (const [k, v] of Object.entries(vars)) if (v) clean[k] = v;
             return Object.keys(clean).length ? (clean as React.CSSProperties) : undefined;
-          })()}
+          })(),
+          }}
         >
           <div className="app-status-strip" dir="rtl" role="status">
             <div className="flex items-center gap-1.5 min-w-0">

@@ -1058,7 +1058,6 @@ html[data-glass="solid"] .app-zoom-root .liquid-glass-strip {
    of the notch on phones. Only <main> scrolls. */
 .app-zoom-root {
   height: 100%;
-  height: 100dvh;
 }
 
 .app-zoom-root > header,
@@ -2013,8 +2012,8 @@ nav.mobile-bottomnav .nav-item svg {
 /* 1) مساحة اللوح: الشريط نفسه بياخد ١٨px فاضية فوقه، والمحتوى بيتزحزح بنفسها */
 .app-bottombar {
   padding-top: 0;
-  height: calc(3.75rem + env(safe-area-inset-bottom));
-  overflow: visible;
+  height: calc(4.25rem + env(safe-area-inset-bottom));
+  overflow: hidden;
 }
 @media (min-width: 768px) {
   .app-bottombar { height: calc(3.5rem + env(safe-area-inset-bottom)); }
@@ -2518,12 +2517,21 @@ html.theme-dark #sphere-floor {
   border: 1px solid var(--app-border, #2b2728); cursor: pointer;
 }
 
+/* الحاوية المثبّتة على القاع: الشريط السفلي الأول وبعده شريط الحالة تحته.
+   شريط الحالة كان position:fixed فبيقع فوق الشريط بدل ما يبقى تحته. */
+.app-status-strip {
+  position: static;
+  flex: 0 0 auto;
+}
+
 /* ============================================================================
    الشريطان السفليان بره .app-zoom-root (portal على body) فبيتقاسوا بالبكسل
    الحقيقي، بينما #app-main جوّه الـzoom — فالمسافة السفلية بتتقسم على الـzoom
    عشان آخر صف في أي صفحة يقف فوق الشريط مش تحته.
    ============================================================================ */
-:root { --app-bottombar-h: calc(3.75rem + env(safe-area-inset-bottom)); }
+/* ٣.٧٥rem كان قصير على سطر الأيقونة + اسم القسم: الاسم كان بيتقص تحت
+   شريط الحالة (لقطة ٣٩٠×٨٤٤، ٢٥ ديسمبر). */
+:root { --app-bottombar-h: calc(4.25rem + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { :root { --app-bottombar-h: calc(3.5rem + env(safe-area-inset-bottom)); } }
 /* الأرضية بتنتهي عند الشريط فعلًا: .app-zoom-root بيتقصّر بارتفاع الشريط
    (وشريط التوقيع على التليفون)، فمفيش محتوى بيمتد تحته ومفيش حاجة للحشو
