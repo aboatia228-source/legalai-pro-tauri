@@ -154,6 +154,18 @@ function ClickIn($h, $fx, $fy) {
   Write-Host ("CLICK_IN {0},{1} -> {2},{3} (client {4}x{5}) title={6}" -f $fx, $fy, $pt.X, $pt.Y, $cw, $ch, [Win]::Title($h))
 }
 
+function ScrollDown($h, $ticks = 12) {
+  # عجلة الماوس على النافذة نفسها: عشان نثبت إن آخر عنصر في الصفحة بيبان فوق
+  # الشريط السفلي بعد السكرول لآخرها.
+  [Win]::SetForegroundWindow($h) | Out-Null
+  Start-Sleep -Milliseconds 200
+  for ($i = 0; $i -lt $ticks; $i++) {
+    [Win]::mouse_event(0x0800, 0, 0, [uint32]4294966696, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 120
+  }
+  Start-Sleep -Milliseconds 600
+}
+
 function Shot($h, $name) {
   $r2 = New-Object Win+RECT
   [Win]::GetWindowRect($h, [ref]$r2) | Out-Null
@@ -309,6 +321,9 @@ Shot $main '02-cases.png'
 ClickIn $main 0.193 0.94
 Start-Sleep -Seconds 2
 Shot $main '03-judicial-ai.png'
+# آخر الصفحة: دليل إن آخر زرار في الذكاء القضائي بيقف فوق الشريط مش تحته.
+ScrollDown $main 16
+Shot $main '03b-judicial-ai-bottom.png'
 ClickIn $main 0.758 0.94
 Start-Sleep -Seconds 2
 Shot $main '04-clients.png'
