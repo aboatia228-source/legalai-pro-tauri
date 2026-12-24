@@ -427,7 +427,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
       className={`fixed z-[99999] min-w-[240px] max-w-[300px] rounded-2xl p-1.5 shadow-2xl transition-all duration-100 animate-in fade-in select-none fast-gpu ${
         isLight
           ? 'bg-white border border-slate-200 shadow-2xl text-slate-800 ring-1 ring-black/5'
-          : 'bg-[#0f172a] border border-amber-500/30 shadow-2xl text-slate-100 ring-1 ring-white/10'
+          : 'bg-[color:var(--app-surface)] border border-amber-500/30 shadow-2xl text-slate-100 ring-1 ring-white/10'
       }`}
       style={{
         left: `${position.x}px`,

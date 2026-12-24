@@ -73,7 +73,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   // قاعدة صلبة: نسخة المكتب ما بتعرضش شاشة ربط عميل أبداً — مهما كانت حالة
   // الجلسة. هي المكتب، فبتجهّز نفسها مديراً عاماً.
   const card = (children: React.ReactNode) => (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#030712] text-slate-100" dir="rtl">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[color:var(--app-bg)] text-slate-100" dir="rtl">
       <div className="w-full max-w-lg liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-2xl p-6 space-y-5">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-amber-500/15 border border-amber-400/30 text-amber-400">

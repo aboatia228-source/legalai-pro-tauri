@@ -648,7 +648,7 @@ export const GovBrowserTab: React.FC<{
     >
       {/* Top Header & Compact Action Keys (CSS Selector 1 — shrinks & auto-collapses after destination pick) */}
       <div
-        className={`shrink-0 liquid-glass liquid-glass-card app-card rounded-2xl border border-[#f1fcfc] shadow-[0_8px_24px_rgba(15,23,42,0.05)] transition-all ${
+        className={`shrink-0 liquid-glass liquid-glass-card app-card rounded-2xl border border-[color:var(--app-border)] shadow-[0_8px_24px_rgba(15,23,42,0.05)] transition-all ${
           isHeaderCollapsed ? 'px-3 py-2' : 'p-2.5 sm:p-3 space-y-2'
         }`}
       >
@@ -656,7 +656,7 @@ export const GovBrowserTab: React.FC<{
           /* Auto-Collapsed Slim Single-Row Bar */
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-white to-slate-200/80 border border-[#f1fcfc] flex items-center justify-center text-slate-800 shadow-2xs shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-white to-slate-200/80 border border-[color:var(--app-border)] flex items-center justify-center text-slate-800 shadow-2xs shrink-0">
                 <ActivePortalIcon className="w-4 h-4 text-amber-600" />
               </div>
               <div className="flex items-center gap-2 min-w-0 text-xs">
@@ -702,7 +702,7 @@ export const GovBrowserTab: React.FC<{
                   id="gov-open-detached-btn"
                   type="button"
                   onClick={() => handleOpenElectronWindow()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
                   title="فتح البوابة في نافذة رسمية مستقلة كاملة الصلاحيات"
                 >
                   <span>نافذة مستقلة</span>
@@ -714,7 +714,7 @@ export const GovBrowserTab: React.FC<{
                   href={currentUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0"
                   title="فتح البوابة مباشرة في تبويب متصفح خارجي"
                 >
                   <span>فتح خارجياً</span>
@@ -729,7 +729,7 @@ export const GovBrowserTab: React.FC<{
             {/* Compact Header Title Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-white to-slate-200/80 border border-[#f1fcfc] flex items-center justify-center text-slate-800 shadow-2xs shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-white to-slate-200/80 border border-[color:var(--app-border)] flex items-center justify-center text-slate-800 shadow-2xs shrink-0">
                   <Landmark className="w-4 h-4 text-slate-700" />
                 </div>
                 <div className="min-w-0">
@@ -774,7 +774,7 @@ export const GovBrowserTab: React.FC<{
                     id="gov-open-detached-btn"
                     type="button"
                     onClick={() => handleOpenElectronWindow()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
                     title="فتح البوابة في نافذة رسمية مستقلة كاملة الصلاحيات"
                   >
                     <span>نافذة مستقلة</span>
@@ -786,7 +786,7 @@ export const GovBrowserTab: React.FC<{
                     href={currentUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0"
                     title="فتح البوابة مباشرة في تبويب متصفح خارجي"
                   >
                     <span>فتح مباشرة</span>
@@ -797,7 +797,7 @@ export const GovBrowserTab: React.FC<{
             </div>
 
             {/* Compact Security & Session Metadata Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-lg liquid-glass-strip border border-[#f1fcfc] text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-lg liquid-glass-strip border border-[color:var(--app-border)] text-[11px]">
               <div className="flex items-center gap-1.5 text-slate-700">
                 <KeyRound className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <span className="font-semibold text-emerald-700">الجلسات محفوظة تلقائياً</span>
@@ -875,7 +875,7 @@ export const GovBrowserTab: React.FC<{
 
       {/* Embedded Integrated Web Browser Window (Prioritized Viewport Height) */}
       <div
-        className={`liquid-glass liquid-glass-card app-card rounded-2xl border border-[#f1fcfc] shadow-[0_14px_40px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col transition-all ${
+        className={`liquid-glass liquid-glass-card app-card rounded-2xl border border-[color:var(--app-border)] shadow-[0_14px_40px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col transition-all ${
           isFullscreen
             ? 'flex-1 min-h-0'
             : isHeaderCollapsed
@@ -1236,7 +1236,7 @@ export const GovBrowserTab: React.FC<{
                 {isElectron ? (
                   <button
                     onClick={() => handleOpenElectronWindow()}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] font-bold text-xs shadow-sm transition cursor-pointer flex items-center gap-2"
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] font-bold text-xs shadow-sm transition cursor-pointer flex items-center gap-2"
                   >
                     <ExternalLink className="w-4 h-4 text-slate-700" />
                     <span>فتح في نافذة مستقلة (حفظ الجلسة)</span>
@@ -1245,7 +1245,7 @@ export const GovBrowserTab: React.FC<{
                   <button
                     type="button"
                     onClick={() => openExternally(currentUrl)}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
                   >
                     <ExternalLink className="w-4 h-4 text-slate-700" />
                     <span>فتح البوابة في متصفح الجهاز</span>

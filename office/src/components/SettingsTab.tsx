@@ -261,7 +261,7 @@ export const SettingsTab: React.FC<Props> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Opacity slider */}
-          <div className="p-4 liquid-glass rounded-xl border border-[#f1fcfc]/80 space-y-2.5">
+          <div className="p-4 liquid-glass rounded-xl border border-[color:var(--app-border)] space-y-2.5">
             <div className="flex justify-between text-xs font-semibold">
               <span className="text-slate-500 dark:text-slate-300">درجة شفافية الزجاج السائل:</span>
               <span className="text-amber-400 font-bold">{Math.round(opacity * 100)}%</span>

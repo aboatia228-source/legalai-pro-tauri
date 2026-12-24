@@ -1,3 +1,4 @@
+import { DATA_COLORS } from '../config/dataColors';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -328,7 +329,7 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
             <Palette className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
             <input
               type="color"
-              defaultValue="#8B0000"
+              defaultValue={DATA_COLORS.pleadingSeal}
               onChange={(e) => applyColour(e.target.value)}
               className="w-5 h-5 bg-transparent border-0 p-0 cursor-pointer"
             />
@@ -341,7 +342,7 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
             <Highlighter className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
             <input
               type="color"
-              defaultValue="#FFFF00"
+              defaultValue={DATA_COLORS.pleadingHighlight}
               onChange={(e) => applyHighlight(e.target.value)}
               className="w-5 h-5 bg-transparent border-0 p-0 cursor-pointer"
             />

@@ -17,6 +17,7 @@ import { generateHighQualityPdf, triggerBlobDownload } from '../utils/documentSc
 import { getLocalPdfBlob, saveLocalPdfBlob } from '../utils/documentScanner/localPdfStore';
 import { formatBytesArabic } from '../utils/documentScanner/storageFormat';
 import { isNativeShell } from '../lib/hubEndpoint';
+import { DATA_COLORS } from '../config/dataColors';
 
 interface Props {
   clients: Client[];
@@ -34,13 +35,13 @@ interface Props {
 }
 
 const defaultFolders: Folder[] = [
-  { id: 'petition', name: 'ملف العريضة', color: '#475569', createdAt: 1 },
-  { id: 'notices', name: 'ملف الإعلانات', color: '#0369A1', createdAt: 2 },
-  { id: 'rulings', name: 'ملف الأحكام', color: '#991B1B', createdAt: 3 },
-  { id: 'portfolio', name: 'حافظة مستندات', color: '#0F766E', createdAt: 4 },
-  { id: 'minutes', name: 'محاضر وجلسات', color: '#4338CA', createdAt: 5 },
-  { id: 'contracts', name: 'عقود ومستندات', color: '#047857', createdAt: 6 },
-  { id: 'ids', name: 'هويات وتوكيلات', color: '#7C2D12', createdAt: 7 },
+  { id: 'petition', name: 'ملف العريضة', color: DATA_COLORS.folderPetition, createdAt: 1 },
+  { id: 'notices', name: 'ملف الإعلانات', color: DATA_COLORS.folderNotices, createdAt: 2 },
+  { id: 'rulings', name: 'ملف الأحكام', color: DATA_COLORS.folderRulings, createdAt: 3 },
+  { id: 'portfolio', name: 'حافظة مستندات', color: DATA_COLORS.folderPortfolio, createdAt: 4 },
+  { id: 'minutes', name: 'محاضر وجلسات', color: DATA_COLORS.folderMinutes, createdAt: 5 },
+  { id: 'contracts', name: 'عقود ومستندات', color: DATA_COLORS.folderContracts, createdAt: 6 },
+  { id: 'ids', name: 'هويات وتوكيلات', color: DATA_COLORS.folderIds, createdAt: 7 },
 ];
 
 const CATEGORY_LABELS = new Map<string, { name: string; color: string }>(
@@ -466,7 +467,7 @@ export function CaseDocumentScanner({
                 {filteredDocuments.map((item) => {
                   const catInfo = CATEGORY_LABELS.get(item.document_category || '') || {
                     name: 'ملف PDF محلي',
-                    color: '#64748B',
+                    color: 'var(--app-muted)',
                   };
                   return (
                     <div

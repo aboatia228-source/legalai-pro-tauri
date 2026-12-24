@@ -1953,18 +1953,23 @@ nav.mobile-bottomnav .nav-item svg {
 .app-status-strip > div { min-width: 0; }
 .app-status-strip__credit { justify-content: flex-end; }
 
-/* التليفون: سطرين رقيقين بدل ما النص يتعصر — الحالة فوق، التوقيع تحت */
+/* التليفون: سطر واحد (قرار المستخدم ٢٥ ديسمبر) — الاسم الأول وعلى شماله
+   «متصل»، والشريط ارتفاعه 24px بدل 38. */
 @media (max-width: 767px) {
+  :root { --status-strip-h: 24px; }
   .app-status-strip {
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
-    gap: 1px;
-    padding-block: 3px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-block: 0;
+    font-size: 10.5px;
+    line-height: 1;
   }
-  .app-status-strip > div { width: 100%; }
+  .app-status-strip > div { width: auto; }
   .app-status-strip__stats, .app-status-strip__hints { display: none !important; }
-  .app-status-strip__credit { justify-content: flex-start; }
+  .app-status-strip__credit { justify-content: flex-start; gap: 4px; }
+  .app-status-strip__credit img { height: 12px; width: 12px; }
 }
 
 /* شريط التنقل كان بيقف فوق شريط الحالة بـ`bottom` لما كان position:fixed.

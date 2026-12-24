@@ -1,3 +1,4 @@
+import { DATA_COLORS } from '../config/dataColors';
 import { UI } from '../lib/uiText';
 import type { JudicialSourcesProps } from '../types';
 import { useJudicialCaseContext } from '../hooks/useJudicialCaseContext';
@@ -2469,7 +2470,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                           borderLeft: '0.5pt solid #000',
                           borderRight: '0.5pt solid #000',
                           borderBottom: design.letterhead.showRule
-                            ? `1pt solid ${design.letterhead.ruleColor || '#4472C4'}`
+                            ? `1pt solid ${design.letterhead.ruleColor || DATA_COLORS.letterheadRule}`
                             : '0.5pt solid #000',
                           paddingTop: ptToPx(6),
                           paddingBottom: ptToPx(5),
