@@ -1,0 +1,568 @@
+name: Android emulator proof (real adb + CDP)
+
+# الغرض: تشغيل التطبيق على محاكي أندرويد حقيقي في CI، والتنقل بين الأقسام
+# بعناصر الواجهة من جوه الـWebView، وقياس زمن الانتقال والإطارات الساقطة
+# وتتبع Perfetto، وحصر الأزرار اللي مش بتعمل حاجة أو بترمي خطأ.
+# مش بينشر نسخة، ومش بيلمس كود البرنامج.
+
+on:
+  workflow_dispatch:
+    inputs:
+      apk_tag:
+        description: 'تاج إصدار الـAPK (فاضي = آخر نسخة اختبار)'
+        required: false
+        default: ''
+  push:
+    paths:
+      - '.github/workflows/android-emulator-proof.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  emulator:
+    name: محاكي أندرويد 34 + قياس
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: سحب الفرع
+        uses: actions/checkout@v4
+        with:
+          ref: test/android-emulator
+          fetch-depth: 0
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: تحديد الـAPK وتنزيله
+        id: apk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK_TAG: ${{ inputs.apk_tag }}
+        run: |
+          set -e
+          TAG="$APK_TAG"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,publishedAt,isDraft \
+                  --jq '[.[] | select(.isDraft == false) | select(.tagName | test("^android-.*test"))] | sort_by(.publishedAt) | last | .tagName')
+          fi
+          if [ -z "$TAG" ] || [ "$TAG" = "null" ]; then echo "مفيش إصدار أندرويد اختباري"; exit 1; fi
+          echo "APK_TAG_RESOLVED=$TAG"
+          mkdir -p /tmp/apk
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir /tmp/apk --clobber
+          ls -l /tmp/apk
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: كتابة سكربتات الفحص
+        run: |
+          mkdir -p /tmp/cdp
+          npm i --prefix /tmp/cdp ws --no-audit --no-fund >/dev/null 2>&1 || true
+          cat > /tmp/probe.mjs <<'PROBE_EOF'
+          // probe.mjs — drives the app WebView over CDP: demo mode, section sweep, timings.
+          import { execSync } from 'node:child_process';
+          import fs from 'node:fs';
+
+          const PKG = process.env.PKG || 'com.legalai.lawyerpro.main';
+          const OUT = '/tmp/emu';
+          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+          const adb = (cmd) => {
+            try { return execSync('adb ' + cmd, { encoding: 'utf8', timeout: 180000, stdio: ['ignore', 'pipe', 'pipe'] }); }
+            catch (e) { return String((e.stdout || '') + (e.stderr || '')); }
+          };
+          const shot = (name) => { try { execSync(`adb exec-out screencap -p > ${OUT}/shots/${name}.png`, { timeout: 180000, shell: '/bin/bash' }); } catch (e) { /* ignore */ } };
+
+          const result = { package: PKG, tag: process.env.APK_TAG || '', sections: [], buttons: [], console: [], longtasks: [], fatal: null };
+          const errors = [];
+          let currentSection = 'boot';
+
+          const list = await (await fetch('http://127.0.0.1:9222/json/list')).json();
+          const pages = (list || []).filter((t) => t.type === 'page');
+          if (!pages.length) { result.fatal = 'no page target in devtools list'; console.log(JSON.stringify(result, null, 1)); process.exit(2); }
+          const target = pages[0];
+          result.target = { url: target.url, title: target.title };
+
+          let WS = globalThis.WebSocket;
+          if (!WS) { try { const m = await import('/tmp/cdp/node_modules/ws/index.js'); WS = m.default || m.WebSocket; } catch (e) { /* ignore */ } }
+          if (!WS) { result.fatal = 'no WebSocket implementation'; console.log(JSON.stringify(result, null, 1)); process.exit(2); }
+
+          const ws = new WS(target.webSocketDebuggerUrl);
+          await new Promise((res, rej) => { ws.onopen = () => res(); ws.onerror = () => rej(new Error('ws connect failed')); });
+          let seq = 0; const pending = new Map();
+          ws.onmessage = (ev) => {
+            let m; try { m = JSON.parse(typeof ev.data === 'string' ? ev.data : ev.data.toString()); } catch (e) { return; }
+            if (m.id) { const p = pending.get(m.id); if (p) { pending.delete(m.id); m.error ? p.rej(new Error(JSON.stringify(m.error))) : p.res(m.result); } return; }
+            if (m.method === 'Runtime.exceptionThrown') {
+              const d = m.params.exceptionDetails || {};
+              errors.push({ at: currentSection, kind: 'exception', text: (d.exception && (d.exception.description || d.exception.value)) || d.text || '' });
+            } else if (m.method === 'Runtime.consoleAPICalled') {
+              const lvl = m.params.type;
+              if (lvl === 'error' || lvl === 'warning') {
+                const txt = (m.params.args || []).map((a) => (a.value !== undefined ? String(a.value) : (a.description || a.type))).join(' ').slice(0, 400);
+                errors.push({ at: currentSection, kind: 'console.' + lvl, text: txt });
+              }
+            } else if (m.method === 'Log.entryAdded') {
+              const e = m.params.entry || {};
+              if (e.level === 'error') errors.push({ at: currentSection, kind: 'log', text: String(e.text || '').slice(0, 400) });
+            }
+          };
+          const send = (method, params = {}) => new Promise((res, rej) => { const i = ++seq; pending.set(i, { res, rej }); ws.send(JSON.stringify({ id: i, method, params })); });
+          const ev = async (expr, timeoutMs = 40000) => {
+            const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true, timeout: timeoutMs });
+            if (r && r.exceptionDetails) throw new Error('eval: ' + (r.exceptionDetails.text || '') + ' ' + ((r.exceptionDetails.exception && r.exceptionDetails.exception.description) || ''));
+            return r && r.result ? r.result.value : undefined;
+          };
+          const key = async (k) => {
+            const code = { Escape: 27, Backspace: 8, Enter: 13, Tab: 9 }[k] || 27;
+            await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, key: k, code: k });
+            await send('Input.dispatchKeyEvent', { type: 'keyUp', windowsVirtualKeyCode: code, nativeVirtualKeyCode: code, key: k, code: k });
+          };
+
+          await send('Runtime.enable'); await send('Page.enable'); await send('Log.enable');
+
+          const HELPERS = `(() => {
+            window.__probe = {
+              snap() {
+                const m = document.querySelector('main') || document.body;
+                const active = document.querySelector('.nav-item.is-active');
+                return [ (m.textContent || '').length, document.getElementsByTagName('*').length, active ? active.textContent.trim() : '' ].join('|');
+              },
+              wait(prev, timeout) {
+                const snap = () => window.__probe.snap();
+                return new Promise((resolve) => {
+                  const t0 = performance.now(); let changedAt = -1; let last = prev; let stable = t0;
+                  const tick = () => {
+                    const now = performance.now(); const s = snap();
+                    if (changedAt < 0 && s !== prev) { changedAt = now - t0; last = s; stable = now; }
+                    else if (changedAt >= 0 && s !== last) { last = s; stable = now; }
+                    if (changedAt >= 0 && now - stable > 150) { resolve({ change_ms: Math.round(changedAt), settle_ms: Math.round(now - t0), changed: true }); return; }
+                    if (now - t0 > timeout) { resolve({ change_ms: changedAt < 0 ? null : Math.round(changedAt), settle_ms: Math.round(now - t0), changed: changedAt >= 0 }); return; }
+                    requestAnimationFrame(tick);
+                  };
+                  requestAnimationFrame(tick);
+                });
+              },
+              longtasks() { return (window.__lt || []).slice(); },
+              resetlt() { window.__lt = []; }
+            };
+            window.__lt = [];
+            try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push({ s: Math.round(e.startTime), d: Math.round(e.duration) }); }).observe({ entryTypes: ['longtask'] }); } catch (e) { window.__lt = []; }
+            return 'ok';
+          })()`;
+
+          const gfxSummary = () => {
+            const raw = adb(`shell dumpsys gfxinfo ${PKG}`);
+            const num = (re) => { const m = raw.match(re); return m ? Number(m[1]) : null; };
+            return {
+              frames: num(/Total frames rendered:\s*(\d+)/),
+              janky: num(/Janky frames:\s*(\d+)/),
+              janky_pct: (raw.match(/Janky frames:\s*\d+\s*\(([\d.]+)%\)/) || [])[1] || null,
+              p50: num(/50th percentile:\s*(\d+)/), p90: num(/90th percentile:\s*(\d+)/),
+              p95: num(/95th percentile:\s*(\d+)/), p99: num(/99th percentile:\s*(\d+)/),
+              slow_ui: num(/Number Slow UI thread:\s*(\d+)/),
+              slow_draw: num(/Number Slow issue draw commands:\s*(\d+)/),
+              slow_bitmap: num(/Number Slow bitmap uploads:\s*(\d+)/),
+            };
+          };
+
+          const clickIndex = (sel, idx) => `(() => { const els = document.querySelectorAll(${JSON.stringify(sel)}); const b = els[${idx}]; if (!b) return false; b.click(); return true; })()`;
+
+          const measureClick = async (clickJs, label, timeout = 12000) => {
+            currentSection = label;
+            await ev('window.__probe.resetlt()');
+            adb(`shell dumpsys gfxinfo ${PKG} reset`);
+            const prev = await ev('window.__probe.snap()');
+            const r = await ev(`(async () => { const prev = ${JSON.stringify(prev)}; const t0 = performance.now(); const ok = ${clickJs}; const w = await window.__probe.wait(prev, ${timeout}); return Object.assign({ clicked: !!ok, t0: Math.round(t0) }, w); })()`, timeout + 20000);
+            await sleep(400);
+            const lt = await ev('window.__probe.longtasks()');
+            const g = gfxSummary();
+            shot(label.replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 40) || 'section');
+            const entry = { label, ...r, gfx: g, longtasks: Array.isArray(lt) ? lt : [] };
+            result.sections.push(entry);
+            return entry;
+          };
+
+          const DESTRUCTIVE = ['حذف', 'مسح', 'تفكيك', 'إلغاء الربط', 'خروج', 'تسجيل الخروج', 'إعادة تعيين', 'تصفير', 'إزالة', 'تفريغ', 'إعادة ضبط', 'استعادة', 'استرجاع', 'طباعة', 'تفويض', 'إيقاف'];
+          const closeOverlays = async () => {
+            for (let i = 0; i < 2; i++) {
+              await key('Escape'); await sleep(250);
+              const open = await ev(`(() => { const d = document.querySelector('[role=dialog]'); if (!d) return false; const c = d.querySelector('button'); if (c) { c.click(); return true; } return false; })()`);
+              await sleep(250);
+              if (!open) break;
+            }
+          };
+
+          const sweep = async (label, max = 6) => {
+            currentSection = label + ' /buttons';
+            let items = [];
+            try {
+              items = JSON.parse(await ev(`(() => {
+                const out = [];
+                const els = Array.from(document.querySelectorAll('button,[role=button]'));
+                for (const b of els) {
+                  if (b.closest('nav')) continue;
+                  const r = b.getBoundingClientRect();
+                  if (r.width < 8 || r.height < 8) continue;
+                  if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+                  const st = getComputedStyle(b);
+                  if (st.visibility === 'hidden' || st.display === 'none' || Number(st.opacity) === 0) continue;
+                  const t = (b.innerText || b.getAttribute('aria-label') || b.title || '').replace(/\\s+/g, ' ').trim();
+                  if (!t) continue;
+                  b.setAttribute('data-probe', String(out.length));
+                  out.push({ k: out.length, t: t.slice(0, 48) });
+                }
+                return JSON.stringify(out);
+              })()`));
+            } catch (e) { result.buttons.push({ section: label, error: String(e.message).slice(0, 200) }); return; }
+            let tested = 0;
+            for (const it of items) {
+              if (tested >= max) break;
+              if (DESTRUCTIVE.some((w) => it.t.includes(w))) { result.buttons.push({ section: label, label: it.t, verdict: 'skipped-destructive' }); continue; }
+              tested++;
+              const before = await ev('window.__probe.snap()');
+              const errIdx = errors.length;
+              try { await ev(`(() => { const b = document.querySelector('[data-probe="${it.k}"]'); if (b) { b.click(); return true; } return false; })()`); } catch (e) { /* ignore */ }
+              await sleep(800);
+              const alive = adb(`shell pidof ${PKG}`).trim();
+              const after = await ev('window.__probe.snap()');
+              const verdict = !alive ? 'crash' : (errors.length > errIdx ? 'error' : (after !== before ? 'acted' : 'no-op'));
+              const detail = errors.length > errIdx ? errors.slice(errIdx).map((e) => e.text).join(' | ').slice(0, 240) : '';
+              result.buttons.push({ section: label, label: it.t, verdict, detail });
+              await closeOverlays();
+              if (!alive) break;
+            }
+          };
+
+          try {
+            await ev(HELPERS);
+            currentSection = 'demo-boot';
+            adb(`shell dumpsys gfxinfo ${PKG} reset`);
+            await send('Page.navigate', { url: 'http://localhost/index.html?demo=1' });
+            const t0 = Date.now();
+            let ready = false;
+            for (let i = 0; i < 90; i++) {
+              await sleep(400);
+              try { ready = await ev('!!document.querySelector("nav.mobile-bottomnav")', 5000); } catch (e) { ready = false; }
+              if (ready) break;
+            }
+            result.demo_boot = { ready, ms: Date.now() - t0 };
+            await ev(HELPERS);
+            await sleep(1500);
+            shot('00-dashboard-after-demo-boot');
+            const nav = JSON.parse(await ev(`(() => {
+              const bs = Array.from(document.querySelectorAll('nav.mobile-bottomnav button'));
+              return JSON.stringify(bs.map((b, i) => ({ i, t: (b.innerText || '').replace(/\\s+/g, ' ').trim() })));
+            })()`));
+            result.bottom_nav = nav;
+
+            for (const item of nav) {
+              const isMore = /المزيد|more/i.test(item.t);
+              if (isMore) continue;
+              const label = `nav-${item.i}-${item.t || 'x'}`;
+              const r = await measureClick(clickIndex('nav.mobile-bottomnav button', item.i), label);
+              if (r.clicked) await sweep(label);
+            }
+
+            // «المزيد»: نفتحها ونكتشف عناصرها، ونقيس كل واحد
+            const moreIdx = nav.findIndex((n) => /المزيد|more/i.test(n.t));
+            if (moreIdx >= 0) {
+              const before = await ev('window.__probe.snap()');
+              await ev(clickIndex('nav.mobile-bottomnav button', moreIdx));
+              await sleep(900);
+              const sheet = JSON.parse(await ev(`(() => {
+                const out = []; const els = Array.from(document.querySelectorAll('button,[role=button],a'));
+                for (const b of els) {
+                  if (b.closest('nav')) continue;
+                  const r = b.getBoundingClientRect();
+                  if (r.width < 8 || r.height < 8 || r.top > innerHeight || r.bottom < 0) continue;
+                  const t = (b.innerText || b.getAttribute('aria-label') || '').replace(/\\s+/g, ' ').trim();
+                  if (!t) continue;
+                  b.setAttribute('data-sheet', String(out.length));
+                  out.push({ k: out.length, t: t.slice(0, 40) });
+                }
+                return JSON.stringify(out);
+              })()`));
+              result.more_sheet = sheet;
+              shot('more-sheet');
+              for (const it of sheet.slice(0, 14)) {
+                const label = `more-${it.k}-${it.t}`;
+                const r = await measureClick(`(() => { const b = document.querySelector('[data-sheet="${it.k}"]'); if (!b) return false; b.click(); return true; })()`, label);
+                if (r.clicked) await sweep(label, 3);
+                // نرجّع شريط الأسفل: نضغط «المزيد» تاني لو الشيت قفل
+                const back = await ev(`(() => { const bs = Array.from(document.querySelectorAll('nav.mobile-bottomnav button')); const m = bs.find((b) => /المزيد|more/i.test(b.innerText || '')); if (m) { m.click(); return true; } return false; })()`);
+                await sleep(700);
+                if (!back) break;
+              }
+              await closeOverlays();
+            }
+          } catch (e) {
+            result.fatal = String(e && e.message || e).slice(0, 500);
+            shot('99-fatal');
+          }
+
+          result.console = errors;
+          try { result.app_pid_alive = adb(`shell pidof ${PKG}`).trim(); } catch (e) { /* ignore */ }
+          console.log(JSON.stringify(result, null, 1));
+          process.exit(0);
+          PROBE_EOF
+          cat > /tmp/emu-run.sh <<'RUN_EOF'
+          #!/usr/bin/env bash
+          # فحص أندرويد حقيقي: تثبيت الـAPK، قياس الإقلاع البارد، التنقل بين الأقسام
+          # بعناصر الواجهة من جوه الـWebView (CDP)، إطارات gfxinfo، تتبع Perfetto 20 ثانية،
+          # وحصر الأزرار اللي مش بتعمل حاجة أو بترمي خطأ. كل مرحلة بتكمّل لوحدها.
+          set +e
+          export PKG=com.legalai.lawyerpro.main
+          R=/tmp/emu
+          mkdir -p "$R/shots"
+          say(){ printf '\n\n### %s\n' "$*"; }
+
+          say "0 device"
+          adb wait-for-device
+          BOOT=''
+          for i in $(seq 1 150); do BOOT=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r'); [ "$BOOT" = "1" ] && break; sleep 2; done
+          {
+            echo "BOOT_COMPLETED=$BOOT"
+            echo "SDK=$(adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r')"
+            echo "ABI=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r')"
+            echo "MODEL=$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r')"
+            echo "SIZE=$(adb shell wm size 2>/dev/null | tr -d '\r')"
+            echo "DENSITY=$(adb shell wm density 2>/dev/null | tr -d '\r')"
+            echo "TZ=$(adb shell getprop persist.sys.timezone 2>/dev/null | tr -d '\r')"
+            echo "HOST_KVM=$(ls -l /dev/kvm 2>&1 | tr -d '\n')"
+            echo "HOST_CPU=$(nproc) vCPU / $(free -g | awk '/^Mem:/{print $2}') GB RAM"
+          } | tee "$R/device.txt"
+
+          say "1 install"
+          adb uninstall "$PKG" >/dev/null 2>&1
+          APK=$(ls /tmp/apk/*.apk 2>/dev/null | head -1)
+          echo "APK_FILE=$APK" > "$R/install.txt"
+          echo "APK_BYTES=$(stat -c%s "$APK" 2>/dev/null)" >> "$R/install.txt"
+          adb install -r -t "$APK" >> "$R/install.txt" 2>&1
+          echo "INSTALL_EXIT=$?" >> "$R/install.txt"
+          adb shell pm list packages 2>/dev/null | grep -i legalai >> "$R/install.txt"
+          adb shell dumpsys package "$PKG" 2>/dev/null | grep -E 'versionName|versionCode' | head -2 >> "$R/install.txt"
+          cat "$R/install.txt"
+
+          say "2 permissions"
+          adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS 2>&1 | tail -1
+          adb shell pm grant "$PKG" android.permission.CAMERA 2>&1 | tail -1
+          adb shell appops set "$PKG" SCHEDULE_EXACT_ALARM allow 2>&1 | tail -1
+          adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow 2>&1 | tail -1
+
+          say "3 cold start x3"
+          : > "$R/coldstart.txt"
+          for i in 1 2 3; do
+            adb shell am force-stop "$PKG"; sleep 3
+            adb shell am start -W -n "$PKG/.MainActivity" > "$R/cold-$i.txt" 2>&1
+            adb exec-out screencap -p > "$R/shots/01-cold-$i.png" 2>/dev/null
+            { echo "--- run $i"; cat "$R/cold-$i.txt"; } >> "$R/coldstart.txt"
+            sleep 5
+          done
+          cat "$R/coldstart.txt"
+
+          say "4 first screen — uiautomator"
+          adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+          adb shell cat /sdcard/ui.xml > "$R/ui-first.xml" 2>/dev/null
+          {
+            echo "UI_FILE_BYTES=$(stat -c%s "$R/ui-first.xml" 2>/dev/null)"
+            echo "UI_NODE_COUNT=$(grep -o '<node ' "$R/ui-first.xml" 2>/dev/null | wc -l)"
+            grep -oE 'class="[^"]*"' "$R/ui-first.xml" 2>/dev/null | sort | uniq -c | sort -rn | head -10
+          } | tee "$R/ui-first.txt"
+          adb exec-out screencap -p > "$R/shots/02-first-screen.png" 2>/dev/null
+
+          say "5 webview devtools"
+          PID=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+          echo "APP_PID=$PID" | tee "$R/devtools.txt"
+          SOCK=$(adb shell cat /proc/net/unix 2>/dev/null | grep -o 'webview_devtools_remote_[0-9]*' | sort -u | head -1)
+          echo "DEVTOOLS_SOCKET=$SOCK" | tee -a "$R/devtools.txt"
+          CDP_OK=no
+          if [ -n "$SOCK" ]; then
+            adb forward --remove-all >/dev/null 2>&1
+            adb forward tcp:9222 localabstract:"$SOCK" >/dev/null 2>&1
+            for i in $(seq 1 30); do curl -sf http://127.0.0.1:9222/json/list -o "$R/targets.json" && break; sleep 1; done
+            jq -r '.[] | "TARGET \(.type) \(.url)"' "$R/targets.json" 2>/dev/null | tee -a "$R/devtools.txt"
+            [ -s "$R/targets.json" ] && CDP_OK=yes
+          fi
+          echo "CDP_AVAILABLE=$CDP_OK" | tee -a "$R/devtools.txt"
+
+          if [ "$CDP_OK" = "yes" ]; then
+            say "6 perfetto 20s + navigation (CDP)"
+            ( adb shell perfetto -o /data/misc/perfetto-traces/trace -t 20s sched gfx view dalvik > "$R/perfetto-cmd.txt" 2>&1 ) &
+            PERF_BG=$!
+            node /tmp/probe.mjs > "$R/probe.json" 2> "$R/probe.err"
+            echo "PROBE_EXIT=$?"
+            wait $PERF_BG
+            cat "$R/perfetto-cmd.txt"
+            adb shell ls -l /data/misc/perfetto-traces/ 2>&1 | tail -3
+            TRACE_BYTES=$(adb shell stat -c%s /data/misc/perfetto-traces/trace 2>/dev/null | tr -d '\r')
+            echo "TRACE_BYTES_ON_DEVICE=$TRACE_BYTES"
+            if [ -z "$TRACE_BYTES" ] || [ "$TRACE_BYTES" -lt 100000 ] 2>/dev/null; then
+              say "6b perfetto retry with --atrace-categories"
+              adb shell perfetto -o /data/misc/perfetto-traces/trace2 -t 15s --atrace-categories=sched,gfx,view,dalvik > "$R/perfetto-cmd2.txt" 2>&1
+              cat "$R/perfetto-cmd2.txt"
+              adb pull /data/misc/perfetto-traces/trace2 "$R/trace.pftrace" 2>&1 | tail -1
+            else
+              adb pull /data/misc/perfetto-traces/trace "$R/trace.pftrace" 2>&1 | tail -1
+            fi
+            ls -l "$R/trace.pftrace" 2>/dev/null | tee "$R/trace-size.txt"
+            jq -r '.sections[] | "SECTION \(.label) click=\(.clicked) change_ms=\(.change_ms) settle_ms=\(.settle_ms) frames=\(.gfx.frames) janky=\(.gfx.janky_pct)% p90=\(.gfx.p90)ms longtasks=\(.longtasks|length)"' "$R/probe.json" 2>/dev/null
+            echo "--- probe stderr (tail) ---"; tail -25 "$R/probe.err"
+          else
+            say "6 skipped — no devtools socket (التطبيق مش debuggable أو الـWebView ما اشتغلش)"
+          fi
+
+          say "7 logcat"
+          adb logcat -d -v time > "$R/logcat.txt" 2>/dev/null
+          {
+            echo "LOGCAT_LINES=$(wc -l < "$R/logcat.txt")"
+            echo "--- FATAL / ANR / crash ---"
+            grep -nE 'FATAL EXCEPTION|ANR in|Force finishing|beginning of crash|Process: com.legalai' "$R/logcat.txt" | head -40
+            echo "--- app console errors (Capacitor) ---"
+            grep -nE 'Capacitor/Console.*(Error|ERROR|error)' "$R/logcat.txt" | head -60
+          } | tee "$R/logcat-digest.txt"
+
+          say "8 perfetto analysis"
+          if [ -f "$R/trace.pftrace" ]; then
+            curl -sL -o /tmp/tp https://get.perfetto.dev/trace_processor && chmod +x /tmp/tp
+            /tmp/tp --version 2>&1 | head -2
+            cat > "$R/q.sql" <<'SQLEOF'
+          select 'LONGEST_MAIN_THREAD' as q, p.name as process, s.name as slice, cast(s.dur/1000000 as int) as ms
+          from slice s
+          join thread_track tt on s.track_id = tt.id
+          join thread t on tt.utid = t.utid
+          join process p on t.upid = p.upid
+          where p.name like '%legalai%' and t.tid = p.pid
+          order by s.dur desc limit 15;
+          select 'MAIN_THREAD_OVER_16MS' as q, count(*) as slices, cast(sum(s.dur)/1000000 as int) as total_ms
+          from slice s
+          join thread_track tt on s.track_id = tt.id
+          join thread t on tt.utid = t.utid
+          join process p on t.upid = p.upid
+          where p.name like '%legalai%' and t.tid = p.pid and s.dur > 16000000;
+          select 'PROCESSES' as q, p.name as process, count(*) as threads from thread t join process p on t.upid=p.upid group by 1,2 order by 3 desc limit 8;
+          select 'TOP_THREADS_BUSY' as q, p.name as process, t.name as thread, cast(sum(s.dur)/1000000 as int) as busy_ms
+          from slice s join thread_track tt on s.track_id=tt.id join thread t on tt.utid=t.utid join process p on t.upid=p.upid
+          where p.name like '%legalai%' group by 1,2,3 order by 4 desc limit 10;
+          SQLEOF
+            /tmp/tp -q "$R/q.sql" "$R/trace.pftrace" > "$R/trace-analysis.txt" 2>&1
+            echo "TRACE_ANALYSIS_EXIT=$?"
+            head -80 "$R/trace-analysis.txt"
+          else
+            echo "no trace file" | tee "$R/trace-analysis.txt"
+          fi
+
+          say "9 report"
+          {
+            echo "# فحص أندرويد على محاكي حقيقي — $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo
+            echo "- التشغيل: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "- الـAPK: \`${APK_TAG}\` — $(basename "$APK" 2>/dev/null)"
+            echo
+            echo '## الجهاز'
+            echo '```'
+            cat "$R/device.txt"
+            echo '```'
+            echo
+            echo '## التثبيت'
+            echo '```'
+            cat "$R/install.txt"
+            echo '```'
+            echo
+            echo '## الإقلاع البارد (am start -W، ثلاث مرات)'
+            echo '```'
+            cat "$R/coldstart.txt"
+            echo '```'
+            echo
+            echo '## شاشة أول تشغيل — uiautomator'
+            echo '```'
+            cat "$R/ui-first.txt"
+            echo '```'
+            echo
+            echo '## الـWebView / CDP'
+            echo '```'
+            cat "$R/devtools.txt"
+            echo '```'
+            echo
+            if [ -f "$R/probe.json" ]; then
+              echo '## الأقسام (زمن من الضغط لحد ظهور المحتوى + إطارات)'
+              echo
+              echo '| القسم | اتصغط | تغيّر المحتوى (ms) | استقر (ms) | إطارات | ساقطة | p90 (ms) | مهام طويلة |'
+              echo '|---|---|---|---|---|---|---|---|'
+              jq -r '.sections[] | "| \(.label) | \(.clicked) | \(.change_ms // "-") | \(.settle_ms // "-") | \(.gfx.frames // "-") | \(.gfx.janky_pct // "-")% | \(.gfx.p90 // "-") | \(.longtasks|length) |"' "$R/probe.json" 2>/dev/null
+              echo
+              echo '## الأزرار'
+              echo
+              echo '| القسم | الزرار | النتيجة | تفصيل |'
+              echo '|---|---|---|---|'
+              jq -r '.buttons[] | "| \(.section // "-") | \(.label // .error // "-") | \(.verdict // "-") | \((.detail // "") | gsub("\\|";"/") | .[0:160]) |"' "$R/probe.json" 2>/dev/null
+              echo
+              echo '## أخطاء الكونسول'
+              echo '```'
+              jq -r '.console[]? | "[\(.at)] \(.kind): \(.text)"' "$R/probe.json" 2>/dev/null | head -60
+              echo '```'
+              echo
+              echo '## شريط الأسفل / شيت المزيد / إقلاع وضع العرض'
+              echo '```'
+              jq -c '{demo_boot, bottom_nav, more_sheet, app_pid_alive, fatal}' "$R/probe.json" 2>/dev/null
+              echo '```'
+            fi
+            echo
+            echo '## Perfetto'
+            echo '```'
+            cat "$R/perfetto-cmd.txt" 2>/dev/null
+            cat "$R/trace-size.txt" 2>/dev/null
+            head -60 "$R/trace-analysis.txt" 2>/dev/null
+            echo '```'
+            echo
+            echo '## logcat'
+            echo '```'
+            cat "$R/logcat-digest.txt"
+            echo '```'
+            echo
+            echo '## اللقطات'
+            ls -1 "$R/shots" | sed 's/^/- /'
+          } > "$R/report.md"
+          head -60 "$R/report.md"
+          [ -n "$GITHUB_STEP_SUMMARY" ] && head -c 900000 "$R/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+          say "10 commit results"
+          DEST=emulator-proof
+          mkdir -p "$DEST/shots"
+          cp "$R"/*.txt "$R"/probe.json "$R"/report.md "$DEST"/ 2>/dev/null
+          cp "$R"/ui-first.xml "$DEST"/ 2>/dev/null
+          for f in "$R"/shots/*.png; do
+            b=$(basename "$f")
+            if command -v convert >/dev/null 2>&1; then
+              convert "$f" -resize 45% -quality 82 "$DEST/shots/${b%.png}.jpg" 2>/dev/null || cp "$f" "$DEST/shots/$b"
+            else
+              cp "$f" "$DEST/shots/$b"
+            fi
+          done
+          du -sh "$DEST" 2>/dev/null
+          git config user.name "emulator-proof"
+          git config user.email "actions@users.noreply.github.com"
+          git add "$DEST"
+          git commit -m "emulator proof run $GITHUB_RUN_ID [skip ci]" >/dev/null 2>&1 || echo "NOTHING_TO_COMMIT"
+          git push origin "HEAD:${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}" 2>&1 | tail -3
+          echo "RESULTS_BRANCH=${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
+          say "done"
+          RUN_EOF
+          chmod +x /tmp/emu-run.sh
+          bash -n /tmp/emu-run.sh && echo "EMU_RUN_SYNTAX_OK"
+          wc -l /tmp/emu-run.sh /tmp/probe.mjs
+
+      - name: المحاكي — تثبيت وتنقل وقياس
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-boot-timeout: 900
+          script: bash /tmp/emu-run.sh
+        env:
+          PKG: com.legalai.lawyerpro.main
+          APK_TAG: ${{ steps.apk.outputs.tag }}
