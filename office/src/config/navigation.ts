@@ -10,8 +10,7 @@ import type { ElementType } from 'react';
 import {
   Home, Users, CalendarDays, FolderTree, ScanLine, FileSearch, Coins, Wallet,
   StickyNote, Stamp, FileSignature, BrainCircuit, Landmark, BookOpen,
-  SlidersHorizontal, ShieldCheck, Archive, ClipboardCheck,
-} from 'lucide-react';
+  SlidersHorizontal, ShieldCheck, Archive, ClipboardCheck, FileText } from 'lucide-react';
 import type { TabId } from '../types';
 
 export interface NavEntry {
@@ -129,6 +128,14 @@ export const NAV_ITEMS: NavEntry[] = [
     icon: BrainCircuit,
     purpose: 'استوديو الصياغة القضائية: عرائض ومذكرات ودفوع على ورقة A4، وتحليل ملف القضية، والمواعيد والمبادئ.',
     steps: ['«الذكاء الصناعي القضائي» ← اختر القسم والصيغة، اكتب الوقائع، ثم «توليد وتنقيح على ورقة A4».', 'الصياغة تحتاج الاتصال بكمبيوتر المكتب لأن الموديل يعمل هناك.'],
+  },
+  {
+    id: 'my-requests',
+    label: 'طلباتي',
+    shortLabel: 'طلباتي',
+    icon: FileText,
+    purpose: 'إنشاء وتنظيم الطلبات والعرائض من قوالب المكتب ومكتبة الصيغ، مع معاينة A4 وطباعة.',
+    steps: ['«الذكاء القضائي» ← «طلباتي» ← اختر قالب أو «طلب جديد».', 'املأ الحقول، راجع المعاينة، ثم «حفظ» أو «طباعة / PDF».'],
   },
   {
     id: 'gov-browser',

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { JudicialSourcesProps } from '../types';
-import { BookOpen, CalendarClock, FileSearch, FolderTree, Scale, Stamp } from 'lucide-react';
+import { FileText, BookOpen, CalendarClock, FileSearch, FolderTree, Scale, Stamp } from 'lucide-react';
 import {
   CaseItem,
   Client,
@@ -13,11 +13,12 @@ import {
 } from '../types';
 import { JudicialDraftSeed } from '../lib/judicialAiClient';
 import { JudicialAIStudio, JudicialCategory } from './JudicialAIStudio';
+import { MyRequestsTab } from './MyRequestsTab';
 import { AiModelPanel } from './AiModelPanel';
 import { CaseIntelligenceAnalyzer } from './CaseIntelligenceAnalyzer';
 import { LegalDeadlinesResearcher } from './LegalDeadlinesResearcher';
 
-type JudicialWorkspaceMode = 'studio' | 'analyzer' | 'deadlines';
+type JudicialWorkspaceMode = 'studio' | 'analyzer' | 'deadlines' | 'requests';
 
 interface Props extends JudicialSourcesProps {
   onNavigateTab?: (tab: TabId) => void;
@@ -60,6 +61,7 @@ export const AIAssistantTab: React.FC<Props> = ({
   executions = [],
   notes = [],
   documents = [],
+  officeName,
 }) => {
   const [workspaceMode, setWorkspaceMode] = useState<JudicialWorkspaceMode>('studio');
   const [localDraftSeed, setLocalDraftSeed] = useState<JudicialDraftSeed | null>(draftSeed);
@@ -129,6 +131,19 @@ export const AIAssistantTab: React.FC<Props> = ({
               <CalendarClock className="w-3.5 h-3.5" />
               <span>المواعيد والسوابق والإجراءات</span>
             </button>
+            <button
+              type="button"
+              data-workspace-mode="requests"
+              onClick={() => setWorkspaceMode('requests')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                workspaceMode === 'requests'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-xs font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>طلباتي</span>
+            </button>
           </div>
         </div>
 
@@ -161,6 +176,8 @@ export const AIAssistantTab: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {workspaceMode === 'requests' && <MyRequestsTab onNotify={onNotify} userName={officeName || 'المستخدم'} />}
 
       {workspaceMode === 'studio' && (
         <JudicialAIStudio
