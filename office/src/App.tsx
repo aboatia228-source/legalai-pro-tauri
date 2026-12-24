@@ -617,7 +617,11 @@ export default function App() {
       /* الارتفاع من #root (عنده height:100% وبديل dvh)، مش من dvh هنا:
          التعريف بـdvh على عنصر واحد مالوش بديل — WebView أقدم بيرميه كله
          فيبقى الجذر بلا ارتفاع والشريطين بره الشاشة (عيب الأندرويد ٢٥ ديسمبر). */
-      style={{ height: 'calc((100% - var(--app-bottombar-h) - var(--bottom-strip-h, 0px)) / var(--ui-zoom, 1))' }}
+      /* النسبة المئوية بتتحسب بوحدات الـlayout قبل الـzoom، والشريطان
+         بيتقاسوا بالبكسل الحقيقي — فبنقسم ارتفاعهم على الـzoom بدل ما نقسم
+         الارتفاع كله. القسمة القديمة كانت بتخلي الجذر أطول من الشاشة
+         (قياس ٣٩٠×٨٤٤: الجذر 903 والمحتوى بينزل تحت الشريط). */
+      style={{ height: 'calc(100% - (var(--app-bottombar-h) + var(--bottom-strip-h, 0px)) / var(--ui-zoom, 1))' }}
       className={`app-zoom-root relative overflow-hidden flex flex-col antialiased text-right theme-${settings.themeMode} palette-${settings.palette} ${
         settings.themeMode === 'light'
           ? 'bg-gradient-to-br from-slate-100/90 via-amber-50/20 to-sky-50/30 text-slate-900'

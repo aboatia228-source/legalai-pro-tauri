@@ -2536,10 +2536,17 @@ html.theme-dark #sphere-floor {
 /* الأرضية بتنتهي عند الشريط فعلًا: .app-zoom-root بيتقصّر بارتفاع الشريط
    (وشريط التوقيع على التليفون)، فمفيش محتوى بيمتد تحته ومفيش حاجة للحشو
    الكبير اللي كان بيداري المشكلة. */
-:root { --bottom-strip-h: 0px; }
-@media (max-width: 767px) { :root { --bottom-strip-h: 22px; } }
+/* المحجوز = ارتفاع شريط الحالة الحقيقي، مش رقم أقل منه: 22px كان بيسيب
+   16px من المحتوى تحت الشريط. */
+:root { --bottom-strip-h: var(--status-strip-h); }
 #app-main {
   padding-bottom: 12px !important;
+  /* المحتوى كان بيمتد تحت الشريط: main كان أطول من الجذر فآخر كارت بيتقص
+     (قياس ٣٦٠×٨٠٠: main bottom = 851 في شاشة 800، والشريط بيبدأ 694).
+     flex + min-height:0 بيخلي main هو اللي يسكرول جوه المساحة الفاضلة. */
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
 }
 /* وأي حاوية سكرول جوّاه: كل قسم كان بيعمل scroller خاص بيه، فآخر عنصر في
    الصفحة كان بيقعد تحت الشريط السفلي (آخر زرار في الذكاء القضائي مثلًا).

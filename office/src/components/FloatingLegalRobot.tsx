@@ -739,7 +739,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           onClick={() => setOpen(true)}
           aria-label="فتح المستشار القضائي الذكي"
           title="المستشار القضائي الذكي"
-          style={{ bottom: 'calc(var(--status-strip-h) + var(--plate-lift) + var(--app-bottombar-h, 64px) + 27px)' }}
+          style={{ bottom: 'calc(var(--status-strip-h) + var(--plate-lift) + var(--app-bottombar-h, 64px) + 40px)' }}
           className="fixed left-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 shadow-xl shadow-amber-500/30 border border-amber-300/60 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
         >
           <Bot className="w-7 h-7" />

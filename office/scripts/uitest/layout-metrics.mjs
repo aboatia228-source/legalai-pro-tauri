@@ -28,6 +28,9 @@ for (const [w, h] of SIZES) {
       bottomBar: rect('.app-bottombar'),
       statusStrip: rect('.app-status-strip'),
       topbar: rect('header.app-topbar') || rect('.app-zoom-root > header'),
+      labels: Array.from(document.querySelectorAll('.app-bottombar__label')).filter((n) => n.getClientRects().length).map((n) => { const r = n.getBoundingClientRect(); return { text: (n.textContent || '').trim(), top: Math.round(r.top), bottom: Math.round(r.bottom) }; }),
+      robot: (() => { const b = document.querySelector('button[title="المستشار القضائي الذكي"]'); if (!b) return null; const r = b.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; })(),
+      mainScrollBottom: (() => { const m = document.querySelector('#app-main'); if (!m) return null; return Math.round(m.getBoundingClientRect().bottom); })(),
     };
   });
   out.push({ size: `${w}x${h}`, ...m });
