@@ -35,7 +35,7 @@ const shoot = async (name) => {
   console.log('SHOT ' + name);
 };
 
-const tab = (label) => page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: label }).first();
+const tab = (label) => page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: new RegExp('^' + label + '$'), exact: true }).first();
 const order = ['الرئيسية', 'الموكلون', 'القضايا', 'الرول', 'المالية', 'قيد الاطلاع', 'المتصفح', 'الذكاء القضائي'];
 for (const label of order) {
   try {

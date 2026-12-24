@@ -26,7 +26,7 @@ page.on('response', async (r) => {
 await page.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(5000);
 
-const tab = (label) => page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: label }).first();
+const tab = (label) => page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: new RegExp('^' + label + '$'), exact: true }).first();
 const rows = [];
 for (const label of ['الرئيسية', 'الموكلون', 'القضايا', 'الرول', 'المالية', 'قيد الاطلاع', 'المتصفح', 'الذكاء القضائي']) {
   await page.evaluate(() => { window.__long = []; });

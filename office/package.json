@@ -1,9 +1,9 @@
 {
   "name": "legalai-office",
   "private": true,
-  "version": "1.1.4",
-  "displayVersion": "M-1.1.4",
-  "androidVersionCode": 165,
+  "version": "1.1.5",
+  "displayVersion": "M-1.1.5",
+  "androidVersionCode": 166,
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",

@@ -43,7 +43,7 @@ const closeOverlays = async () => {
 };
 
 const results = [];
-const tab = (label) => page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: label }).first();
+const tab = (label) => page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: new RegExp('^' + label + '$'), exact: true }).first();
 for (const label of ['الرئيسية', 'الموكلون', 'القضايا', 'الرول', 'المالية', 'قيد الاطلاع', 'الذكاء القضائي']) {
   screen = label;
   try { await tab(label).click({ timeout: 6000 }); } catch { continue; }
