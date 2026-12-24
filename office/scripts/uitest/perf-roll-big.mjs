@@ -10,7 +10,7 @@ const seed = makeSeed({ role: 'general_manager', clients, cases, sessions });
 const dir = `/tmp/perfroll-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
 const office = await startSeededOffice({ seed, port: 4860 + Math.floor(Math.random() * 30), dataDir: dir });
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {} });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, extraHTTPHeaders: office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {} });
 const page = await ctx.newPage();
 await page.addInitScript(() => {
   window.__long = [];
@@ -19,14 +19,25 @@ await page.addInitScript(() => {
 });
 await page.goto(`${office.base}/`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(9000);
-const nav = (label) => page.getByRole('button', { name: label, exact: true }).first();
+// على 1280 الرول في البار؛ على الموبايل جوه «المزيد». بنجرّب البار الأول
+// وبعدين نفتح «المزيد» ونضغط بالاسم الدلالي (مش إحداثيات).
+const nav = async (label) => {
+  const direct = page.getByRole('button', { name: label, exact: true }).first();
+  if (await direct.count().catch(() => 0)) return direct;
+  const more = page.getByRole('button', { name: 'المزيد', exact: true }).first();
+  if (await more.count().catch(() => 0)) {
+    await more.click({ timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(900);
+  }
+  return page.getByRole('button', { name: label, exact: true }).first();
+};
 const runs = [];
 for (let i = 0; i < 3; i += 1) {
-  await nav('الرئيسية').click({ timeout: 5000 }).catch(() => {});
+  await (await nav('الرئيسية')).click({ timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(1500);
   await page.evaluate(() => { window.__long = []; });
   const t0 = Date.now();
-  await nav('الرول').click({ timeout: 5000 });
+  await (await nav('الرول')).click({ timeout: 5000 });
   // الاستقرار: نستنى عدد العناصر ما يتغيّرش مرتين ورا بعض
   let prev = -1; let stableAt = 0;
   for (let k = 0; k < 40; k += 1) {

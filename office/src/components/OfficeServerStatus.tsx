@@ -1,0 +1,74 @@
+import React from 'react';
+import { Server, Loader2, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { getHubBaseUrl } from '../lib/hubEndpoint';
+
+/**
+ * حالة سيرفر المكتب — جوه شاشة «الربط والمزامنة».
+ *
+ * النافذة المنفصلة «جاري تشغيل سيرفر المكتب» اتشالت بقرار المستخدم، والمعلومات
+ * اللي كانت فيها بقت هنا: بيجهّز / شغال / فيه مشكلة + السبب. الشاشة بتسأل
+ * /api/health بنفسها، فمش محتاجة أي قناة من الغلاف.
+ */
+type State = 'checking' | 'ready' | 'problem';
+
+const ATTEMPTS = 4;
+const TIMEOUT_MS = 3000;
+
+export const OfficeServerStatus: React.FC = () => {
+  const [state, setState] = React.useState<State>('checking');
+  const [reason, setReason] = React.useState('');
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const probe = async (attempt: number): Promise<void> => {
+      if (cancelled) return;
+      const base = getHubBaseUrl();
+      if (!base) {
+        setState('problem');
+        setReason('مفيش عنوان للمكتب على الجهاز ده. اربط الجهاز بالمكتب أو ابدأ سيرفر المكتب.');
+        return;
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+      try {
+        const res = await fetch(`${base.replace(/\/+$/, '')}/api/health`, { signal: controller.signal });
+        if (!res.ok) throw new Error(`الرد ${res.status}`);
+        if (!cancelled) { setState('ready'); setReason(''); }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (attempt < ATTEMPTS) {
+          if (!cancelled) { setState('checking'); setReason(`المحاولة ${attempt} من ${ATTEMPTS}`); }
+          setTimeout(() => void probe(attempt + 1), 1500);
+          return;
+        }
+        if (!cancelled) { setState('problem'); setReason(msg === 'The operation was aborted.' ? 'مفيش رد خلال ٣ ثواني' : msg); }
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    void probe(1);
+    return () => { cancelled = true; };
+  }, []);
+
+  // أصناف ثابتة: Tailwind ما بيولّدش أسماء متحركة (text-${tone}-300) — كانت
+  // هتطلع بلا لون خالص.
+  const box = state === 'ready'
+    ? 'border-emerald-500/30 bg-emerald-500/10'
+    : state === 'problem'
+      ? 'border-rose-500/30 bg-rose-500/10'
+      : 'border-amber-500/30 bg-amber-500/10';
+  const text = state === 'ready' ? 'text-emerald-300' : state === 'problem' ? 'text-rose-300' : 'text-amber-300';
+  const Icon = state === 'ready' ? CheckCircle2 : state === 'problem' ? AlertTriangle : Loader2;
+  const label = state === 'ready' ? 'شغال' : state === 'problem' ? 'فيه مشكلة' : 'بيجهّز';
+  return (
+    <div className={`flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-[11px] ${box}`} dir="rtl">
+      <Server className="h-3.5 w-3.5 opacity-70" />
+      <span className="font-bold">سيرفر المكتب:</span>
+      <span className={`inline-flex items-center gap-1 font-bold ${text}`}>
+        <Icon className={`h-3.5 w-3.5 ${state === 'checking' ? 'animate-spin' : ''}`} />
+        {label}
+      </span>
+      {reason ? <span className="opacity-80">— {reason}</span> : null}
+    </div>
+  );
+};

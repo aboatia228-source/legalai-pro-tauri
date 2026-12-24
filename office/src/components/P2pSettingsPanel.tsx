@@ -47,6 +47,7 @@ import type {
 import { syncChannelLabel } from '../config/syncChannels';
 import { PhoneApprovalsCard } from './PhoneApprovalsCard';
 import { PairingForm } from './PairingForm';
+import { OfficeServerStatus } from './OfficeServerStatus';
 import {
   fetchMeshConfig,
   saveMeshConfig,
@@ -470,6 +471,7 @@ const PhonePairingView: React.FC<{
           <p className="text-[11px] font-bold text-slate-500 dark:text-slate-300 pt-3">
             {paired ? 'ربط بكود جديد (بيستبدل الربط الحالي)' : 'ربط هذا الهاتف بكود من المكتب'}
           </p>
+          <OfficeServerStatus />
           <PairingForm
             onPaired={onPaired}
             intro={

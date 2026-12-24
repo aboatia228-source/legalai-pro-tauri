@@ -729,36 +729,10 @@ fn foreign_store_present(dir: &Path) -> bool {
     candidates.iter().any(|p| p.exists())
 }
 
-/// نافذة «جاري تشغيل سيرفر المكتب»: بتظهر على طول قبل ما الهب يقوم، عشان
-/// المستخدم ما يشوفش شاشة «مش واصل» ولا يحتاج يفتح البرنامج مرتين.
-fn open_starting(app: &tauri::AppHandle) {
-    if app.get_webview_window("starting").is_some() {
-        return;
-    }
-    // نفس قاعدة open_office بالحرف: الطلب بيتبعت من خيط تاني. أمر الإعداد نفسه
-    // بيشتغل على الخيط الرئيسي، وطلب نافذة من نفس الخيط وهو مشغول بيتأجل بلا
-    // نهاية — ده اللي كان بيوقّف الإعداد بعد «setup saved» من غير أي سطر بعده.
-    let handle = app.clone();
-    let spawned = std::thread::spawn(move || {
-    let queued = handle.clone().run_on_main_thread(move || {
-        let mut builder = WebviewWindowBuilder::new(&handle, "starting", WebviewUrl::App("starting.html".into()))
-            .title("جاري تشغيل سيرفر المكتب")
-            .inner_size(560.0, 260.0)
-            .resizable(false);
-        if let Some(args) = proof_browser_args() {
-            builder = builder.additional_browser_args(&args);
-        }
-        if let Err(err) = builder.build() {
-            append_hub_log(&offices_root(), &format!("starting window failed: {err}"));
-        }
-    });
-    if let Err(err) = queued {
-        append_hub_log(&offices_root(), &format!("starting window could not be queued: {err}"));
-    }
-    });
-    let _ = spawned;
-}
-
+/// مفيش نافذة «جاري تشغيل سيرفر المكتب» تاني: المستخدم شافها كل مرة بيفتح
+/// البرنامج، وطلبت تتشال. الحالة بقت تتعرض جوّه التطبيق في «الربط والمزامنة»،
+/// والنافذة الرئيسية هي الوحيدة. الدالة دي بتفضل تنضّف أي نافذة قديمة بالاسم
+/// (نسخة سابقة من التطبيق ممكن تكون سابتها مفتوحة قبل الترقية).
 fn close_starting(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("starting") {
         let _ = window.close();
@@ -825,7 +799,6 @@ fn mint_office_identity(port: u16, dir: &Path) {
 
 /// يبدأ الهب ويفتح نافذة المكتب. بيرجّع سبب الفشل بدل ما يفتح مكتب نصّ نص.
 fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -> Result<(), String> {
-    open_starting(app);
     // مكتب واحد لكل حساب ويندوز ومنفذ واحد محفوظ في سجله: الهب التاني ما يقدرش
     // يسمع على نفس المنفذ، والغلاف بيرفض يفتح بدل ما يفتح مكتب نصّه شغال.
     if port_open(office.port) {
