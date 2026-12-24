@@ -229,6 +229,7 @@ export const GovBrowserTab: React.FC<{
       const b = bounds();
       if (!opened) {
         opened = true;
+        try { fetch('/__bridge_ping?gov=call&url=' + encodeURIComponent(String(currentUrl).slice(0, 60))); } catch (e) {}
         void Promise.resolve(api.open({ url: currentUrl, ...b }))
           .then(() => { setEmbedError(''); try { fetch('/__bridge_ping?gov=open_ok&b=' + encodeURIComponent(JSON.stringify(b))); } catch (e) {} })
           .catch((e: unknown) => {

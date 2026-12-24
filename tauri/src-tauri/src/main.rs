@@ -347,7 +347,7 @@ static GOV_EMBED_LOGGED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 #[tauri::command]
-fn gov_embed_open(
+async fn gov_embed_open(
     app: tauri::AppHandle,
     url: String,
     x: f64,
@@ -364,16 +364,24 @@ fn gov_embed_open(
     }
     let log_url = parsed.to_string();
     let handle = app.clone();
+    // الأمر async عشان يشتغل برّه الخيط الرئيسي، وبناء الـchild webview نفسه
+    // بيتبعت للخيط الرئيسي. قبل كده كان sync: النداء من الواجهة ما كانش
+    // بيرجع ولا بيرفض (Promise واقف)، فالمتصفح ما كانش بيفتح ولا بيقول ليه.
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
     app.run_on_main_thread(move || {
         let Some(window) = handle.get_window("main") else {
             append_hub_log(&offices_root(), "gov embed: main window missing");
+            let _ = tx.send(Err("شباك المكتب مش موجود".to_string()));
             return;
         };
         let builder = tauri::webview::WebviewBuilder::new("gov", WebviewUrl::External(parsed));
         let position = tauri::LogicalPosition::new(x, y);
         let size = tauri::LogicalSize::new(width.max(1.0), height.max(1.0));
-        match window.add_child(builder, position, size) {
-            Err(err) => append_hub_log(&offices_root(), &format!("gov embed failed: {err}")),
+        let outcome = match window.add_child(builder, position, size) {
+            Err(err) => {
+                append_hub_log(&offices_root(), &format!("gov embed failed: {err}"));
+                Err(format!("المتصفح الداخلي ما فتحش: {err}"))
+            }
             Ok(_) => {
                 if !GOV_EMBED_LOGGED.swap(true, std::sync::atomic::Ordering::SeqCst) {
                     append_hub_log(
@@ -381,11 +389,18 @@ fn gov_embed_open(
                         &format!("gov embed open: {log_url} at {x},{y} {width}x{height}"),
                     );
                 }
+                Ok(())
             }
-        }
+        };
+        let _ = tx.send(outcome);
     })
     .map_err(|err| format!("النافذة الداخلية ما اتفتحتش: {err}"))?;
-    Ok(())
+    tauri::async_runtime::spawn_blocking(move || {
+        rx.recv_timeout(Duration::from_secs(10))
+            .unwrap_or_else(|_| Err("المتصفح الداخلي ما ردّش في ١٠ ثواني".to_string()))
+    })
+    .await
+    .map_err(|err| format!("خيط فتح المتصفح فشل: {err}"))?
 }
 
 #[tauri::command]
