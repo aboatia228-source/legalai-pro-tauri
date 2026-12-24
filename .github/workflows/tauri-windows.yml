@@ -172,6 +172,7 @@ jobs:
           }
           "@
           Add-Type -AssemblyName System.Drawing
+          Add-Type -AssemblyName System.Windows.Forms
           function Shot($name) {
             $r2 = New-Object W+RECT
             [W]::GetWindowRect($h, [ref]$r2) | Out-Null
@@ -191,9 +192,17 @@ jobs:
             [M]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
             Start-Sleep -Milliseconds 1500
           }
+          # أول تشغيل بيفتح معالج «إعداد مكتبك». بنكتب اسم مكتب تجريبي ونحفظ،
+          # وإلا كل اللقطات تطلع على المعالج مش على شاشات البرنامج.
+          ClickAt 683 342
+          Start-Sleep -Milliseconds 400
+          [System.Windows.Forms.SendKeys]::SendWait('Demo Office')
+          Start-Sleep -Milliseconds 500
+          ClickAt 920 582
+          Start-Sleep -Seconds 8
+          Shot '01-home.png'
           # الشريط السفلي RTL: الرئيسية يمين… المزيد شمال. الإحداثيات من قياس
           # الشاشة على 1366×768 (نفس تخطيط الشريط في البرنامج).
-          Shot '01-home.png'
           ClickAt 983 710;  Shot '02-cases.png'
           ClickAt 230 710;  Shot '03-judicial-ai.png'
           ClickAt 1134 710; Shot '04-clients.png'
