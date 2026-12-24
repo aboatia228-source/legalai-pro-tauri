@@ -369,6 +369,20 @@ Write-Host ("MEASURE_OPENFOLDER_WINDOWS: " + ((Titles-Of $proc.Id) -join ' | '))
 ClickIn $main 0.284 0.94
 Start-Sleep -Seconds 12
 Shot $main '05-gov-browser.png'
+# إثبات إن المتصفح المدمج بيرسم محتوى حقيقي: بنكتب عنوان بنتحكم فيه
+# (صفحة الهب نفسها) في شريط العنوان ونصوّر. صفحة حكومية ممكن تفشل من شبكة
+# الرانر لأسباب مش بتاعتنا؛ الصفحة دي بتعتمد علينا بس.
+ClickIn $main 0.49 0.373
+Start-Sleep -Milliseconds 800
+[System.Windows.Forms.SendKeys]::SendWait('^a')
+Start-Sleep -Milliseconds 300
+[System.Windows.Forms.SendKeys]::SendWait('http://localhost:45999/')
+Start-Sleep -Milliseconds 300
+[System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+Start-Sleep -Seconds 8
+Shot $main '05c-embed-local-page.png'
+Write-Host ("EMBED_LOCAL_SHOT: 05c-embed-local-page.png")
+
 # لو البوابة اتفتحت في نافذة منفصلة (مسار window.open بعد رفض الـACL)
 # بنصوّر النافذة دي كمان — هي دليل إن البوابة فتحت صفحة حقيقية.
 $govWin = [IntPtr]::Zero
