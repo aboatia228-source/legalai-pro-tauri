@@ -116,6 +116,11 @@ html.theme-light body {
   /* متغيّر واحد لشفافية البطاقة، بنطاق 0..1 — هو المصدر الوحيد.
      --glass-alpha بقى مرآة ليه، عشان القواعد القديمة تفضل شغالة من غير
      ما تبقى قيمة تانية مستقلة تتفرّع وتغلط. */
+  /* ارتفاع الشريط السفلي وشريط التوقيع: بيتقاسوا من العناصر نفسها بـ
+     ResizeObserver في main.tsx، ومش أرقام ثابتة — ارتفاع الشريط بيتغيّر مع
+     المقاس وsafe-area على التليفون. الحشو السفلي للأرضية بيتحسب منهم. */
+  --bottom-bar-h: 4rem;
+  --bottom-strip-h: 0px;
   --card-alpha: 0;
   --glass-alpha: var(--card-alpha);
   --glass-alpha-secondary: 0;
@@ -2696,12 +2701,11 @@ html.floor-tint-soft .app-zoom-root {
    القاعدة دي في آخر الملف وبـ!important عشان مفيش قاعدة أقدم تسبقها بالخاصية
    أو بالترتيب وتسيب البطاقة على قيمة ثابتة (كانت بتفضل 0.74 مهما حرّكت السلايدر). */
 /* المُحدِّد مكرّر مرتين عن قصد: قاعدة تانية بـ!important على .liquid-glass-card
-   (أو color-mix على --app-surface) كانت بتسبق القاعدة العادية، والبطاقة تفضل
-   على 0.74 مهما اتحرّك السلايدر. التكرار بيرفع الأولوية لمستوى ما حد يسبقها. */
+   كانت بتسبق القاعدة العادية، والبطاقة تفضل على 0.74 مهما اتحرّك السلايدر.
+
+   وأساس اللون من سطح الثيم نفسه (--app-surface) مش أبيض ثابت: الأبيض كان
+   بيحوّل البطاقة لوحة باهتة في الثيم الغامق والنص الفاتح عليها ما بيتقراش.
+   القناة RGB من الثيم، والـalpha من --card-alpha. */
 .app-card.app-card {
-  background-color: rgba(255, 255, 255, var(--card-alpha, 0)) !important;
-}
-.dark .app-card.app-card,
-[data-theme='dark'] .app-card.app-card {
-  background-color: rgba(15, 23, 42, var(--card-alpha, 0)) !important;
+  background-color: color-mix(in srgb, var(--app-surface, #ffffff) calc(var(--card-alpha, 0) * 100%), transparent) !important;
 }

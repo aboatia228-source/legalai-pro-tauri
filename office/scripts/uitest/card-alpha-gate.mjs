@@ -69,12 +69,23 @@ try {
         cls: card ? (card.className || '').toString().slice(0, 160) : '(no .app-card)',
         glassCls: glass ? (glass.className || '').toString().slice(0, 120) : '(no glass)',
         glassBg: glass ? getComputedStyle(glass).backgroundColor : '',
+        surfaceRgb: (() => { const d = document.createElement('div'); d.style.backgroundColor = 'var(--app-surface, #ffffff)'; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); const p = c.match(/[\d.]+/g)?.map(Number) ?? []; return p.slice(0, 3); })(),
       };
     });
     const okValue = Math.abs(m.rootAlpha - expected) <= 0.01;
     const okCard = Math.abs(m.cardAlpha - m.rootAlpha) <= 0.01;
     check(`١ عند ${Math.round(level * 100)}٪: --card-alpha=${expected} والبطاقة بتعكسها`, okValue && okCard,
       `root=${m.rootAlpha} card=${m.cardAlpha} bg=${m.bg} cls=${m.cls} glassBg=${m.glassBg}`);
+    // المتصفح بيرجّع أحيانًا color(srgb 0..1) وأحيانًا rgb(0..255) — بنوحّد
+    // للمقياس 0..255 قبل المقارنة، وإلا البوابة تفشل على اختلاف صيغة.
+    const norm = (arr) => (arr.length === 3 && arr.every((v) => v <= 1.0001) ? arr.map((v) => Math.round(v * 255)) : arr.map((v) => Math.round(v)));
+    const cardRgb = norm((m.bg.match(/[\d.]+/g)?.map(Number) ?? []).slice(0, 3));
+    const surf = norm(m.surfaceRgb);
+    // عند alpha = 0 المتصفح بيرجّع أسود شفاف (0,0,0,0) والقناة RGB بتضيع —
+    // مفيش لون يتقارن، والبند بيتخطى هناك بس.
+    const rgbMatch = m.cardAlpha <= 0.001 || (cardRgb.length === 3 && surf.length === 3 && cardRgb.every((v, i) => Math.abs(v - surf[i]) <= 3));
+    check(`٣ عند ${Math.round(level * 100)}٪: أساس لون البطاقة = سطح الثيم (مش أبيض ثابت)`, rgbMatch,
+      `card_rgb=${JSON.stringify(cardRgb)} surface_rgb=${JSON.stringify(surf)}`);
     check(`٢ عند ${Math.round(level * 100)}٪: مفيش inline style شفافية على البطاقة`, !/background|opacity|--card-alpha/i.test(m.inline),
       `inline=${JSON.stringify(m.inline.slice(0, 80))}`);
   }

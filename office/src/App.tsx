@@ -756,10 +756,10 @@ export default function App() {
           {/* Tab Views Container */}
           <main
             id="app-main"
-            className={`flex-1 min-h-0 w-full max-w-full p-2 sm:p-3 md:p-4 pb-[calc(var(--status-strip-h)+var(--plate-lift)+4.75rem+env(safe-area-inset-bottom))] bg-slate-50 dark:bg-[var(--app-bg)] ${
+            className={`flex-1 min-h-0 w-full max-w-full p-2 sm:p-3 md:p-4 pb-[calc(var(--bottom-bar-h)+var(--bottom-strip-h)+16px+env(safe-area-inset-bottom))] bg-slate-50 dark:bg-[var(--app-bg)] ${
               activeTab === 'gov-browser'
                 ? 'flex flex-col overflow-hidden'
-                : 'overflow-y-auto overflow-x-hidden max-md:pb-0'
+                : 'overflow-y-auto overflow-x-hidden'
             }`}
           >
             <PullToRefresh onRefresh={() => void sync.handleManualSync()} />
