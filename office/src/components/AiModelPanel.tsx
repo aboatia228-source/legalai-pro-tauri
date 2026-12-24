@@ -140,7 +140,7 @@ export function AiModelPanel() {
           </span>
           <span>{percent}%</span>
           <span>السرعة: {speedText(runtime?.bytesPerSec)}</span>
-          {runtime?.attempt ? (
+          {runtime?.attempt && state !== 'ready' ? (
             <span>
               محاولة {runtime.attempt} من {runtime.maxAttempts || 6}
             </span>
@@ -165,12 +165,19 @@ export function AiModelPanel() {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => void post('retry')}
+          onClick={() => {
+            if (state === 'ready') {
+              // الموديل جاهز: إعادة التنزيل فعل كبير (٣ جيجا)، فبنسأل الأول.
+              const ok = window.confirm('الموديل جاهز ومتحقق منه. إعادة التنزيل هتمسح الملف الحالي وتنزّله من الأول. تكمل؟');
+              if (!ok) return;
+            }
+            void post('retry');
+          }}
           disabled={busy !== ''}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer disabled:opacity-60"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${busy === 'retry' ? 'animate-spin' : ''}`} />
-          إعادة المحاولة
+          {state === 'ready' ? 'إعادة التنزيل' : 'إعادة المحاولة'}
         </button>
         <button
           type="button"
