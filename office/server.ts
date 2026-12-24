@@ -3645,7 +3645,7 @@ async function startServer() {
   function enforceLawyerWriteRules(
     req: express.Request,
     callerAuth: any,
-    pushed: { data: any; dropped: number; refused?: any },
+    pushed: { data: any; dropped: number; refused?: any; namedRejections?: any[] },
     store: any
   ): { clientData: number; caseCore: number; notOwner: number; delete: number } {
     const counts = { clientData: 0, caseCore: 0, notOwner: 0, delete: 0 };
