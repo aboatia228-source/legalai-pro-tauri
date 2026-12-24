@@ -45,11 +45,21 @@ const pair = async (uid, role) => {
   const code = String(tb.pairing?.code || tb.code || '');
   const p = await fetch(`${office.base}/api/access/pair-device`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceId, code, token: tb.payload?.token, deviceName: uid }) });
   const pb = await p.json().catch(() => ({}));
-  return { uid, deviceId, token: String(pb.deviceToken || ''), pairStatus: p.status, pairError: pb.error || '' };
+  return { uid, deviceId, token: String(pb.deviceToken || ''), pairStatus: p.status, pairError: pb.error || '', tokenStatus: t.status, tokenError: tb.error || '' };
 };
+// قاعدة المستخدم (٢٤ ديسمبر): المكتب هو الكمبيوتر، والتليفونات للرئيس
+// والمحامي. فالتلات حسابات «مكتب» بتتحاول تربط وبتترفض بكود مسمّى، والقراءة
+// بتتقاس على أجهزة الرئيس (نفس صلاحيات المكتب) والمحامين.
 const ROLES = { off1: 'office', off2: 'office', off3: 'office', gm1: 'general_manager', gm2: 'general_manager', gm3: 'general_manager', al1: 'assistant_lawyer', al2: 'assistant_lawyer' };
 const fleet = {};
-for (const [uid, role] of Object.entries(ROLES)) fleet[uid] = await pair(uid, role);
+const officeAttempts = [];
+for (const [uid, role] of Object.entries(ROLES)) {
+  const paired = await pair(uid, role);
+  fleet[uid] = paired;
+  if (role === 'office') officeAttempts.push(paired);
+}
+// أجهزة القراءة الفعلية: الرئيس (كل الصلاحيات) والمحامي.
+const PHONES = ['gm1', 'gm2', 'gm3', 'al1', 'al2'];
 
 const H = (uid) => ({ 'Content-Type': 'application/json', 'x-legalai-device-id': fleet[uid].deviceId, 'x-device-id': fleet[uid].deviceId, Authorization: `Bearer ${fleet[uid].token}` });
 const ids = (list) => (list || []).map((x) => x.id || x.clientId || x.caseId).sort();
@@ -64,20 +74,21 @@ const push = async (uid, body) => {
   return { status: r.status, refused: b.refused || {}, rejectedReasons: b.rejectedReasons || [], body: b };
 };
 
-cell('ربط: الثمانية أجهزة كلهم خدوا توكن', 8, Object.values(fleet).filter((f) => f.token.length > 20).length);
-cell('ربط: تلاتة مكتب', 3, ['off1', 'off2', 'off3'].filter((u) => fleet[u].token.length > 20).length);
+cell('ربط: الخمسة تليفونات (٣ رئيس + ٢ محامي) خدوا توكن', 5, PHONES.filter((u) => fleet[u].token.length > 20).length);
+// الخلية القديمة «تلاتة مكتب خدوا توكن» بقت اختبار رفض: المكتب مش دور تليفون.
+cell('ربط: تلات محاولات بدور المكتب اترفضت بالكود المسمّى', 3, officeAttempts.filter((f) => f.tokenError === 'OFFICE_ROLE_IS_DESKTOP_ONLY').length);
 cell('ربط: تلاتة رئيس', 3, ['gm1', 'gm2', 'gm3'].filter((u) => fleet[u].token.length > 20).length);
 cell('ربط: اتنين محامي', 2, ['al1', 'al2'].filter((u) => fleet[u].token.length > 20).length);
 
 // ---- ٢) القراءة: كل جهاز بيقرا بنجاح، والقوائم كاملة زي قاعدة المكتب
 const seen = {};
-for (const uid of Object.keys(fleet)) seen[uid] = await read(uid);
-cell('قراءة: كل الأجهزة الثمانية رجعوا 200', 8, Object.values(seen).filter((s) => s.status === 200).length);
-cell('قراءة: جهاز المكتب شايف كل الموكلين', ['c_al1', 'c_al2', 'c_del', 'c_off'], seen.off1.clients);
+for (const uid of PHONES) seen[uid] = await read(uid);
+cell('قراءة: كل التليفونات المربوطة رجعت 200', PHONES.length, PHONES.filter((u) => seen[u].status === 200).length);
+cell('قراءة: جهاز الرئيس (نفس صلاحيات المكتب) شايف كل الموكلين', ['c_al1', 'c_al2', 'c_del', 'c_off'], seen.gm1.clients);
 cell('قراءة: جهاز الرئيس شايف كل الموكلين', ['c_al1', 'c_al2', 'c_del', 'c_off'], seen.gm2.clients);
 cell('قراءة: جهاز المحامي شايف كل الموكلين', ['c_al1', 'c_al2', 'c_del', 'c_off'], seen.al2.clients);
 cell('قراءة: المحامي بدون مالية', 0, seen.al1.finance);
-cell('قراءة: جهاز المكتب بدون تكرار في القوائم', true, new Set(seen.off1.clients).size === seen.off1.clients.length);
+cell('قراءة: جهاز الرئيس بدون تكرار في القوائم', true, new Set(seen.gm1.clients).size === seen.gm1.clients.length);
 
 // ---- ٣) كتابة المحامي: الرفض بالاسم، وتعديله لنفسه مقبول
 const refuseClient = await push('al1', { clients: [{ ...client('c_al1', 'al1'), name: 'اسم متغيّر', updatedAt: later }] });

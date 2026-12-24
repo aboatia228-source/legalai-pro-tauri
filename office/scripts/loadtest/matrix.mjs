@@ -62,7 +62,8 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const users = [
   { uid: 'u_gm', email: 'gm@office.example', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['pc_local'] },
-  ...[1, 2, 3].map((n) => ({ uid: `u_bm${n}`, email: `bm${n}@office.example`, displayName: `المكتب ${n}`, role: 'office', branchId: `br${n}`, disabled: false, deviceIds: [] })),
+  // مدير الفرع اتشال ودور «المكتب» مش دور جهاز مربوط — التلاتة بقوا رؤساء.
+  ...[1, 2, 3].map((n) => ({ uid: `u_bm${n}`, email: `bm${n}@office.example`, displayName: `الرئيس ${n}`, role: 'general_manager', branchId: `br${n}`, disabled: false, deviceIds: [] })),
   ...[1, 2, 3].flatMap((n) => [1, 2].map((m) => ({ uid: `u_as${n}${m}`, email: `as${n}${m}@office.example`, displayName: `محامي مساعد ${n}${m}`, role: 'assistant_lawyer', branchId: `br${n}`, disabled: false, deviceIds: [] }))),
 ];
 const seed = {
@@ -159,11 +160,15 @@ try {
   const devices = [];
   const plan = [
     { uid: 'u_gm', role: 'general_manager', branchId: 'main' },
-    ...[1, 2, 3].map((n) => ({ uid: `u_bm${n}`, role: 'office', branchId: `br${n}` })),
+    // مدير الفرع اتشال (قرار المستخدم ٢٤ ديسمبر)، ودور «المكتب» مش دور جهاز
+    // مربوط — فالتلات أجهزة دول بقوا أجهزة رئيس. الرفض نفسه بيتقاس في خلية.
+    ...[1, 2, 3].map((n) => ({ uid: `u_bm${n}`, role: 'general_manager', branchId: `br${n}` })),
     ...[1, 2, 3].flatMap((n) => [1, 2].map((m) => ({ uid: `u_as${n}${m}`, role: 'assistant_lawyer', branchId: `br${n}` }))),
   ].slice(0, DEVICES);
   for (const [i, p] of plan.entries()) {
-    const code = await officeReq('POST', '/api/access/pairing-token', { uid: p.uid });
+    // الدور لازم يتبعت: الحساب ممكن مايكونش موجود، وpairing-token بياخد دور
+    // الحساب لو موجود وإلا الدور اللي في الطلب (وإلا assistant_lawyer).
+    const code = await officeReq('POST', '/api/access/pairing-token', { uid: p.uid, role: p.role });
     const dev = new SimDevice({ base: BASE, lanBase: LAN, deviceId: `dev_${i + 1}`, role: p.role, branchId: p.branchId });
     await dev.pair(code.body?.pairing?.code);
     devices.push(dev);
@@ -173,6 +178,15 @@ try {
     assert(devices.length === DEVICES, `أجهزة ${devices.length}`);
     assert(devices.every((d) => d.token), 'فيه جهاز من غير توكن');
     return devices.map((d) => `${d.deviceId}:${d.role}/${d.branchId}`).join(' ');
+  });
+
+  // ربط جهاز بدور «المكتب» مرفوض عند الباب بكوده (المكتب = الكمبيوتر نفسه).
+  // من غير uid: الدور بييجي من الطلب (لو uid موجود، دور الحساب هو اللي بيغلب).
+  const officePairAttempt = await officeReq('POST', '/api/access/pairing-token', { role: 'office' });
+  check('ربط: جهاز بدور المكتب مرفوض بالكود المسمّى', () => {
+    assert(officePairAttempt.status === 403, `الرد ${officePairAttempt.status}`);
+    assert(officePairAttempt.body?.error === 'OFFICE_ROLE_IS_DESKTOP_ONLY', `الكود ${officePairAttempt.body?.error}`);
+    return `403 ${officePairAttempt.body?.error}`;
   });
 
   // ── 3) سحب أولي لكل جهاز ──────────────────────────────────────────────
