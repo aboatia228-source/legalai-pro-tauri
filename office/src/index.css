@@ -1957,6 +1957,9 @@ nav.mobile-bottomnav .nav-item svg {
   backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
   -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
   border-top: 1px solid var(--app-glass-edge, var(--app-border));
+  /* النص بلون هادئ في الوضع الفاتح، ونص الثيم الكامل في الغامق: الشريط بقى
+     معتم بلون --app-bottombar-bg، و«متصل» كان بيطلع 3.99:1 على الخلفية دي في
+     البلِتات الغامقة. لون واحد للتنيين بيكسر الاتجاه التاني، فالتفريق بالوضع. */
   color: var(--app-muted);
   font-family: 'Cairo', system-ui, sans-serif;
   font-size: 11px;
@@ -1964,6 +1967,8 @@ nav.mobile-bottomnav .nav-item svg {
   overflow: hidden;
   white-space: nowrap;
 }
+:root.theme-dark .app-status-strip { color: var(--app-text, #d4cbc4); }
+:root.theme-light .app-status-strip { color: #1f2937; }
 .app-status-strip > div { min-width: 0; }
 .app-status-strip__credit { justify-content: flex-end; }
 
