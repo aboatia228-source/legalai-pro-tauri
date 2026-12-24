@@ -15,7 +15,7 @@ await page.goto(`${office.base}/`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(9000);
 // نفس المحدّد اللي شغّال في perf-sections-big: زرار الشريط بالظبط، مش role=button
 // (الشريط بيستخدم <button> جوه .app-bottombar، والاسم الدلالي مش دايمًا مطابق).
-const nav = (label) => page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: new RegExp('^' + label + '$') }).first();
+const nav = (label) => page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: new RegExp('^' + label + '$'), exact: true }).first();
 for (const label of ['الموكلون', 'القضايا', 'المالية']) {
   await nav(label).click({ timeout: 5000 }).catch(() => {});
   const shown = await page.evaluate(() => document.body.innerText.slice(0, 60));
