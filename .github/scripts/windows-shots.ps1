@@ -312,33 +312,6 @@ Shot $main '03-judicial-ai.png'
 ClickIn $main 0.758 0.94
 Start-Sleep -Seconds 2
 Shot $main '04-clients.png'
-ClickIn $main 0.284 0.94
-Start-Sleep -Seconds 12
-Shot $main '05-gov-browser.png'
-# لو البوابة اتفتحت في نافذة منفصلة (مسار window.open بعد رفض الـACL)
-# بنصوّر النافذة دي كمان — هي دليل إن البوابة فتحت صفحة حقيقية.
-$govWin = [IntPtr]::Zero
-foreach ($w in (Windows-Of $proc.Id)) {
-  $t = [Win]::Title($w)
-  if ($w -ne $main -and $t -and $t -notlike '*إدارة مكتب*') {
-    $rr = New-Object Win+RECT
-    [Win]::GetWindowRect($w, [ref]$rr) | Out-Null
-    if (($rr.Right - $rr.Left) -gt 300 -and ($rr.Bottom - $rr.Top) -gt 300) { $govWin = $w; Write-Host ("GOV_WINDOW: " + $t) }
-  }
-}
-if ($govWin -ne [IntPtr]::Zero) {
-  [Win]::SetForegroundWindow($govWin) | Out-Null
-  Start-Sleep -Seconds 3
-  Shot $govWin '05b-gov-window.png'
-}
-
-# ٥) قياس: هل أوامر التطبيق التانية مرفوضة كمان؟ بنضغط «فتح في نافذة
-# منفصلة» في شاشة المتصفح — ده بينادي open_gov_window. لو ظهرت رسالة ACL
-# في اللقطة يبقى كل الأوامر مرفوضة، مش المتصفح بس.
-ClickIn $main 0.885 0.515
-Start-Sleep -Seconds 4
-Shot $main '05b-open-separate.png'
-
 # ٦) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
 ClickIn $main 0.056 0.94
 Start-Sleep -Seconds 2
@@ -373,6 +346,35 @@ ClickIn $main 0.29 0.4206
 Start-Sleep -Seconds 4
 Shot $main '09-open-folder.png'
 Write-Host ("MEASURE_OPENFOLDER_WINDOWS: " + ((Titles-Of $proc.Id) -join ' | '))
+
+# ٧) المتصفح الحكومي آخر حاجة (الـchild webview بيغطي اللوحة فيمنع الضغطات اللي بعده).
+ClickIn $main 0.284 0.94
+Start-Sleep -Seconds 12
+Shot $main '05-gov-browser.png'
+# لو البوابة اتفتحت في نافذة منفصلة (مسار window.open بعد رفض الـACL)
+# بنصوّر النافذة دي كمان — هي دليل إن البوابة فتحت صفحة حقيقية.
+$govWin = [IntPtr]::Zero
+foreach ($w in (Windows-Of $proc.Id)) {
+  $t = [Win]::Title($w)
+  if ($w -ne $main -and $t -and $t -notlike '*إدارة مكتب*') {
+    $rr = New-Object Win+RECT
+    [Win]::GetWindowRect($w, [ref]$rr) | Out-Null
+    if (($rr.Right - $rr.Left) -gt 300 -and ($rr.Bottom - $rr.Top) -gt 300) { $govWin = $w; Write-Host ("GOV_WINDOW: " + $t) }
+  }
+}
+if ($govWin -ne [IntPtr]::Zero) {
+  [Win]::SetForegroundWindow($govWin) | Out-Null
+  Start-Sleep -Seconds 3
+  Shot $govWin '05b-gov-window.png'
+}
+
+# ٥) قياس: هل أوامر التطبيق التانية مرفوضة كمان؟ بنضغط «فتح في نافذة
+# منفصلة» في شاشة المتصفح — ده بينادي open_gov_window. لو ظهرت رسالة ACL
+# في اللقطة يبقى كل الأوامر مرفوضة، مش المتصفح بس.
+ClickIn $main 0.885 0.515
+Start-Sleep -Seconds 4
+Shot $main '05b-open-separate.png'
+
 
 # ٦) سطر hub.log لأول gov_embed_open (أو NONE بصراحة).
 $govHit = $null

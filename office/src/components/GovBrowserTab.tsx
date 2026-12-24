@@ -229,11 +229,12 @@ export const GovBrowserTab: React.FC<{
       if (!opened) {
         opened = true;
         void Promise.resolve(api.open({ url: currentUrl, ...b }))
-          .then(() => setEmbedError(''))
+          .then(() => { setEmbedError(''); try { fetch('/__bridge_ping?gov=open_ok&b=' + encodeURIComponent(JSON.stringify(b))); } catch (e) {} })
           .catch((e: unknown) => {
             opened = false;
             const msg = e instanceof Error ? e.message : String(e);
             setEmbedError(msg);
+            try { fetch('/__bridge_ping?gov=open_fail&msg=' + encodeURIComponent(msg)); } catch (e) {}
             console.error('[gov-embed] open failed:', msg);
             // الغلاف بيرفض أوامر التطبيق على أصل localhost (ACL)، فبنفتح
             // البوابة في نافذة جديدة من الـwebview نفسه — مسار مسموح دايمًا.
