@@ -1,3 +1,4 @@
+import { TailscalePeersCard } from './TailscalePeersCard';
 import { isFullAccessRole } from '../auth/roles';
 import { ENTITY_LABELS } from '../lib/entityLabels';
 import SHARED from '../../shared/ui-strings.json';
@@ -1324,6 +1325,8 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           )}
         </div>
       </form>
+
+      <TailscalePeersCard />
 
       {/* Section 2: bound devices (pairing itself happens in the users screen) */}
       <div className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">

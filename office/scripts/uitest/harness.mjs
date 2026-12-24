@@ -26,14 +26,14 @@ export function makeSeed({ role = 'general_manager', branchId = 'main', extraUse
   };
 }
 
-export async function startOffice({ role = 'general_manager', branchId = 'main', port, extraUsers = [], devices = [], clients = [], cases = [], sessions = [], branches = null }) {
+export async function startOffice({ role = 'general_manager', branchId = 'main', port, extraUsers = [], devices = [], clients = [], cases = [], sessions = [], branches = null, env = {} }) {
   const dataDir = `/tmp/uiOffice-${role}-${Date.now()}`;
   fs.rmSync(dataDir, { recursive: true, force: true });
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(path.join(dataDir, '.office_sync_db.json'), JSON.stringify(makeSeed({ role, branchId, extraUsers, devices, clients, cases, sessions, branches }), null, 2));
   const child = spawn('node', ['dist/server.cjs'], {
     cwd: officeRoot,
-    env: { ...process.env, PORT: String(port), LEGALAI_DATA_DIR: dataDir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
+    env: { ...process.env, PORT: String(port), LEGALAI_DATA_DIR: dataDir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';

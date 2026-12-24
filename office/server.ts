@@ -10,7 +10,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import dgram from 'dgram';
 import dotenv from 'dotenv';
-import { exec } from 'child_process';
+import { exec, spawn } from 'child_process';
 import { createClient } from '@supabase/supabase-js';
 import QRCode from 'qrcode';
 import {
@@ -7682,6 +7682,71 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         error: err?.message || 'تعذر الوصول إلى العنوان المطلوب — تأكد من تشغيل تطبيق سطح المكتب وخدمة WireGuard/Tailscale',
       });
     }
+  });
+
+  // أجهزة Tailscale: قايمة الأجهزة اللي على نفس الشبكة الخاصة، من أمر
+  // `tailscale status --json`. لو الأمر مش موجود أو الخدمة واقفة، بيرجع
+  // سبب عربي واضح بدل قايمة فاضية (المستخدم ما يعرفش الفرق).
+  app.get('/api/mesh/tailscale', (req, res) => {
+    const runStatus = (bin: string): Promise<{ code: number; out: string; err: string }> =>
+      new Promise((resolve) => {
+        try {
+          const child = spawn(bin, ['status', '--json'], { windowsHide: true });
+          let out = ''; let err = '';
+          child.stdout.on('data', (d) => { out += String(d); });
+          child.stderr.on('data', (d) => { err += String(d); });
+          child.on('error', (e: any) => resolve({ code: -1, out: '', err: String(e && e.message ? e.message : e) }));
+          child.on('close', (code) => resolve({ code: code ?? -1, out, err }));
+          setTimeout(() => { try { child.kill(); } catch { /* already gone */ } }, 4000);
+        } catch (e: any) {
+          resolve({ code: -1, out: '', err: String(e && e.message ? e.message : e) });
+        }
+      });
+
+    (async () => {
+      const bins = process.platform === 'win32'
+        ? ['tailscale', 'C:\\Program Files\\Tailscale\\tailscale.exe']
+        : ['tailscale', '/usr/bin/tailscale', '/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'];
+      let lastError = '';
+      for (const bin of bins) {
+        const result = await runStatus(bin);
+        if (result.code !== 0) { lastError = result.err || `كود ${result.code}`; continue; }
+        let parsed: any = null;
+        try { parsed = JSON.parse(result.out); } catch { lastError = 'رد Tailscale مش JSON مفهوم'; continue; }
+        const peers = Object.values(parsed?.Peer || {}).map((peer: any) => ({
+          id: String(peer?.ID || ''),
+          hostName: String(peer?.HostName || peer?.DNSName || '').replace(/\.$/, ''),
+          dnsName: String(peer?.DNSName || ''),
+          os: String(peer?.OS || ''),
+          tailscaleIp: Array.isArray(peer?.TailscaleIPs) ? String(peer.TailscaleIPs[0] || '') : '',
+          online: Boolean(peer?.Online),
+          lastSeen: String(peer?.LastSeen || ''),
+          exitNode: Boolean(peer?.ExitNode),
+        }));
+        const self = parsed?.Self ? {
+          hostName: String(parsed.Self.HostName || ''),
+          tailscaleIp: Array.isArray(parsed.Self.TailscaleIPs) ? String(parsed.Self.TailscaleIPs[0] || '') : '',
+          online: Boolean(parsed.Self.Online),
+        } : null;
+        return res.json({
+          success: true,
+          backendState: String(parsed?.BackendState || ''),
+          self,
+          peers: peers.sort((a, b) => Number(b.online) - Number(a.online) || a.hostName.localeCompare(b.hostName)),
+          count: peers.length,
+          onlineCount: peers.filter((p) => p.online).length,
+        });
+      }
+      return res.json({
+        success: false,
+        error: 'TAILSCALE_NOT_AVAILABLE',
+        message: 'Tailscale مش متسطّب أو مش شغال على الجهاز ده. سطّبه من tailscale.com/download وسجّل الدخول، وبعدها اضغط «تحديث».',
+        detail: lastError.slice(0, 300),
+        peers: [],
+        count: 0,
+        onlineCount: 0,
+      });
+    })().catch((err: any) => res.status(500).json({ success: false, error: 'TAILSCALE_STATUS_FAILED', message: String(err && err.message ? err.message : err), peers: [] }));
   });
 
   app.get('/api/mesh/devices', (req, res) => {
