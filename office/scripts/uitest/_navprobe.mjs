@@ -1,0 +1,15 @@
+import { makeSeed, startSeededOffice } from './harness.mjs';
+import { chromium } from 'playwright';
+const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
+const office = await startSeededOffice({ seed, port: 4833, dataDir: '/tmp/navprobe-' + Date.now() });
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, extraHTTPHeaders: office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {} });
+const page = await ctx.newPage();
+await page.addInitScript(() => { window.electronAPI = { isElectron: true, platform: 'win32', edition: 'main', openGovWindow: async () => {}, getOfficeUiSecret: async () => '', getAppVersion: async () => ({ version: '1.0.2T' }), getPorts: async () => ({ hub: 0, ui: 0 }), p2p: { getDevices: async () => [] } }; });
+await page.goto(`${office.base}/`, { waitUntil: 'domcontentloaded' });
+await page.waitForTimeout(9000);
+await page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/ }).first().click({ timeout: 5000 }).catch(() => {});
+await page.waitForTimeout(1500);
+const nav = await page.evaluate(() => Array.from(document.querySelectorAll('button, [role="tab"], a')).map((b) => (b.textContent || '').trim()).filter((t) => t && t.length < 30).slice(0, 40));
+console.log(JSON.stringify(nav, null, 0));
+await browser.close(); await office.stop?.(); process.exit(0);

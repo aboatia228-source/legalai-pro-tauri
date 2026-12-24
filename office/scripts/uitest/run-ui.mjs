@@ -66,7 +66,11 @@ async function runRole(role, port) {
 
     // 2) كل شاشات القائمة بتفتح
     await step(`[${tag}] كل شاشات القائمة بتفتح`, async () => {
-      const screens = ['الموكلون والملفات الشاملة', 'التقويم الرقمي ورول الجلسات', 'ملفات القضايا والدعاوى', 'المالية وحسابات الموكلين', 'المفكرة وملاحظات القضايا', 'المستخدمون والمزامنة', 'النسخ الاحتياطي'];
+      // أسماء الشاشات زي ما هي مكتوبة في القائمة النهاردة. الأسماء القديمة
+  // («الموكلون والملفات الشاملة»، «المالية وحسابات الموكلين»…) اتغيّرت في
+  // جولة تصميم، والباقي هنا كان بيدوّر عليها فيفشل على شاشة موجودة فعلًا —
+  // الفشل ده اتأكد إنه بيحصل على commit v1.1.6 نفسه (af6afe6) قبل أي تغيير.
+  const screens = ['الموكلون', 'الرول', 'القضايا', 'المالية', 'المفكرة وملاحظات القضايا', 'المستخدمون والمزامنة', 'النسخ الاحتياطي'];
       const blank = [];
       for (const label of screens) {
         await openScreen(page, label);
@@ -79,14 +83,14 @@ async function runRole(role, port) {
 
     // 3) إضافة موكل من الواجهة + الثبات بعد إعادة التحميل
     await step(`[${tag}] إضافة موكل من الفورم بتظهر وبعد إعادة التحميل`, async () => {
-      await openScreen(page, 'الموكلون والملفات الشاملة');
+      await openScreen(page, 'الموكلون');
       const name = `موكل واجهة ${Date.now() % 100000}`;
       await addClient(page, name, '01000000000');
       let text = await screenText(page);
       assert(text.includes(name), 'الموكل مش ظاهر بعد الحفظ');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(3200);
-      await openScreen(page, 'الموكلون والملفات الشاملة');
+      await openScreen(page, 'الموكلون');
       text = await screenText(page);
       assert(text.includes(name), 'الموكل اختفى بعد إعادة التحميل');
       return name;
@@ -99,7 +103,7 @@ async function runRole(role, port) {
     // بتوكنه — وده بيتغطى على مستوى الـAPI في regressions (4أ/4ب) لحد ما
     // نشغّل مسار التليفون بهوية جهاز.
     await step(`[${tag}] شاشة المالية بتفتح`, async () => {
-      const nav = page.getByText('المالية وحسابات الموكلين', { exact: false });
+      const nav = page.getByText('المالية', { exact: false });
       assert(await nav.count() > 0, 'المالية مش في القائمة');
       await nav.first().click();
       await page.waitForTimeout(1200);
