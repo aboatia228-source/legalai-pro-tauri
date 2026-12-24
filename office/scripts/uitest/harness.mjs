@@ -79,7 +79,19 @@ export async function openApp(base, { viewport = { width: 1440, height: 900 }, i
   page.on('pageerror', (e) => errors.push(String(e.message || e)));
   page.on('requestfailed', (req) => errors.push(`REQFAIL ${req.url().slice(0, 120)} — ${req.failure()?.errorText || ''}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
-  page.on('response', (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.url().replace(/^https?:\/\/[^/]+/, '')}`); });
+  page.on('response', (r) => {
+    if (r.status() < 400) return;
+    // طلب قبل ما الجهاز ياخد توكنه بيرجّع 401/403 — ده سباق تحميل، مش خطأ
+    // برنامج: الصفحة بتطلب قبل ما التوكن يتقرا من التخزين وبتعيد بعدها.
+    // بنعدّ الرفض بس لو الطلب كان معاه توكن أصلًا.
+    const sentAuth = Boolean((r.request().headers() || {}).authorization);
+    const path = r.url().replace(/^https?:\/\/[^/]+/, '');
+    if ((r.status() === 401 || r.status() === 403) && !sentAuth) {
+      errors.push(`HTTP ${r.status()} (بلا توكن، سباق تحميل) ${path}`);
+      return;
+    }
+    errors.push(`HTTP ${r.status()} ${path}`);
+  });
   await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(3500);
   return { browser, page, errors };
@@ -88,10 +100,69 @@ export async function openApp(base, { viewport = { width: 1440, height: 900 }, i
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** فتح شاشة من القائمة الجانبية بالنص. */
+/**
+ * فتح شاشة من القائمة.
+ *
+ * السبب المقاس للفشل القديم: `getByText(label).first()` كان بيلقط أول عنصر
+ * فيه النص — وغالبًا عنوان أو ليبل على الشاشة الحالية، مش زر القائمة. النقرة
+ * على عنصر مش قابل للنقر بتعمل timeout، والفحص كان بيقول «الشاشة مش في
+ * القائمة» وهي موجودة. دلوقتي بندوّر على عناصر التنقل نفسها الأول (البار
+ * السفلي، الشريط الجانبي، الدرج)، وبعدها أي زر نصه مطابق بالظبط، وبعدها
+ * أي عنصر ظاهر نصه مطابق. لو ملقاش حاجة بيرمي رسالة فيها اللي لقاه.
+ */
 export async function openScreen(page, label) {
-  const target = page.getByText(label, { exact: false }).first();
-  await target.click({ timeout: 15000 });
-  await page.waitForTimeout(1200);
+  const exact = new RegExp('^' + String(label).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
+  const zones = [
+    '.app-bottombar button, .app-bottombar a',
+    'aside button, aside a, nav button, nav a, [role="navigation"] button, [role="navigation"] a',
+    '[role="tab"]',
+    'button, a',
+  ];
+  for (const zone of zones) {
+    const loc = page.locator(zone).filter({ hasText: exact });
+    const count = await loc.count().catch(() => 0);
+    for (let i = 0; i < count; i += 1) {
+      const item = loc.nth(i);
+      if (!(await item.isVisible().catch(() => false))) continue;
+      try {
+        await item.click({ timeout: 8000 });
+        await page.waitForTimeout(1200);
+        return;
+      } catch { /* جرّب اللي بعده */ }
+    }
+  }
+  // الدرج: شاشات كتير جوه «المزيد» — بنفتحه ونحاول تاني قبل ما نحكم.
+  const more = page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/ });
+  if (await more.count().catch(() => 0)) {
+    await more.first().click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    for (const zone of zones) {
+      const loc = page.locator(zone).filter({ hasText: exact });
+      const count = await loc.count().catch(() => 0);
+      for (let i = 0; i < count; i += 1) {
+        const item = loc.nth(i);
+        if (!(await item.isVisible().catch(() => false))) continue;
+        try {
+          await item.click({ timeout: 8000 });
+          await page.waitForTimeout(1200);
+          return;
+        } catch { /* كمل */ }
+      }
+    }
+  }
+  // آخر محاولة: أي عنصر نصه مطابق بالظبط وبيبان.
+  const fallback = page.getByText(label, { exact: true });
+  const n = await fallback.count().catch(() => 0);
+  for (let i = 0; i < n; i += 1) {
+    const item = fallback.nth(i);
+    if (!(await item.isVisible().catch(() => false))) continue;
+    try {
+      await item.click({ timeout: 8000 });
+      await page.waitForTimeout(1200);
+      return;
+    } catch { /* كمل */ }
+  }
+  throw new Error(`مفيش عنصر تنقل ظاهر اسمه «${label}» (لقيت ${n} عنصر بنفس النص، مفيش واحد قابل للنقر)`);
 }
 
 export async function screenText(page) {
