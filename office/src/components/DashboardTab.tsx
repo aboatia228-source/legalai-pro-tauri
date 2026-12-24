@@ -720,7 +720,7 @@ export const DashboardTab: React.FC<Props> = ({
                 </li>
               )) : null}
               {!demoDash && criticalDates.length === 0 && (
-                <li className="dash-dates__empty">مفيش مواعيد حرجة في الـ30 يوم الجايين.</li>
+                <li className="dash-dates__empty">مفيش مواعيد حرجة في الـ30 يوم القادمة.</li>
               )}
               {!demoDash && criticalDates.map((item) => (
                 <li key={item.id} className="dash-dates__row">
