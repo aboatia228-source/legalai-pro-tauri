@@ -113,8 +113,8 @@ html.theme-light body {
   --glass-opacity: 0.29;
   /* البطايق أخف شفافيةً عشان رسمة الخلفية (الكورة) تبان من وراها،
      والبلور اتزوّد في المقابل عشان النص يفضل مقروء. */
-  --glass-alpha: 0.07;
-  --glass-alpha-secondary: 0.05;
+  --glass-alpha: 0;
+  --glass-alpha-secondary: 0;
   --glass-alpha-strip: 0.22;
   --glass-alpha-input: 0.26;
   --glass-blur: 28px;
@@ -2528,6 +2528,12 @@ html.theme-dark #sphere-floor {
 @media (min-width: 768px) { :root { --app-bottombar-h: calc(3.5rem + env(safe-area-inset-bottom)); } }
 #app-main {
   padding-bottom: calc((var(--status-strip-h) + var(--app-bottombar-h) + 14px) / var(--ui-zoom, 1)) !important;
+}
+/* وأي حاوية سكرول جوّاه: كل قسم كان بيعمل scroller خاص بيه، فآخر عنصر في
+   الصفحة كان بيقعد تحت الشريط السفلي (آخر زرار في الذكاء القضائي مثلًا).
+   الحجز بقى على كل الحاويات من مكان واحد. */
+#app-main :is([class*="overflow-y-auto"], [class*="overflow-y-scroll"], [class*="overflow-auto"], [class*="overflow-scroll"]) {
+  padding-bottom: calc((var(--status-strip-h) + var(--app-bottombar-h) + 18px) / var(--ui-zoom, 1)) !important;
 }
 
 /* اسم القسم المفتوح في الشريط: لون نص الثيم نفسه — ألوان الأكسنت الفاتحة
