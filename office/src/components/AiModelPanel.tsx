@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cpu, Download, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { Cpu, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
 
 /**
  * بانل تنزيل موديل الذكاء المحلي: الحالة بالعربي، النسبة، الميجا/الإجمالي،
@@ -30,7 +30,7 @@ const speedText = (bps?: number) => {
 
 const LABELS: Record<string, string> = {
   starting: 'بيجهّز المحرك',
-  downloading: 'بينزل ملف الموديل',
+  downloading: 'بيتنزّل',
   retrying: 'مستني إعادة المحاولة',
   verifying: 'بيتحقق من الملف',
   loading: 'بيجهّز الموديل في الذاكرة',
@@ -123,7 +123,7 @@ export function AiModelPanel() {
       </div>
 
       <p className="text-[11px] text-slate-500 dark:text-slate-300 leading-relaxed">
-        الموديل بينزل أوتوماتيك من أول تشغيل، والتنزيل بيكمل من مكانه لو الاتصال قطع — مش من الأول.
+        الموديل بينزل أوتوماتيك من أول تشغيل، ولو الاتصال قطع بيكمل من نفس المكان — مش محتاج تنزّله من الأول تاني.
       </p>
 
       <div className="space-y-1.5">
@@ -181,11 +181,6 @@ export function AiModelPanel() {
           <ShieldCheck className={`w-3.5 h-3.5 ${busy === 'verify' ? 'animate-pulse' : ''}`} />
           تحقق من الملف
         </button>
-        {state === 'downloading' && (
-          <span className="text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
-            <Download className="w-3 h-3" /> التنزيل بيكمل من مكانه لو الاتصال قطع
-          </span>
-        )}
       </div>
 
       {notice && <p className="text-[11px] text-slate-300">{notice}</p>}

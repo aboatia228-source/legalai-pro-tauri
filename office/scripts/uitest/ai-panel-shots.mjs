@@ -9,7 +9,8 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, extraHTTPHeaders: office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {} });
 const page = await ctx.newPage();
 
-const withState = async (runtime, file) => {
+const withState = async (runtime, file, mode = 'dark') => {
+  await page.addInitScript((m) => { localStorage.setItem('app_active_theme', m); localStorage.setItem('app_system_palette', 'rgold'); }, mode);
   await page.route('**/api/ai/status', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -29,5 +30,7 @@ const withState = async (runtime, file) => {
 };
 
 await withState({ state: 'downloading', progress: 42, downloadedBytes: 1325000000, totalBytes: 3156606176, bytesPerSec: 2350000, attempt: 1, maxAttempts: 6, detail: 'تنزيل موديل jais3-3.7b: 42%', model: 'jais3-3.7b' }, '/downloads/ai-panel-downloading.png');
+await withState({ state: 'ready', progress: 100, downloadedBytes: 3156606176, totalBytes: 3156606176, bytesPerSec: 0, attempt: 1, maxAttempts: 6, detail: 'jais3-3.7b جاهز', model: 'jais3-3.7b' }, '/downloads/ai-panel-ready.png');
+await withState({ state: 'downloading', progress: 42, downloadedBytes: 1325000000, totalBytes: 3156606176, bytesPerSec: 2350000, attempt: 1, maxAttempts: 6, detail: 'تنزيل', model: 'jais3-3.7b' }, '/downloads/ai-panel-downloading-light.png', 'light');
 await withState({ state: 'retrying', progress: 61, downloadedBytes: 1925000000, totalBytes: 3156606176, bytesPerSec: 0, attempt: 2, maxAttempts: 6, nextRetryAt: new Date(Date.now() + 14000).toISOString(), detail: 'هيكمل التنزيل بعد ١٥ ثانية (محاولة ٢ من ٦)', model: 'jais3-3.7b' }, '/downloads/ai-panel-retrying.png');
 await browser.close(); office.stop?.(); process.exit(0);
