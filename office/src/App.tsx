@@ -27,6 +27,7 @@ import { SettingsTab } from './components/SettingsTab';
 import { BackupScreen } from './components/BackupScreen';
 import { BackupBanner, useBackupState } from './components/FullBackupPanel';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
+import { OfficeServerStatus } from './components/OfficeServerStatus';
 import { useOfficeSelfStatus } from './lib/officeSelfStatus';
 import { ApprovalListTab } from './components/ApprovalListTab';
 import { RecoveredStoreBanner } from './components/RecoveredStoreBanner';
@@ -1269,6 +1270,15 @@ export default function App() {
                 borrowings={visibleBorrowings}
                 notes={visibleNotes}
               />
+            )}
+
+            {/* جهاز المكتب كمان لازم يشوف حالة سيرفره: هو اللي شايل السيرفر،
+                وأول واحد محتاج يعرف لو فيه مشكلة. الكارت كان جوّه P2pSettingsPanel
+                اللي مش بيرندر على جهاز المكتب خالص، فالحالة كانت مستحيلة تبان. */}
+            {activeTab === 'users-sync' && usersSyncTab === 'sync' && isOfficeHostEdition() && (
+              <div className="p-2">
+                <OfficeServerStatus />
+              </div>
             )}
 
             {activeTab === 'users-sync' && usersSyncTab === 'sync' && canAccess('mesh-sync') && !isOfficeHostEdition() && (
