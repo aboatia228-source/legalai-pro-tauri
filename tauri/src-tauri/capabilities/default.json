@@ -4,5 +4,5 @@
   "description": "صلاحيات النافذة الأساسية",
   "windows": ["main", "gov"],
   "remote": { "urls": ["http://localhost:*", "http://127.0.0.1:*"] },
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["core:default", "dialog:allow-open", "allow-office-commands"]
 }

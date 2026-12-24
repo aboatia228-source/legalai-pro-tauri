@@ -123,7 +123,11 @@ public class Win {
 
 # وعي الـDPI قبل تشغيل البرنامج: العملية الابنة بتورثه.
 [Win]::SetProcessDPIAware() | Out-Null
-$proc = Start-Process -FilePath $exe.FullName -PassThru
+# نلتقط مخرجات البرنامج (stdout/stderr) — رسائل ACL وأي panic بتطلع هناك
+# مش في hub.log، ومن غيرها بنخم.
+$stdout = Join-Path $env:RUNNER_TEMP 'app-out.txt'
+$stderr = Join-Path $env:RUNNER_TEMP 'app-err.txt'
+$proc = Start-Process -FilePath $exe.FullName -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
 
 function Windows-Of($procId) { return [Win]::Visible([uint32]$procId) }
 
@@ -318,5 +322,8 @@ else {
   Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NONE'
   Show-Logs 20
 }
+Write-Host 'APP_STDERR_BEGIN'
+if (Test-Path $stderr) { Get-Content $stderr -Tail 40 | ForEach-Object { Write-Host ("STDERR: " + $_) } } else { Write-Host 'STDERR: (none)' }
+Write-Host 'APP_STDERR_END'
 Write-Host ("SHOT_SAVED: {0}" -f ((Get-ChildItem $shots).Name -join ', '))
 Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
