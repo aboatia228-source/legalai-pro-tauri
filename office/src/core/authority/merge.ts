@@ -397,6 +397,13 @@ export function appendHistory(row: Row, entry: { at: string; uid?: string; devic
   return { ...row, history: next.slice(-50) } as Row;
 }
 
+const ENTITY_TYPE_BY_COLLECTION: Record<string, string> = {
+  clients: 'client', cases: 'case', sessions: 'session', hearings: 'session',
+  documents: 'document', notes: 'note', executions: 'execution',
+  borrowings: 'borrow', archive: 'archive', reviewCases: 'review_case',
+  audio_notes: 'audio_note', financeTransactions: 'expense',
+};
+
 export function mergeStore(
   previous: Record<string, any>,
   incoming: Record<string, any>,
@@ -470,6 +477,30 @@ export function mergeStore(
       if (!raw || typeof raw.id !== 'string') continue;
       if (!fromDevice) { passable.push(raw); continue; }
       const current = prevRows.find((r) => r.id === raw.id) || null;
+      // تعديل سابق من نفس السجل مستني قرار المكتب (عايش في pendingApprovals):
+      // التعديل الجديد بيبقى مرشح تاني في نفس البند، مش طبقة فوقه ومش تطبيق
+      // فوري. من غير ده المحرّك كان بيشوف المكتب ما غيّرش الحقل فيطبّق تعديل
+      // الجهاز التاني لوحده، والبند يفضل بمرشح واحد ومحدش يعرضه على المدير.
+      const pendingForRecord = (Array.isArray((previous as any)?.pendingApprovals) ? (previous as any).pendingApprovals : [])
+        .filter((p: any) => p && p.status === 'pending_review'
+          && String(p.recordId || '') === raw.id
+          && String(p.entityType || '') === ENTITY_TYPE_BY_COLLECTION[collection]);
+      if (pendingForRecord.length > 0) {
+        const item = ensureReview(raw.id, current);
+        for (const proposal of pendingForRecord) {
+          const proposalDevice = String(proposal.deviceId || '');
+          if (proposal.record && proposalDevice && !item.candidates.some((c: any) => String(c.deviceId || '') === proposalDevice)) {
+            item.candidates.push({ deviceId: proposalDevice, channel: String(proposal.channel || ''), row: proposal.record });
+          }
+        }
+        addCandidate(item, raw);
+        report.underReview.push({ collection, id: raw.id, deviceId: device });
+        // الجهاز لازم يعرف إن تعديله ما اتنفذش: البند مستني قرار المكتب،
+        // فالرد بيقول التعارض بالاسم (OFFICE_IS_MASTER) زي أي تعارض تاني،
+        // مش يسكت ويخلي الجهاز فاكر إنه حفظ.
+        report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
+        continue;
+      }
       if (options.canEdit && !options.canEdit(raw, current)) {
         // مش مسموح له يعدّل الصف ده أصلاً: بيترفض عند الباب، ومابيدخلش القائمة.
         report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
