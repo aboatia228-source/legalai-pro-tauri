@@ -1137,7 +1137,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         </div>
       </div>
 
-      <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 sm:p-4 space-y-4">
+      <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 sm:p-4 space-y-4">
       {/* Section 1: Mesh VPN Endpoint & Port Configuration */}
       <form onSubmit={handleSaveConfig} className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">

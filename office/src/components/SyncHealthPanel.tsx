@@ -124,7 +124,7 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
   if (isOfficeHostEdition()) return null;
 
   return (
-    <div data-sync-health-panel="1" className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 p-3 sm:p-4 space-y-3">
+    <div data-sync-health-panel="1" className="rounded-2xl border border-slate-200 dark:border-white/10 liquid-glass liquid-glass-card app-card p-3 sm:p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
           <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />
@@ -191,14 +191,14 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
       </div>
 
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11.5px]">
-        <div className="rounded-xl bg-slate-50 dark:bg-white/5 px-2.5 py-2">
+        <div className="rounded-xl liquid-glass liquid-glass-card app-card px-2.5 py-2">
           <dt className="text-slate-600 dark:text-slate-300">آخر فحص اتصال</dt>
           <dd data-sync-health-reach-at className="font-semibold text-slate-900 dark:text-slate-100">
             {reach ? formatDateTime(reach.at) : 'مفيش فحص اتسجل'}
           </dd>
           <dd className="text-slate-600 dark:text-slate-300">زمن الاستجابة: <span data-sync-health-reach-ms className="font-mono tabular-nums">{formatMs(reach?.ms, Boolean(reach && reach.ok))}</span></dd>
         </div>
-        <div className="rounded-xl bg-slate-50 dark:bg-white/5 px-2.5 py-2">
+        <div className="rounded-xl liquid-glass liquid-glass-card app-card px-2.5 py-2">
           <dt className="text-slate-600 dark:text-slate-300">آخر مزامنة</dt>
           <dd data-sync-health-sync-at className="font-semibold text-slate-900 dark:text-slate-100">
             {diag ? formatDateTime(diag.at) : 'مفيش مزامنة اتسجلت'}

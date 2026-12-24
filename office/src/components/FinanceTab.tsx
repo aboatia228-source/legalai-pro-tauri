@@ -399,20 +399,20 @@ export const FinanceTab: React.FC<Props> = ({
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+            <div className="p-2 rounded-xl liquid-glass liquid-glass-card app-card border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">المقبوضات</p>
               <p className="font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">{formatNumber(totalIncome)}</p>
             </div>
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+            <div className="p-2 rounded-xl liquid-glass liquid-glass-card app-card border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">المصروفات</p>
               <p className="font-mono font-bold text-rose-600 dark:text-rose-400 tabular-nums">{formatNumber(totalExpense)}</p>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">منها ميدانية: {formatNumber(totalIncomingFieldExpenses)}</p>
             </div>
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+            <div className="p-2 rounded-xl liquid-glass liquid-glass-card app-card border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">الرصيد المتبقي</p>
               <p className="font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums">{formatNumber(netBalance)}</p>
             </div>
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+            <div className="p-2 rounded-xl liquid-glass liquid-glass-card app-card border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">الفرق</p>
               <p className={`font-mono font-bold tabular-nums ${reconciliationGap === 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`}>{formatNumber(reconciliationGap)}</p>
             </div>

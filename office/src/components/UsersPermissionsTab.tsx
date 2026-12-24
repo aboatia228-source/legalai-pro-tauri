@@ -620,7 +620,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       </div>
 
       {showMatrix && (
-        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 overflow-x-auto">
+        <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 overflow-x-auto">
           <table className="w-full text-[11px] text-slate-200">
             <thead>
               <tr className="text-slate-500 dark:text-slate-400">
@@ -654,7 +654,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
 
       {conflicts && conflicts.length > 0 && (
-        <div className="liquid-glass rounded-2xl border border-rose-500/30 p-4 space-y-3">
+        <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-rose-500/30 p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-rose-200">
             <AlertTriangle className="w-4 h-4" />
             <span>تعارضات في انتظار قرارك ({conflicts.length})</span>
@@ -765,7 +765,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
 
       {justAddedUser && pairingOffer && pairingOffer.uid === justAddedUser.uid ? (
-        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+        <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
           <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
             <QrCode className="w-4 h-4" />
             <span>اربط جهاز المستخدم الآن</span>
@@ -799,7 +799,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           </div>
         </div>
       ) : (
-      <form onSubmit={handleAdd} className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+      <form onSubmit={handleAdd} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
           <UserPlus className="w-4 h-4" />
           <span>إضافة مستخدم جديد</span>
@@ -855,7 +855,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       </form>
       )}
 
-      <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+      <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         {/* المكتب الرئيسي فوق كل الحسابات: مش حساب ومش جهاز، وهو السلطة العليا. */}
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
@@ -1123,7 +1123,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       </div>
 
       {pairingTokens.length > 0 && (
-        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-2">
+        <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
             <Clock className="w-4 h-4 text-amber-400" />
             <span>رموز ربط فعّالة ({pairingTokens.length})</span>
@@ -1155,7 +1155,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         </div>
       )}
 
-      <form onSubmit={handleCreateBranch} className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+      <form onSubmit={handleCreateBranch} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
           <Building2 className="w-4 h-4 text-emerald-400" />
           <span>الفروع ({branchOptions.length})</span>

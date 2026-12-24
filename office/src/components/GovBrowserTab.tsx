@@ -875,7 +875,7 @@ export const GovBrowserTab: React.FC<{
 
       {/* Embedded Integrated Web Browser Window (Prioritized Viewport Height) */}
       <div
-        className={`liquid-glass rounded-2xl border border-[#f1fcfc] shadow-[0_14px_40px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col transition-all ${
+        className={`liquid-glass liquid-glass-card app-card rounded-2xl border border-[#f1fcfc] shadow-[0_14px_40px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col transition-all ${
           isFullscreen
             ? 'flex-1 min-h-0'
             : isHeaderCollapsed

@@ -1967,7 +1967,7 @@ nav.mobile-bottomnav .nav-item svg {
   white-space: nowrap;
 }
 :root.theme-dark .app-status-strip { color: var(--app-text, #d4cbc4); }
-:root.theme-light .app-status-strip { color: #1f2937; }
+:root.theme-light .app-status-strip { color: var(--app-text, #1f2937); }
 .app-status-strip > div { min-width: 0; }
 .app-status-strip__credit { justify-content: flex-end; }
 

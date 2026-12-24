@@ -355,7 +355,7 @@ export const DashboardTab: React.FC<Props> = ({
             ['رقم الهاتف / واتساب', profile.phone],
             ['عنوان المكتب الرئيسي', profile.address],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-lg bg-white/[0.04] border border-slate-200/50 dark:border-white/10 px-2 py-1.5">
+            <div key={label} className="rounded-lg liquid-glass liquid-glass-card app-card border border-slate-200/50 dark:border-white/10 px-2 py-1.5">
               <div className="dash-kpi__label">{label}</div>
               <div className="font-bold text-slate-800 dark:text-slate-100 truncate" title={String(value || '')}>{value || '— غير مسجل —'}</div>
             </div>
