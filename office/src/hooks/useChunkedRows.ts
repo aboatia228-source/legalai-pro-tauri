@@ -1,46 +1,75 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * بناء متقطّع للصفوف: أول `firstBatch` صف بيتبنوا فورًا (ودي الصفوف اللي في
- * الشاشة عند الفتح)، والباقي بيتبني على دفعات في وقت الخمول. البحث والفلترة
- * بيشتغلوا على المصفوفة الكاملة — الدالة دي بتتحكم في الرسم بس.
- * لو المستخدم سكرول أو ضغط زرار، الباقي بيتبني فورًا بدل ما يستنى idle.
+ * بناء متقطّع للصفوف — جدولة واحدة مشتركة لكل الجداول.
+ *
+ * ليه جدولة مشتركة: لو كل جدول عمل جدوله الخاص، الجدولين بيبعتوا دفعاتهم في
+ * نفس اللحظة على الخيط الرئيسي فبيتنافسوا على الإطارات (ده اللي حصل في
+ * المالية: 3310 عنصر و275ms long task). الطابور هنا واحد، وكل دورة بتخدم
+ * مهمة واحدة بالتبادل.
+ *
+ * البحث والفلترة بيشتغلوا على المصفوفة الكاملة قبل التقطيع؛ الهوك بيتحكم في
+ * الرسم بس. ولما المستخدم يغيّر الفلتر/الترتيب أو يخرج من الشاشة، الدفعات
+ * القديمة بتتلغي فورًا (مش بتتبني فوق النتيجة الجديدة).
  */
-export function useChunkedRows<T>(rows: T[], firstBatch = 12, batch = 40): {
-  visible: T[];
-  pending: number;
-  flush: () => void;
-} {
+type Step = () => boolean; // true = لسه فيه شغل
+
+const queue: Step[] = [];
+let scheduled = false;
+
+function scheduleNext() {
+  if (scheduled || queue.length === 0) return;
+  scheduled = true;
+  const run = () => {
+    scheduled = false;
+    const step = queue.shift();
+    if (step) {
+      try {
+        if (step()) queue.unshift(step);
+      } catch {
+        /* مهمة فشلت ما توقفش الطابور */
+      }
+    }
+    if (queue.length) scheduleNext();
+  };
+  const ric = (window as any).requestIdleCallback;
+  if (typeof ric === 'function') ric(run, { timeout: 250 });
+  else window.setTimeout(run, 16);
+}
+
+export function useChunkedRows<T>(rows: T[], firstBatch = 12, batch = 40): { visible: T[]; pending: number } {
   const [count, setCount] = useState(() => Math.min(firstBatch, rows.length));
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
+  // مفتاح مستقر: طول القائمة + أول عنصر. تغييره = فلتر/ترتيب جديد = ابدأ من الأول.
+  const firstKey = (rows[0] as any)?.id ?? '';
+  const resetKey = `${rows.length}:${firstKey}`;
 
   useEffect(() => {
-    setCount(Math.min(firstBatch, rows.length));
-    if (rows.length <= firstBatch) return;
     let cancelled = false;
-    let timer: number | undefined;
-    const schedule = (cb: () => void) => {
-      const ric = (window as any).requestIdleCallback;
-      if (typeof ric === 'function') return ric(cb, { timeout: 300 });
-      return window.setTimeout(cb, 0);
-    };
-    const step = () => {
-      if (cancelled) return;
+    setCount(Math.min(firstBatch, rows.length));
+    if (rows.length <= firstBatch) return undefined;
+    const step: Step = () => {
+      if (cancelled) return false;
+      const total = rowsRef.current.length;
+      let remaining = true;
       setCount((current) => {
-        const next = Math.min(current + batch, rowsRef.current.length);
-        if (next < rowsRef.current.length) timer = schedule(step) as unknown as number;
+        if (current >= total) { remaining = false; return current; }
+        const next = Math.min(current + batch, total);
+        if (next >= total) remaining = false;
         return next;
       });
+      return remaining;
     };
-    timer = schedule(step) as unknown as number;
+    queue.push(step);
+    scheduleNext();
     return () => {
       cancelled = true;
-      const cic = (window as any).cancelIdleCallback;
-      if (typeof cic === 'function' && timer) cic(timer); else if (timer) window.clearTimeout(timer);
+      const i = queue.indexOf(step);
+      if (i >= 0) queue.splice(i, 1);
     };
-  }, [rows, firstBatch, batch]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetKey, firstBatch, batch]);
 
-  const flush = () => setCount(rows.length);
-  return { visible: rows.slice(0, count), pending: Math.max(0, rows.length - count), flush };
+  return { visible: rows.slice(0, count), pending: Math.max(0, rows.length - count) };
 }
