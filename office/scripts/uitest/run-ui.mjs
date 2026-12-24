@@ -19,9 +19,34 @@ const record = (name, ok, detail) => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`);
 };
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+/**
+ * خطوة واحدة: بتطبع اسمها قبل ما تشتغل، وبعدها حد زمني ٦٠ ثانية.
+ *
+ * السبب: الفحص علّق ٤٤ دقيقة على Windows runner وخلّى الـjob يتقفل بالـtimeout
+ * (٤٥ دقيقة) من غير ما نعرف أي خطوة علّقت. دلوقتي أي خطوة تعدّي ٦٠ ثانية
+ * بتفشل باسمها، واللي بعدها بيكمل — والتقرير بيقول الخطوة بالظبط.
+ */
+const STEP_TIMEOUT_MS = Number(process.env.UI_STEP_TIMEOUT_MS || 60000);
 async function step(name, fn) {
-  try { const d = await fn(); record(name, true, d); return true; }
-  catch (err) { record(name, false, String(err?.message || err).slice(0, 300)); return false; }
+  console.log(`… ${name}`);
+  const started = Date.now();
+  let timer = null;
+  try {
+    const d = await Promise.race([
+      fn(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`STEP_TIMEOUT بعد ${Math.round(STEP_TIMEOUT_MS / 1000)} ثانية`)), STEP_TIMEOUT_MS);
+      }),
+    ]);
+    record(name, true, d);
+    return true;
+  } catch (err) {
+    record(name, false, String(err?.message || err).slice(0, 300));
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+    console.log(`   (${Date.now() - started}ms)`);
+  }
 }
 
 /** إضافة موكل من الفورم: اسم + هاتف + حفظ، وبعدها نتأكد إنه ظاهر. */

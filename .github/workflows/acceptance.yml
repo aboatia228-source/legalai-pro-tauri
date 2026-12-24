@@ -60,3 +60,16 @@ jobs:
 
       - name: مصادقة المزامنة
         run: node scripts/uitest/sync-auth-proof.mjs
+
+      # بوابة الواجهة: الشاشات بتفتح، الإضافة بتتحفظ، الشريط السفلي ظاهر
+      # حسب الدور، وربط تليفون بدور المكتب مرفوض. إلزامية — لو حمرا مفيش نشر.
+      # (اتنقلت من ويندوز بعد ما علّقت هناك ٤٤ دقيقة وقفلت الـjob.)
+      - name: تنزيل متصفح الفحص
+        working-directory: office
+        run: npx playwright install --with-deps chromium
+
+      - name: بوابة الواجهة في متصفح حقيقي
+        working-directory: office
+        env:
+          UI_ROUNDS: '1'
+        run: node scripts/uitest/run-ui.mjs
