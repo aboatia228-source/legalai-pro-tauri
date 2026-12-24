@@ -1133,6 +1133,26 @@ fn origin_migration_script(port: u16, check_storage: bool, seed_old: bool) -> St
         .replace("__SEED__", if seed_old { "true" } else { "false" })
 }
 
+/// شبكة أمان للتشخيص: أي خطأ JS في الصفحة بيتبعت للهب كسطر في hub.log،
+/// عشان الشاشة البيضا تبقى ليها سبب مكتوب مش تخمين.
+fn error_probe_script() -> String {
+    r#"(function () {
+  var send = function (kind, text) {
+    try { fetch('/__bridge_ping?' + kind + '=' + encodeURIComponent(String(text).slice(0, 400)), { cache: 'no-store' }); } catch (e) {}
+  };
+  window.addEventListener('error', function (e) {
+    send('err', (e && e.message ? e.message : 'error') + ' @ ' + (e && e.filename ? e.filename : '?') + ':' + (e && e.lineno ? e.lineno : 0));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    send('rej', r && r.message ? r.message : String(r));
+  });
+  window.addEventListener('DOMContentLoaded', function () { send('dom', 'ready root=' + (document.getElementById('root') ? document.getElementById('root').children.length : -1)); });
+  setTimeout(function () { send('boot', 'root=' + (document.getElementById('root') ? document.getElementById('root').children.length : -1) + ' body=' + (document.body ? document.body.innerText.slice(0, 80) : 'none')); }, 12000);
+})();"#
+        .to_string()
+}
+
 /// الجسر: نفس الشكل اللي الواجهة بتستدعيه، فالواجهة ما تتغيرش.
 fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     format!(
@@ -1648,7 +1668,8 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
     // الجسر الأول وبعده الترحيل: لو الترحيل وقع لأي سبب، الجسر يبقى اتحقن
     // والواجهة تعرف نفسها إنها نسخة المكتب بدل ما تقف على كارت «جهاز عميل».
     let script = format!(
-        "{}\n{}",
+        "{}\n{}\n{}",
+        error_probe_script(),
         bridge_script(secret, DISPLAY_VERSION, port),
         origin_migration_script(port, check_storage, seed_old)
     );
