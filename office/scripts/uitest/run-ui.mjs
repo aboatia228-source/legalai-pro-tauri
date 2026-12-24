@@ -272,11 +272,22 @@ async function runPhone(role, port) {
         const rect = bar.getBoundingClientRect();
         const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
         const cs = getComputedStyle(bar);
-        return { present: true, labels, display: cs.display, height: Math.round(rect.height), bottomGap: Math.round(docH - rect.bottom), visible: cs.display !== 'none' && rect.height > 0 };
+        // التخطيط الجديد (٢٥ ديسمبر): الشريط فوق شريط الحالة، وشريط الحالة
+        // هو اللي ملزوق في آخر الشاشة. فالفحص بقى: قاع الشريط = قمة شريط
+        // الحالة، وقاع شريط الحالة = قاع الشاشة.
+        const strip = document.querySelector('.app-status-strip');
+        const stripRect = strip ? strip.getBoundingClientRect() : null;
+        return {
+          present: true, labels, display: cs.display, height: Math.round(rect.height),
+          bottomGap: stripRect ? Math.round(rect.bottom - stripRect.top) : Math.round(docH - rect.bottom),
+          stripGap: stripRect ? Math.round(window.innerHeight - stripRect.bottom) : 0,
+          visible: cs.display !== 'none' && rect.height > 0,
+        };
       });
       assert(barState.present, 'الشريط السفلي مش موجود في الصفحة');
       assert(barState.visible, 'الشريط السفلي مخفي (display:none أو ارتفاع صفر)');
-      assert(barState.bottomGap === 0, `الشريط مش ملزوق في آخر المستند — الفرق ${barState.bottomGap}px`);
+      assert(barState.bottomGap === 0, `الشريط مش ملزوق على شريط الحالة — الفرق ${barState.bottomGap}px`);
+      assert(barState.stripGap === 0, `شريط الحالة مش ملزوق في آخر الشاشة — الفرق ${barState.stripGap}px`);
       const text = barState.labels.join(' ');
       const wantsFinance = role !== 'assistant_lawyer';
       assert(text.includes('الرئيسية'), 'الشريط السفلي مش ظاهر');
