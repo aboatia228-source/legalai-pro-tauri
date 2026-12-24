@@ -318,11 +318,18 @@ if ($govWin -ne [IntPtr]::Zero) {
   Shot $govWin '05b-gov-window.png'
 }
 
-# ٥) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
+# ٥) قياس: هل أوامر التطبيق التانية مرفوضة كمان؟ بنضغط «فتح في نافذة
+# منفصلة» في شاشة المتصفح — ده بينادي open_gov_window. لو ظهرت رسالة ACL
+# في اللقطة يبقى كل الأوامر مرفوضة، مش المتصفح بس.
+ClickIn $main 0.885 0.515
+Start-Sleep -Seconds 4
+Shot $main '05b-open-separate.png'
+
+# ٦) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
 ClickIn $main 0.056 0.94
 Start-Sleep -Seconds 2
 Shot $main '06-more-sheet.png'
-ClickIn $main 0.5 0.62
+ClickIn $main 0.895 0.788
 Start-Sleep -Seconds 3
 Shot $main '07-backup.png'
 
