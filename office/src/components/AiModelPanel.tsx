@@ -20,7 +20,6 @@ type RuntimeState = {
   model?: string;
 };
 
-const GB = (b: number) => (b / 1073741824).toFixed(2);
 const MB = (b: number) => Math.round(b / 1048576);
 const speedText = (bps?: number) => {
   const v = Number(bps || 0);
@@ -136,7 +135,7 @@ export function AiModelPanel() {
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 tabular-nums">
           <span>
-            {total ? `${MB(done)} من ${MB(total)} ميجا (${GB(total)} جيجا)` : 'بيحسب الحجم…'}
+            {total ? `${MB(done)} من ${MB(total)} ميجا (${(total / 1073741824).toFixed(2)} جيجا)` : 'بيحسب الحجم…'}
           </span>
           <span>{percent}%</span>
           <span>السرعة: {speedText(runtime?.bytesPerSec)}</span>
