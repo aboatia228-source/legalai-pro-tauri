@@ -333,7 +333,7 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
               </div>
               <div className="mt-1.5 text-sm font-bold text-slate-800 dark:text-slate-100 leading-6">{t.title}</div>
               <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                {t.fields.length} حقل · {t.origin === 'office-style' ? 'بشكل المكتب' : 'من المكتبة'}
+                {t.fields.length} حقل · {t.origin === 'office-style' ? 'قالب المكتب' : 'من المكتبة'}
               </div>
             </button>
           ))}
@@ -483,7 +483,8 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
           </div>
 
           <div className="liquid-glass liquid-glass-card rounded-2xl border p-3">
-            <div className="text-[11px] text-slate-500 mb-2">معاينة A4 بترويسة المكتب</div>
+            <div className="text-[11px] text-slate-500 mb-2">معاينة A4 بترويسة المكتب — الصفحة كاملة، اسكرول جوّاها</div>
+            <div data-mr-preview-scroll="1" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
             <div
               data-mr-preview="1"
               dir="rtl"
@@ -496,6 +497,8 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
                 fontFamily: '"Noto Naskh Arabic", "Traditional Arabic", serif',
                 fontSize: '12px',
                 lineHeight: 1.9,
+                minHeight: '1123px',
+                boxSizing: 'border-box',
               }}
             >
               {activeTemplate?.header && (
@@ -513,6 +516,7 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
                   {p}
                 </p>
               ))}
+              </div>
             </div>
           </div>
         </div>

@@ -100,6 +100,59 @@ await page.click('[data-mr-tab="drafts"]');
 await page.waitForTimeout(700);
 await page.screenshot({ path: '/downloads/mr-drafts.png' });
 
+
+// ── ٧) آخر كارت بيعلى الشريط السفلي (نفس قياس bar-clear) ────────────────
+await page.click('[data-mr-tab="templates"]');
+await page.waitForTimeout(800);
+await page.evaluate(() => {
+  const main = document.getElementById('app-main');
+  if (main) main.scrollTop = main.scrollHeight;
+  window.scrollTo(0, document.body.scrollHeight);
+});
+await page.waitForTimeout(1200);
+const clearance = await page.evaluate(() => {
+  const bar = document.querySelector('.app-bottombar');
+  const cards = [...document.querySelectorAll('[data-mr-template]')].map((el) => el.getBoundingClientRect());
+  const last = cards.filter((r) => r.height > 0).sort((a, b) => b.bottom - a.bottom)[0];
+  return { barTop: bar ? Math.round(bar.getBoundingClientRect().top) : null, lastBottom: last ? Math.round(last.bottom) : null };
+});
+check(
+  'آخر كارت فوق الشريط السفلي',
+  clearance.lastBottom !== null && clearance.barTop !== null && clearance.lastBottom <= clearance.barTop,
+  JSON.stringify(clearance),
+);
+await page.screenshot({ path: '/downloads/mr-templates-bottom.png' });
+
+// ── ٨) المعاينة: الصفحة كاملة بسكرول داخلي ──────────────────────────────
+const firstCard = await page.$('[data-mr-template]');
+if (firstCard) {
+  await firstCard.click();
+  await page.waitForTimeout(1500);
+  const previewInfo = await page.evaluate(() => {
+    const scroll = document.querySelector('[data-mr-preview-scroll="1"]');
+    const pageEl = document.querySelector('[data-mr-preview="1"]');
+    if (!scroll || !pageEl) return null;
+    // المقاس المرسوم بيتأثر بـ--ui-zoom، فبنقيس الطول المنطقي (computed) مش الـrect.
+    return {
+      scrollH: scroll.scrollHeight,
+      clientH: scroll.clientHeight,
+      pageMinH: getComputedStyle(pageEl).minHeight,
+      canScroll: scroll.scrollHeight > scroll.clientHeight + 4,
+    };
+  });
+  check(
+    'المعاينة صفحة A4 كاملة بسكرول داخلي',
+    Boolean(previewInfo) && previewInfo.pageMinH === '1123px' && previewInfo.canScroll,
+    JSON.stringify(previewInfo),
+  );
+  await page.evaluate(() => { const s = document.querySelector('[data-mr-preview-scroll="1"]'); if (s) s.scrollTop = 0; });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: '/downloads/mr-preview-top.png' });
+  await page.evaluate(() => { const s = document.querySelector('[data-mr-preview-scroll="1"]'); if (s) s.scrollTop = s.scrollHeight; });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: '/downloads/mr-preview-bottom.png' });
+}
+
 // ── ٦) الدور الممنوع: branch_manager ───────────────────────────────────
 await browser.close();
 const dir2 = `${dir}-bm`;
