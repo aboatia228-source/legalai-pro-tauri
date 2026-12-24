@@ -13,6 +13,27 @@ if (-not $exe) { Write-Error 'مفيش exe للتشغيل'; exit 1 }
 Write-Host ("SHOT_EXE: {0}" -f $exe.FullName)
 $env:APPDATA = $appData
 
+# مكتب جاهز: البرنامج بيفتح معالج الإعداد لما مفيش سجل إعداد، والمعالج شباك
+# منفصل فوق شباك المكتب بيبلع الضغطات. فبنكتب سجل الإعداد ومؤشر المكتب النشط
+# قبل التشغيل، والبرنامج بيفتح على المكتب مباشرة زي أي جهاز مستخدم.
+$officesRoot = Join-Path $appData 'LegalAIPro-Offices'
+$officeKey = 'demo-office'
+$officeDir = Join-Path $officesRoot $officeKey
+New-Item -ItemType Directory -Force -Path $officeDir | Out-Null
+$record = [ordered]@{
+  officeKey     = $officeKey
+  officeName    = 'مكتب تجريبي'
+  branch        = ''
+  phone         = ''
+  address       = ''
+  hubPort       = 45999
+  createdAt     = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+  formatVersion = 1
+} | ConvertTo-Json
+[System.IO.File]::WriteAllText((Join-Path $officeDir '.office_setup.json'), $record)
+[System.IO.File]::WriteAllText((Join-Path $officesRoot 'active-office'), $officeKey)
+Write-Host ("SHOT_SEEDED_OFFICE: {0} على منفذ 45999" -f $officeKey)
+
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
@@ -92,9 +113,23 @@ function Shot($h, $name) {
   Write-Host ("SHOT_SAVED: {0} ({1}x{2})" -f $name, $bw, $bh)
 }
 
-$hubLog = Join-Path $appData 'LegalAIPro-Offices\hub.log'
+# سطور تشغيل المكتب بتتكتب في مجلد المكتب، وسطور المتصفح الحكومي في جذر
+# المكاتب — لازم نتأكد من الاتنين مش من ملف واحد.
+$hubLog = Join-Path $officeDir 'hub.log'
+$rootLog = Join-Path $officesRoot 'hub.log'
 function Office-Is-Up() {
-  return (Test-Path $hubLog) -and (Select-String -Path $hubLog -Pattern 'opening office window' -Quiet)
+  foreach ($f in @($hubLog, $rootLog)) {
+    if ((Test-Path $f) -and (Select-String -Path $f -Pattern 'opening office window' -Quiet)) { return $true }
+  }
+  return $false
+}
+function Show-Logs($tail = 12) {
+  foreach ($f in @($hubLog, $rootLog)) {
+    if (Test-Path $f) {
+      Write-Host ("HUBLOG[{0}]:" -f (Split-Path $f -Parent | Split-Path -Leaf))
+      Get-Content $f -Tail $tail | ForEach-Object { Write-Host ("HUBLOG: " + $_) }
+    }
+  }
 }
 
 # ١) استنى إما شباك المعالج (أول تشغيل) أو سطر قيام المكتب.
@@ -138,7 +173,7 @@ while ((Get-Date) -lt $saveDeadline) {
   Start-Sleep -Seconds 3
 }
 Write-Host ("SHOT_OFFICE_OPEN: {0}" -f (Office-Is-Up))
-if (Test-Path $hubLog) { Get-Content $hubLog -Tail 10 | ForEach-Object { Write-Host ("HUBLOG: " + $_) } }
+Show-Logs 12
 
 # ٣) شباك المكتب: بالعنوان، وإلا الأكبر.
 $main = [IntPtr]::Zero
@@ -184,15 +219,16 @@ Start-Sleep -Seconds 3
 Shot $main '07-backup.png'
 
 # ٦) سطر hub.log لأول gov_embed_open (أو NONE بصراحة).
-if (Test-Path $hubLog) {
-  $hit = Select-String -Path $hubLog -Pattern 'gov embed open' | Select-Object -First 1
-  if ($hit) { Write-Host ("HUB_LOG_GOV_EMBED_OPEN: " + $hit.Line) }
-  else {
-    Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NONE'
-    Get-Content $hubLog -Tail 20 | ForEach-Object { Write-Host ("HUBLOG: " + $_) }
+$govHit = $null
+foreach ($f in @($hubLog, $rootLog)) {
+  if ((Test-Path $f) -and -not $govHit) {
+    $govHit = Select-String -Path $f -Pattern 'gov embed open' | Select-Object -First 1
   }
-} else {
-  Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NO_LOG_FILE'
+}
+if ($govHit) { Write-Host ("HUB_LOG_GOV_EMBED_OPEN: " + $govHit.Line) }
+else {
+  Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NONE'
+  Show-Logs 20
 }
 Write-Host ("SHOT_SAVED: {0}" -f ((Get-ChildItem $shots).Name -join ', '))
 Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
