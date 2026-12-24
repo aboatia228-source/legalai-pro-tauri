@@ -1629,7 +1629,12 @@ nav.mobile-bottomnav .nav-item svg {
 .app-bottombar__icon svg { width: 1.15rem; height: 1.15rem; }
 @media (max-width: 430px) {
   .app-bottombar__label { display: none; }
-  .app-bottombar__item.is-active .app-bottombar__label { display: block; font-size: 9px; }
+  /* الاسم النشط كان بيتقص بـ«…» لأن العنصر عرضه 1/9 من الشريط (٤٠px على
+     ٣٦٠) والاسم أطول. العنصر النشط بياخد عرضه الطبيعي والاسم بيبان كامل. */
+  .app-bottombar__item.is-active { flex: 0 0 auto; min-width: 4.9rem; }
+  .app-bottombar__item.is-active .app-bottombar__label {
+    display: block; font-size: 9px; overflow: visible; text-overflow: clip;
+  }
   .app-bottombar__icon svg { width: 1.15rem; height: 1.15rem; }
 }
 .app-bottombar__label {
@@ -2545,7 +2550,9 @@ html.theme-dark #sphere-floor {
    16px من المحتوى تحت الشريط. */
 :root { --bottom-strip-h: var(--status-strip-h); }
 #app-main {
-  padding-bottom: 12px !important;
+  /* ٧٢px = ارتفاع الزر العايم (56) + مسافة، عشان آخر كارت في أي صفحة
+     ما يقعش تحته على التليفون. */
+  padding-bottom: 72px !important;
   /* المحتوى كان بيمتد تحت الشريط: main كان أطول من الجذر فآخر كارت بيتقص
      (قياس ٣٦٠×٨٠٠: main bottom = 851 في شاشة 800، والشريط بيبدأ 694).
      flex + min-height:0 بيخلي main هو اللي يسكرول جوه المساحة الفاضلة. */
