@@ -286,7 +286,6 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     // في الحالة دي بس (CSS مش بيعرف يقارن قيمة متغيّر).
     if (level === 0) root.setAttribute('data-card-alpha-zero', '1');
     else root.removeAttribute('data-card-alpha-zero');
-    root.style.setProperty('--glass-opacity', glassAlpha);
     root.style.setProperty('--glass-alpha', 'var(--card-alpha)');
     root.style.setProperty('--glass-alpha-secondary', glassAlphaSecondary);
     root.style.setProperty('--glass-alpha-strip', glassAlphaStrip);
