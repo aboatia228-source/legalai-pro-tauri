@@ -1157,6 +1157,15 @@ export default function App() {
               </div>
             )}
 
+            {/* حالة سيرفر المكتب: بتتعرض في شاشة «الربط والمزامنة» على أي
+                إصدار — جهاز المكتب (اللي شايل السيرفر) كان مستثنى من اللوحة
+                اللي فيها الكارت، فحالته ما كانتش بتبان خالص. */}
+            {activeTab === 'users-sync' && (
+              <div className="mx-1 mb-2">
+                <OfficeServerStatus />
+              </div>
+            )}
+
             <RecoveredStoreBanner />
 
             {getOfficeCacheReadFailure() !== '' && (

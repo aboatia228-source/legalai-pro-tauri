@@ -1,6 +1,6 @@
 import React from 'react';
 import { Server, Loader2, AlertTriangle, CheckCircle2, Copy, RotateCw } from 'lucide-react';
-import { getHubBaseUrl } from '../lib/hubEndpoint';
+import { getHubBaseUrl, isOfficeHostEdition } from '../lib/hubEndpoint';
 
 /**
  * حالة سيرفر المكتب — جوه شاشة «الربط والمزامنة».
@@ -54,7 +54,10 @@ export const OfficeServerStatus: React.FC = () => {
     let cancelled = false;
     const probe = async (attempt: number): Promise<void> => {
       if (cancelled) return;
-      const base = getHubBaseUrl();
+      // على جهاز المكتب مفيش «عنوان مكتب محفوظ» — السيرفر على الجهاز نفسه،
+      // فالفحص بيتعمل على أصل التطبيق. من غير السطر ده الكارت كان بيقول
+      // «فيه مشكلة: مفيش عنوان» على الجهاز اللي شايل السيرفر.
+      const base = getHubBaseUrl() || (isOfficeHostEdition() ? window.location.origin : '');
       if (!base) {
         setState('problem');
         setReason('مفيش عنوان للمكتب على الجهاز ده. اربط الجهاز بالمكتب أو ابدأ سيرفر المكتب.');
