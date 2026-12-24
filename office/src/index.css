@@ -2240,7 +2240,10 @@ nav.mobile-bottomnav .nav-item svg {
 }
 .app-credit-strip img { width: 14px; height: 14px; border-radius: 4px; object-fit: cover; flex: 0 0 auto; }
 .app-credit-strip b { font-weight: 800; color: var(--accent-text, #8A6A46); }
-@media (max-width: 767px) { .app-credit-strip { display: flex; } }
+/* سطر الاعتماد في الشريط السفلي (.app-status-strip__credit) كفاية: السطر ده
+   كان بيظهر كمان جوّه المحتوى فوق البار على التليفون، فالمستخدم شاف الاسم
+   مرتين. اتقفل نهائي، وسطر الشريط هو الوحيد. */
+@media (max-width: 767px) { .app-credit-strip { display: none; } }
 
 /* على التليفون اللوحة بتتثبت على عرض الشاشة — الشريط ضيق والحبّة على الطرف */
 @media (max-width: 767px) {

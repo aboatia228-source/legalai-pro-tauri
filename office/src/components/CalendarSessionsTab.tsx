@@ -1,5 +1,6 @@
 import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   CalendarDays,
   ChevronRight,
@@ -348,6 +349,39 @@ export const CalendarSessionsTab: React.FC<Props> = ({
     getEffectiveStatus,
     getSessionCaseType,
   ]);
+
+  // ── تمرير افتراضي لجدول الرول ──
+  // 300 جلسة كانت بتعمل ~15 ألف عنصر DOM وlong task ثانية كاملة. الـ<tbody>
+  // بقت بترسم الصفوف اللي في الشاشة بس (overscan 6) وبتحط صفَّين حشو
+  // (paddingTop/paddingBottom) مكان الباقي. ممنوع position:absolute على <tr>
+  // لأنه بيكسر محاذاة الأعمدة مع <thead> الثابت.
+  // ملاحظة: الحاوية اللي بتتمرر هي #app-main — الشريطين portal على body،
+  // فمفيش حاوية سكرول جوّه الكارت.
+  const rollVirtualizer = useVirtualizer({
+    count: filteredSessions.length,
+    getScrollElement: () => document.getElementById('app-main'),
+    estimateSize: () => 46,
+    overscan: 6,
+    getItemKey: (index) => filteredSessions[index]?.id ?? index,
+  });
+  // الفلتر أو الترتيب بيتغيّر: نرجّع التمرير لأوله، وإلا المستخدم يفضل واقف
+  // في نص قائمة أقصر بعد الفلترة.
+  const rollFilterKey = useMemo(
+    () => `${filteredSessions.length}:${filteredSessions[0]?.id ?? ''}`,
+    [filteredSessions]
+  );
+  useEffect(() => {
+    rollVirtualizer.scrollToOffset(0);
+  }, [rollFilterKey, rollVirtualizer]);
+  const rollVirtualItems = rollVirtualizer.getVirtualItems();
+  // قبل ما الحاوية تتقاس (أول رسم) بنرسم الكل — أضمن من جدول فاضي.
+  const rollRows = rollVirtualItems.length
+    ? rollVirtualItems.map((vi) => filteredSessions[vi.index]).filter(Boolean)
+    : filteredSessions;
+  const rollPadTop = rollVirtualItems.length ? rollVirtualItems[0].start : 0;
+  const rollPadBottom = rollVirtualItems.length
+    ? Math.max(0, rollVirtualizer.getTotalSize() - rollVirtualItems[rollVirtualItems.length - 1].end)
+    : 0;
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
@@ -1137,8 +1171,13 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filteredSessions.length === 0 ? null : (
-                filteredSessions.map((s) => {
+              {rollPadTop > 0 && (
+                <tr aria-hidden="true" style={{ height: rollPadTop }}>
+                  <td colSpan={9} style={{ padding: 0, border: 0 }} />
+                </tr>
+              )}
+              {rollRows.length === 0 ? null : (
+                rollRows.map((s) => {
                   const isMobile = s.device_type === 'mobile';
                   const linkedClient = clients.find((c) => c.name === s.client);
                   const isSelected = selectedSessionId === s.id;
@@ -1354,6 +1393,11 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                     </tr>
                   );
                 })
+              )}
+              {rollPadBottom > 0 && (
+                <tr aria-hidden="true" style={{ height: rollPadBottom }}>
+                  <td colSpan={9} style={{ padding: 0, border: 0 }} />
+                </tr>
               )}
             </tbody>
           </table>
