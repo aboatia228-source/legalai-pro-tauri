@@ -1,0 +1,22 @@
+# أوامر التطبيق اللي واجهة المكتب (صفحة http://localhost:PORT) بتنادي عليها.
+# Tauri v2 بيعامل صفحة localhost كأصل خارجي، فبدون التصريح ده كل نداء invoke
+# بيترفض بـ"Command ... not allowed by ACL" — وده اللي كان بيخلي المتصفح
+# الحكومي واختيار مجلد النسخ الاحتياطي وفتح الملفات تفشل في صمت.
+[[permission]]
+identifier = "allow-office-commands"
+description = "أوامر المكتب: النسخ الاحتياطي، فتح الملفات، المتصفح الحكومي، وجاهزية الواجهة."
+commands.allow = [
+  "ui_ready",
+  "pick_backup_folder",
+  "backup_snapshot",
+  "backup_job",
+  "open_external",
+  "open_gov_window",
+  "gov_embed_open",
+  "gov_embed_bounds",
+  "gov_embed_navigate",
+  "gov_embed_action",
+  "gov_embed_close",
+  "finish_distribution_setup",
+  "abandon_distribution_setup",
+]
