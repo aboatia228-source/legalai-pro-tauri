@@ -341,6 +341,44 @@ try {
     }
     permissionCells.push({ cell: 'المحامي يعدّل اللي دخّله بنفسه', expected: 'تنجح', got: `${ownEdit.status}`, ok: ownOk });
     permissionCells.push({ cell: 'المحامي يعدّل اللي دخّله غيره', expected: 'NOT_OWNER', got: otherOk === null ? 'مفيش محامي تاني في التشكيلة' : `${otherStatus} ${JSON.stringify(otherCodes)}`, ok: otherOk === true });
+    // فلتر الفروع اتشال بالكامل: المحامي لازم يشوف جلسات ومستندات قضية مش
+    // بتاعته كمان، مش القضايا بس. لو رجع صفر يبقى الفلتر لسه شغال في حاجة.
+    // جلسة جديدة على فرع تاني، المكتب بيضيفها بعد الربط، والمحامي بيسحب:
+    // لازم تظهر في كاشه. (جلسة موجودة قبل الربط مش بتيجي في الدلتا، فالفحص
+    // عليها كان بيقيس الدلتا مش الفلتر.)
+    await officeReq('POST', '/api/sync', { sessions: [{ ...makeSession(9100, 'k_1', 'br2'), id: 's_other_branch', caseId: 'k_1', case_id: 'k_1', branchId: 'br2' }] });
+    const lawyerSnap = await (await fetch(`${BASE}/api/sync`, { headers: lawyer.headers() })).json().catch(() => ({}));
+    const seenSession = (lawyerSnap.sessions || []).some((x) => String(x.id) === 's_other_branch');
+    const officeSnap2 = (await officeReq('GET', '/api/sync')).body;
+    const officeHas = (officeSnap2.sessions || []).some((x) => String(x.id) === 's_other_branch');
+    const hist = (rows) => (rows || []).reduce((m, r) => { const b = String(r.branchId || 'main'); m[b] = (m[b] || 0) + 1; return m; }, {});
+    permissionCells.push({ cell: 'المحامي يشوف جلسة قضية على فرع تاني (مفيش فلتر فروع)', expected: 'تظهر', got: `lawyer=${seenSession} office=${officeHas} lawyerTotal=${(lawyerSnap.sessions||[]).length} officeTotal=${(officeSnap2.sessions||[]).length} lawyerHist=${JSON.stringify(hist(lawyerSnap.sessions))} officeHist=${JSON.stringify(hist(officeSnap2.sessions))}`, ok: seenSession === true });
+    // المالية: المحامي لازم ياخد صفر صفوف مالية، والمكتب ياخد الإجمالي.
+    const financeOffice = (await officeReq('GET', '/api/sync')).body.financeTransactions || [];
+    const financeLawyerSnap = await (await fetch(`${BASE}/api/sync`, { headers: lawyer.headers() })).json().catch(() => ({}));
+    const financeLawyer = financeLawyerSnap.financeTransactions || [];
+    permissionCells.push({ cell: 'المحامي: صفر صفوف مالية في ردّه', expected: 0, got: financeLawyer.length, ok: financeLawyer.length === 0 });
+    permissionCells.push({ cell: 'المكتب: كل صفوف المالية', expected: financeOffice.length, got: (financeOffice.length >= 300 ? financeOffice.length : 'ناقص'), ok: financeOffice.length >= 300 });
+    // المصروف الميداني: صاحبه بس.
+    // صفوف ميدانية حقيقية: واحد لصاحب الحساب وواحد لمحامي تاني، والمكتب بيحطهم.
+    // المصروف الميداني بيتسجّل من التليفون بس (المكتب مرفوض بالاسم)، فكل
+    // محامي بيرفع مصروفه من جهازه.
+    await devPush(lawyer, { financeTransactions: [{ id: 'fe_mine', type: 'expense', scope: 'field', amount: 11, date: '2026-12-01', branchId: lawyer.branchId, device_type: 'mobile', updatedAt: now + 20, updated_at: iso(now + 20), version: 1 }] });
+    if (lawyer2) {
+      await devPush(lawyer2, { financeTransactions: [{ id: 'fe_other', type: 'expense', scope: 'field', amount: 22, date: '2026-12-01', branchId: lawyer2.branchId, device_type: 'mobile', updatedAt: now + 21, updated_at: iso(now + 21), version: 1 }] });
+    }
+    const lawyerFieldSnap = await (await fetch(`${BASE}/api/sync`, { headers: lawyer.headers() })).json().catch(() => ({}));
+    const mineField = (lawyerFieldSnap.fieldExpenses || []).filter((r) => String(r.id) === 'fe_mine');
+    const othersField = (lawyerFieldSnap.fieldExpenses || []).filter((r) => String(r.id) === 'fe_other');
+    // قاعدة مقصودة (قرار المستخدم ١٥ ديسمبر: «هو بيبعت مش بيستلم»): تليفون
+    // المحامي بيبعت المصروف الميداني ومابيستلمش صفوفه هو كمان — القايمة عنده
+    // محلية. اللي بيقرا الخلية بعدين مايفتكرش إن mine=0 تسريب.
+    permissionCells.push({ cell: 'المحامي: مابيستلمش مصاريف ميدانية خالص (بيبعت بس)', expected: 'mine=0 others=0', got: `mine=${mineField.length} others=${othersField.length}`, ok: mineField.length === 0 && othersField.length === 0 });
+    // الرئيس بقى بنفس صلاحيات المكتب (٢٠ ديسمبر): بيشوف كل المصاريف الميدانية.
+    const gmFieldSnap = await (await fetch(`${BASE}/api/sync`, { headers: gmDev.headers() })).json().catch(() => ({}));
+    const gmField = gmFieldSnap.fieldExpenses || [];
+    const gmSeesBoth = gmField.some((r) => String(r.id) === 'fe_mine') && (lawyer2 ? gmField.some((r) => String(r.id) === 'fe_other') : true);
+    permissionCells.push({ cell: 'الرئيس: بيشوف كل المصاريف الميدانية زي المكتب', expected: 'fe_mine+fe_other', got: `count=${gmField.length} both=${gmSeesBoth}`, ok: gmSeesBoth });
     const lawyerReviews = await fetch(`${BASE}/api/sync/reviews`, { headers: lawyer.headers() });
     const officeReviews = await officeReq('GET', '/api/sync/reviews');
     permissionCells.push({ cell: 'قيد الاطلاع مقفول للمحامي ومفتوح للمكتب', expected: '403/200', got: `${lawyerReviews.status}/${officeReviews.status}`, ok: lawyerReviews.status === 403 && officeReviews.status === 200 });

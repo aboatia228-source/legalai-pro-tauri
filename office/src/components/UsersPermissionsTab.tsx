@@ -118,7 +118,6 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const [newUsername, setNewUsername] = useState('');
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('assistant_lawyer');
-  const [newBranch, setNewBranch] = useState(actor.branchId || 'main');
   const [branchName, setBranchName] = useState('');
 
   const loadAll = async () => {
@@ -173,7 +172,10 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       return;
     }
     try {
-      await addUser({ username, displayName: newName, role: newRole, branchId: newBranch }, actor);
+      // مفيش اختيار فرع في الواجهة (قرار المستخدم ٢٤ ديسمبر: «شيله خالص»).
+      // القيمة بتتاخد من الحساب اللي بيعمل الإنشاء كبيان على الصف، ومفيش
+      // فلترة بيها في أي مكان.
+      await addUser({ username, displayName: newName, role: newRole, branchId: actor.branchId || 'main' }, actor);
       setNewUsername('');
       setNewName('');
       onNotify('✅ تم إضافة المستخدم. جهّزت رمز ربط جهازه على طول.');
@@ -729,7 +731,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
               <strong className="text-rose-200">
                 {confirmDelete.displayName || confirmDelete.username || confirmDelete.email || confirmDelete.uid}
               </strong>{' '}
-              ({ROLE_LABELS[confirmDelete.role] || confirmDelete.role} — فرع {confirmDelete.branchId}).
+              ({ROLE_LABELS[confirmDelete.role] || confirmDelete.role}).
             </p>
             <ul className="text-[11px] text-slate-500 dark:text-slate-300 space-y-1 list-disc pr-4">
               <li>تُلغى أجهزته المرتبطة ({confirmDelete.deviceIds?.length || 0}) ويتوقف وصوله فوراً.</li>
@@ -827,13 +829,6 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             {USER_ROLES.map((role) => (
               <option key={role} value={role}>
                 {ROLE_LABELS[role]}
-              </option>
-            ))}
-          </select>
-          <select value={newBranch} onChange={(e) => setNewBranch(e.target.value)} className={inputClass}>
-            {branchOptions.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
               </option>
             ))}
           </select>

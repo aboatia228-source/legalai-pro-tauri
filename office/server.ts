@@ -3555,21 +3555,12 @@ async function startServer() {
     // سلطة المكتب من هوية المكتب، مش من إن الاتصال محلي.
     const officeReader = isLoopbackRequest(req) && !callerAuth;
     const readerRole = String(readerProfile?.role || (officeReader ? 'office' : ''));
-    const readerBranch = String(callerAuth?.device?.branchId || readerProfile?.branchId || 'main');
-    if (!officeReader && !isFullAccessRole(readerRole)) {
-      const scopedKeys = ['cases', 'clients', 'sessions', 'hearings', 'archive', 'documents', 'executions', 'borrowings', 'notes', 'legal_actions', 'document_loans', 'notebook_notes', 'audio_notes', 'fieldExpenses', 'financeTransactions'];
-      // قاعدة المستخدم (٢٠ ديسمبر، مؤكدة ٢٤ ديسمبر): مفيش فروع في القراءة —
-      // المحامي بيشوف كل الموكلين وكل القضايا. اللي بيتخصص لوحده هو قائمة
-      // «قيد الاطلاع» بس («الحاجة الوحيدة اللي بتتخصص هي قائمة قضايا قيد
-      // الاطلاع»). الفلترة بالفرع باقية على الجلسات والمستندات والمالية
-      // والمصاريف زي ما هي.
-      const keysToScope = scopedKeys.filter((key) => key !== 'cases' && key !== 'clients');
-      for (const key of keysToScope) {
-        const list = deltaPayload[key];
-        if (!Array.isArray(list)) continue;
-        deltaPayload[key] = list.filter((row: any) => String(row?.branchId || 'main') === readerBranch);
-      }
-    }
+    // مفيش فلتر فروع خالص (قرار المستخدم ٢٤ ديسمبر: «شيله خالص»). القراءة
+    // مفتوحة لكل الأجهزة على كل الجلسات والمستندات والمالية والقضايا، والقيد
+    // الحقيقي هو الصلاحيات في الكتابة (CLIENT_MANAGER_ONLY / CASE_CORE_OFFICE_ONLY /
+    // SESSION_OWNER_ONLY / DELETE_REQUIRES_MANAGER) والمالية المقفولة على
+    // المحامي. المصروف الميداني بيتفلتر على صاحبه فوق (fieldExpenseReaderUid)
+    // قبل ما يوصل هنا، فمش متأثر بشيل الفلتر ده.
     // المصروفات الميدانية: المحامي بيبعت ومابيستقبلش. قرار المكتب — قائمة
     // المصروفات على تليفون المحامي بتفضل زي ما هي محليًا، والمكتب الرئيسي هو
     // المكان الوحيد اللي بيقرا كل المصروفات. (اتعكس بعد ما كان بينزل له صفّه.)

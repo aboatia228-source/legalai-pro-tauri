@@ -241,7 +241,10 @@ export function filterPayloadForProfile<T extends OfficePayload>(
         scoped[key] = list;
         return;
       }
-      scoped[key] = list.filter((row: any) => (row?.branchId || 'main') === (profile.branchId || 'main'));
+      // مفيش فلتر فروع (قرار المستخدم ٢٤ ديسمبر: «شيله خالص»). القراءة
+      // مفتوحة على كل الفروع، والقيد الحقيقي هو الصلاحيات: الوحدة المقفولة
+      // بتتشال فوق، والمالية بتتفلتر تحت، والملكية بتتحقق في الكتابة.
+      scoped[key] = list;
     }
   });
 
@@ -249,13 +252,11 @@ export function filterPayloadForProfile<T extends OfficePayload>(
     const list = (payload as any)[key];
     if (!Array.isArray(list)) return;
     if (isManager(profile)) {
-      scoped[key] = list.filter((row: any) => (row?.branchId || 'main') === (profile.branchId || 'main'));
+      scoped[key] = list;
     } else {
+      // المصروف الميداني بيفضل مقفول على صاحبه — قاعدة مستقلة عن الفروع.
       scoped[key] = list.filter(
-        (row: any) =>
-          row?.scope === 'field' &&
-          row?.created_by_uid === profile.uid &&
-          (row?.branchId || 'main') === (profile.branchId || 'main')
+        (row: any) => row?.scope === 'field' && row?.created_by_uid === profile.uid
       );
     }
   });
