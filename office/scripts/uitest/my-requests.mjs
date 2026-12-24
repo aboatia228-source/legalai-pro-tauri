@@ -153,6 +153,27 @@ if (firstCard) {
   await page.screenshot({ path: '/downloads/mr-preview-bottom.png' });
 }
 
+// ── ٩) المحرر: شريط الأدوات والحقول فوق الشريط السفلي بعد السكرول لآخر الشاشة ──
+await page.evaluate(() => { const m = document.getElementById('app-main'); if (m) m.scrollTop = m.scrollHeight; });
+await page.waitForTimeout(1000);
+const editorClear = await page.evaluate(() => {
+  const bar = document.querySelector('.app-bottombar');
+  const save = document.querySelector('[data-mr-save="1"]');
+  const toolbar = save ? save.parentElement : null;
+  const fields = document.querySelector('[data-mr-fields="1"]');
+  return {
+    barTop: bar ? Math.round(bar.getBoundingClientRect().top) : null,
+    toolbarBottom: toolbar ? Math.round(toolbar.getBoundingClientRect().bottom) : null,
+    fieldsBottom: fields ? Math.round(fields.getBoundingClientRect().bottom) : null,
+  };
+});
+check(
+  'شريط أدوات المحرر فوق الشريط السفلي',
+  editorClear.toolbarBottom !== null && editorClear.barTop !== null && editorClear.toolbarBottom <= editorClear.barTop,
+  JSON.stringify(editorClear),
+);
+await page.screenshot({ path: '/downloads/mr-editor-bottom.png' });
+
 // ── ٦) الدور الممنوع: branch_manager ───────────────────────────────────
 await browser.close();
 const dir2 = `${dir}-bm`;
