@@ -122,75 +122,83 @@ jobs:
 
       - name: لقطات من المثبّت (شاشة 1366×768)
         # القاعدة: اللقطات من البرنامج المثبّت نفسه مش من سيرفر التطوير.
-        # بنشغّل الـexe اللي اتبنى، بنستنى الشباك، بنثبّت مقاس 1366×768، وبنصوّر.
+        # البرنامج على بروفايل جديد بيفتح **شباك إعداد منفصل** فوق شباك المكتب،
+        # فأي ضغطة على شباك المكتب بتقع على المعالج ومش بتوصل. الحل: نلاقي
+        # شبكة البرنامج بالعنوان، نملأ المعالج جواه، نستنى إشارة hub.log إن
+        # المكتب قام، وبعدها بس نصوّر شاشات المكتب.
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $shots = Join-Path $env:RUNNER_TEMP 'shots'
           New-Item -ItemType Directory -Force -Path $shots | Out-Null
-          # بيانات مؤقتة: البرنامج بيقرا من APPDATA بتاع المستخدم الحالي.
           $appData = Join-Path $env:RUNNER_TEMP 'appdata-demo'
           New-Item -ItemType Directory -Force -Path $appData | Out-Null
           $exe = Get-ChildItem 'tauri/src-tauri/target/release' -Filter '*.exe' | Where-Object { $_.Name -notlike '*setup*' } | Select-Object -First 1
           if (-not $exe) { Write-Error 'مفيش exe للتشغيل'; exit 1 }
           Write-Host ("SHOT_EXE: {0}" -f $exe.FullName)
           $env:APPDATA = $appData
-          # WebView2 بيسمح بتشغيل CDP على منفذ، فبنستخدمه نتنقّل ونصوّر الشاشات
-          # الأربعة جوّا البرنامج المثبّت نفسه (مش سيرفر تطوير).
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
-          Add-Type @"
-          using System;
-          using System.Runtime.InteropServices;
-          public class W {
-            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
-            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-          }
-          "@
-          # لازم قبل تشغيل البرنامج: العملية الابنة بتورث وعي الـDPI، ومن غيره
-          # كل الإحداثيات بتبقى افتراضية والشباك بيتسجّل 1366 وهو 1021 بكسل.
-          [W]::SetProcessDPIAware() | Out-Null
-          $proc = Start-Process -FilePath $exe.FullName -PassThru
-          # سيرفر المكتب بياخد وقت متفاوت على الرانر، وفي الفترة دي بيظهر مودال
-          # «جاري تشغيل سيرفر المكتب» بيبلع أي ضغطة. فبنستنى إشارة حقيقية من
-          # hub.log بدل عدد ثواني ثابت.
-          $hubLogEarly = Join-Path $appData 'LegalAIPro-Offices\hub.log'
-          $deadline = (Get-Date).AddSeconds(180)
-          while ((Get-Date) -lt $deadline) {
-            if ((Test-Path $hubLogEarly) -and (Select-String -Path $hubLogEarly -Pattern 'opening office window' -Quiet)) { break }
-            Start-Sleep -Seconds 3
-          }
-          $ready = (Test-Path $hubLogEarly) -and (Select-String -Path $hubLogEarly -Pattern 'opening office window' -Quiet)
-          Write-Host ("SHOT_READY_SIGNAL: {0}" -f $ready)
-          Start-Sleep -Seconds 8
-          $proc.Refresh()
-          $h = $proc.MainWindowHandle
-          if ($h -eq [IntPtr]::Zero) { Write-Error 'الشباك ما فتحش'; exit 1 }
-          [W]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, 1366, 768, 0x0040) | Out-Null
-          [W]::SetForegroundWindow($h) | Out-Null
-          Start-Sleep -Seconds 3
-          $r = New-Object W+RECT
-          [W]::GetWindowRect($h, [ref]$r) | Out-Null
-          $w = $r.Right - $r.Left; $ht = $r.Bottom - $r.Top
-          Write-Host ("SHOT_WINDOW: {0}x{1}" -f $w, $ht)
-          # اللقطات: نضغط على عناصر الشريط السفلي بإحداثيات محسوبة (الشباك مثبّت
-          # 1366×768)، ونصوّر بعد كل ضغطة. مفيش اعتماد على CDP — WebView2 على
-          # الرانر مش بيفتح منفذ التنقيح، فالحل بالماوس الحقيقي على الشباك.
-          Add-Type @"
-          using System;
-          using System.Runtime.InteropServices;
-          public class M {
-            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, IntPtr e);
-          }
-          "@
           Add-Type -AssemblyName System.Drawing
           Add-Type -AssemblyName System.Windows.Forms
-          function Shot($name) {
-            $r2 = New-Object W+RECT
-            [W]::GetWindowRect($h, [ref]$r2) | Out-Null
+          Add-Type @"
+          using System;
+          using System.Text;
+          using System.Collections.Generic;
+          using System.Runtime.InteropServices;
+          public class Win {
+            public delegate bool EnumProc(IntPtr h, IntPtr l);
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr l);
+            [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref System.Drawing.Point p);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, IntPtr e);
+            public static List<IntPtr> Visible(uint target) {
+              var list = new List<IntPtr>();
+              EnumWindows((h, l) => {
+                uint pid; GetWindowThreadProcessId(h, out pid);
+                if (pid == target && IsWindowVisible(h)) {
+                  var sb = new StringBuilder(512); GetWindowTextW(h, sb, 512);
+                  if (sb.Length > 0) list.Add(h);
+                }
+                return true;
+              }, IntPtr.Zero);
+              return list;
+            }
+            public static string Title(IntPtr h) {
+              var sb = new StringBuilder(512); GetWindowTextW(h, sb, 512); return sb.ToString();
+            }
+          }
+          "@
+          # وعي الـDPI قبل تشغيل البرنامج: العملية الابنة بتورثه، ومن غيره الإحداثيات
+          # كلها افتراضية والشباك بيتسجّل 1366 وهو فعليًا 1021 بكسل.
+          [Win]::SetProcessDPIAware() | Out-Null
+          $proc = Start-Process -FilePath $exe.FullName -PassThru
+
+          function Windows-Of($procId) { [Win]::Visible([uint32]$procId) }
+          function ClickIn($h, $fx, $fy) {
+            $cr = New-Object Win+RECT
+            [Win]::GetClientRect($h, [ref]$cr) | Out-Null
+            $cw = $cr.Right - $cr.Left; $ch = $cr.Bottom - $cr.Top
+            $pt = New-Object System.Drawing.Point ([int]($cw * $fx)), ([int]($ch * $fy))
+            [Win]::ClientToScreen($h, [ref]$pt) | Out-Null
+            [Win]::SetForegroundWindow($h) | Out-Null
+            [Win]::SetCursorPos($pt.X, $pt.Y) | Out-Null
+            Start-Sleep -Milliseconds 300
+            [Win]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
+            [Win]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
+            Start-Sleep -Milliseconds 1500
+            Write-Host ("CLICK_IN {0},{1} -> {2},{3} (client {4}x{5}) title={6}" -f $fx, $fy, $pt.X, $pt.Y, $cw, $ch, [Win]::Title($h))
+          }
+          function Shot($h, $name) {
+            $r2 = New-Object Win+RECT
+            [Win]::GetWindowRect($h, [ref]$r2) | Out-Null
             $bw = $r2.Right - $r2.Left; $bh = $r2.Bottom - $r2.Top
             $bmp = New-Object System.Drawing.Bitmap $bw, $bh
             $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -199,61 +207,71 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
             Write-Host ("SHOT_SAVED: {0} ({1}x{2})" -f $name, $bw, $bh)
           }
-          # الإحداثيات نسبية لمساحة العميل الفعلية — الشباك ممكن يفتح بمقاس
-          # مختلف عن اللي طلبناه (البرنامج بيحترم مقاسه الأدنى/الأقصى).
-          Add-Type @"
-          using System;
-          using System.Runtime.InteropServices;
-          public class C {
-            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
-            [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref System.Drawing.Point p);
-          }
-          "@
-          function ClickFrac($fx, $fy) {
-            $cr = New-Object C+RECT
-            [C]::GetClientRect($h, [ref]$cr) | Out-Null
-            $cw = $cr.Right - $cr.Left; $ch = $cr.Bottom - $cr.Top
-            $pt = New-Object System.Drawing.Point ([int]($cw * $fx)), ([int]($ch * $fy))
-            [C]::ClientToScreen($h, [ref]$pt) | Out-Null
-            [W]::SetForegroundWindow($h) | Out-Null
-            [M]::SetCursorPos($pt.X, $pt.Y) | Out-Null
-            Start-Sleep -Milliseconds 300
-            [M]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
-            [M]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
-            Start-Sleep -Milliseconds 2000
-            Write-Host ("CLICK_FRAC {0},{1} -> {2},{3} (client {4}x{5})" -f $fx, $fy, $pt.X, $pt.Y, $cw, $ch)
-          }
-          # البرنامج بيفتح معالج إعداد المكتب أول مرة. بنملأ الاسم ونحفظ،
-          # وبعدها بس نصوّر — عشان لقطة الرئيسية تبقى الشاشة الحقيقية مش المعالج.
-          ClickFrac 0.50 0.44
-          Start-Sleep -Milliseconds 400
-          [System.Windows.Forms.SendKeys]::SendWait('Demo Office')
-          Start-Sleep -Milliseconds 500
-          ClickFrac 0.67 0.76
-          $saveDeadline = (Get-Date).AddSeconds(90)
-          while ((Get-Date) -lt $saveDeadline) {
-            if (Select-String -Path $hubLogEarly -Pattern 'setup saved for office' -Quiet) { break }
+
+          # ١) استنى شباك المعالج (أول تشغيل) أو سطر قيام المكتب (لو مكتب موجود).
+          $hubLog = Join-Path $appData 'LegalAIPro-Offices\hub.log'
+          $wiz = [IntPtr]::Zero
+          $deadline = (Get-Date).AddSeconds(150)
+          while ((Get-Date) -lt $deadline) {
+            foreach ($w in (Windows-Of $proc.Id)) {
+              $t = [Win]::Title($w)
+              if ($t -like '*إعداد المكتب*') { $wiz = $w }
+            }
+            if ($wiz -ne [IntPtr]::Zero) { break }
+            if ((Test-Path $hubLog) -and (Select-String -Path $hubLog -Pattern 'opening office window' -Quiet)) { break }
             Start-Sleep -Seconds 3
           }
-          Write-Host ("SHOT_SETUP_SAVED: {0}" -f (Select-String -Path $hubLogEarly -Pattern 'setup saved for office' -Quiet))
+          Write-Host ("SHOT_WIZARD_FOUND: {0}" -f ($wiz -ne [IntPtr]::Zero))
+          foreach ($w in (Windows-Of $proc.Id)) { Write-Host ("WINDOW: " + [Win]::Title($w)) }
+          Start-Sleep -Seconds 3
+
+          # ٢) املأ المعالج في شباكه هو، واحفظ.
+          if ($wiz -ne [IntPtr]::Zero) {
+            ClickIn $wiz 0.669 0.489
+            [System.Windows.Forms.SendKeys]::SendWait('Demo Office')
+            Start-Sleep -Milliseconds 600
+            ClickIn $wiz 0.893 0.812
+          }
+          $saveDeadline = (Get-Date).AddSeconds(150)
+          $saved = $false
+          while ((Get-Date) -lt $saveDeadline) {
+            if ((Test-Path $hubLog) -and (Select-String -Path $hubLog -Pattern 'opening office window' -Quiet)) { $saved = $true; break }
+            Start-Sleep -Seconds 3
+          }
+          Write-Host ("SHOT_OFFICE_OPEN: {0}" -f $saved)
+          if (Test-Path $hubLog) { Get-Content $hubLog -Tail 10 | ForEach-Object { Write-Host ("HUBLOG: " + $_) } }
+
+          # ٣) شباك المكتب نفسه: الأكبر بين شباكن البرنامج.
+          $main = [IntPtr]::Zero; $best = 0
+          foreach ($w in (Windows-Of $proc.Id)) {
+            $r = New-Object Win+RECT
+            [Win]::GetWindowRect($w, [ref]$r) | Out-Null
+            $area = ($r.Right - $r.Left) * ($r.Bottom - $r.Top)
+            if ($area -gt $best) { $best = $area; $main = $w }
+          }
+          if ($main -eq [IntPtr]::Zero) { Write-Error 'مفيش شباك للمكتب'; exit 1 }
+          Write-Host ("SHOT_MAIN_WINDOW: " + [Win]::Title($main))
+          [Win]::SetWindowPos($main, [IntPtr]::Zero, 0, 0, 1366, 768, 0x0040) | Out-Null
+          [Win]::SetForegroundWindow($main) | Out-Null
+          Start-Sleep -Seconds 4
+          $r = New-Object Win+RECT
+          [Win]::GetWindowRect($main, [ref]$r) | Out-Null
+          Write-Host ("SHOT_WINDOW: {0}x{1}" -f ($r.Right - $r.Left), ($r.Bottom - $r.Top))
+
+          # ٤) الشاشات: الرئيسية ثم الشريط السفلي (RTL: الرئيسية يمين… المزيد شمال).
+          Shot $main '01-home.png'
+          ClickIn $main 0.721 0.96; Shot $main '02-cases.png'
+          ClickIn $main 0.242 0.96; Shot $main '03-judicial-ai.png'
+          ClickIn $main 0.834 0.96; Shot $main '04-clients.png'
+          ClickIn $main 0.347 0.96
           Start-Sleep -Seconds 8
-          Shot '01-home.png'
-          # الشريط السفلي RTL: الرئيسية يمين… المزيد شمال. الإحداثيات من قياس
-          # الشاشة على 1366×768 (نفس تخطيط الشريط في البرنامج).
-          ClickFrac 0.72 0.92; Shot '02-cases.png'
-          ClickFrac 0.17 0.92; Shot '03-judicial-ai.png'
-          ClickFrac 0.83 0.92; Shot '04-clients.png'
-          # المتصفح الحكومي: أول gov_embed_open لازم يسيبلنا سطر في hub.log
-          # جوّا مجلد APPDATA المؤقت اللي البرنامج شغّال عليه.
-          ClickFrac 0.347 0.955
-          Start-Sleep -Seconds 6
-          Shot '05-gov-browser.png'
-          $hubLog = Join-Path $appData 'LegalAIPro-Offices\hub.log'
+          Shot $main '05-gov-browser.png'
+
+          # ٥) سطر hub.log لأول gov_embed_open (أو NONE بصراحة).
           if (Test-Path $hubLog) {
             $hit = Select-String -Path $hubLog -Pattern 'gov embed open' | Select-Object -First 1
             if ($hit) { Write-Host ("HUB_LOG_GOV_EMBED_OPEN: " + $hit.Line) }
-            else { Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NONE'; Get-Content $hubLog -Tail 20 }
+            else { Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NONE'; Get-Content $hubLog -Tail 20 | ForEach-Object { Write-Host ("HUBLOG: " + $_) } }
           } else { Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NO_LOG_FILE' }
           Write-Host ("SHOT_SAVED: {0}" -f ((Get-ChildItem $shots).Name -join ', '))
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
