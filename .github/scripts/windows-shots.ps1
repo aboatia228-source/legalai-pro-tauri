@@ -340,7 +340,7 @@ Shot $main '12-review.png'
 # الإعدادات من شيت «المزيد».
 ClickIn $main 0.056 0.94
 Start-Sleep -Seconds 2
-ClickIn $main 0.895 0.674
+ClickIn $main 0.895 0.721
 Start-Sleep -Seconds 3
 Shot $main '13-settings.png'
 
