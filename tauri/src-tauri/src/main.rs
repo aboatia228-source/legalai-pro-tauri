@@ -493,6 +493,51 @@ fn open_external(url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// لون شريط عنوان النافذة نفسه (مش الـHTML): ويندوز 11 بيقبل لون كابشن
+/// ونص عبر DWM، وويندوز 10 بياخد الوضع الغامق/الفاتح بس. الشريط كان أبيض
+/// ثابت في الوضع الليلي، والشاشة كلها غامقة — ده اللي بيصلحه الأمر ده.
+#[cfg(windows)]
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmSetWindowAttribute(hwnd: isize, attr: u32, pv: *const std::ffi::c_void, cb: u32) -> i32;
+}
+
+fn parse_hex_rgb(text: &str) -> Option<(u8, u8, u8)> {
+    let raw = text.trim().trim_start_matches('#');
+    if raw.len() < 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&raw[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&raw[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&raw[4..6], 16).ok()?;
+    Some((r, g, b))
+}
+
+#[tauri::command]
+fn set_titlebar_theme(window: tauri::WebviewWindow, dark: bool, color: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+        let (r, g, b) = parse_hex_rgb(&color).unwrap_or(if dark { (8, 13, 22) } else { (255, 255, 255) });
+        // COLORREF = 0x00BBGGRR
+        let caption: u32 = ((b as u32) << 16) | ((g as u32) << 8) | (r as u32);
+        let immersive: i32 = if dark { 1 } else { 0 };
+        let text_color: u32 = if dark { 0x00F2_F2F2 } else { 0x0020_2020 };
+        unsafe {
+            // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE، 35 = CAPTION_COLOR، 36 = TEXT_COLOR
+            DwmSetWindowAttribute(hwnd, 20, &immersive as *const i32 as *const std::ffi::c_void, 4);
+            DwmSetWindowAttribute(hwnd, 35, &caption as *const u32 as *const std::ffi::c_void, 4);
+            DwmSetWindowAttribute(hwnd, 36, &text_color as *const u32 as *const std::ffi::c_void, 4);
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, dark, color);
+        Ok(())
+    }
+}
+
 /// اختيار مجلد النسخة الاحتياطية: مربّع ويندوز نفسه، مش مسار بيتكتب بالإيد.
 /// الصلاحية المفتوحة للمربع ده بس (dialog:allow-open) — مفيش أي وصول عام للملفات.
 #[tauri::command]
@@ -1225,6 +1270,12 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
         return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'restore', ...(job || {{}}) }}) }}));
       }},
     }},
+    // لون شريط عنوان النافذة نفسه حسب الثيم.
+    setTitlebarTheme: async (args) => {{
+      if (!invoke) throw new Error('الغلاف مش جاهز');
+      const a = args || {{}};
+      return invoke('set_titlebar_theme', {{ dark: Boolean(a.dark), color: String(a.color || '') }});
+    }},
     // فتح رابط/واتساب في البرنامج الافتراضي: أمر في الغلاف.
     openExternal: async (target) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
@@ -1778,7 +1829,7 @@ fn main() {
             });
         })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job])
+        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();

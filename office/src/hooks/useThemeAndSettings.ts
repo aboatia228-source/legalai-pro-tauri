@@ -373,6 +373,17 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
 
     // شريطا النظام في أندرويد بياخدوا نفس لون اللوحة المختارة.
     applyNativeAppBars(themeMode);
+
+    // شريط عنوان النافذة نفسه (ويندوز): كان أبيض ثابت مهما كان الثيم.
+    try {
+      const titleApi = (window as any).hostApi?.setTitlebarTheme;
+      if (typeof titleApi === 'function') {
+        const caption = isDarkMode ? (cfg.dark?.bg || '#080D16') : (cfg.appBg || '#F7F4EC');
+        void Promise.resolve(titleApi({ dark: isDarkMode, color: caption })).catch(() => {});
+      }
+    } catch {
+      /* الشريط بيتساب زي ما هو لو الغلاف مش بيدعمه */
+    }
   }, [themeMode, palette, opacity]);
 
   // Apply UI display zoom (native ZoomFactor in Electron, CSS root zoom in Web mode)

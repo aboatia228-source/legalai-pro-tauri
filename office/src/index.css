@@ -111,11 +111,13 @@ html.theme-light body {
 :root {
   --glass-level: 0.5;
   --glass-opacity: 0.29;
-  --glass-alpha: 0.29;
-  --glass-alpha-secondary: 0.21;
-  --glass-alpha-strip: 0.27;
-  --glass-alpha-input: 0.34;
-  --glass-blur: 16px;
+  /* البطايق أخف شفافيةً عشان رسمة الخلفية (الكورة) تبان من وراها،
+     والبلور اتزوّد في المقابل عشان النص يفضل مقروء. */
+  --glass-alpha: 0.14;
+  --glass-alpha-secondary: 0.09;
+  --glass-alpha-strip: 0.24;
+  --glass-alpha-input: 0.30;
+  --glass-blur: 22px;
   --accent-primary: #D4A017;
   --accent-primary-hover: #B8860B;
   --accent-glow: rgba(212, 160, 23, 0.30);
