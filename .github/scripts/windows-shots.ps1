@@ -54,6 +54,8 @@ public class Win {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, IntPtr e);
   public static List<IntPtr> Visible(uint target) {
@@ -106,7 +108,20 @@ function Shot($h, $name) {
   if ($bw -le 0 -or $bh -le 0) { Write-Host ("SHOT_SKIP: {0} — شباك بدون مساحة" -f $name); return }
   $bmp = New-Object System.Drawing.Bitmap $bw, $bh
   $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($r2.Left, $r2.Top, 0, 0, $bmp.Size)
+  # الشاشة على الرانر 1024×768، والشباك المطلوب 1366×768 أكبر منها.
+  # PrintWindow بيصوّر محتوى الشباك نفسه (حتى الجزء اللي بره الشاشة)،
+  # ولو رجّع صورة فاضية بنرجع لتصوير الشاشة.
+  $hdc = $g.GetHdc()
+  $pw = [Win]::PrintWindow($h, $hdc, 2)
+  $g.ReleaseHdc($hdc)
+  if (-not $pw) {
+    $g.CopyFromScreen($r2.Left, $r2.Top, 0, 0, $bmp.Size)
+  } else {
+    $sample = $bmp.GetPixel([int]($bw / 2), [int]($bh / 2))
+    if ($sample.R -eq 0 -and $sample.G -eq 0 -and $sample.B -eq 0) {
+      $g.CopyFromScreen($r2.Left, $r2.Top, 0, 0, $bmp.Size)
+    }
+  }
   $bmp.Save((Join-Path $shots $name), [System.Drawing.Imaging.ImageFormat]::Png)
   $g.Dispose()
   $bmp.Dispose()
@@ -197,6 +212,10 @@ if ($main -eq [IntPtr]::Zero) {
 }
 if ($main -eq [IntPtr]::Zero) { Write-Error 'مفيش شباك للمكتب'; exit 1 }
 Write-Host ("SHOT_MAIN_WINDOW: " + [Win]::Title($main))
+# النافذة بتفتح مكبّرة على طول، والمكبّر ما بيتغيّرش مقاسه. بنفك التكبير
+# الأول (SW_RESTORE = 9) وبعدين نظبط المقاس.
+[Win]::ShowWindow($main, 9) | Out-Null
+Start-Sleep -Milliseconds 800
 # المقاس المطلوب 1366×768 فعليًا على الشاشة. البرنامج مش DPI-aware فالقيم
 # بتتضاعف/تتصغّر — بنقيس الفرق ونعدّل الطلب لحد ما المقاس يبقى صح.
 $targetW = 1366
