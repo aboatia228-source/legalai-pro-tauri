@@ -73,3 +73,14 @@ jobs:
         env:
           UI_ROUNDS: '1'
         run: node scripts/uitest/run-ui.mjs
+
+      # مصفوفة القواعد (٤٩ قاعدة): اتنقلت من ويندوز للينكس بقرار ٢٤ ديسمبر.
+      # ١١ خلية كانت بتحمر على runner ويندوز وبتعدّي على نفس الكوميت على لينكس،
+      # فاللي بيحكم هو نتيجة لينكس. مفيش allowlist ومفيش skip: أي خلية حمرا هنا
+      # بتوقف النشر، وأي خلية جديدة حمرا بتحجب تلقائيًا.
+      - name: مصفوفة القواعد — كل قاعدة ليها اختبارها
+        working-directory: office
+        timeout-minutes: 25
+        run: |
+          npx tsc --noEmit
+          node scripts/verify-rules.mjs

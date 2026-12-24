@@ -18,6 +18,10 @@ const H = { 'Content-Type': 'application/json', 'x-legalai-office-ui': office.of
 const al1 = await pairDevice(office, { uid: 'al1' });
 const gm1 = await pairDevice(office, { uid: 'gm1' });
 const auth = { ...H, Authorization: `Bearer ${al1.token}`, 'x-legalai-device-id': al1.deviceId, 'x-device-id': al1.deviceId };
+// قرار المستخدم: المحامي المساعد ما بيحذفش خلاص. فخلية «طمبستون لسجل ما وصلش
+// المكتب» بقت بتتنفّذ بتوكن المدير العام (اللي ليه الحذف)، وبنضيف خلية جنبها
+// بتقول إن محاولة المحامي بترفض بالاسم وما بتسجّلش طمبستون (مش باب خلفي).
+const gmAuth = { ...H, Authorization: `Bearer ${gm1.token}`, 'x-legalai-device-id': gm1.deviceId, 'x-device-id': gm1.deviceId };
 const push = async (body) => {
   const r = await fetch(`${office.base}/api/sync`, { method: 'POST', headers: auth, body: JSON.stringify(body) });
   return { status: r.status, body: await r.json().catch(() => ({})) };
@@ -27,14 +31,22 @@ const snapshot = async () => (await fetch(`${office.base}/api/sync`, { headers: 
 const cells = [];
 const cell = (what, expected, actual) => cells.push({ what, expected, actual, ok: JSON.stringify(expected) === JSON.stringify(actual) });
 
-// 1) حذف مطبوع لسجل المكتب ما شافهوش
-await push({ deleted_cases: [{ id: 'k_never', deletedAt: now }] });
+// 1) حذف مطبوع لسجل المكتب ما شافهوش — من جهاز المدير العام (المحامي ما بيحذفش)
+await (async () => {
+  const r = await fetch(`${office.base}/api/sync`, { method: 'POST', headers: gmAuth, body: JSON.stringify({ deleted_cases: [{ id: 'k_never', deletedAt: now }] }) });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+})();
 let snap = await snapshot();
 cell('طمبستون لسجل ما وصلش المكتب', true, Boolean((snap.tombstones || {}).k_never));
 cell('السجل مش موجود في القضايا', false, (snap.cases || []).some((c) => String(c.id) === 'k_never'));
 
+// 1ب) نفس المحاولة من جهاز محامي مساعد: بترفض بالاسم وما بتسجّلش طمبستون.
+const lawyerDel = await push({ deleted_cases: [{ id: 'k_lawyer', deletedAt: now }] });
+snap = await snapshot();
+cell('حذف المحامي مرفوض ومش بيسجّل طمبستون', false, Boolean((snap.tombstones || {}).k_lawyer));
+cell('الحذف المرفوض رجع باسمه للجهاز', true, lawyerDel.status >= 400 || (lawyerDel.body?.refused || 0) > 0 || (lawyerDel.body?.rejected || 0) > 0);
+
 // 2) حذف عادي لسجل المكتب عنده — من المكتب، لأن المحامي ما بيحذفش (قاعدة صاحبه)
-const gmAuth = { ...H, Authorization: `Bearer ${gm1.token}`, 'x-legalai-device-id': gm1.deviceId, 'x-device-id': gm1.deviceId };
 const gmPush = async (body) => {
   const r = await fetch(`${office.base}/api/sync`, { method: 'POST', headers: gmAuth, body: JSON.stringify(body) });
   return { status: r.status, body: await r.json().catch(() => ({})) };

@@ -33,6 +33,16 @@ for (const [i, role] of ROLES.entries()) {
   for (let k = 0; k < 40; k += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
   const hdr = secret ? { 'x-legalai-office-ui': secret } : {};
   const pr = await fetch(`${base}/api/access/pairing-token`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdr }, body: JSON.stringify({ role, username: `phone_${role}`, displayName: `حساب ${role}` }) });
+  // قرار المستخدم ٢٤ ديسمبر: مفيش «مدير فرع»، و«office» هو جهاز المكتب نفسه —
+  // تليفون مايتربطش بيه. الخلية بقت فحص الرفض بالاسم بدل مسح شاشة مش موجودة.
+  if (role === 'office') {
+    const body = await pr.json().catch(() => ({}));
+    const refusedByName = pr.status >= 400 && String(body?.error || '') === 'OFFICE_ROLE_IS_DESKTOP_ONLY';
+    results.push({ role, pairingStatus: pr.status, error: body?.error || '', refusedByName });
+    if (!refusedByName) failed += 1;
+    child.kill('SIGKILL');
+    continue;
+  }
   const code = (await pr.json().catch(() => ({})))?.pairing?.code;
   const deviceId = `phone_${role}`;
   const dr = await fetch(`${base}/api/access/pair-device`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': deviceId, ...hdr }, body: JSON.stringify({ deviceId, code }) });
@@ -66,7 +76,7 @@ for (const [i, role] of ROLES.entries()) {
   // قاعدة صاحب المكتب: المكتب والرئيس صلاحياتهم واحدة — الزرار بيظهر للاتنين.
   // المحامي المساعد هو الوحيد اللي ما بيشوفهوش. الاختبار كان بيعتبر ظهوره
   // للمكتب فشل، وده كان غلط في التوقع مش في الشاشة.
-  const expectAdd = role === 'general_manager' || role === 'office';
+  const expectAdd = role === 'general_manager';
   let addOk = expectAdd ? counts.addClient > 0 : counts.addClient === 0;
   if (addOk && expectAdd) {
     // الزرار اللي بيظهر لازم يفتح حاجة: ضغطة واحدة ونتأكد إن فيه نافذة.
