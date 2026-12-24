@@ -1416,6 +1416,11 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
                 // كلها بتاخد عرضها. الحجم اللي تحت هو حجم الرجوع بس.
                 .inner_size(window_size(&handle).0, window_size(&handle).1)
                 .maximized(true)
+                // واجهة المكتب بتتقدّم من http://localhost:PORT، وTauri بيعاملها
+                // كأصل خارجي فبيمنع أوامر التطبيق بالـACL. عشان كده المتصفح
+                // الحكومي بيفتح بنافذة جديدة من الـwebview نفسه (window.open)
+                // بدل أمر مخصص — النافذة دي بيعملها الغلاف من غير ACL.
+                .on_new_window(|_url, _features| tauri::webview::NewWindowResponse::Allow)
                 .min_inner_size(1024.0, 700.0)
                 .initialization_script(&script);
         // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص).

@@ -299,8 +299,24 @@ ClickIn $main 0.758 0.94
 Start-Sleep -Seconds 2
 Shot $main '04-clients.png'
 ClickIn $main 0.284 0.94
-Start-Sleep -Seconds 10
+Start-Sleep -Seconds 12
 Shot $main '05-gov-browser.png'
+# لو البوابة اتفتحت في نافذة منفصلة (مسار window.open بعد رفض الـACL)
+# بنصوّر النافذة دي كمان — هي دليل إن البوابة فتحت صفحة حقيقية.
+$govWin = [IntPtr]::Zero
+foreach ($w in (Windows-Of $proc.Id)) {
+  $t = [Win]::Title($w)
+  if ($w -ne $main -and $t -and $t -notlike '*إدارة مكتب*') {
+    $rr = New-Object Win+RECT
+    [Win]::GetWindowRect($w, [ref]$rr) | Out-Null
+    if (($rr.Right - $rr.Left) -gt 300 -and ($rr.Bottom - $rr.Top) -gt 300) { $govWin = $w; Write-Host ("GOV_WINDOW: " + $t) }
+  }
+}
+if ($govWin -ne [IntPtr]::Zero) {
+  [Win]::SetForegroundWindow($govWin) | Out-Null
+  Start-Sleep -Seconds 3
+  Shot $govWin '05b-gov-window.png'
+}
 
 # ٥) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
 ClickIn $main 0.056 0.94

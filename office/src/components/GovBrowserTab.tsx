@@ -177,6 +177,7 @@ export const GovBrowserTab: React.FC<{
   const govEmbedApi = typeof window !== 'undefined' ? (window as any).hostApi?.govEmbed : null;
   const isTauriShell = Boolean(govEmbedApi);
   const govEmbedRef = useRef<HTMLDivElement | null>(null);
+  const windowOpenedRef = useRef(false);
   const isLocalHost =
     typeof window !== 'undefined' &&
     ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -234,6 +235,12 @@ export const GovBrowserTab: React.FC<{
             const msg = e instanceof Error ? e.message : String(e);
             setEmbedError(msg);
             console.error('[gov-embed] open failed:', msg);
+            // الغلاف بيرفض أوامر التطبيق على أصل localhost (ACL)، فبنفتح
+            // البوابة في نافذة جديدة من الـwebview نفسه — مسار مسموح دايمًا.
+            if (/ACL|not allowed/i.test(msg) && !windowOpenedRef.current) {
+              windowOpenedRef.current = true;
+              window.open(currentUrl, '_blank');
+            }
           });
       } else {
         void Promise.resolve(api.bounds(b)).catch(() => {});
