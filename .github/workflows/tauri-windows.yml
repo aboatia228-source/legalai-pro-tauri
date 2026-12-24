@@ -138,8 +138,6 @@ jobs:
           # WebView2 بيسمح بتشغيل CDP على منفذ، فبنستخدمه نتنقّل ونصوّر الشاشات
           # الأربعة جوّا البرنامج المثبّت نفسه (مش سيرفر تطوير).
           $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
-          $proc = Start-Process -FilePath $exe.FullName -PassThru
-          Start-Sleep -Seconds 20
           Add-Type @"
           using System;
           using System.Runtime.InteropServices;
@@ -151,9 +149,22 @@ jobs:
             [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
           }
           "@
-          # الرانر بيشتغل بـDPI مكبّر (133%)، والقيم من غير كده بتبقى افتراضية
-          # والضغطات بتقع في مكان تاني. لازم العملية تبقى DPI-aware الأول.
+          # لازم قبل تشغيل البرنامج: العملية الابنة بتورث وعي الـDPI، ومن غيره
+          # كل الإحداثيات بتبقى افتراضية والشباك بيتسجّل 1366 وهو 1021 بكسل.
           [W]::SetProcessDPIAware() | Out-Null
+          $proc = Start-Process -FilePath $exe.FullName -PassThru
+          # سيرفر المكتب بياخد وقت متفاوت على الرانر، وفي الفترة دي بيظهر مودال
+          # «جاري تشغيل سيرفر المكتب» بيبلع أي ضغطة. فبنستنى إشارة حقيقية من
+          # hub.log بدل عدد ثواني ثابت.
+          $hubLogEarly = Join-Path $appData 'LegalAIPro-Offices\hub.log'
+          $deadline = (Get-Date).AddSeconds(180)
+          while ((Get-Date) -lt $deadline) {
+            if ((Test-Path $hubLogEarly) -and (Select-String -Path $hubLogEarly -Pattern 'opening office window' -Quiet)) { break }
+            Start-Sleep -Seconds 3
+          }
+          $ready = (Test-Path $hubLogEarly) -and (Select-String -Path $hubLogEarly -Pattern 'opening office window' -Quiet)
+          Write-Host ("SHOT_READY_SIGNAL: {0}" -f $ready)
+          Start-Sleep -Seconds 8
           $proc.Refresh()
           $h = $proc.MainWindowHandle
           if ($h -eq [IntPtr]::Zero) { Write-Error 'الشباك ما فتحش'; exit 1 }
@@ -220,7 +231,13 @@ jobs:
           [System.Windows.Forms.SendKeys]::SendWait('Demo Office')
           Start-Sleep -Milliseconds 500
           ClickFrac 0.67 0.76
-          Start-Sleep -Seconds 5
+          $saveDeadline = (Get-Date).AddSeconds(90)
+          while ((Get-Date) -lt $saveDeadline) {
+            if (Select-String -Path $hubLogEarly -Pattern 'setup saved for office' -Quiet) { break }
+            Start-Sleep -Seconds 3
+          }
+          Write-Host ("SHOT_SETUP_SAVED: {0}" -f (Select-String -Path $hubLogEarly -Pattern 'setup saved for office' -Quiet))
+          Start-Sleep -Seconds 8
           Shot '01-home.png'
           # الشريط السفلي RTL: الرئيسية يمين… المزيد شمال. الإحداثيات من قياس
           # الشاشة على 1366×768 (نفس تخطيط الشريط في البرنامج).
