@@ -25,7 +25,7 @@ const office = await startSeededOffice({ seed, port: 4831, dataDir: dir });
 const browser = await chromium.launch();
 const { check, state } = makeChecker();
 const SCREENS = ['الموكلون', 'القضايا', 'المالية', 'الرول'];
-const SIZES = [[1024, 738], [360, 640]];
+const SIZES = [[390, 844], [1280, 800]];
 
 try {
   for (const [w, h] of SIZES) {
@@ -59,6 +59,7 @@ try {
         for (const el of surface.querySelectorAll('*')) {
           const r = el.getBoundingClientRect();
           if (r.height <= 0 || r.width <= 0) continue;
+          if (el === bar || bar.contains(el)) continue;
           if (!deepest || r.bottom > deepest.bottom) deepest = { bottom: r.bottom, tag: el.tagName, cls: (el.className || '').toString().slice(0, 60) };
         }
         const surfaceRect = surface.getBoundingClientRect();
@@ -75,6 +76,8 @@ try {
         };
       });
       const over = m.deepest ? Math.round(m.deepest.bottom - m.barTop) : 0;
+      const barAlpha = (() => { const p = (m.barBg || '').match(/[\d.]+/g)?.map(Number) ?? []; return p.length >= 4 ? p[3] : 1; })();
+      check(`[${w}x${h}] ${screen}: البار معتم (alpha=1)`, barAlpha >= 0.99, `barBg=${m.barBg} alpha=${barAlpha}`);
       check(`[${w}x${h}] ${screen}: آخر محتوى فوق البار`, !m.missing && over <= 0,
         m.missing ? `missing=${m.missing}` : `deepest.bottom=${m.deepest?.bottom} bar.top=${m.barTop} overlap=${over}px barH=${m.barH} pad=${m.padBottom} scrollers=${m.scrollerCount} barBg=${m.barBg} cardAlpha_on_bar=${m.barCardAlpha}`);
     }

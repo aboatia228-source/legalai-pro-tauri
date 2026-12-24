@@ -1595,7 +1595,7 @@ nav.mobile-bottomnav .nav-item svg {
   padding-bottom: env(safe-area-inset-bottom);
   /* زجاج سائل زي باقي الواجهة: نفس سطح الثيم بشفافية + نفس الـblur والحد
      اللمّاع — فاللوح يبان امتداد للأرضية مش لون تاني فوقها. */
-  background: var(--app-bar-glass, color-mix(in srgb, var(--app-surface) 78%, transparent));
+  background: var(--app-bottombar-bg, var(--app-surface));
   backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
   -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
   border-top: 1px solid var(--app-glass-edge, var(--app-border));
@@ -1946,7 +1946,7 @@ nav.mobile-bottomnav .nav-item svg {
   height: var(--status-strip-h);
   padding-inline: 8px;
   /* نفس زجاج الشريط السفلي بالظبط: سطح الثيم بشفافية + blur + حد زجاجي. */
-  background: var(--app-bar-glass, color-mix(in srgb, var(--app-surface) 78%, transparent));
+  background: var(--app-bottombar-bg, var(--app-surface));
   backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
   -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(180%);
   border-top: 1px solid var(--app-glass-edge, var(--app-border));
