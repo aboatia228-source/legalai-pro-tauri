@@ -5,9 +5,9 @@ name: Acceptance (server suites)
 # الحذف، الملفات الواردة، والمصروف الميداني.
 on:
   push:
+    # فرع واحد بيتبني منه: final/m110
     branches:
-      - cleanup/desloppify-1.1.1
-      - main
+      - final/m110
   workflow_dispatch:
 
 jobs:
