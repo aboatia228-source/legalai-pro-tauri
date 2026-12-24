@@ -901,7 +901,7 @@ html.theme-light body {
   --app-text: #e2e8f0;
 }
 .theme-light {
-  --app-bg: #f6f7f9;
+  --app-bg: #F5F9FC;
   --app-text: #1d2430;
 }
 .app-zoom-root {
@@ -1343,7 +1343,8 @@ html.theme-dark {
 
 /* أسطح عامة حسب الوضع: فاتح = فاتح، غامق = غامق (نفس قاعدة useThemeAndSettings) */
 html.theme-light {
-  --app-bg: #F7F7F4;
+  /* أبيض تلجي بلمسة باردة — خلفية الثيم الفاتح (اختيار المستخدم 24 ديسمبر 2026). */
+  --app-bg: #F5F9FC;
   --app-surface: #FFFFFF;
   --app-text: #101828;
   --app-muted: #5C6472;

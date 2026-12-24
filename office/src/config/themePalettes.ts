@@ -78,12 +78,14 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     onPrimaryDark: '#FFF6EC',
     gradient: 'linear-gradient(135deg, #C9A16B 0%, #B98A57 45%, #A9773F 100%)',
     gradientDark: 'linear-gradient(135deg, #B98A57 0%, #A9773F 55%, #8A5A33 100%)',
-    appBg: '#F7F1E2',
+    // أبيض تلجي بلمسة باردة — خلفية الثيم الفاتح (اختيار المستخدم 24 ديسمبر 2026).
+    appBg: '#F5F9FC',
     appSurface: '#FFFFFF',
     appSidebar: '#0B111A',
     appText: '#302820',
     appMuted: '#686058',
-    appBorder: '#E2E1E0',
+    // حد فاتح مشتق من الخلفية الباردة (مش رمادي غامق).
+    appBorder: '#DDE5EC',
     appOnPrimary: '#1A1A1A',
     buttonBg: '#A88030',
     glassFill: 'rgba(255, 255, 255, 0.09)',

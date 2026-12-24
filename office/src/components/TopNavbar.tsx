@@ -1,4 +1,3 @@
-import { APP_VERSION } from '../lib/appVersion';
 import { ROLE_LABELS } from '../auth/roles';
 import { isDemoMode } from '../demo/demoMode';
 import { UI } from '../lib/uiText';
@@ -631,19 +630,9 @@ export const TopNavbar: React.FC<Props> = ({
           </div>
         )}
 
-        {/* اسم المكتب/المصمم في نفس البار — ما بقاش سطر لوحده تحت */}
-        <button
-          type="button"
-          onClick={() => onOpenDesignerSignature?.()}
-          className="app-credit app-credit--full"
-          title="توقيع المصمم"
-        >
-          <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" className="app-credit__logo" />
-          <span className="app-credit__txt">
-            <strong>تصميم: المحامي محمد عطية</strong>
-            <span>LegalAI Pro · {APP_VERSION}</span>
-          </span>
-        </button>
+        {/* سطر «تصميم: المحامي محمد عطية» اتشال من البار العلوي (طلب المستخدم
+            24 ديسمبر 2026). التوقيع باقي في الشريط السفلي — قرار 18 ديسمبر
+            «سيبهم زي ما هما» للنسخ اللي بتتوزع على مكاتب تانية. */}
 
         {/* زر القائمة (drawer) — نفس لوحة «المزيد» اللي في الشريط السفلي */}
         <button
