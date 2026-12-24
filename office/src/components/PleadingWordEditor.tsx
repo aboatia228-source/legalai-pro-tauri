@@ -267,7 +267,7 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
         className={
           toolbarHost
             ? 'w-full px-1 py-0.5 [&_button]:p-1 [&_select]:h-7 [&_select]:text-[11px] [&_input]:h-7 [&_.lucide]:w-3.5 [&_.lucide]:h-3.5'
-            : 'sticky top-0 z-20 mb-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur px-2 py-1.5 shadow-sm'
+            : 'sticky top-0 z-20 mb-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/95 dark:bg-slate-900/95 px-2 py-1.5 shadow-sm'
         }
       >
         <div className="flex flex-wrap items-center gap-1.5">

@@ -480,7 +480,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
         >
           {/* Pending Approvals Auto-Notification Card */}
           {isApprovalBannerVisible && pendingApprovals.length > 0 && (
-            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.35)] rounded-2xl overflow-hidden border border-emerald-500/45 bg-white/95 dark:bg-slate-950/95 backdrop-blur-2xl text-slate-900 dark:text-slate-100">
+            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.35)] rounded-2xl overflow-hidden border border-emerald-500/45 bg-white/95 dark:bg-slate-950/95 text-slate-900 dark:text-slate-100">
               <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500 animate-pulse" />
 
               <div className="p-4 sm:p-5">
@@ -623,7 +623,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
           {/* Floating Push Notification Banner for Approaching Session */}
           {activeAlert && (
-            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.5)] rounded-2xl overflow-hidden border border-amber-400/40 bg-slate-950/95 dark:bg-slate-950/95 backdrop-blur-2xl text-slate-100">
+            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.5)] rounded-2xl overflow-hidden border border-amber-400/40 bg-slate-950/95 dark:bg-slate-950/95 text-slate-100">
           {/* Top urgency strip */}
           <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 via-rose-500 to-amber-400 animate-pulse" />
 

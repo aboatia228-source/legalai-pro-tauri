@@ -384,7 +384,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[120] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200" onClick={onClose}>
+    <div className="fixed inset-0 z-[120] bg-slate-950/80 flex items-center justify-center p-2 sm:p-4 overflow-y-auto animate-in fade-in duration-200" onClick={onClose}>
       <div 
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-4xl liquid-glass sheet-surface liquid-glass-card rounded-2xl shadow-2xl border border-slate-200/80 dark:border-white/15 overflow-hidden flex flex-col max-h-[92vh] bg-slate-50/98 dark:bg-slate-900/95"
@@ -396,7 +396,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
         {/* Top Accent Header Bar */}
         <div className="bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 p-3 md:p-4 lg:p-5 text-slate-950 flex items-start justify-between gap-2 md:gap-3 shadow-md shrink-0">
           <div className="flex items-start gap-2 md:gap-3 min-w-0 flex-1">
-            <div className="p-1.5 md:p-2.5 bg-slate-950/20 backdrop-blur rounded-xl border border-slate-950/20 mt-0.5 shrink-0">
+            <div className="p-1.5 md:p-2.5 bg-slate-950/20 rounded-xl border border-slate-950/20 mt-0.5 shrink-0">
               <Briefcase className="w-5 h-5 md:w-6 md:h-6 text-slate-950" />
             </div>
             <div className="min-w-0 flex-1">

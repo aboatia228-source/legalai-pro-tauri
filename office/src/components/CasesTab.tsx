@@ -264,7 +264,7 @@ export const CasesTab: React.FC<Props> = ({
         {/* كمبيوتر: الجدول زي ما هو */}
         <div className="hidden md:block">
         <table className="w-full text-right text-[11.5px]">
-          <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+          <thead className="bg-slate-100/95 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
             <tr>
               <th className="px-2 py-2 whitespace-nowrap">رقم الدعوى</th>
               <th className="px-2 py-2 whitespace-nowrap">الموكل</th>

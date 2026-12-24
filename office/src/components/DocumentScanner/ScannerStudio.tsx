@@ -1228,7 +1228,7 @@ export function ScannerStudio({
 
               <div className="relative flex flex-1 min-h-0 items-center justify-center overflow-auto p-6">
                 {processingPage && (
-                  <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900/20 backdrop-blur-[1px]">
+                  <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900/20">
                     <div className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-md dark:bg-slate-900 dark:text-white">
                       <Loader2 className="h-4 w-4 animate-spin text-blue-700" />
                       <span>جاري تحسين الصورة...</span>

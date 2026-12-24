@@ -31,7 +31,7 @@ export const WorkspaceCardShell: React.FC<WorkspaceCardShellProps> = ({
   if (isFullscreen) {
     return (
       <WorkspaceFullscreenContext.Provider value={true}>
-        <div className="fixed inset-0 z-[100] p-3 sm:p-5 overflow-hidden bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-2xl flex flex-col animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-[100] p-3 sm:p-5 overflow-hidden bg-slate-50/95 dark:bg-slate-950/95 flex flex-col animate-in fade-in duration-150">
           <div
             className={`flex-1 min-h-0 liquid-glass liquid-glass-card app-card rounded-2xl border border-amber-400/35 shadow-[0_25px_70px_rgba(0,0,0,0.45)] flex flex-col overflow-hidden${className ? ` ${className}` : ''}`}
           >

@@ -385,7 +385,7 @@ export const DashboardTab: React.FC<Props> = ({
       <div
         className={
           isAgendaFullscreen
-            ? 'fixed inset-0 z-[100] p-3 sm:p-5 overflow-hidden bg-slate-50/98 dark:bg-slate-950/98 backdrop-blur-2xl flex flex-col animate-in fade-in duration-150'
+            ? 'fixed inset-0 z-[100] p-3 sm:p-5 overflow-hidden bg-slate-50/98 dark:bg-slate-950/98 flex flex-col animate-in fade-in duration-150'
             : 'dash-panel p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl flex flex-col'
         }
       >
@@ -555,7 +555,7 @@ export const DashboardTab: React.FC<Props> = ({
               <col style={{ width: '15%' }} />
               <col style={{ width: '13%' }} />
             </colgroup>
-            <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+            <thead className="bg-slate-100/95 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
               <tr>
                 <th className="px-1.5 sm:px-2 py-2 whitespace-normal leading-snug text-[10.5px]">التاريخ</th>
                 <th className="px-1.5 sm:px-2 py-2 whitespace-normal leading-snug text-[10.5px]">رقم الدعوى</th>

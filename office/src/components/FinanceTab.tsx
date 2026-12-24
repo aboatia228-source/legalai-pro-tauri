@@ -571,7 +571,7 @@ export const FinanceTab: React.FC<Props> = ({
             {/* كمبيوتر: الجدول زي ما هو */}
             <div className="hidden md:block">
             <table className="w-full text-right text-[11.5px]">
-              <thead className="bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur text-amber-600 dark:text-amber-400 font-extrabold border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+              <thead className="bg-slate-100/95 dark:bg-slate-900/95 text-amber-600 dark:text-amber-400 font-extrabold border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
                 <tr>
                   <th className="px-2 py-2 whitespace-nowrap">الموكل والملف</th>
                   <th className="px-2 py-2 whitespace-nowrap">الأتعاب المتفق عليها</th>
@@ -831,7 +831,7 @@ export const FinanceTab: React.FC<Props> = ({
             {/* كمبيوتر: الجدول زي ما هو */}
             <div className="hidden md:block">
             <table className="w-full text-right text-[11.5px]">
-              <thead className="bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur text-amber-600 dark:text-amber-400 font-extrabold border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+              <thead className="bg-slate-100/95 dark:bg-slate-900/95 text-amber-600 dark:text-amber-400 font-extrabold border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
                 <tr>
                   <th className="px-2 py-2 whitespace-nowrap">رقم السند</th>
                   <th className="px-2 py-2 whitespace-nowrap">التاريخ</th>

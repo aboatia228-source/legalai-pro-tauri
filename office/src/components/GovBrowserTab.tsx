@@ -1216,7 +1216,7 @@ export const GovBrowserTab: React.FC<{
           )}
 
           {hasIframeError && (
-            <div className="absolute inset-0 bg-gradient-to-br from-white/95 via-slate-50/95 to-slate-200/90 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center z-30 space-y-4">
+            <div className="absolute inset-0 bg-gradient-to-br from-white/95 via-slate-50/95 to-slate-200/90 flex flex-col items-center justify-center p-6 text-center z-30 space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200 shadow-xs">
                 <AlertCircle className="w-8 h-8" />
               </div>
