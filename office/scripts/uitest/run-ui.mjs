@@ -159,14 +159,25 @@ async function runPhone(role, port) {
   });
   // الربط الحقيقي: المكتب بيدي رمز، والتليفون بياخد بيه توكن موقّع (lai1...).
   const paired = await (async () => {
+    // نفس مسار المستخدم: المكتب بينشئ الحساب الأول، وبعدها رمز الربط من صفه.
+    // ملاحظة مقاسة: POST /api/access/users بيرجّع uid من عنده (user_xxxxxxxx)
+    // ومش بياخد الـuid اللي في الطلب — فرمز الربط لازم يتبعت بالـuid الراجع،
+    // مش بالاسم اللي إحنا اخترناه.
+    const created = await fetch(office.base + '/api/access/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) },
+      body: JSON.stringify({ role, username: `phone${role.replace(/_/g, '')}`, displayName: `حساب ${role}` }),
+    });
+    const createdBody = await created.json().catch(() => ({}));
+    const uid = String(createdBody?.user?.uid || '');
     const pr = await fetch(office.base + '/api/access/pairing-token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) },
-      body: JSON.stringify({ role, username: `phone_${role}`, displayName: `حساب ${role}` }),
+      body: JSON.stringify({ uid, role, username: `phone${role.replace(/_/g, '')}`, displayName: `حساب ${role}` }),
     });
     const pb = await pr.json().catch(() => ({}));
     const code = pb?.pairing?.code;
-    if (!code) return { ok: false, why: `pairing-token ${pr.status} ${JSON.stringify(pb).slice(0, 120)}` };
+    if (!code) return { ok: false, status: pr.status, error: String(pb?.error || ''), why: `pairing-token ${pr.status} ${JSON.stringify(pb).slice(0, 120)}` };
     const dr = await fetch(office.lanBase + '/api/access/pair-device', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': deviceId, ...officeSecretHeader(office) },
@@ -181,6 +192,23 @@ async function runPhone(role, port) {
   // بيعامله كجهاز المكتب نفسه (يعني مدير عام) والاختبار بيقيس الحاجة الغلط.
   const { browser, page, errors } = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId, token: realToken }, officeHeader: false });
   const tag = `[تليفون ${role}]`;
+  // «المكتب» مش دور تليفون (المكتب هو الكمبيوتر). الخلية القديمة كانت بتتوقع
+  // تليفون بدور office يشوف المالية — تكوين مستحيل. اتحوّلت لاختبار رفض:
+  // السيرفر لازم يرفض الربط بكوده المسمّى، وميتفتحش أي شاشة صلاحيات.
+  if (role === 'office') {
+    await step(`${tag} ربط تليفون بدور المكتب مرفوض بكود مسمّى`, async () => {
+      assert(!paired.ok, 'الربط بدور المكتب نجح — المفروض يترفض');
+      assert(paired.error === 'OFFICE_ROLE_IS_DESKTOP_ONLY', `الكود الراجع ${paired.status} ${paired.error}`);
+      return `رفض ${paired.status} ${paired.error}`;
+    });
+    await step(`${tag} مفيش شاشة صلاحيات للتليفون المرفوض`, async () => {
+      const text = await screenText(page);
+      assert(!text.includes('إضافة موكل وإنشاء ملفه'), 'شاشة إضافة موكل ظاهرة لتليفون مرفوض');
+      return 'مفيش صلاحيات';
+    });
+    await browser.close();
+    return;
+  }
   try {
     await step(`${tag} ربط الجهاز برمز من المكتب`, async () => {
       assert(paired.ok, paired.why);

@@ -1968,6 +1968,16 @@ async function startServer() {
       // الرمز يتصدر دائماً بدور وفرع الحساب نفسه، فالربط لا يغيّر صلاحيات الحساب.
       const role = String((account && account.role) || body.role || 'assistant_lawyer');
       if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
+      // «المكتب» مش دور تليفون: المكتب هو الكمبيوتر نفسه. قبل كده كان الربط
+      // بدور office بينجح ويقعد يترفض بعدين بـ403 على /api/sync — رفض متأخر
+      // من غير سبب مسمّى. دلوقتي بيترفض عند الباب بكوده.
+      if (role === 'office') {
+        return res.status(403).json({
+          success: false,
+          error: 'OFFICE_ROLE_IS_DESKTOP_ONLY',
+          message: 'دور «المكتب» لجهاز المكتب الرئيسي نفسه. للتليفون: الرئيس أو المحامي.',
+        });
+      }
       const list = hubPairingTokens();
       // المنفذ الحقيقي اللي الطلب وصل عليه — مش ثابت مكتوب. لو المكتب اشتغل
       // على منفذ تاني (3000 مشغول)، الـQR لازم يحمل الرقم اللي بيسمع عليه فعلًا.
