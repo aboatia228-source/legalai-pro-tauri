@@ -34,6 +34,50 @@ $record = [ordered]@{
 [System.IO.File]::WriteAllText((Join-Path $officesRoot 'active-office'), $officeKey)
 Write-Host ("SHOT_SEEDED_OFFICE: {0} على منفذ 45999" -f $officeKey)
 
+
+# دقة شاشة رانر GitHub هي 1024×768، والنافذة المطلوبة 1366×768 — ولو الشباك
+# أكبر من الشاشة، الشريط السفلي بيطلع بره الشاشة والضغطات ما بتوصلش. فبنحاول
+# نغيّر دقة الشاشة لـ1366×768 الأول؛ ولو مش مدعومة بنشتغل على مقاس الشاشة
+# ونقولها صريحة بدل ما نطلع صورة ونسميها 1366 وهي مش.
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class Disp {
+  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Ansi)]
+  public struct DEVMODE {
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string dmDeviceName;
+    public short dmSpecVersion; public short dmDriverVersion; public short dmSize; public short dmDriverExtra;
+    public int dmFields; public int dmPositionX; public int dmPositionY; public int dmDisplayOrientation; public int dmDisplayFixedOutput;
+    public short dmColor; public short dmDuplex; public short dmYResolution; public short dmTTOption; public short dmCollate;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string dmFormName;
+    public short dmLogPixels; public int dmBitsPerPel; public int dmPelsWidth; public int dmPelsHeight;
+    public int dmDisplayFlags; public int dmDisplayFrequency;
+    public int dmICMMethod; public int dmICMIntent; public int dmMediaType; public int dmDitherType;
+    public int dmReserved1; public int dmReserved2; public int dmPanningWidth; public int dmPanningHeight;
+  }
+  [DllImport("user32.dll", CharSet=CharSet.Ansi)] public static extern bool EnumDisplaySettings(string dev, int mode, ref DEVMODE dm);
+  [DllImport("user32.dll")] public static extern int ChangeDisplaySettings(ref DEVMODE dm, int flags);
+}
+"@
+function Try-SetDisplay($w, $h) {
+  $dm = New-Object Disp+DEVMODE
+  $dm.dmSize = [short][System.Runtime.InteropServices.Marshal]::SizeOf($dm)
+  $i = 0
+  while ([Disp]::EnumDisplaySettings($null, $i, [ref]$dm)) {
+    if ($dm.dmPelsWidth -eq $w -and $dm.dmPelsHeight -eq $h -and $dm.dmBitsPerPel -ge 32) {
+      $dm.dmFields = 0x80000 -bor 0x100000
+      $rc = [Disp]::ChangeDisplaySettings([ref]$dm, 0)
+      Write-Host ("DISPLAY_SET {0}x{1} rc={2}" -f $w, $h, $rc)
+      if ($rc -eq 0) { Start-Sleep -Seconds 2; return $true }
+      return $false
+    }
+    $i++
+    $dm.dmSize = [short][System.Runtime.InteropServices.Marshal]::SizeOf($dm)
+  }
+  Write-Host ("DISPLAY_MODE_UNSUPPORTED {0}x{1}" -f $w, $h)
+  return $false
+}
+
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @"
@@ -56,6 +100,7 @@ public class Win {
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+  [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, IntPtr e);
   public static List<IntPtr> Visible(uint target) {
@@ -212,52 +257,49 @@ if ($main -eq [IntPtr]::Zero) {
 }
 if ($main -eq [IntPtr]::Zero) { Write-Error 'مفيش شباك للمكتب'; exit 1 }
 Write-Host ("SHOT_MAIN_WINDOW: " + [Win]::Title($main))
-# النافذة بتفتح مكبّرة على طول، والمكبّر ما بيتغيّرش مقاسه. بنفك التكبير
-# الأول (SW_RESTORE = 9) وبعدين نظبط المقاس.
+# النافذة بتفتح مكبّرة، والمكبّر ما بيتغيّرش مقاسه — بنفك التكبير الأول.
 [Win]::ShowWindow($main, 9) | Out-Null
 Start-Sleep -Milliseconds 800
-# المقاس المطلوب 1366×768 فعليًا على الشاشة. البرنامج مش DPI-aware فالقيم
-# بتتضاعف/تتصغّر — بنقيس الفرق ونعدّل الطلب لحد ما المقاس يبقى صح.
-$targetW = 1366
-$targetH = 768
-$reqW = $targetW
-$reqH = $targetH
-for ($i = 0; $i -lt 5; $i++) {
-  [Win]::SetWindowPos($main, [IntPtr]::Zero, 0, 0, $reqW, $reqH, 0x0040) | Out-Null
-  Start-Sleep -Seconds 1
-  $rr = New-Object Win+RECT
-  [Win]::GetWindowRect($main, [ref]$rr) | Out-Null
-  $aw = $rr.Right - $rr.Left
-  $ah = $rr.Bottom - $rr.Top
-  Write-Host ("RESIZE_TRY {0}: طلب {1}x{2} -> فعلي {3}x{4}" -f $i, $reqW, $reqH, $aw, $ah)
-  if ([Math]::Abs($aw - $targetW) -le 2 -and [Math]::Abs($ah - $targetH) -le 2) { break }
-  if ($aw -le 0 -or $ah -le 0) { break }
-  $reqW = [int][Math]::Round($reqW * ($targetW / [double]$aw))
-  $reqH = [int][Math]::Round($reqH * ($targetH / [double]$ah))
+
+$displayOk = Try-SetDisplay 1366 768
+$screenW = [Win]::GetSystemMetrics(0)
+$screenH = [Win]::GetSystemMetrics(1)
+Write-Host ("DISPLAY_NOW {0}x{1}" -f $screenW, $screenH)
+
+# لو الشاشة 1366×768 الشباك ياخدها كاملة. غير كده بنستخدم الشاشة زي ما هي
+# (الشريط لازم يبقى ظاهر عشان الضغطات توصله) وبنسمّي المقاس الناتج صريح.
+if ($displayOk -and $screenW -ge 1366 -and $screenH -ge 768) {
+  $reqW = 1366
+  $reqH = 768
+} else {
+  $reqW = $screenW
+  $reqH = [Math]::Max(600, $screenH - 30)
 }
+Write-Host ("SHOT_REQUEST {0}x{1}" -f $reqW, $reqH)
+[Win]::SetWindowPos($main, [IntPtr]::Zero, 0, 0, $reqW, $reqH, 0x0040) | Out-Null
 [Win]::SetForegroundWindow($main) | Out-Null
-Start-Sleep -Seconds 8
+Start-Sleep -Seconds 6
 $r = New-Object Win+RECT
 [Win]::GetWindowRect($main, [ref]$r) | Out-Null
 Write-Host ("SHOT_WINDOW: {0}x{1}" -f ($r.Right - $r.Left), ($r.Bottom - $r.Top))
 
 # ٤) الشاشات: الرئيسية، ثم الشريط السفلي (RTL: الرئيسية يمين… المزيد شمال).
 Shot $main '01-home.png'
-ClickIn $main 0.721 0.96
+ClickIn $main 0.653 0.94
 Start-Sleep -Seconds 2
 Shot $main '02-cases.png'
-ClickIn $main 0.186 0.96
+ClickIn $main 0.193 0.94
 Start-Sleep -Seconds 2
 Shot $main '03-judicial-ai.png'
-ClickIn $main 0.834 0.96
+ClickIn $main 0.758 0.94
 Start-Sleep -Seconds 2
 Shot $main '04-clients.png'
-ClickIn $main 0.286 0.96
+ClickIn $main 0.284 0.94
 Start-Sleep -Seconds 10
 Shot $main '05-gov-browser.png'
 
 # ٥) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
-ClickIn $main 0.059 0.96
+ClickIn $main 0.056 0.94
 Start-Sleep -Seconds 2
 Shot $main '06-more-sheet.png'
 ClickIn $main 0.5 0.62
