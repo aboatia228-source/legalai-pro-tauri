@@ -333,6 +333,33 @@ ClickIn $main 0.895 0.788
 Start-Sleep -Seconds 3
 Shot $main '07-backup.png'
 
+# ٧) قياس أوامر التطبيق (مش المتصفح بس): «اختار مجلد النسخة السريعة»
+# بينادي pick_backup_folder، و«فتح المجلد» بينادي open_external. الكارت
+# بيعرض نص الخطأ في <p role="status"> لو النداء اترفض، فالصورة بتبقى القياس.
+function Titles-Of { param($procId) @(Windows-Of $procId | ForEach-Object { [Win]::Title($_) } | Where-Object { $_ }) }
+
+ClickIn $main 0.756 0.4206
+Start-Sleep -Seconds 4
+Shot $main '08-backup-pick.png'
+Write-Host ("MEASURE_PICK_WINDOWS: " + ((Titles-Of $proc.Id) -join ' | '))
+# لو فتح مربع حوار ويندوز (يعني الأمر اشتغل) بنقفله بـEscape عشان نكمل.
+foreach ($w in (Windows-Of $proc.Id)) {
+  $t = [Win]::Title($w)
+  if ($w -ne $main -and $t -and $t -notlike '*إدارة مكتب*') {
+    Write-Host ("MEASURE_DIALOG: " + $t)
+    [Win]::SetForegroundWindow($w) | Out-Null
+    Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 800
+  }
+}
+Shot $main '08b-after-pick.png'
+
+ClickIn $main 0.29 0.4206
+Start-Sleep -Seconds 4
+Shot $main '09-open-folder.png'
+Write-Host ("MEASURE_OPENFOLDER_WINDOWS: " + ((Titles-Of $proc.Id) -join ' | '))
+
 # ٦) سطر hub.log لأول gov_embed_open (أو NONE بصراحة).
 $govHit = $null
 foreach ($f in @($hubLog, $rootLog)) {
