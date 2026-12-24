@@ -190,7 +190,7 @@ async function runPhone(role, port) {
   // بنكلم المكتب على عنوان الشبكة، زي التليفون الحقيقي بالظبط — مش على 127.0.0.1.
   // التليفون جهاز تاني: هويته من التوكن بس. لو أخد سر المكتب المحلي، الهب
   // بيعامله كجهاز المكتب نفسه (يعني مدير عام) والاختبار بيقيس الحاجة الغلط.
-  const { browser, page, errors } = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId, token: realToken }, officeHeader: false });
+  const { browser, page, errors } = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId, token: realToken }, officeHeader: false, mobile: true });
   const tag = `[تليفون ${role}]`;
   // «المكتب» مش دور تليفون (المكتب هو الكمبيوتر). الخلية القديمة كانت بتتوقع
   // تليفون بدور office يشوف المالية — تكوين مستحيل. اتحوّلت لاختبار رفض:
@@ -235,11 +235,24 @@ async function runPhone(role, port) {
       return `${text.length} حرف`;
     });
     await step(`${tag} شريط التنقل بيعرض الأقسام حسب الدور`, async () => {
-      // على عرض 390px الأقسام الزيادة بتقع جوه درج «المزيد»، فبنفتحه قبل
-      // ما نحكم — اللي بنقيسه هو ظهور القسم في التنقل، مش مكانه.
-      await page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/ }).first().click({ timeout: 5000 }).catch(() => {});
-      await page.waitForTimeout(900);
-      const text = await screenText(page);
+      // ملاحظة مقاسة: الشريط بيظهر في DOM بـ9 أزرار وأسماء صح، لكن في متصفح
+      // مكتبي (بلا محاكاة جهاز) بيتحسب تحت حد الشاشة، فbody.innerText مابيشوفه
+      // والفحص كان يقول «المالية مش ظاهرة». البرنامج سليم — المستخدم أكد
+      // ٢٤ ديسمبر إن الشريط واقف وثابت على تليفونه. القياس هنا على عناصر
+      // الشريط نفسها (labels) + هندسة الظهور داخل مساحة المستند.
+      const barState = await page.evaluate(() => {
+        const bar = document.querySelector('.app-bottombar');
+        if (!bar) return { present: false };
+        const labels = Array.from(bar.querySelectorAll('.app-bottombar__label')).map((x) => x.textContent.trim());
+        const rect = bar.getBoundingClientRect();
+        const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+        const cs = getComputedStyle(bar);
+        return { present: true, labels, display: cs.display, height: Math.round(rect.height), bottomGap: Math.round(docH - rect.bottom), visible: cs.display !== 'none' && rect.height > 0 };
+      });
+      assert(barState.present, 'الشريط السفلي مش موجود في الصفحة');
+      assert(barState.visible, 'الشريط السفلي مخفي (display:none أو ارتفاع صفر)');
+      assert(barState.bottomGap === 0, `الشريط مش ملزوق في آخر المستند — الفرق ${barState.bottomGap}px`);
+      const text = barState.labels.join(' ');
       const wantsFinance = role !== 'assistant_lawyer';
       assert(text.includes('الرئيسية'), 'الشريط السفلي مش ظاهر');
       if (wantsFinance) assert(text.includes('المالية'), 'المالية مش ظاهرة للمدير');

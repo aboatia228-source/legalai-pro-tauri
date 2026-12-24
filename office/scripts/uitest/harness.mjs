@@ -57,7 +57,7 @@ export async function startOffice({ role = 'general_manager', branchId = 'main',
   return { child, dataDir, log: () => log, base: `http://127.0.0.1:${port}`, lanBase: `http://${lanIp}:${port}`, officeUiSecret };
 }
 
-export async function openApp(base, { viewport = { width: 1440, height: 900 }, identity = null, officeHeader = true } = {}) {
+export async function openApp(base, { viewport = { width: 1440, height: 900 }, identity = null, officeHeader = true, mobile = false } = {}) {
   const browser = await chromium.launch();
   // متصفح على جهاز المكتب: بياخد هوية المكتب بالسر المحلي (زي تطبيق المكتب).
   // officeHeader=false معناه جهاز تاني (تليفون مربوط): هويته من التوكن بس،
@@ -65,7 +65,11 @@ export async function openApp(base, { viewport = { width: 1440, height: 900 }, i
   const extraHTTPHeaders = officeHeader && process.env.__LEGALAI_UI_SECRET
     ? { 'x-legalai-office-ui': process.env.__LEGALAI_UI_SECRET }
     : {};
-  const page = await browser.newPage({ viewport, extraHTTPHeaders });
+  // mobile=true بيشغّل محاكاة جهاز حقيقي (isMobile + touch + DPR). من غيرها
+  // المتصفح المكتبي بيرسم بـvisualViewport مختلف، فقياس «الشريط جوه الشاشة»
+  // بيطلع غلط على تليفون سليم — حصل فعلًا مع الشريط السفلي، والمستخدم أكد
+  // إنه ثابت عنده على جهازه (٢٤ ديسمبر).
+  const page = await browser.newPage({ viewport, extraHTTPHeaders, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
   if (identity) {
     // جهاز حقيقي: بنكتب هوية الجهاز بعد ما الصفحة تفتح (الأصل موجود)، وبعدين نعيد التحميل.
     await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
