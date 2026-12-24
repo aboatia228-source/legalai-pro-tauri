@@ -13,7 +13,10 @@ on:
 jobs:
   acceptance:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # ٢٤ ديسمبر: بوابة الواجهة لوحدها ~١٩ دقيقة على لينكس، ومصفوفة القواعد
+    # (٤٩ قاعدة) بعدها. المهلة القديمة (٢٠) كانت بتقطع الـjob في نص البوابة
+    # وهو كله PASS — القطع ده هو اللي كان بيبان «فشل».
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: office

@@ -356,4 +356,7 @@ for (let round = 1; round <= ROUNDS; round += 1) {
 }
 failed = results.filter((r) => !r.ok).length;
 console.log(`\nنتيجة الواجهة: ${results.length - failed} ناجح، ${failed} فاشل`);
-if (failed > 0) process.exitCode = 1;
+// الخروج صريح: سيرفرات الفحص وسباقات playwright بتسيب مقابض مفتوحة، والعملية
+// كانت بتفضل حيّة بعد آخر خلية (١٩ دقيقة على لينكس لحد ما الـjob اتلغى وهو
+// كله PASS). الخروج هنا مش بيخفّف أي شرط — النتيجة اتطبعِت فوق بالفعل.
+process.exit(failed > 0 ? 1 : 0);
