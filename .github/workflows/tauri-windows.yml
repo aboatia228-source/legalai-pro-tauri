@@ -227,6 +227,17 @@ jobs:
           ClickFrac 0.72 0.92; Shot '02-cases.png'
           ClickFrac 0.17 0.92; Shot '03-judicial-ai.png'
           ClickFrac 0.83 0.92; Shot '04-clients.png'
+          # المتصفح الحكومي: أول gov_embed_open لازم يسيبلنا سطر في hub.log
+          # جوّا مجلد APPDATA المؤقت اللي البرنامج شغّال عليه.
+          ClickFrac 0.347 0.955
+          Start-Sleep -Seconds 6
+          Shot '05-gov-browser.png'
+          $hubLog = Join-Path $appData 'LegalAIPro-Offices\hub.log'
+          if (Test-Path $hubLog) {
+            $hit = Select-String -Path $hubLog -Pattern 'gov embed open' | Select-Object -First 1
+            if ($hit) { Write-Host ("HUB_LOG_GOV_EMBED_OPEN: " + $hit.Line) }
+            else { Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NONE'; Get-Content $hubLog -Tail 20 }
+          } else { Write-Host 'HUB_LOG_GOV_EMBED_OPEN: NO_LOG_FILE' }
           Write-Host ("SHOT_SAVED: {0}" -f ((Get-ChildItem $shots).Name -join ', '))
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
 

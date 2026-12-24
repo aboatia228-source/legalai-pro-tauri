@@ -314,6 +314,7 @@ fn open_gov_window(app: tauri::AppHandle, url: String) -> Result<(), String> {
         let _ = existing.set_focus();
         return Ok(());
     }
+    let log_url = parsed.to_string();
     let handle = app.clone();
     app.run_on_main_thread(move || {
         let mut builder = WebviewWindowBuilder::new(&handle, "gov", WebviewUrl::External(parsed))
@@ -339,6 +340,11 @@ fn gov_embed_webview(app: &tauri::AppHandle) -> Option<tauri::Webview<tauri::Wry
     app.get_webview("gov")
 }
 
+/// أول فتح للمتصفح الحكومي بيتسجّل مرة واحدة في hub.log — دليل تشغيل حقيقي
+/// من غير ما نغرق الملف بسطر لكل فتح.
+static GOV_EMBED_LOGGED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
 #[tauri::command]
 fn gov_embed_open(
     app: tauri::AppHandle,
@@ -355,6 +361,7 @@ fn gov_embed_open(
     if let Some(existing) = gov_embed_webview(&app) {
         let _ = existing.close();
     }
+    let log_url = parsed.to_string();
     let handle = app.clone();
     app.run_on_main_thread(move || {
         let Some(window) = handle.get_window("main") else {
@@ -364,8 +371,16 @@ fn gov_embed_open(
         let builder = tauri::webview::WebviewBuilder::new("gov", WebviewUrl::External(parsed));
         let position = tauri::LogicalPosition::new(x, y);
         let size = tauri::LogicalSize::new(width.max(1.0), height.max(1.0));
-        if let Err(err) = window.add_child(builder, position, size) {
-            append_hub_log(&offices_root(), &format!("gov embed failed: {err}"));
+        match window.add_child(builder, position, size) {
+            Err(err) => append_hub_log(&offices_root(), &format!("gov embed failed: {err}")),
+            Ok(_) => {
+                if !GOV_EMBED_LOGGED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    append_hub_log(
+                        &offices_root(),
+                        &format!("gov embed open: {log_url} at {x},{y} {width}x{height}"),
+                    );
+                }
+            }
         }
     })
     .map_err(|err| format!("النافذة الداخلية ما اتفتحتش: {err}"))?;
