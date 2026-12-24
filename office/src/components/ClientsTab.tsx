@@ -1,3 +1,4 @@
+import { useChunkedRows } from '../hooks/useChunkedRows';
 import React, { useState, useMemo } from 'react';
 import { RowDeleteConfirm } from './RowDeleteConfirm';
 import { isNativeShell } from '../lib/hubEndpoint';
@@ -74,7 +75,9 @@ export const ClientsTab: React.FC<Props> = ({
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   // الصفحة بتتقص عند الرسم بدل ما تتظبط في effect.
   const safePage = Math.min(page, pageCount - 1);
-  const visibleClients = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const pageClients = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  // الصفوف بتتبني على مراحل: اللي في الشاشة الأول، والباقي في وقت الخمول.
+  const { visible: visibleClients } = useChunkedRows<Client>(pageClients);
 
 
   return (

@@ -1,5 +1,6 @@
 import { UI } from '../lib/uiText';
 import { RowDeleteConfirm } from './RowDeleteConfirm';
+import { useChunkedRows } from '../hooks/useChunkedRows';
 import React, { useState, useMemo } from 'react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
@@ -134,7 +135,8 @@ export const CasesTab: React.FC<Props> = ({
   // الصفحة بتتقص عند الرسم بدل ما تتظبط في effect: نفس السلوك من غير
   // إعادة رسم زيادة، والصفحة ما بتعديش آخر صفحة لما القايمة تقصر.
   const safePage = Math.min(page, pageCount - 1);
-  const visibleCases = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const pageCases = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const { visible: visibleCases } = useChunkedRows<CaseItem>(pageCases);
 
 
   const handleCopyPath = (id: string, path: string) => {

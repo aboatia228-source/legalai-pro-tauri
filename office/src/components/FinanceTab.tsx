@@ -1,3 +1,4 @@
+import { useChunkedRows } from '../hooks/useChunkedRows';
 import React, { useState, useMemo, useEffect } from 'react';
 import { formatNumber } from '../lib/format';
 import { computeFinanceTotals, computeClientBalance, toAmount } from '../lib/financeTotals';
@@ -289,7 +290,8 @@ export const FinanceTab: React.FC<Props> = ({
   const accountsPageCount = Math.max(1, Math.ceil(filteredClientAccounts.length / PAGE_SIZE));
   const transactionPageCount = Math.max(1, Math.ceil(filteredTransactions.length / PAGE_SIZE));
   const visibleAccounts = filteredClientAccounts.slice(accountsPage * PAGE_SIZE, (accountsPage + 1) * PAGE_SIZE);
-  const visibleTransactions = filteredTransactions.slice(transactionsPage * PAGE_SIZE, (transactionsPage + 1) * PAGE_SIZE);
+  const pageTransactions = filteredTransactions.slice(transactionsPage * PAGE_SIZE, (transactionsPage + 1) * PAGE_SIZE);
+  const { visible: visibleTransactions } = useChunkedRows<FinanceTransaction>(pageTransactions);
 
   useEffect(() => setAccountsPage((page) => Math.min(page, accountsPageCount - 1)), [accountsPageCount]);
   useEffect(() => setTransactionsPage((page) => Math.min(page, transactionPageCount - 1)), [transactionPageCount]);

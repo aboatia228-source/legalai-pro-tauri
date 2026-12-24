@@ -33,6 +33,13 @@ for (const label of ['الرئيسية', 'الموكلون', 'القضايا', '
   slow.length = 0;
   const t0 = Date.now();
   try { await tab(label).click({ timeout: 6000 }); } catch { continue; }
+  // أول لحظة يظهر فيها محتوى القسم + عدد العناصر وقتها (قبل ما الباقي يتبني)
+  let tFirst = -1, domFirst = -1;
+  for (let i = 0; i < 40; i++) {
+    const d = await page.evaluate(() => document.querySelectorAll('#app-main *').length);
+    if (d > 60) { tFirst = Date.now() - t0; domFirst = d; break; }
+    await page.waitForTimeout(50);
+  }
   await page.waitForTimeout(400);
   const ms = Date.now() - t0;
   const m = await page.evaluate(() => ({
@@ -42,7 +49,7 @@ for (const label of ['الرئيسية', 'الموكلون', 'القضايا', '
     heap: (performance).memory ? Math.round((performance).memory.usedJSHeapSize / 1048576) : -1,
   }));
   rows.push({ label, ms, ...m, slow: slow.slice(0, 2).join(' | ') });
-  console.log(`PERF ${label} | open=${ms}ms dom=${m.dom} cards=${m.cards} longestTask=${m.long}ms heap=${m.heap}MB slow="${rows[rows.length-1].slow}"`);
+  console.log(`PERF ${label} | first=${tFirst}ms domFirst=${domFirst} settled=${ms}ms dom=${m.dom} longestTask=${m.long}ms`);
 }
 const worst = rows.slice().sort((a, b) => b.ms - a.ms)[0];
 console.log(`PERF_WORST ${worst?.label} ${worst?.ms}ms`);
