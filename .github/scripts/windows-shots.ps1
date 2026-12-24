@@ -325,9 +325,11 @@ Shot $main '07-backup.png'
 # بيعرض نص الخطأ في <p role="status"> لو النداء اترفض، فالصورة بتبقى القياس.
 function Titles-Of { param($procId) @(Windows-Of $procId | ForEach-Object { [Win]::Title($_) } | Where-Object { $_ }) }
 
+# ملاحظة: ما بنصوّرش والرسالة (مربع اختيار المجلد) مفتوحة — PrintWindow على
+# شباك صاحبه واقف في حلقة modal بيعلّق السكربت للأبد. بنسجّل العنوان، نقفل،
+# وبعدها نصوّر النتيجة.
 ClickIn $main 0.756 0.4206
 Start-Sleep -Seconds 4
-Shot $main '08-backup-pick.png'
 Write-Host ("MEASURE_PICK_WINDOWS: " + ((Titles-Of $proc.Id) -join ' | '))
 # لو فتح مربع حوار ويندوز (يعني الأمر اشتغل) بنقفله بـEscape عشان نكمل.
 foreach ($w in (Windows-Of $proc.Id)) {
@@ -340,6 +342,7 @@ foreach ($w in (Windows-Of $proc.Id)) {
     Start-Sleep -Milliseconds 800
   }
 }
+Shot $main '08-backup-pick.png'
 Shot $main '08b-after-pick.png'
 
 ClickIn $main 0.29 0.4206
