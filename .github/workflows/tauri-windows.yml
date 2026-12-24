@@ -184,30 +184,37 @@ jobs:
             $g.Dispose(); $bmp.Dispose()
             Write-Host ("SHOT_SAVED: {0} ({1}x{2})" -f $name, $bw, $bh)
           }
-          function ClickAt($x, $y) {
+          # الإحداثيات نسبية لمساحة العميل الفعلية — الشباك ممكن يفتح بمقاس
+          # مختلف عن اللي طلبناه (البرنامج بيحترم مقاسه الأدنى/الأقصى).
+          Add-Type @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class C {
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref System.Drawing.Point p);
+          }
+          "@
+          function ClickFrac($fx, $fy) {
+            $cr = New-Object C+RECT
+            [C]::GetClientRect($h, [ref]$cr) | Out-Null
+            $cw = $cr.Right - $cr.Left; $ch = $cr.Bottom - $cr.Top
+            $pt = New-Object System.Drawing.Point ([int]($cw * $fx)), ([int]($ch * $fy))
+            [C]::ClientToScreen($h, [ref]$pt) | Out-Null
             [W]::SetForegroundWindow($h) | Out-Null
-            [M]::SetCursorPos([int]$x, [int]$y) | Out-Null
-            Start-Sleep -Milliseconds 250
+            [M]::SetCursorPos($pt.X, $pt.Y) | Out-Null
+            Start-Sleep -Milliseconds 300
             [M]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)
             [M]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)
-            Start-Sleep -Milliseconds 1500
+            Start-Sleep -Milliseconds 2000
+            Write-Host ("CLICK_FRAC {0},{1} -> {2},{3} (client {4}x{5})" -f $fx, $fy, $pt.X, $pt.Y, $cw, $ch)
           }
-          # أول تشغيل بيفتح معالج «إعداد مكتبك». بنكتب اسم مكتب تجريبي ونحفظ،
-          # وإلا كل اللقطات تطلع على المعالج مش على شاشات البرنامج.
-          ClickAt 683 342
-          Start-Sleep -Milliseconds 400
-          [System.Windows.Forms.SendKeys]::SendWait('Demo Office')
-          Start-Sleep -Milliseconds 500
-          ClickAt 920 582
-          # سيرفر المكتب بيقوم بعد الحفظ وبيظهر مودال «جاري تشغيل سيرفر المكتب…»
-          # — بنستنى لحد ما يقفل (٣٥ ثانية) قبل أول لقطة.
-          Start-Sleep -Seconds 35
           Shot '01-home.png'
           # الشريط السفلي RTL: الرئيسية يمين… المزيد شمال. الإحداثيات من قياس
           # الشاشة على 1366×768 (نفس تخطيط الشريط في البرنامج).
-          ClickAt 983 710;  Shot '02-cases.png'
-          ClickAt 230 710;  Shot '03-judicial-ai.png'
-          ClickAt 1134 710; Shot '04-clients.png'
+          ClickFrac 0.72 0.92; Shot '02-cases.png'
+          ClickFrac 0.17 0.92; Shot '03-judicial-ai.png'
+          ClickFrac 0.83 0.92; Shot '04-clients.png'
           Write-Host ("SHOT_SAVED: {0}" -f ((Get-ChildItem $shots).Name -join ', '))
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
 
