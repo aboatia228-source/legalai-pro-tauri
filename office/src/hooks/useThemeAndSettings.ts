@@ -109,7 +109,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
       const parsed = parseFloat(saved);
       if (Number.isFinite(parsed)) return Math.max(0, Math.min(1, parsed));
     }
-    return 0.5;
+    return 0;
   });
 
   const [uiZoom, setUiZoom] = useState<number>(() => {
@@ -270,8 +270,10 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     root.classList.add(`palette-${palette}`);
 
     const level = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 0.5));
-    const glassAlpha = (0.04 + level * 0.5).toFixed(3);
-    const glassAlphaSecondary = (0.02 + level * 0.38).toFixed(3);
+    // عند الصفر = شفافية كاملة (مفيش تعبئة خالص)، وعند ١٠٠٪ = أعلى تعبئة.
+    // قبل كده كان فيه حد أدنى 0.04 فما كانش ممكن توصل لشفافية كاملة من السلايدر.
+    const glassAlpha = (level * 0.5).toFixed(3);
+    const glassAlphaSecondary = (level * 0.35).toFixed(3);
     const glassAlphaStrip = (0.05 + level * 0.44).toFixed(3);
     const glassAlphaInput = (0.1 + level * 0.48).toFixed(3);
     const glassBlur = `${Math.round(8 + level * 8)}px`;
