@@ -228,9 +228,18 @@ jobs:
           # ٢) املأ المعالج في شباكه هو، واحفظ.
           if ($wiz -ne [IntPtr]::Zero) {
             ClickIn $wiz 0.669 0.489
+            Start-Sleep -Milliseconds 500
             [System.Windows.Forms.SendKeys]::SendWait('Demo Office')
-            Start-Sleep -Milliseconds 600
+            Start-Sleep -Milliseconds 800
+            # أول ضغطة على شباك مش نشِط بتفعّله بس ومش بتوصل للزرار، وكمان
+            # الحفظ ممكن يتطلب Enter — فبنعمل الاتنين.
+            [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+            Start-Sleep -Milliseconds 800
             ClickIn $wiz 0.893 0.812
+            Start-Sleep -Milliseconds 700
+            ClickIn $wiz 0.893 0.812
+            Start-Sleep -Milliseconds 700
+            [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
           }
           $saveDeadline = (Get-Date).AddSeconds(150)
           $saved = $false
@@ -244,10 +253,16 @@ jobs:
           # ٣) شباك المكتب نفسه: الأكبر بين شباكن البرنامج.
           $main = [IntPtr]::Zero; $best = 0
           foreach ($w in (Windows-Of $proc.Id)) {
-            $r = New-Object Win+RECT
-            [Win]::GetWindowRect($w, [ref]$r) | Out-Null
-            $area = ($r.Right - $r.Left) * ($r.Bottom - $r.Top)
-            if ($area -gt $best) { $best = $area; $main = $w }
+            $t = [Win]::Title($w)
+            if ($t -like '*إدارة مكتب*') { $main = $w; break }
+          }
+          if ($main -eq [IntPtr]::Zero) {
+            foreach ($w in (Windows-Of $proc.Id)) {
+              $r = New-Object Win+RECT
+              [Win]::GetWindowRect($w, [ref]$r) | Out-Null
+              $area = ($r.Right - $r.Left) * ($r.Bottom - $r.Top)
+              if ($area -gt $best) { $best = $area; $main = $w }
+            }
           }
           if ($main -eq [IntPtr]::Zero) { Write-Error 'مفيش شباك للمكتب'; exit 1 }
           Write-Host ("SHOT_MAIN_WINDOW: " + [Win]::Title($main))
