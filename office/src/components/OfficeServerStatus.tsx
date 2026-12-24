@@ -19,17 +19,27 @@ export const OfficeServerStatus: React.FC = () => {
   const [reason, setReason] = React.useState('');
   const [lastAttempt, setLastAttempt] = React.useState('');
   const [copied, setCopied] = React.useState(false);
+  const [diagnostics, setDiagnostics] = React.useState<{ port?: number; version?: string; stderrTail?: string; identity?: string | null } | null>(null);
   const [nonce, setNonce] = React.useState(0);
 
   // تقرير المشكلة اللي بيتنسخ: نوع المشكلة والسبب وآخر محاولة والعنوان —
   // من غير أي سر أو توكن. اللي بيقراه لازم يقدر يتصرف من غير ما يسأل.
+  // تنقية قبل النسخ: أي توكن/سر/كلمة مرور/مفتاح بيتشال من التقرير. التقرير
+  // بيتلزق في محادثة أو إيميل، فمفيش أي سبب يطلع منه سر.
+  const redact = (text: string) => text
+    .replace(/((?:token|secret|password|passcode|authorization|api[_-]?key|pairing[_-]?code)\s*[=:]\s*)([^\s,;"]+)/gi, '$1[REDACTED]')
+    .replace(/(Bearer\s+)([A-Za-z0-9._-]{8,})/gi, '$1[REDACTED]')
+    .replace(/("(?:token|secret|password|authorization|api[_-]?key)"\s*:\s*")([^"]+)"/gi, '$1[REDACTED]"');
   const report = [
     `نوع المشكلة: سيرفر المكتب مش جاهز (${state})`,
     `السبب: ${reason || 'مفيش رد من /api/health'}`,
     `آخر محاولة: ${lastAttempt || new Date().toISOString()}`,
     `عنوان المكتب: ${getHubBaseUrl() || '(مفيش عنوان محفوظ)'}`,
     `النسخة: ${String((window as any).electronAPI?.getAppVersion ? 'غلاف مكتبي' : 'متصفح')}`,
-  ].join('\n');
+    diagnostics?.port ? `البورت: ${diagnostics.port}` : 'البورت: مش معروف',
+    diagnostics?.identity !== undefined ? `هوية الخدمة: ${diagnostics.identity ?? '(مفيش رد)'}` : '',
+    diagnostics?.stderrTail ? `آخر رسائل السيرفر:\n${diagnostics.stderrTail.slice(-2000)}` : '',
+  ].filter(Boolean).map(redact).join('\n');
   const copyReport = async () => {
     try {
       await navigator.clipboard.writeText(report);
@@ -62,6 +72,17 @@ export const OfficeServerStatus: React.FC = () => {
           if (!cancelled) { setState('checking'); setReason(`المحاولة ${attempt} من ${ATTEMPTS}`); }
           setTimeout(() => void probe(attempt + 1), 1500);
           return;
+        }
+        // تشخيص الغلاف (البورت + ذيل stderr) — من غير أي سر. لو الغلاف مش
+        // متاح أو الأمر مش مسموح، التقرير بيكمل من غير السطور دي.
+        try {
+          const tauri = (window as any).__TAURI__;
+          if (tauri?.core?.invoke) {
+            const d = await tauri.core.invoke('hub_diagnostics');
+            if (!cancelled && d) setDiagnostics(d);
+          }
+        } catch {
+          /* التقرير بيكمل من غير التشخيص */
         }
         if (!cancelled) {
           setState('problem');

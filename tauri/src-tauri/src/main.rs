@@ -188,6 +188,71 @@ async fn backup_job(app: tauri::AppHandle, job: String) -> Result<String, String
         .map_err(|err| format!("خيط النسخة الاحتياطية فشل: {err}"))?
 }
 
+/// ذيل stderr بتاع سيرفر المكتب: آخر 4 كيلو بايت بس، بقصّ آمن على حدود
+/// UTF-8 (from_utf8_lossy). الـring ده اللي بيتعرض في تقرير المشكلة اللي
+/// المستخدم بينسخه — من غير أي سر.
+static HUB_STDERR_TAIL: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+const HUB_STDERR_LIMIT: usize = 4096;
+
+fn push_hub_stderr(chunk: &[u8]) {
+    if let Ok(mut tail) = HUB_STDERR_TAIL.lock() {
+        tail.extend_from_slice(chunk);
+        if tail.len() > HUB_STDERR_LIMIT {
+            let cut = tail.len() - HUB_STDERR_LIMIT;
+            tail.drain(0..cut);
+        }
+    }
+}
+
+/// هوية الخدمة على البورت: «200 OK» لوحدها مش دليل إن ده سيرفرنا — أي برنامج
+/// تاني ممكن يكون واخد البورت. بنسأل /api/health ونقرا "service" من الرد.
+/// مهلة قصيرة (250ms) عشان الفحص ده على مسار الإقلاع.
+fn hub_service_identity(port: u16) -> Option<String> {
+    use std::io::{Read, Write};
+    let addr: std::net::SocketAddr = format!("127.0.0.1:{}", port).parse().ok()?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(250)).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(250)));
+    stream
+        .write_all(b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+        .ok()?;
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 1024];
+    // بنقرا أول 4 كيلو وبس — الرد بيبدأ بالهيدرز وبعده JSON.
+    while buf.len() < 4096 {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            Err(_) => break,
+        }
+    }
+    let text = String::from_utf8_lossy(&buf).to_string();
+    if !text.contains("\"service\"") {
+        return None;
+    }
+    let after = text.split("\"service\"").nth(1)?;
+    let value = after.split('"').nth(1)?;
+    Some(value.to_string())
+}
+
+/// تشخيص السيرفر للتقرير اللي المستخدم بينسخه: البورت، النسخة، ذيل stderr.
+/// مفيهوش أي توكن أو سر — الأسرار بتتنقّى قبل النسخ في الواجهة كمان.
+#[tauri::command]
+fn hub_diagnostics() -> serde_json::Value {
+    let port = OFFICE_PORT.load(Ordering::Relaxed);
+    let tail = HUB_STDERR_TAIL
+        .lock()
+        .map(|b| String::from_utf8_lossy(&b).to_string())
+        .unwrap_or_default();
+    serde_json::json!({
+        "port": port,
+        "version": DISPLAY_VERSION,
+        "numericVersion": NUMERIC_VERSION,
+        "stderrTail": tail,
+        "identity": if port > 0 { hub_service_identity(port) } else { None },
+    })
+}
+
 fn port_open(port: u16) -> bool {
     let addr = format!("127.0.0.1:{}", port);
     match addr.parse() {
@@ -802,7 +867,23 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
     // مكتب واحد لكل حساب ويندوز ومنفذ واحد محفوظ في سجله: الهب التاني ما يقدرش
     // يسمع على نفس المنفذ، والغلاف بيرفض يفتح بدل ما يفتح مكتب نصّه شغال.
     if port_open(office.port) {
-        append_hub_log(&office.dir, "startup blocked: office port already in use");
+        // البورت مشغول — لكن مين واخده؟ لو بيرد بهويتنا يبقى سيرفر مكتب
+        // (نسخة قديمة لسه شغالة)، ولو بيرد بحاجة تانية يبقى برنامج تاني.
+        let identity = hub_service_identity(office.port);
+        match identity.as_deref() {
+            Some("office-sync") => append_hub_log(
+                &office.dir,
+                "startup blocked: another office server (ours) is already listening on the port",
+            ),
+            Some(other) => append_hub_log(
+                &office.dir,
+                &format!("startup blocked: port held by another service (service={other})"),
+            ),
+            None => append_hub_log(
+                &office.dir,
+                "startup blocked: office port already in use (no health identity)",
+            ),
+        }
         close_starting(app);
         return Err("port".into());
     }
@@ -1615,9 +1696,21 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
     }
     if let Some(stderr) = child.stderr.take() {
         let log_dir = dir.clone();
+        // قارئ في thread منفصل: لو السيرفر طبع كتير والـpipe اتقفل، العملية
+        // ما تتعلّقش. وآخر 4 كيلو بيتحفظوا في ring buffer للتقرير.
         std::thread::spawn(move || {
-            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                append_hub_log(&log_dir, &format!("[err] {}", line));
+            let mut reader = BufReader::new(stderr);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) => break,
+                    Ok(_) => {
+                        push_hub_stderr(line.as_bytes());
+                        append_hub_log(&log_dir, &format!("[err] {}", line.trim_end()));
+                    }
+                    Err(_) => break,
+                }
             }
         });
     }
@@ -1817,7 +1910,7 @@ fn main() {
             });
         })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job])
+        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();

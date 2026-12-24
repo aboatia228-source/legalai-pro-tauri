@@ -1188,6 +1188,11 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       success: true,
+      // هوية الخدمة: الغلاف بيسأل قبل ما يشغّل سيرفر جديد — لو البورت بيرد
+      // بالهوية دي يبقى سيرفرنا (نسخة قديمة مثلًا) ويستخدمه، ولو بيرد بحاجة
+      // تانية يبقى البورت لواحد تاني (port_in_use). «200 OK» لوحدها مش كفاية.
+      service: 'office-sync',
+      version: String(HUB_VERSION_INFO?.version || ''),
       app: 'legalai-hub',
       apiVersion: HUB_API_VERSION,
       hub: HUB_VERSION_INFO,
