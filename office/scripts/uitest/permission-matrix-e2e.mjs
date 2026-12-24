@@ -37,6 +37,9 @@ const office = await startOffice({
   ],
   extraUsers: [
     { uid: 'off1', email: 'off1@x', displayName: 'المكتب', role: 'office', branchId: 'main', disabled: false, deviceIds: ['dev_off1'] },
+    // جهاز تالت بصلاحيات كاملة بدل جهاز «المكتب»: المكتب مش دور تليفون مربوط
+    // (قرار المستخدم ٢٤ ديسمبر)، وربط تليفون بدور المكتب بقى مرفوض بكوده.
+    { uid: 'gm3', email: 'gm3@x', displayName: 'مدير عام ٣', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['dev_gm3'] },
     { uid: 'gm1', email: 'gm1@x', displayName: 'مدير عام ١', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['dev_gm1'] },
     { uid: 'gm2', email: 'gm2@x', displayName: 'مدير عام ٢', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['dev_gm2'] },
     { uid: 'al1', email: 'al1@x', displayName: 'محامي ١', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: ['dev_al1'] },
@@ -74,7 +77,7 @@ const issue = async (uid, name, role, branchId) => {
 };
 const fleet = {};
 for (const [uid, name, role, branchId] of [
-  ['off1', 'المكتب', 'office', 'main'],
+  ['gm3', 'الرئيس ٣', 'general_manager', 'main'],
   ['gm1', 'الرئيس', 'general_manager', 'main'],
   ['gm2', 'مدير عام ٢', 'general_manager', 'main'],
   ['al1', 'محامي ١', 'assistant_lawyer', 'main'],
@@ -99,17 +102,17 @@ const read = async (uid) => {
 };
 
 const seen = {};
-for (const u of ['off1', 'gm1', 'gm2', 'al1', 'al2']) seen[u] = await read(u);
+for (const u of ['gm3', 'gm1', 'gm2', 'al1', 'al2']) seen[u] = await read(u);
 
 const cells = [];
 const cell = (role, what, expected, actual) => cells.push({ role, what, expected, actual, ok: JSON.stringify(expected) === JSON.stringify(actual) });
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-cell('المكتب', 'بيشوف كل الموكلين', ['c_al1', 'c_al2', 'c_bm2'], seen.off1.clients);
-cell('المكتب', 'بيشوف كل القضايا', ['k_al1', 'k_al2', 'k_bm2'], seen.off1.cases);
+cell('الرئيس (صلاحيات كاملة)', 'بيشوف كل الموكلين', ['c_al1', 'c_al2', 'c_bm2'], seen.gm3.clients);
+cell('الرئيس (صلاحيات كاملة)', 'بيشوف كل القضايا', ['k_al1', 'k_al2', 'k_bm2'], seen.gm3.cases);
 cell('الرئيس', 'بيشوف كل الموكلين', ['c_al1', 'c_al2', 'c_bm2'], seen.gm1.clients);
 cell('الرئيس', 'بيشوف كل القضايا', ['k_al1', 'k_al2', 'k_bm2'], seen.gm1.cases);
-cell('المكتب والرئيس', 'نفس الصلاحيات بالكامل: نفس القوائم', true, eq(seen.off1.clients, seen.gm1.clients) && eq(seen.off1.cases, seen.gm1.cases) && eq(seen.off1.finance, seen.gm1.finance));
+cell('الرؤساء', 'نفس الصلاحيات بالكامل: نفس القوائم', true, eq(seen.gm3.clients, seen.gm1.clients) && eq(seen.gm3.cases, seen.gm1.cases) && eq(seen.gm3.finance, seen.gm1.finance));
 // القراءة مفتوحة للكل؛ القيد على الكتابة. قيد الاطلاع قائمة لوحدها.
 cell('المحامي المساعد', 'نفس قائمة القضايا زي الرئيس', true, eq(seen.al1.cases, seen.gm1.cases));
 // قاعدة صاحب المكتب: الموكلين مش مقيّدين بأي حد، والمحامي بيشوفهم للعرض بس.
@@ -129,12 +132,22 @@ const badRolePair = await (async () => {
   return { status: r.status, error: b.error || '' };
 })();
 cell('الأدوار', 'دور مدير الفرع اتشال: إصدار رمز له مرفوض', true, badRolePair.status === 400 && badRolePair.error === 'BAD_ROLE');
-cell('الأدوار', 'المكتب بياخد رمز ربط زي الرئيس', true, Boolean(fleet.off1.token) && Boolean(fleet.gm1.token));
-cell('الأدوار', 'كل جهاز مربوط بيسحب بنجاح', true, ['off1', 'gm1', 'gm2', 'al1', 'al2'].every((u) => seen[u].status === 200));
-cell('القنوات', 'قناة المكتب ٤', 4, channelOf('off1'));
+cell('الأدوار', 'الرؤساء بياخدوا رموز ربط', true, Boolean(fleet.gm3.token) && Boolean(fleet.gm1.token));
+cell('الأدوار', 'كل جهاز مربوط بيسحب بنجاح', true, ['gm3', 'gm1', 'gm2', 'al1', 'al2'].every((u) => seen[u].status === 200));
+// القنوات الحقيقية بعد ما اتشال مدير الفرع: الرئيس ١ والمحامي ٢.
+// (الخلية القديمة «قناة المكتب ٤» بقت «دور المكتب مالوش قناة» — لأنه مش دور
+// جهاز مربوط أصلًا، وربطه مرفوض بكوده.)
 cell('القنوات', 'قناة الرئيس ١', 1, channelOf('gm1'));
-cell('القنوات', 'قناة المحامي ٣', 3, channelOf('al1'));
-cell('القنوات', 'مفيش قناة ٢ في أي توكن', true, ['off1', 'gm1', 'gm2', 'al1', 'al2'].every((u) => channelOf(u) !== 2));
+cell('القنوات', 'قناة المحامي ٢', 2, channelOf('al1'));
+cell('القنوات', 'مفيش قناة لتليفون بدور المكتب', true, (await (async () => {
+  const r = await fetch(`${office.base}/api/access/pairing-token`, { method: 'POST', headers: officeHeaders, body: JSON.stringify({ role: 'office' }) });
+  const b = await r.json().catch(() => ({}));
+  return r.status === 403 && b.error === 'OFFICE_ROLE_IS_DESKTOP_ONLY';
+})()));
+cell('القنوات', 'مفيش قناة مكررة بين الأجهزة', true, (() => {
+  const chans = ['gm3', 'gm1', 'gm2'].map((u) => channelOf(u));
+  return chans.every((c) => c === 1) && ['al1', 'al2'].every((u) => channelOf(u) === 2);
+})());
 
 // الرحلة الكاملة: جهاز بيكتب، المكتب بياخد، وجهاز تاني بيشوف.
 const pushHeaders = headersFor('al1');
