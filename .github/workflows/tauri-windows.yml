@@ -199,7 +199,9 @@ jobs:
           [System.Windows.Forms.SendKeys]::SendWait('Demo Office')
           Start-Sleep -Milliseconds 500
           ClickAt 920 582
-          Start-Sleep -Seconds 8
+          # سيرفر المكتب بيقوم بعد الحفظ وبيظهر مودال «جاري تشغيل سيرفر المكتب…»
+          # — بنستنى لحد ما يقفل (٣٥ ثانية) قبل أول لقطة.
+          Start-Sleep -Seconds 35
           Shot '01-home.png'
           # الشريط السفلي RTL: الرئيسية يمين… المزيد شمال. الإحداثيات من قياس
           # الشاشة على 1366×768 (نفس تخطيط الشريط في البرنامج).
