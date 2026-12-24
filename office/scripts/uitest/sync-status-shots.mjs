@@ -22,8 +22,8 @@ console.log('TAB_COUNT', await tab.count().catch(() => 0));
 await tab.click({ timeout: 5000 }).catch(() => {});
 await page.waitForTimeout(3000);
 // القسم طويل: الحالة جوّه «ربط هذا الهاتف» في آخر الشاشة — بنمرّر لآخرها.
-await page.evaluate(async () => { const m = document.querySelector('#app-main'); if (m) for (let i = 0; i < 6; i += 1) { m.scrollTop = m.scrollHeight; await new Promise(r => setTimeout(r, 300)); } });
-await page.waitForTimeout(800);
+await page.evaluate(() => { const m = document.querySelector('#app-main'); if (m) m.scrollTop = 0; });
+await page.waitForTimeout(600);
 const status = page.locator('text=سيرفر المكتب').first();
 console.log('STATUS_COUNT', await status.count().catch(() => 0));
 await page.screenshot({ path: '/downloads/sync-status-ready.png' });
