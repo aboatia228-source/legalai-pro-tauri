@@ -289,7 +289,8 @@ export const FinanceTab: React.FC<Props> = ({
 
   const accountsPageCount = Math.max(1, Math.ceil(filteredClientAccounts.length / PAGE_SIZE));
   const transactionPageCount = Math.max(1, Math.ceil(filteredTransactions.length / PAGE_SIZE));
-  const visibleAccounts = filteredClientAccounts.slice(accountsPage * PAGE_SIZE, (accountsPage + 1) * PAGE_SIZE);
+  const pageAccounts = filteredClientAccounts.slice(accountsPage * PAGE_SIZE, (accountsPage + 1) * PAGE_SIZE);
+  const { visible: visibleAccounts } = useChunkedRows<(typeof clientAccountsData)[number]>(pageAccounts);
   const pageTransactions = filteredTransactions.slice(transactionsPage * PAGE_SIZE, (transactionsPage + 1) * PAGE_SIZE);
   const { visible: visibleTransactions } = useChunkedRows<FinanceTransaction>(pageTransactions);
 
