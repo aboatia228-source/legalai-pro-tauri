@@ -2528,6 +2528,32 @@ html.theme-dark #sphere-floor {
   padding-bottom: calc((var(--status-strip-h) + var(--app-bottombar-h) + 14px) / var(--ui-zoom, 1)) !important;
 }
 
+/* تلاشي أسفل المحتوى قبل الشريط السفلي: الشريط زجاج شفاف، فأي محتوى
+   بيعدّي وراه أثناء السكرول كان بيبان باهت من خلاله والناس بتقراه كأنه
+   عيب. التلاشي ده بيضبّب اللي بيروح وراه بدل ما يبان، بلون مستقل عن الثيم
+   (blur مش لون) عشان يشتغل في الفاتح والليلي. */
+body::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--status-strip-h) + var(--app-bottombar-h) - 6px);
+  height: 72px;
+  pointer-events: none;
+  z-index: 35;
+  /* على body مش على #app-main: الشجرة جوّه .app-zoom-root اللي عليها
+     transform، وده بيخلّي position: fixed تتصرف كـabsolute جوه الـzoom
+     فالتلاشي كان بيسكرول مع المحتوى بدل ما يقف فوق الشريط.
+     واللون من --app-bg عشان يشتغل في الفاتح والليلي من غير ما نعرف البلِت. */
+  background: linear-gradient(
+    to top,
+    var(--app-bg, #111011) 0%,
+    var(--app-bg, #111011) 34%,
+    transparent 100%
+  );
+  opacity: 0.97;
+}
+
 /* اسم القسم المفتوح في الشريط: لون نص الثيم نفسه — ألوان الأكسنت الفاتحة
    كانت بتطلع 2:1 على شريط غامق في بعض البلِتات. */
 .app-bottombar__item.is-active .app-bottombar__label { color: var(--app-text) !important; }

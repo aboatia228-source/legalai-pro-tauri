@@ -54,11 +54,21 @@ function readAll(): RequestRecord[] {
   }
 }
 
-function writeAll(rows: RequestRecord[]) {
+/** بيرجّع false لو الكتابة فشلت (مساحة ممتلئة أو تخزين ممنوع) — عشان الشاشة
+ *  تقول للمستخدم الحقيقة بدل ما تسيبه فاكر إن الحفظ تم. */
+function writeAll(rows: RequestRecord[]): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(rows));
+    return true;
   } catch {
-    /* التخزين ممتلئ أو ممنوع — الشاشة بتقول للمستخدم إن الحفظ ما تمش */
+    return false;
+  }
+}
+
+export class SaveFailedError extends Error {
+  constructor() {
+    super('تعذّر الحفظ على الجهاز');
+    this.name = 'SaveFailedError';
   }
 }
 
@@ -99,7 +109,7 @@ export function saveRequest(input: SaveInput): RequestRecord {
       ...(existing.versions ?? []),
       { at: now, by: input.user, body: input.body, values: input.values, title: input.title },
     ];
-    writeAll(rows);
+    if (!writeAll(rows)) throw new SaveFailedError();
     return existing;
   }
   const record: RequestRecord = {
@@ -118,7 +128,7 @@ export function saveRequest(input: SaveInput): RequestRecord {
     updatedBy: input.user,
     versions: [{ at: now, by: input.user, body: input.body, values: input.values, title: input.title }],
   };
-  writeAll([...rows, record]);
+  if (!writeAll([...rows, record])) throw new SaveFailedError();
   return record;
 }
 
@@ -140,6 +150,6 @@ export function restoreVersion(id: string, at: string, user: string): RequestRec
   row.updatedAt = now;
   row.updatedBy = user;
   row.versions = [...(row.versions ?? []), { at: now, by: user, body: version.body, values: version.values, title: version.title }];
-  writeAll(rows);
+  if (!writeAll(rows)) throw new SaveFailedError();
   return row;
 }

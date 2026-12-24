@@ -5,6 +5,7 @@ import { categoriesOf, filterTemplates, loadTemplates } from '../lib/requests/li
 import { fillBody, missingFields } from '../lib/requests/fields';
 import {
   STATUS_LABELS,
+  SaveFailedError,
   deleteRequest,
   listRequests,
   restoreVersion,
@@ -74,6 +75,7 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
   const [values, setValues] = useState<Record<string, string>>({});
   const [draftStatus, setDraftStatus] = useState<RequestStatus>('draft');
   const [showVersions, setShowVersions] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -152,7 +154,8 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
   };
 
   const handleSave = (status: RequestStatus = draftStatus) => {
-    const saved = saveRequest({
+    try {
+      const saved = saveRequest({
       id: activeId ?? undefined,
       title: title.trim() || 'طلب بدون عنوان',
       category: activeTemplate?.category ?? category ?? 'أخرى',
@@ -160,12 +163,18 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
       values,
       templateId: activeTemplate?.id ?? null,
       status,
-      user: userName,
-    });
-    setActiveId(saved.id);
-    setDraftStatus(saved.status);
-    setDrafts(listRequests());
-    onNotify?.('تم حفظ الطلب وإضافة نسخة في السجل');
+        user: userName,
+      });
+      setActiveId(saved.id);
+      setDraftStatus(saved.status);
+      setDrafts(listRequests());
+      onNotify?.('تم حفظ الطلب وإضافة نسخة في السجل');
+    } catch (err) {
+      // الحفظ فشل (مساحة ممتلئة أو تخزين ممنوع): بنقولها صريح بدل ما نسيب
+      // المستخدم فاكر إن الشغل اتحفظ.
+      setSaveError(err instanceof SaveFailedError ? 'تعذّر الحفظ على الجهاز — المساحة ممتلئة أو التخزين ممنوع.' : 'تعذّر الحفظ.');
+      onNotify?.('الحفظ ما تمّش');
+    }
   };
 
   const handleDelete = (id: string) => {
@@ -409,6 +418,11 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
               rows={activeTemplate ? 4 : 10}
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 px-2 py-2 text-xs leading-6"
             />
+            {saveError && (
+              <div data-mr-saveerror="1" className="rounded-lg border border-red-300 bg-red-50 text-red-700 px-2 py-1 text-[11px]">
+                {saveError}
+              </div>
+            )}
             {missing.length > 0 && (
               <div className="text-[11px] text-amber-700 dark:text-amber-400">
                 ناقص {missing.length} حقل: {missing.slice(0, 4).map((f) => f.label).join(' · ')}
