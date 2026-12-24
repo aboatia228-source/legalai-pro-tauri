@@ -946,6 +946,13 @@ fn hub_proxy(request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Ve
     let mut raw = format!("{method} {path} HTTP/1.1\r\n{lines}content-length: {}\r\n\r\n", body.len()).into_bytes();
     raw.extend_from_slice(&body);
 
+    if path.starts_with("/__bridge_ping") || path == "/" || path.starts_with("/index.html") {
+        let has_cookie = request.headers().get("cookie").is_some();
+        append_hub_log(
+            &offices_root(),
+            &format!("proxy {method} {path} cookie={has_cookie}"),
+        );
+    }
     let stream = match TcpStream::connect(("127.0.0.1", port)) {
         Ok(s) => s,
         Err(err) => return plain_response(502, &format!("hub unreachable: {err}")),
@@ -1042,10 +1049,12 @@ const ORIGIN_MIGRATION_JS: &str = r#"(function () {
     var diag = function () {
       try {
         document.title = 'DIAG ' + location.href + ' api=' + (window.__TAURI__ ? 'Y' : 'N') + ' int=' + (window.__TAURI_INTERNALS__ ? 'Y' : 'N');
+        try { fetch('/__bridge_ping?href=' + encodeURIComponent(location.href) + '&api=' + (window.__TAURI__ ? '1' : '0') + '&int=' + (window.__TAURI_INTERNALS__ ? '1' : '0'), { cache: 'no-store' }); } catch (e) {}
       } catch (e) {}
     };
     diag();
-    setTimeout(diag, 4000);
+    var ticks = 0;
+    var iv = setInterval(function () { diag(); if (++ticks > 9) clearInterval(iv); }, 1000);
   }
   var port = __PORT__;
   var KEY = '__legalai_origin_migrated_v112';
