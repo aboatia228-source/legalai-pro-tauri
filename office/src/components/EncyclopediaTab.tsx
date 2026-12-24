@@ -179,7 +179,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
   // ---------- reader ----------
   if (doc) {
     return (
-      <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <button onClick={() => setDoc(null)} className="self-start flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-300 cursor-pointer">
           <ChevronRight className="w-4 h-4" /> رجوع
         </button>
@@ -196,7 +196,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
   // ---------- branch view ----------
   if (library) {
     return (
-      <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="flex items-center justify-between gap-2">
           <button onClick={() => { setLibraryId(null); setResults([]); setQuery(''); setError(null); }}
                   className="flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-300 cursor-pointer">
@@ -255,7 +255,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
   // ---------- libraries + global search ----------
   return (
     <div className="min-h-full flex flex-col">
-      <div className="p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl min-h-full flex flex-col">
+      <div className="p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl min-h-full flex flex-col">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">

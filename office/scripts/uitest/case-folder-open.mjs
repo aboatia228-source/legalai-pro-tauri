@@ -49,8 +49,14 @@ try {
   });
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(9000);
-  const casesEntry = page.getByRole('button', { name: 'ملفات القضايا والدعاوى', exact: false }).first();
-  if (await casesEntry.count().catch(() => 0)) { await casesEntry.click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(3500); }
+  const casesEntry = page.getByRole('button', { name: 'القضايا', exact: true }).first();
+  // النقرة بتفشل بصمت لو الشاشة ما وصلتش: من غير الفحص ده البوابة بتطلع
+  // «أخضر» على صفر نداءات (حصل فعلًا مع سيرفر قديم قافل البورت).
+  const navCount = await casesEntry.count().catch(() => 0);
+  const navClicked = navCount ? await casesEntry.click({ timeout: 5000 }).then(() => true).catch((e) => String(e.message).slice(0, 120)) : 'no-match';
+  await page.waitForTimeout(3500);
+  check('٠ شاشة القضايا وصلت (النقرة نجحت وشوفنا جدول)', navClicked === true && (await page.evaluate(() => document.querySelectorAll('tbody tr').length)) > 0,
+    `nav_count=${navCount} click=${navClicked}`);
 
   // الزرار اللي نصه «المجلد» بالظبط — صف القضية بترتيب الظهور
   const rows = await page.evaluate(() => {

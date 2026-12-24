@@ -212,7 +212,7 @@ const MeshLimitedView: React.FC<{
 
   return (
     <div className="space-y-4 p-4" dir="rtl">
-      <div className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         {identityMissing && (
           <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[12px] text-amber-200 space-y-2">
             <div className="font-bold">هوية المكتب مش موجودة في مخزن المكتب، فمفيش رمز ربط يتصدر.</div>
@@ -352,7 +352,7 @@ const PhonePairingView: React.FC<{
 
   return (
     <div className="space-y-4 p-4" dir="rtl">
-      <div className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <QrCode className="w-4 h-4 text-amber-400" />
@@ -1010,7 +1010,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
       {/* حالة Tailscale على الجهاز ده: العنوان والحالة وزر إعادة الاتصال.
           «غير متصل» الغامضة مش كفاية — لازم يبان هل الواجهة موجودة أصلاً. */}
-      <div className="shrink-0 liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="shrink-0 liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-2 min-w-0">
           <Activity className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <div className="min-w-0">
@@ -1047,7 +1047,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </div>
 
       {/* Top Status Strip */}
-      <div className="shrink-0 liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="shrink-0 liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
@@ -1137,7 +1137,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
       <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 sm:p-4 space-y-4">
       {/* Section 1: Mesh VPN Endpoint & Port Configuration */}
-      <form onSubmit={handleSaveConfig} className="liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <form onSubmit={handleSaveConfig} className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
             <Server className="w-4 h-4 text-amber-400" />
@@ -1324,7 +1324,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </form>
 
       {/* Section 2: bound devices (pairing itself happens in the users screen) */}
-      <div className="liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <div className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-amber-400" />
@@ -1448,7 +1448,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </div>
 
       {/* Section 3: Pending Approval Queue */}
-      <div id="pending-approvals-section" className="liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <div id="pending-approvals-section" className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
             <ClipboardCheck className="w-4 h-4 text-amber-400" />
@@ -1629,7 +1629,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </div>
 
       {/* Section 4: Local Backups & Recovery (Collapsible - collapsed by default) */}
-      <div className={`liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isBackupsExpanded ? 'space-y-4' : ''}`}>
+      <div className={`liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isBackupsExpanded ? 'space-y-4' : ''}`}>
         <div
           className={`flex flex-wrap items-center justify-between gap-3 ${
             isBackupsExpanded ? 'pb-3 border-b border-slate-200/70 dark:border-white/10' : ''
@@ -1676,7 +1676,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </div>
 
       {/* Section 5: Data Changes Audit Log (Collapsed by default, expands only on click) */}
-      <section className={`liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isAuditLogExpanded ? 'space-y-3' : ''}`}>
+      <section className={`liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isAuditLogExpanded ? 'space-y-3' : ''}`}>
         <div
           role="button"
           tabIndex={0}

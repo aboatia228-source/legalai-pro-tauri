@@ -1369,7 +1369,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
       className={
         mode === 'modal'
           ? 'relative w-full max-w-[1400px] h-[94vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100'
-          : 'w-full shrink-0 flex flex-col liquid-glass liquid-glass-card rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100'
+          : 'w-full shrink-0 flex flex-col liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100'
       }
       dir="rtl"
       onClick={(e) => e.stopPropagation()}

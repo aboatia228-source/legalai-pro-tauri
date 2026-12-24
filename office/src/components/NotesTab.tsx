@@ -352,7 +352,7 @@ export const NotesTab: React.FC<Props> = ({
                 return (
                   <div
                     key={note.id}
-                    className={`liquid-glass liquid-glass-card rounded-2xl p-4 flex flex-col justify-between border transition-all duration-200 fast-gpu ${colorStyle.border} ${colorStyle.glow} ${
+                    className={`liquid-glass liquid-glass-card app-card rounded-2xl p-4 flex flex-col justify-between border transition-all duration-200 fast-gpu ${colorStyle.border} ${colorStyle.glow} ${
                       note.isPinned ? 'ring-1 ring-amber-400/50' : ''
                     }`}
                   >

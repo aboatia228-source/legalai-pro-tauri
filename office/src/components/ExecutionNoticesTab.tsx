@@ -169,7 +169,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
         <div className="md:hidden space-y-2 p-2">
           {filtered.length === 0 && <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">لا توجد إجراءات مسجلة في هذا القسم.</p>}
           {filtered.map((e) => (
-            <div key={`card-${e.id}`} className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
+            <div key={`card-${e.id}`} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
               <div className="flex items-start justify-between gap-2">
                 <span className={`inline-block px-2 py-0.5 rounded border text-[10.5px] font-bold ${getTagStyle(e.type)}`}>{e.type}</span>
                 <span className="font-bold text-[12.5px] text-sky-600 dark:text-sky-300 font-mono">{e.caseNo || '—'}</span>

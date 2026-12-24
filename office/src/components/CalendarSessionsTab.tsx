@@ -399,7 +399,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
       {/* Top Section: Interactive Calendar + Daily Roll details */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
         {/* Calendar Card (7 cols) */}
-        <div className="lg:col-span-7 p-3.5 sm:p-4 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 space-y-2.5 fast-gpu shadow-xl">
+        <div className="lg:col-span-7 p-3.5 sm:p-4 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 space-y-2.5 fast-gpu shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-2">
             <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
               <CalendarDays className="w-5 h-5" />
@@ -521,7 +521,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
         </div>
 
         {/* Selected Day Agenda (5 cols) */}
-        <div className="lg:col-span-5 p-3.5 sm:p-4 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 flex flex-col fast-gpu shadow-xl gap-2.5">
+        <div className="lg:col-span-5 p-3.5 sm:p-4 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 flex flex-col fast-gpu shadow-xl gap-2.5">
           <div className="shrink-0 flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-2">
             <div>
               <h4 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">

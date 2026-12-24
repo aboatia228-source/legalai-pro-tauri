@@ -272,15 +272,18 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     const level = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 0.5));
     // عند الصفر = شفافية كاملة (مفيش تعبئة خالص)، وعند ١٠٠٪ = أعلى تعبئة.
     // قبل كده كان فيه حد أدنى 0.04 فما كانش ممكن توصل لشفافية كاملة من السلايدر.
-    const glassAlpha = (level * 0.5).toFixed(3);
+    // الشفافية بنطاق 0..1 مباشرة: ٥٠٪ على السلايدر = 0.5 على البطاقة.
+    // قبل كده كانت level × 0.5 فالسلايدر عند ٥٠ كان بيطلع 0.25.
+    const glassAlpha = level.toFixed(3);
     const glassAlphaSecondary = (level * 0.35).toFixed(3);
     const glassAlphaStrip = (0.05 + level * 0.44).toFixed(3);
     const glassAlphaInput = (0.1 + level * 0.48).toFixed(3);
     const glassBlur = `${Math.round(8 + level * 8)}px`;
 
     root.style.setProperty('--glass-level', level.toFixed(3));
+    root.style.setProperty('--card-alpha', glassAlpha);
     root.style.setProperty('--glass-opacity', glassAlpha);
-    root.style.setProperty('--glass-alpha', glassAlpha);
+    root.style.setProperty('--glass-alpha', 'var(--card-alpha)');
     root.style.setProperty('--glass-alpha-secondary', glassAlphaSecondary);
     root.style.setProperty('--glass-alpha-strip', glassAlphaStrip);
     root.style.setProperty('--glass-alpha-input', glassAlphaInput);

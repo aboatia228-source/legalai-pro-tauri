@@ -3693,15 +3693,28 @@ async function startServer() {
     }
 
     // 3) الحذف ممكن يوصل كخريطة معرّفات لوحده.
+    //
+    // المحذوفات اللي المكتب أصدرها بترجع من الجهاز في كل دفع — دي صدى، مش طلب
+    // حذف، وبتتشال من غير ما تتحسب. أما حذف جديد من المحامي فبيتساب في الدفعة
+    // عشان بوابة «الحذف للمدير بس» (٤٠٣ DELETE_REQUIRES_MANAGER) تشوفه وترفض
+    // الطلب كله قبل أي كتابة. قبل كده كان بيتشال هنا الأول، فالبوابة ما كانتش
+    // بتشتغل خالص للمحامي والرفض كان بيعدّي من غير كود.
+    const knownDeletions = new Set<string>([
+      ...Object.keys((store?.deletedIds || {}) as Record<string, unknown>),
+      ...Object.keys((store?.tombstones || {}) as Record<string, unknown>),
+    ]);
     for (const key of ['deletedIds', 'deleted_ids', 'tombstones']) {
       const map = (data as any)[key];
-      if (map && typeof map === 'object') {
-        const n = Object.keys(map).length;
-        if (n > 0) {
-          counts.delete += n;
-          delete (data as any)[key];
-        }
+      if (!map || typeof map !== 'object') continue;
+      const echoed: Record<string, unknown> = {};
+      const fresh: Record<string, unknown> = {};
+      for (const [id, stamp] of Object.entries(map as Record<string, unknown>)) {
+        (knownDeletions.has(String(id)) ? echoed : fresh)[String(id)] = stamp;
       }
+      const echoedCount = Object.keys(echoed).length;
+      if (echoedCount > 0) counts.delete += echoedCount;
+      if (Object.keys(fresh).length > 0) (data as any)[key] = fresh;
+      else delete (data as any)[key];
     }
 
     const total = counts.clientData + counts.caseCore + counts.notOwner + counts.delete;
@@ -4268,6 +4281,15 @@ async function startServer() {
         // كود مسمّى للرفض الميداني: الواجهة تقول السبب بدل ما السجل يختفي.
         ...(pushed.refused && pushed.refused.fieldFromOffice
           ? { refusedFieldExpenses: pushed.refused.fieldFromOffice, refusedFieldExpenseCode: 'FIELD_EXPENSE_PHONE_ONLY' }
+          : {}),
+        // كود مسمّى لرفض تعديل سجل محامي تاني: القاعدة بتشتغل وبتسقط الصف،
+        // لكن من غير كود الجهاز بيقول «آخر مزامنة غير مكتملة» من غير سبب.
+        ...(pushed.refused && pushed.refused.notOwner > 0
+          ? { refusedNotOwner: pushed.refused.notOwner, refusedNotOwnerCode: 'SESSION_OWNER_ONLY' }
+          : {}),
+        // وكود للحذف: المحامي ما بيمسحش، والقاعدة بترفض قبل أي كتابة.
+        ...(pushed.refused && pushed.refused.delete > 0
+          ? { refusedDelete: pushed.refused.delete, refusedDeleteCode: 'DELETE_REQUIRES_MANAGER' }
           : {}),
         // محذوفات المكتب اللي الجهاز رجّعها: مفيش حذف جديد، مش خطأ.
         echoedDeletions,

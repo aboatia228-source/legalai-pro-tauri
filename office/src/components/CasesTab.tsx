@@ -213,7 +213,7 @@ export const CasesTab: React.FC<Props> = ({
               <div
                 key={`card-${cs.id}`}
                 onClick={() => onOpenCaseDetails?.(cs)}
-                className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 active:scale-[0.995] transition"
+                className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 active:scale-[0.995] transition"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-bold text-[13px] text-sky-600 dark:text-sky-300 flex items-center gap-1 min-w-0">

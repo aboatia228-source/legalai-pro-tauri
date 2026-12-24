@@ -253,7 +253,7 @@ export const SettingsTab: React.FC<Props> = ({
       />
 
       {/* 1. Appearance & Customization */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <PaletteIcon className="w-4 h-4 text-amber-400" />
           <span>تخصيص نمط الواجهة الزجاجية السائلة (Liquid Glass) والألوان ودرجة الشفافية</span>
@@ -422,7 +422,7 @@ export const SettingsTab: React.FC<Props> = ({
       </div>
 
       {/* تنبيهات الجلسات — قابلة للتعديل */}
-      <div className="p-4 liquid-glass liquid-glass-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-4 liquid-glass liquid-glass-card app-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <Bell className="w-4 h-4 text-amber-400" />
           <span>تنبيهات الجلسات (تشتغل والتطبيق مقفول)</span>
@@ -504,7 +504,7 @@ export const SettingsTab: React.FC<Props> = ({
       </div>
 
       {/* 2. Welcome Banner Customization */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amber-400" />
           <span>تخصيص لوحة الترحيب بالشاشة الرئيسية (قابلة للتغيير بالكامل)</span>
@@ -544,7 +544,7 @@ export const SettingsTab: React.FC<Props> = ({
 
       {/* 3. System Paths & Folders Configuration — على الهاتف القسم كله مخفي */}
       {!phoneNoPaths && (
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <FolderGit2 className="w-4 h-4 text-amber-400" />
@@ -698,7 +698,7 @@ export const SettingsTab: React.FC<Props> = ({
       )}
 
       {/* 4. Lawyer Profile ID Card Details */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <UserCheck className="w-4 h-4 text-amber-400" />
           <span>بيانات بطاقة هوية المحامي الرسمية</span>
@@ -844,7 +844,7 @@ export const SettingsTab: React.FC<Props> = ({
 
 
       {/* إشعارات المكتبات مفتوحة المصدر — لازم تتشحن جوه التطبيق */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10">
         <h3 className="text-sm font-bold text-slate-100">إشعارات المكتبات مفتوحة المصدر</h3>
         <ul className="space-y-2 text-[11px] text-slate-500 dark:text-slate-300">
           {THIRD_PARTY_NOTICES.map((item) => (
@@ -861,7 +861,7 @@ export const SettingsTab: React.FC<Props> = ({
       {/* 5. Database Reset & Blank Slate Initiation — على التليفون القسم كله مخفي:
           تفريغ سجل المكتب عمل مكتبي، والتليفون ما بيمسحش سجل المكتب. */}
       {!phoneNoPaths && (
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-rose-500/20 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-rose-500/20 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-rose-400" />

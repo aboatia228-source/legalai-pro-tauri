@@ -166,11 +166,22 @@ export async function startSeededOffice({ seed, port, dataDir, captureLog = fals
   const dir = dataDir || `/tmp/office-seed-${port}-${Date.now()}`;
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed || makeSeed(), null, 2));
+  // البورت لازم يكون فاضي الأول. سيرفر قديم من رَن اتقطع بيفضل سامع على البورت،
+  // والاختبار بيقعد على بياناته هو — فالنتيجة بتبقى «أخضر» على صفر نداءات أو
+  // «أحمر» على شاشة مش شاشتنا. حصل فعلًا (pid قديم على 4807).
+  try {
+    const probe = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(1500) });
+    if (probe.ok) throw new Error(`PORT_BUSY: في سيرفر شغّال على ${port} قبل ما الاختبار يبدأ — اقفل العملية القديمة الأول (ss -ltnp | grep :${port})`);
+  } catch (e) {
+    if (String(e?.message || '').startsWith('PORT_BUSY')) throw e;
+  }
   const child = spawn('node', ['dist/server.cjs'], {
     cwd: officeRoot,
     env: { ...process.env, PORT: String(port), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
     stdio: captureLog ? ['ignore', 'pipe', 'pipe'] : 'ignore',
   });
+  let childExited = '';
+  child.on('exit', (code) => { childExited = `child exited code=${code}`; });
   let serverLog = '';
   if (captureLog) {
     child.stdout.on('data', (d) => { serverLog += d; });
@@ -178,6 +189,7 @@ export async function startSeededOffice({ seed, port, dataDir, captureLog = fals
   }
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 120; i += 1) {
+    if (childExited) throw new Error(`SERVER_START_FAILED على ${port}: ${childExited}`);
     try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ }
     await sleep(250);
   }

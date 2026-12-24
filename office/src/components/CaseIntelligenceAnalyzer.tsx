@@ -255,7 +255,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
 
   return (
     <div
-      className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100 overflow-hidden"
+      className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100 overflow-hidden"
       dir="rtl"
     >
       {/* Top Header */}

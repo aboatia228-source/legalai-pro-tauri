@@ -45,6 +45,15 @@ function mintToken(store, device) {
 const { check, state } = makeChecker();
 const readStore = dir => JSON.parse(fs.readFileSync(dir + '/.office_sync_db.json', 'utf8'));
 
+// الأكواد المسمّاة: الرفض بيرجع في rejectedReasons أو في كود مسمّى على الرد
+// (SESSION_OWNER_ONLY / DELETE_REQUIRES_MANAGER / CLIENT_MANAGER_ONLY).
+const codesOf = (json) => [
+  ...(json.rejectedReasons || []).map((x) => `${x.collection}:${x.error}`),
+  ...(json.refusedNotOwnerCode ? [`sessions:${json.refusedNotOwnerCode}`] : []),
+  ...(json.refusedDeleteCode ? [`sessions:${json.refusedDeleteCode}`] : []),
+  ...(json.refusedClientCode ? [`clients:${json.refusedClientCode}`] : []),
+].join(',');
+
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
 const seed = makeSeed({ role: 'general_manager', clients, cases, sessions, devices, extraUsers, branches });
 seed.deviceTokenKey = TOKEN_KEY;
@@ -98,8 +107,8 @@ try {
       sessions: [{ ...sessions[1], decision: 'قرار مكتوب من محامي تاني', updatedAt: new Date().toISOString() }],
     });
     const after = (readStore(dir).sessions || []).find(x => x.id === 's_law1')?.decision;
-    const codes = (r.json.rejectedReasons || []).map(x => `${x.collection}:${x.error}`).join(',');
-    check('٣ محامي تاني: تعديل جلسة غيره مرفوض SESSION_OWNER_ONLY', codes.includes('SESSION_OWNER_ONLY') && after === before,
+    const codes = codesOf(r.json);
+        check('٣ محامي تاني: تعديل جلسة غيره مرفوض SESSION_OWNER_ONLY', codes.includes('SESSION_OWNER_ONLY') && after === before,
       `status=${r.status} codes=${codes || '(none)'} before=${before} after=${after}`);
   }
 
@@ -109,7 +118,7 @@ try {
       sessions: [{ ...sessions[0], decision: 'قرار من المحامي على جلسة المكتب', updatedAt: new Date().toISOString() }],
     });
     const row = (readStore(dir).sessions || []).find(x => x.id === 's_office');
-    const codes = (r.json.rejectedReasons || []).map(x => `${x.collection}:${x.error}`).join(',');
+    const codes = codesOf(r.json);
     check('٤ المحامي: تعديل جلسة المكتب مرفوض', codes.includes('SESSION_OWNER_ONLY') && String(row?.decision) === 'تأجيل للمرافعة',
       `status=${r.status} codes=${codes || '(none)'} decision=${row?.decision}`);
   }
@@ -126,7 +135,7 @@ try {
   {
     const r = await push('ph_lawyer', tokens.ph_lawyer, { sessions: [{ ...sessions[1], decision: 'حجز للحكم — تأجل لجلسة ٢٨', isDeleted: true, updatedAt: new Date().toISOString() }] });
     const row = (readStore(dir).sessions || []).find(x => x.id === 's_law1');
-    const codes = (r.json.rejectedReasons || []).map(x => `${x.collection}:${x.error}`).join(',');
+    const codes = codesOf(r.json);
     const refusedDelete = codes.includes('DELETE_REQUIRES_MANAGER') || (r.status === 403 && r.json.error === 'DELETE_REQUIRES_MANAGER');
     check('٦ المحامي: تعليم الصف محذوف مرفوض', refusedDelete && row?.isDeleted !== true,
       `status=${r.status} codes=${codes || '(none)'} isDeleted=${row?.isDeleted}`);
@@ -136,7 +145,7 @@ try {
   {
     const r = await push('ph_lawyer', tokens.ph_lawyer, { clients: [{ ...clients[0], name: 'اسم غيّره المحامي' }] });
     const row = (readStore(dir).clients || []).find(x => x.id === 'c_own');
-    const codes = (r.json.rejectedReasons || []).map(x => `${x.collection}:${x.error}`).join(',');
+    const codes = codesOf(r.json);
     check('٧ المحامي: تعديل بيانات موكل مرفوض CLIENT_MANAGER_ONLY', codes.includes('CLIENT_MANAGER_ONLY') && row?.name === 'موكل المحامي',
       `status=${r.status} codes=${codes || '(none)'} name=${row?.name}`);
   }
@@ -145,7 +154,7 @@ try {
   {
     const r = await push('ph_lawyer', tokens.ph_lawyer, { clients: [{ id: 'c_from_lawyer', name: 'موكل جديد من المحامي', phone: '01000009999', status: 'active', branchId: 'main' }] });
     const row = (readStore(dir).clients || []).find(x => x.id === 'c_from_lawyer');
-    const codes = (r.json.rejectedReasons || []).map(x => `${x.collection}:${x.error}`).join(',');
+    const codes = codesOf(r.json);
     check('٨ المحامي: إضافة موكل مرفوضة CLIENT_MANAGER_ONLY', !row && codes.includes('CLIENT_MANAGER_ONLY'),
       `status=${r.status} codes=${codes || '(none)'} stored=${Boolean(row)}`);
   }
@@ -156,7 +165,7 @@ try {
     const afterOwn = (readStore(dir).reviewCases || []).find(x => x.id === 'rc_own')?.decision;
     const other = await push('ph_lawyer2', tokens.ph_lawyer2, { reviewCases: [{ ...reviewCases[0], decision: 'رأي محامي تاني', updatedAt: new Date().toISOString() }] });
     const afterOther = (readStore(dir).reviewCases || []).find(x => x.id === 'rc_own')?.decision;
-    const codes = (other.json.rejectedReasons || []).map(x => `${x.collection}:${x.error}`).join(',');
+    const codes = codesOf(other.json);
     check('٩ المحامي: قراره في قيد الاطلاع مقبول، وتعديل غيره مرفوض',
       String(afterOwn).includes('رأي المحامي') && codes.includes('SESSION_OWNER_ONLY') && afterOther === afterOwn,
       `own_status=${own.status} own_decision=${afterOwn} other_status=${other.status} other_codes=${codes || '(none)'} after_other=${afterOther}`);
@@ -169,10 +178,25 @@ try {
     const before = (readStore(dir).sessions || []).find(x => x.id === 's_law1')?.decision;
     const r = await push('ph_lawyer2', tokens.ph_lawyer2, { sessions: [sessions[0], sessions[1]] });
     const after = (readStore(dir).sessions || []).find(x => x.id === 's_law1')?.decision;
-    const codes = (r.json.rejectedReasons || []).map(x => `${x.collection}:${x.error}`).join(',');
+    const codes = codesOf(r.json);
     check('١٠ نسخة قديمة من جلسة الغير ما بتغيّرش السجل', after === before,
       `status=${r.status} codes=${codes || '(none)'} before=${before} after=${after}`);
   }
+  // ١١ المدير العام مش متأثر بقاعدة المحامي: تعديله لبيانات الموكل بيعدّي
+  // (قاعدة المحامي بترجع قبل ما تلمس أي دور تاني)، والحذف مش مرفوض عليه بكود
+  // المحامي. ملاحظة: تعديل جلسة من جهاز مدير بره المكتب بيرجع OFFICE_IS_MASTER
+  // — دي قاعدة أقدم («المكتب هو الأصل»)، مش من الشغل ده.
+  {
+    const clientPush = await push('pc_local', tokens.pc_local, {
+      clients: [{ ...clients[0], name: 'موكل المحامي — تعديل المدير', updatedAt: new Date().toISOString() }],
+    });
+    const clientCodes = codesOf(clientPush.json);
+    const delPush = await push('pc_local', tokens.pc_local, { deletedIds: { s_office: new Date().toISOString() } });
+    check('١١ المدير العام مش متأثر بقاعدة المحامي (مفيش CLIENT_MANAGER_ONLY ولا DELETE_REQUIRES_MANAGER)',
+      clientPush.status === 200 && !clientCodes.includes('CLIENT_MANAGER_ONLY') && delPush.status !== 403,
+      `client_status=${clientPush.status} client_codes=${clientCodes || '(none)'} delete_status=${delPush.status}`);
+  }
+
 } finally {
   office.stop();
   const refusedLines = office.log().split('\n').filter(l => l.includes('role rule')).slice(-4);

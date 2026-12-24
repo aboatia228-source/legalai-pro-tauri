@@ -85,7 +85,7 @@ export const AIAssistantTab: React.FC<Props> = ({
       {/* Top Bar & Workspace Mode Switcher */}
       <div
         style={{ borderColor: '#f1fcfc' }}
-        className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 liquid-glass liquid-glass-card rounded-2xl border shadow-[0_8px_28px_rgba(15,23,42,0.06)] shrink-0"
+        className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 liquid-glass liquid-glass-card app-card rounded-2xl border shadow-[0_8px_28px_rgba(15,23,42,0.06)] shrink-0"
       >
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <div className="text-xs text-slate-800 dark:text-slate-100 font-bold whitespace-nowrap">

@@ -648,7 +648,7 @@ export const GovBrowserTab: React.FC<{
     >
       {/* Top Header & Compact Action Keys (CSS Selector 1 — shrinks & auto-collapses after destination pick) */}
       <div
-        className={`shrink-0 liquid-glass liquid-glass-card rounded-2xl border border-[#f1fcfc] shadow-[0_8px_24px_rgba(15,23,42,0.05)] transition-all ${
+        className={`shrink-0 liquid-glass liquid-glass-card app-card rounded-2xl border border-[#f1fcfc] shadow-[0_8px_24px_rgba(15,23,42,0.05)] transition-all ${
           isHeaderCollapsed ? 'px-3 py-2' : 'p-2.5 sm:p-3 space-y-2'
         }`}
       >

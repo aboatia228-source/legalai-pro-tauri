@@ -298,7 +298,7 @@ export const DashboardTab: React.FC<Props> = ({
   return (
     <div className="gap-3 sm:gap-4 flex flex-col flex-1 min-h-0">
       {/* بطاقة الترحيب: الاسم والدور — رجعت بعد ما باتش التصميم شالها. */}
-      <div className="shrink-0 dash-welcome liquid-glass liquid-glass-card text-right p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div className="shrink-0 dash-welcome liquid-glass liquid-glass-card app-card text-right p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="min-w-0">
           <span className="dash-kpi__label block mb-0.5">نظام إدارة مكاتب المحاماة الرقمي</span>
           <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
@@ -319,7 +319,7 @@ export const DashboardTab: React.FC<Props> = ({
 
       {/* بطاقة بيانات المحامي كاملة بزرار طباعتها — مخرج واحد = زرار واحد. */}
       <div
-        className="shrink-0 liquid-glass liquid-glass-card text-right p-3.5 sm:p-4"
+        className="shrink-0 liquid-glass liquid-glass-card app-card text-right p-3.5 sm:p-4"
         onClick={() => { if (!profile.name) onNavigateTab('settings'); }}
       >
         <div className="flex items-start justify-between gap-2">
@@ -370,7 +370,7 @@ export const DashboardTab: React.FC<Props> = ({
             key={k.key}
             type="button"
             onClick={() => (k as { go?: () => void }).go?.()}
-            className="dash-kpi liquid-glass liquid-glass-card text-right cursor-pointer"
+            className="dash-kpi liquid-glass liquid-glass-card app-card text-right cursor-pointer"
           >
             <span className="dash-kpi__label">{k.label}</span>
             <span className="dash-kpi__value tabular-nums">{k.value}</span>
@@ -386,10 +386,10 @@ export const DashboardTab: React.FC<Props> = ({
         className={
           isAgendaFullscreen
             ? 'fixed inset-0 z-[100] p-3 sm:p-5 overflow-hidden bg-slate-50/98 dark:bg-slate-950/98 backdrop-blur-2xl flex flex-col animate-in fade-in duration-150'
-            : 'dash-panel p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl flex flex-col'
+            : 'dash-panel p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl flex flex-col'
         }
       >
-        <div className={isAgendaFullscreen ? 'liquid-glass liquid-glass-card rounded-2xl p-4 sm:p-6 border border-slate-200/80 dark:border-white/10 shadow-xl flex-1 flex flex-col min-h-0 gap-3 overflow-hidden' : 'flex flex-col gap-3'}>
+        <div className={isAgendaFullscreen ? 'liquid-glass liquid-glass-card app-card rounded-2xl p-4 sm:p-6 border border-slate-200/80 dark:border-white/10 shadow-xl flex-1 flex flex-col min-h-0 gap-3 overflow-hidden' : 'flex flex-col gap-3'}>
         <div className="dash-agenda-head shrink-0 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <Calendar className="w-4 h-4 text-amber-400" />
@@ -661,7 +661,7 @@ export const DashboardTab: React.FC<Props> = ({
 
         <div className="dash-side">
           {/* المواعيد الحرجة */}
-          <section className="liquid-glass liquid-glass-card dash-card">
+          <section className="liquid-glass liquid-glass-card app-card dash-card">
             <div className="dash-card__head">
               <h3 className="dash-card__title">
                 <CalendarClock className="w-4 h-4 text-[var(--accent-text)]" />
@@ -735,7 +735,7 @@ export const DashboardTab: React.FC<Props> = ({
           </section>
 
           {/* حالة المزامنة */}
-          <section className="liquid-glass liquid-glass-card dash-card">
+          <section className="liquid-glass liquid-glass-card app-card dash-card">
             <div className="dash-card__head">
               <h3 className="dash-card__title">
                 <FolderGit2 className="w-4 h-4 text-[var(--accent-text)]" />
@@ -753,7 +753,7 @@ export const DashboardTab: React.FC<Props> = ({
           </section>
 
           {/* توزيع القضايا */}
-          <section className="liquid-glass liquid-glass-card dash-card">
+          <section className="liquid-glass liquid-glass-card app-card dash-card">
             <div className="dash-card__head">
               <h3 className="dash-card__title">
                 <Scale className="w-4 h-4 text-[var(--accent-text)]" />

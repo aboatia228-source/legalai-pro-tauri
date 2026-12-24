@@ -99,7 +99,7 @@ export function AiModelPanel() {
     <section
       id="ai-model-panel"
       data-ai-model-panel="1"
-      className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3 text-right"
+      className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3 text-right"
       dir="rtl"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

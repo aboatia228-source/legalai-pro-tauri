@@ -589,7 +589,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           </button>
         </div>
       )}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-amber-400">
             <ShieldCheck className="w-5 h-5" />

@@ -108,7 +108,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
 
   return (
     <div className="space-y-5 animate-fadeIn flex-1 flex flex-col min-h-0" dir="rtl">
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-1">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-1">
         <div className="flex items-center gap-2 text-amber-400">
           <Wallet className="w-5 h-5" />
           <span className="text-xs font-bold tracking-wide uppercase">المصروفات الميدانية</span>
