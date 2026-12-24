@@ -3560,7 +3560,15 @@ async function startServer() {
       const scopedKeys = ['cases', 'clients', 'sessions', 'hearings', 'archive', 'documents', 'executions', 'borrowings', 'notes', 'legal_actions', 'document_loans', 'notebook_notes', 'audio_notes', 'fieldExpenses', 'financeTransactions'];
       // مدير الفرع بيشوف كل موكلين وقضايا المكتب — مش فرعه بس. الفلترة بالفرع
       // باقية على الجلسات والمستندات والمالية والمصاريف زي ما هي.
-      const keysToScope = scopedKeys.filter((key) => key !== 'cases' && key !== 'clients');
+      // أما المحامي المساعد (assistant_lawyer) فبيشوف فرعه بس في كل حاجة،
+      // بما فيها الموكلين والقضايا: الاستثناء اللي فوق كان بيتطبّق على كل دور
+      // مش كامل الصلاحية، فالمحامي كان بياخد قضايا وموكلين كل الفروع من
+      // السيرفر نفسه (مش مخفيين في الواجهة بس). بوابة الحمل كشفتها:
+      // «dev_5 (محامي br1) شاف 400 قضية من غير فرعه».
+      const isAssistantLawyerReader = String(readerRole || '') === 'assistant_lawyer';
+      const keysToScope = isAssistantLawyerReader
+        ? scopedKeys
+        : scopedKeys.filter((key) => key !== 'cases' && key !== 'clients');
       for (const key of keysToScope) {
         const list = deltaPayload[key];
         if (!Array.isArray(list)) continue;
