@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
 import { TopNavbar } from './components/TopNavbar';
 import { StorageHealthBanner } from './components/StorageHealthBanner';
+import { AiRuntimeBanner } from './components/AiRuntimeBanner';
 import { PushNotificationSystem } from './components/PushNotificationSystem';
 import { useSpherePrint } from './hooks/useSpherePrint';
 import { DashboardTab } from './components/DashboardTab';
@@ -745,6 +746,9 @@ export default function App() {
               الغد جوه كارت الجلسات، والباقي في قايمة الجرس). أول حاجة تحت
               الهيدر هي الكروت، على الكمبيوتر والتليفون. */}
           <StorageHealthBanner />
+          {/* شريط حالة الذكاء المحلي: كان مكتوب بس مش متحمّل في أي شاشة،
+              فالمستخدم ما كانش بيشوف لا نسبة ولا رسالة خطأ أثناء التنزيل. */}
+          <AiRuntimeBanner />
 
           {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
           {!isNativeShell() && <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />}
