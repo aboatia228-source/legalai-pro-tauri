@@ -69,6 +69,21 @@ try {
         cls: card ? (card.className || '').toString().slice(0, 160) : '(no .app-card)',
         glassCls: glass ? (glass.className || '').toString().slice(0, 120) : '(no glass)',
         glassBg: glass ? getComputedStyle(glass).backgroundColor : '',
+        ancestors: (() => {
+          const out = [];
+          let el = card ? card.parentElement : null;
+          // الوقوف عند أرضية التطبيق (.app-zoom-root): دي الخلفية نفسها اللي
+          // المفروض تبان من ورا البطاقة، مش حاوية وسيطة واخدة لون مصمت.
+          while (el && el !== document.body && !el.classList.contains('app-zoom-root')) {
+            const cs = getComputedStyle(el);
+            const a = (() => { const p = (cs.backgroundColor || '').match(/[\d.]+/g)?.map(Number) ?? []; return p.length >= 4 ? p[3] : 1; })();
+            if (a > 0.001 || (cs.backgroundImage && cs.backgroundImage !== 'none')) out.push({ cls: (el.className || '').toString().slice(0, 40), bg: cs.backgroundColor, img: cs.backgroundImage.slice(0, 30) });
+            el = el.parentElement;
+          }
+          return out;
+        })(),
+        shadow: card ? getComputedStyle(card).boxShadow : '',
+        bgImage: card ? getComputedStyle(card).backgroundImage : '',
         surfaceRgb: (() => { const d = document.createElement('div'); d.style.backgroundColor = 'var(--app-surface, #ffffff)'; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); const p = c.match(/[\d.]+/g)?.map(Number) ?? []; return p.slice(0, 3); })(),
       };
     });
@@ -84,6 +99,10 @@ try {
     // عند alpha = 0 المتصفح بيرجّع أسود شفاف (0,0,0,0) والقناة RGB بتضيع —
     // مفيش لون يتقارن، والبند بيتخطى هناك بس.
     const rgbMatch = m.cardAlpha <= 0.001 || (cardRgb.length === 3 && surf.length === 3 && cardRgb.every((v, i) => Math.abs(v - surf[i]) <= 3));
+    if (level === 0) {
+      check('٤ عند 0٪: مفيش ظل ولا تدرّج على البطاقة', m.shadow === 'none' && m.bgImage === 'none', `shadow=${m.shadow.slice(0, 40)} img=${m.bgImage.slice(0, 40)}`);
+      check('٥ عند 0٪: كل الحاويات الوسيطة شفافة', m.ancestors.length === 0, `opaque_ancestors=${JSON.stringify(m.ancestors).slice(0, 260)}`);
+    }
     check(`٣ عند ${Math.round(level * 100)}٪: أساس لون البطاقة = سطح الثيم (مش أبيض ثابت)`, rgbMatch,
       `card_rgb=${JSON.stringify(cardRgb)} surface_rgb=${JSON.stringify(surf)}`);
     check(`٢ عند ${Math.round(level * 100)}٪: مفيش inline style شفافية على البطاقة`, !/background|opacity|--card-alpha/i.test(m.inline),

@@ -2709,3 +2709,12 @@ html.floor-tint-soft .app-zoom-root {
 .app-card.app-card {
   background-color: color-mix(in srgb, var(--app-surface, #ffffff) calc(var(--card-alpha, 0) * 100%), transparent) !important;
 }
+
+/* عند شفافية صفر: مفيش ظل ولا تدرّج — الاتنين بيعملوا طبقة باهتة فوق الأرضية
+   حتى لو background-color شفاف تمامًا. ويفضل حد 1px بلون الثيم عشان البطاقة
+   ما تختفيش وتلتحم بالأرضية. */
+[data-card-alpha-zero] .app-card.app-card {
+  box-shadow: none !important;
+  background-image: none !important;
+  border: 1px solid var(--app-border, rgba(148, 163, 184, 0.35)) !important;
+}

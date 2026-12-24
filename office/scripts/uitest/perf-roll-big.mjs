@@ -8,7 +8,7 @@ const cases = Array.from({ length: 400 }, (_, i) => ({ id: `k${i}`, no: `${2000 
 const sessions = Array.from({ length: 300 }, (_, i) => ({ id: `s${i}`, caseId: `k${i}`, caseNo: `${2000 + i}`, client: `موكل ${(i % 1000) + 1}`, court: 'محكمة أسيوط', date: '2026-12-28', action: 'مرافعة', decision: 'حجز للحكم', branchId: 'main' }));
 const seed = makeSeed({ role: 'general_manager', clients, cases, sessions });
 const dir = `/tmp/perfroll-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
-const office = await startSeededOffice({ seed, port: 4853, dataDir: dir });
+const office = await startSeededOffice({ seed, port: 4860 + Math.floor(Math.random() * 30), dataDir: dir });
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {} });
 const page = await ctx.newPage();
