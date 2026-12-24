@@ -1632,7 +1632,11 @@ nav.mobile-bottomnav .nav-item svg {
   .app-bottombar__item.is-active .app-bottombar__label { display: block; font-size: 9px; }
   .app-bottombar__icon svg { width: 1.15rem; height: 1.15rem; }
 }
-.app-bottombar__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-bottombar__label {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* سطر واضح: من غير line-height الصندوق كان 11px لخط 9px فالنزلات بتتقص. */
+  line-height: 1.5; padding-bottom: 2px;
+}
 .app-bottombar__badge {
   position: absolute;
   top: -4px;
@@ -2012,8 +2016,9 @@ nav.mobile-bottomnav .nav-item svg {
 /* 1) مساحة اللوح: الشريط نفسه بياخد ١٨px فاضية فوقه، والمحتوى بيتزحزح بنفسها */
 .app-bottombar {
   padding-top: 0;
-  height: calc(4.25rem + env(safe-area-inset-bottom));
-  overflow: hidden;
+  height: calc(4.5rem + env(safe-area-inset-bottom));
+  /* مش hidden: القص كان بيقطع نزلات الحروف العربية في اسم القسم النشط. */
+  overflow: visible;
 }
 @media (min-width: 768px) {
   .app-bottombar { height: calc(3.5rem + env(safe-area-inset-bottom)); }
@@ -2531,7 +2536,7 @@ html.theme-dark #sphere-floor {
    ============================================================================ */
 /* ٣.٧٥rem كان قصير على سطر الأيقونة + اسم القسم: الاسم كان بيتقص تحت
    شريط الحالة (لقطة ٣٩٠×٨٤٤، ٢٥ ديسمبر). */
-:root { --app-bottombar-h: calc(4.25rem + env(safe-area-inset-bottom)); }
+:root { --app-bottombar-h: calc(4.5rem + env(safe-area-inset-bottom)); }
 @media (min-width: 768px) { :root { --app-bottombar-h: calc(3.5rem + env(safe-area-inset-bottom)); } }
 /* الأرضية بتنتهي عند الشريط فعلًا: .app-zoom-root بيتقصّر بارتفاع الشريط
    (وشريط التوقيع على التليفون)، فمفيش محتوى بيمتد تحته ومفيش حاجة للحشو
