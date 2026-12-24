@@ -526,6 +526,15 @@ export function mergeStore(
         const outcome = mergeFieldsForDevice({
           baseRow, incoming: raw, current, at, deviceId: device, uid: authorUid,
         });
+        // نفس التعديل بالحرف اتحسم قبل كده لنفس الجهاز: إعادة إرساله مش تعارض
+        // جديد ومش بتفتح مراجعة تانية. الجهاز بياخد رد التعارض ونسخة المكتب.
+        const fingerprint = JSON.stringify(raw);
+        const alreadyDecidedSameEdit = reviews.some((r) => r.collection === collection && r.id === raw.id && r.status !== 'open'
+          && (r.candidates || []).some((c: any) => String(c?.deviceId || '') === device && JSON.stringify(c?.row || null) === fingerprint));
+        if (outcome.conflicted.length > 0 && alreadyDecidedSameEdit) {
+          report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
+          continue;
+        }
         if (outcome.conflicted.length > 0) {
           const item = ensureReview(raw.id, current);
           addCandidate(item, raw);
