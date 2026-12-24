@@ -1045,10 +1045,13 @@ fn hub_proxy(request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Ve
 /// الصفحة القديمة (__origin_bridge) بتقرا مخزنها وتبعته، وهنا بنكتبه وبعدين
 /// بنعمل reload عشان الواجهة تبدأ والمخزن جاهز.
 const ORIGIN_MIGRATION_JS: &str = r#"(function () {
+ try {
   if (__DIAG__) {
     var diag = function () {
       try {
-        document.title = 'DIAG ' + location.href + ' api=' + (window.__TAURI__ ? 'Y' : 'N') + ' int=' + (window.__TAURI_INTERNALS__ ? 'Y' : 'N');
+        var lsOk = 'N', lsKeys = -1;
+        try { lsKeys = localStorage.length; lsOk = 'Y'; } catch (e) { lsOk = 'E'; }
+        document.title = 'DIAG api=' + (window.__TAURI__ ? 'Y' : 'N') + ' int=' + (window.__TAURI_INTERNALS__ ? 'Y' : 'N') + ' hostApi=' + (window.hostApi ? 'Y' : 'N') + ' ls=' + lsOk + ' keys=' + lsKeys;
         try { fetch('/__bridge_ping?href=' + encodeURIComponent(location.href) + '&api=' + (window.__TAURI__ ? '1' : '0') + '&int=' + (window.__TAURI_INTERNALS__ ? '1' : '0'), { cache: 'no-store' }); } catch (e) {}
       } catch (e) {}
     };
@@ -1110,6 +1113,9 @@ const ORIGIN_MIGRATION_JS: &str = r#"(function () {
     askDump();
   }
   setTimeout(function () { if (!settled) { settled = true; location.reload(); } }, 8000);
+ } catch (e) {
+  try { document.title = 'MIGRATE_ERROR ' + String(e && e.message || e); } catch (e2) {}
+ }
 })();"#;
 
 fn origin_migration_script(port: u16, check_storage: bool, seed_old: bool) -> String {
@@ -1639,10 +1645,12 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
     clear_webview_caches_if_version_changed(&log_dir);
     let check_storage = std::env::var("LEGALAI_STORAGE_CHECK").ok().as_deref() == Some("1");
     let seed_old = std::env::var("LEGALAI_SEED_OLD_STORAGE").ok().as_deref() == Some("1");
+    // الجسر الأول وبعده الترحيل: لو الترحيل وقع لأي سبب، الجسر يبقى اتحقن
+    // والواجهة تعرف نفسها إنها نسخة المكتب بدل ما تقف على كارت «جهاز عميل».
     let script = format!(
         "{}\n{}",
-        origin_migration_script(port, check_storage, seed_old),
-        bridge_script(secret, DISPLAY_VERSION, port)
+        bridge_script(secret, DISPLAY_VERSION, port),
+        origin_migration_script(port, check_storage, seed_old)
     );
     let handle = app.clone();
     // النافذة بتتبني على الخيط الرئيسي دايمًا. من مسار الإعداد الطلب بييجي من
