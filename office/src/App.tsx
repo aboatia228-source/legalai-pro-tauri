@@ -1412,7 +1412,9 @@ export default function App() {
             position: 'fixed',
             insetInline: 0,
             bottom: 0,
-            zIndex: 60,
+            /* 40 مش 60: المودالات z-50، والحاوية المثبّتة كانت بتغطي زر
+               «حفظ» في فورم الموكل على التليفون فالضغط بيعدي عليها. */
+            zIndex: 40,
             display: 'flex',
             flexDirection: 'column-reverse',
             ...(() => {
