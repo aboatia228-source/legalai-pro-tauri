@@ -137,7 +137,7 @@ export const AIAssistantTab: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('cases')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[#f1fcfc] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[color:var(--app-border)] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <FolderTree className="w-3.5 h-3.5 text-slate-700" />
               <span>قضايا المكتب</span>
@@ -145,7 +145,7 @@ export const AIAssistantTab: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('execution-notices')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[#f1fcfc] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[color:var(--app-border)] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <Stamp className="w-3.5 h-3.5 text-slate-700" />
               <span>جدول الإعلانات</span>
@@ -153,7 +153,7 @@ export const AIAssistantTab: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('encyclopedia')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[#f1fcfc] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[color:var(--app-border)] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <BookOpen className="w-3.5 h-3.5 text-slate-700" />
               <span>الموسوعة القضائية</span>

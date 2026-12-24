@@ -81,6 +81,10 @@ jobs:
       # ١١ خلية كانت بتحمر على runner ويندوز وبتعدّي على نفس الكوميت على لينكس،
       # فاللي بيحكم هو نتيجة لينكس. مفيش allowlist ومفيش skip: أي خلية حمرا هنا
       # بتوقف النشر، وأي خلية جديدة حمرا بتحجب تلقائيًا.
+      - name: بوابة الألوان — كل لون من متغيّر ثيم
+        working-directory: office
+        run: node scripts/verify-colors.mjs
+
       - name: مصفوفة القواعد — كل قاعدة ليها اختبارها
         working-directory: office
         timeout-minutes: 25

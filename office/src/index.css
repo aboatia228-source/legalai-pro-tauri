@@ -1968,7 +1968,9 @@ nav.mobile-bottomnav .nav-item svg {
   }
   .app-status-strip > div { width: auto; }
   .app-status-strip__stats, .app-status-strip__hints { display: none !important; }
-  .app-status-strip__credit { justify-content: flex-start; gap: 4px; }
+  /* الترتيب المطلوب: الاسم الأول على اليمين، و«متصل» على شماله. */
+  .app-status-strip__credit { order: 1; justify-content: flex-start; gap: 4px; }
+  .app-status-strip > div { order: 2; }
   .app-status-strip__credit img { height: 12px; width: 12px; }
 }
 

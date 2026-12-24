@@ -523,7 +523,7 @@ export default function App() {
     const toPaper = () => {
       try {
         saved = document.body.style.getPropertyValue('background-color');
-        document.body.style.setProperty('background-color', '#ffffff', 'important');
+        document.body.style.setProperty('background-color', '#ffffff', 'important'); // color-gate-allow: ورق الطباعة أبيض مش لون واجهة
         document.body.style.setProperty('background-image', 'none', 'important');
       } catch { /* ignore */ }
     };
@@ -1424,10 +1424,10 @@ export default function App() {
               : { '--app-bg': cfg?.appBg, '--app-surface': cfg?.appSurface, '--app-text': cfg?.appText, '--app-muted': cfg?.appMuted, '--app-border': cfg?.appBorder };
             // الشريطان زجاج: نفس سطح الثيم بشفافية + نفس حد الزجاج اللمّاع
             // بتاع الكروت، فاللوح امتداد بصري للأرضية مش لون لوحده.
-            const surface = (d ? d.surface : cfg?.appSurface) || '#171D2B';
+            const surface = (d ? d.surface : cfg?.appSurface) || '#171D2B'; // color-gate-allow: آخر بديل لو ملف الثيم ناقص
             vars['--app-bar-glass'] = `color-mix(in srgb, ${surface} 78%, transparent)`;
-            vars['--app-glass-edge'] = d ? 'rgba(255,255,255,0.14)' : (cfg?.glassEdge || 'rgba(255,255,255,0.60)');
-            vars['--app-glass-inset'] = cfg?.glassInset || 'inset 0 1px 0 rgba(255,255,255,0.10)';
+            vars['--app-glass-edge'] = d ? 'rgba(255,255,255,0.14)' : (cfg?.glassEdge || 'rgba(255,255,255,0.60)'); // color-gate-allow: حد الزجاج جاي من الثيم وفوقه بديل
+            vars['--app-glass-inset'] = cfg?.glassInset || 'inset 0 1px 0 rgba(255,255,255,0.10)'; // color-gate-allow: نفس السبب
             const clean: Record<string, string> = {};
             for (const [k, v] of Object.entries(vars)) if (v) clean[k] = v;
             return Object.keys(clean).length ? (clean as React.CSSProperties) : undefined;
