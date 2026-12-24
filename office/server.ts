@@ -3655,8 +3655,20 @@ async function startServer() {
     const data = pushed.data || {};
 
     // 1) بيانات الموكلين: ممنوعة على المحامي بالكامل.
+    // الرفض بيتسجّل بالاسم لكل صف، مش بالعدد بس: الحذف الصامت كان بيخلي
+    // الجهاز يقول «آخر مزامنة غير مكتملة» من غير سبب. الحقل refusedClients
+    // كان موجود، لكن rejectedReasons — اللي الجهاز بيقراه — كان فاضي.
     if (Array.isArray(data.clients) && data.clients.length > 0) {
       counts.clientData += data.clients.length;
+      pushed.namedRejections = [
+        ...(Array.isArray((pushed as any).namedRejections) ? (pushed as any).namedRejections : []),
+        ...data.clients.map((row: any) => ({
+          collection: 'clients',
+          id: String(row?.id || ''),
+          error: 'CLIENT_MANAGER_ONLY',
+          role,
+        })),
+      ];
       delete data.clients;
     }
 
@@ -4273,8 +4285,11 @@ async function startServer() {
         // الحفظ على القرص: لو فشل، ده بيقول للجهاز إن الكتابة مش مضمونة.
         persisted,
         ...(persisted ? {} : { persistError: lastPersistError, persistPath: DB_STORAGE_PATH }),
-        rejected: rejectedRecords.length,
-        rejectedReasons: rejectedRecords.slice(0, 10),
+        rejected: rejectedRecords.length + ((pushed as any).namedRejections?.length || 0),
+        rejectedReasons: [
+          ...(((pushed as any).namedRejections || []) as any[]),
+          ...rejectedRecords,
+        ].slice(0, 10),
         // سجلات اتجاهلت لأنها مش من فرع الجهاز: بتتقال بالعدد بدل ما تختفي.
         ...(pushed.dropped > 0 ? { droppedByScope: pushed.dropped } : {}),
         // وأسباب الرفض بالاسم: مالية، فرع، وحدة مقفولة، سجلات مدير.
