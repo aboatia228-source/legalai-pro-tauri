@@ -870,6 +870,21 @@ async function startServer() {
     }
   });
 
+  // «تحقق من الملف»: بيمسح بصمة الموديل فيعيد المحرك حساب الـSHA256 ويعرض
+  // النتيجة، بدل ما المستخدم يمسح الملف بنفسه أو يعيد تنزيل ٣ جيجا.
+  app.post('/api/ai/verify', async (req, res) => {
+    try {
+      if (!hubActorOf(req).profile) {
+        return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'التحقق من ملف الموديل متاح للجهاز الموثق أو واجهة المكتب.' });
+      }
+      const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
+      fs.writeFileSync(path.join(dir, 'ai-verify-request'), new Date().toISOString(), 'utf-8');
+      return res.json({ success: true });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'VERIFY_REQUEST_FAILED' });
+    }
+  });
+
   app.post('/api/ai/config', (req, res) => {
     // غياب الهوية مش صلاحية كاملة: requireFullAccess بيرفض الغياب والدور الناقص.
     const configProfile = requireFullAccess(req, res, 'إعدادات الذكاء للمدير العام أو المكتب الرئيسي فقط.');

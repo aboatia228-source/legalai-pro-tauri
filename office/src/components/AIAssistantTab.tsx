@@ -13,6 +13,7 @@ import {
 } from '../types';
 import { JudicialDraftSeed } from '../lib/judicialAiClient';
 import { JudicialAIStudio, JudicialCategory } from './JudicialAIStudio';
+import { AiModelPanel } from './AiModelPanel';
 import { CaseIntelligenceAnalyzer } from './CaseIntelligenceAnalyzer';
 import { LegalDeadlinesResearcher } from './LegalDeadlinesResearcher';
 
@@ -78,6 +79,9 @@ export const AIAssistantTab: React.FC<Props> = ({
 
   return (
     <div className="flex flex-col gap-3 animate-fadeIn" dir="rtl">
+      {/* حالة موديل الذكاء المحلي: التنزيل والتحقق والتحميل — مكانها الطبيعي
+          عند شاشة الذكاء القضائي عشان المستخدم يشوف اللي بيحصل. */}
+      <AiModelPanel />
       {/* Top Bar & Workspace Mode Switcher */}
       <div
         style={{ borderColor: '#f1fcfc' }}

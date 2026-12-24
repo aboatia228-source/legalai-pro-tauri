@@ -147,10 +147,18 @@ async function ensureModel() {
   // 4) التنزيل: محاولات متتالية بتكمل من نفس المكان (Range) بدل ما تقف.
   const delaysMs = [0, 5000, 15000, 45000, 120000, 300000];
   let lastError = '';
+  let speedProbe = { at: 0, bytes: 0 };
   for (let attempt = 0; attempt < delaysMs.length; attempt += 1) {
     if (delaysMs[attempt] > 0) {
       const waitSec = Math.round(delaysMs[attempt] / 1000);
-      writeState({ state: 'downloading', progress: 0, detail: `استكمال تنزيل الموديل بعد ${waitSec} ثانية (محاولة ${attempt + 1})` });
+      writeState({
+        state: 'retrying',
+        progress: 0,
+        attempt: attempt + 1,
+        maxAttempts: delaysMs.length,
+        nextRetryAt: new Date(Date.now() + delaysMs[attempt]).toISOString(),
+        detail: `هيكمل التنزيل بعد ${waitSec} ثانية (محاولة ${attempt + 1} من ${delaysMs.length})`,
+      });
       hubLog(`ai model retry ${attempt + 1} after ${waitSec}s: ${lastError}`);
       await new Promise((r) => setTimeout(r, delaysMs[attempt]));
     }
@@ -165,12 +173,19 @@ async function ensureModel() {
           if (e.kind === 'restart') hubLog(`ai model resume unsupported: ${e.reason}`);
         },
         onProgress: ({ downloadedBytes, totalBytes, progress }) => {
+          const now = Date.now();
+          const prev = speedProbe;
+          const bytesPerSec = prev.at && now > prev.at ? Math.round(((downloadedBytes - prev.bytes) * 1000) / (now - prev.at)) : 0;
+          speedProbe = { at: now, bytes: downloadedBytes };
           writeState({
             state: 'downloading',
             progress,
             downloadedBytes,
             totalBytes,
-            detail: `تنزيل موديل ${MODEL.id}: ${progress}% (محاولة ${attempt + 1})`,
+            bytesPerSec,
+            attempt: attempt + 1,
+            maxAttempts: delaysMs.length,
+            detail: `تنزيل موديل ${MODEL.id}: ${progress}% (محاولة ${attempt + 1} من ${delaysMs.length})`,
           });
         },
       });
@@ -233,23 +248,41 @@ function serverArgs(modelFile) {
   ];
 }
 
-async function main() {
+/** طلب إعادة محاولة من الواجهة: ملف في مجلد البيانات — القناة الوحيدة المتاحة. */
+function retryRequestPath() {
+  return path.join(dataDir(), 'ai-retry-request');
+}
+
+function verifyRequestPath() {
+  return path.join(dataDir(), 'ai-verify-request');
+}
+
+function takeRequest(file) {
+  try {
+    if (fs.existsSync(file)) {
+      fs.unlinkSync(file);
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+/** دورة واحدة: فحص → تنزيل/تحقق → تشغيل → انتظار الجاهزية. */
+async function runOnce() {
   writeState({ state: 'starting', progress: 0, detail: 'تجهيز محرك الذكاء المحلي' });
   if (await probeHealth(1200)) {
     writeState({ state: 'ready', progress: 100, detail: `${MODEL.id} شغال` });
-    return;
+    return true;
   }
   const dir = serverDir();
   if (!dir) {
-    writeState({ state: 'error', detail: 'محرك الذكاء المحلي مش موجود في النسخة (resources/ai-runtime).' });
-    process.exitCode = 1;
-    return;
+    writeState({ state: 'error', code: 'ENGINE_MISSING', detail: 'محرك الذكاء المحلي مش موجود في النسخة (resources/ai-runtime).' });
+    hubLog('ai engine missing: resources/ai-runtime/llama-server.exe not found');
+    return false;
   }
   const modelFile = await ensureModel();
   writeState({ state: 'loading', progress: 100, detail: 'تحميل الموديل في الذاكرة' });
   spawnServer(path.join(dir, 'llama-server.exe'), serverArgs(modelFile), dir);
-  // تحميل ٣.٧B في الذاكرة على جهاز قديم بياخد دقايق — بنقول للمستخدم
-  // «بيجهّز الموديل» كل ٣٠ ثانية، ومبنستسلمش بعد ٥ دقايق زي الأول.
   hubLog('ai engine loading model into memory');
   const loadStart = Date.now();
   const ticker = setInterval(() => {
@@ -262,9 +295,38 @@ async function main() {
   writeState(
     ok
       ? { state: 'ready', progress: 100, detail: `${MODEL.id} جاهز على ${SERVER_BASE}` }
-      : { state: 'error', progress: 100, detail: 'المحرك ما اشتغلش' }
+      : { state: 'error', code: 'ENGINE_NOT_READY', progress: 100, detail: 'المحرك ما اشتغلش في ١٥ دقيقة — جرّب «إعادة المحاولة».' }
   );
-  if (!ok) process.exitCode = 1;
+  return ok;
+}
+
+async function main() {
+  for (;;) {
+    try {
+      await runOnce();
+    } catch (err) {
+      const detail = String((err && err.message) || err).slice(0, 200);
+      writeState({ state: 'error', code: 'MODEL_PREP_FAILED', progress: 0, detail });
+      hubLog(`ai runtime cycle failed: ${detail}`);
+    }
+    // بنقعد مستنيين: إما طلب «إعادة المحاولة» من الواجهة، أو «تحقق من الملف»،
+    // أو ١٠ دقايق نعيد لوحدنا. قبل كده كانت الدورة بتشتغل مرة وتقف خلاص.
+    const deadline = Date.now() + 10 * 60 * 1000;
+    for (;;) {
+      if (takeRequest(verifyRequestPath())) {
+        const target = modelPath();
+        try { fs.unlinkSync(`${target}.sha256`); } catch {}
+        hubLog('ai model verify requested from UI');
+        break;
+      }
+      if (takeRequest(retryRequestPath())) {
+        hubLog('ai model retry requested from UI');
+        break;
+      }
+      if (Date.now() > deadline) break;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
 }
 
 main().catch((err) => {
