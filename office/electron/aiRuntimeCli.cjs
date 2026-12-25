@@ -295,7 +295,7 @@ async function runOnce() {
   writeState(
     ok
       ? { state: 'ready', progress: 100, detail: `${MODEL.id} جاهز على ${SERVER_BASE}` }
-      : { state: 'error', code: 'ENGINE_NOT_READY', progress: 100, detail: 'المحرك ما اشتغلش في ١٥ دقيقة — جرّب «إعادة المحاولة».' }
+      : { state: 'error', code: 'ENGINE_NOT_READY', progress: 100, detail: 'المحرك ما اشتغلش في 15 دقيقة — جرّب «إعادة المحاولة».' }
   );
   return ok;
 }
@@ -310,7 +310,7 @@ async function main() {
       hubLog(`ai runtime cycle failed: ${detail}`);
     }
     // بنقعد مستنيين: إما طلب «إعادة المحاولة» من الواجهة، أو «تحقق من الملف»،
-    // أو ١٠ دقايق نعيد لوحدنا. قبل كده كانت الدورة بتشتغل مرة وتقف خلاص.
+    // أو 10 دقايق نعيد لوحدنا. قبل كده كانت الدورة بتشتغل مرة وتقف خلاص.
     const deadline = Date.now() + 10 * 60 * 1000;
     for (;;) {
       if (takeRequest(verifyRequestPath())) {

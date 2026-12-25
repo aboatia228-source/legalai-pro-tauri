@@ -102,6 +102,17 @@ fn resolve_backup_child(app: &tauri::AppHandle) -> Option<PathBuf> {
 /// بيطبعه (سطر JSON لكل خطوة، وآخر سطر هو النتيجة). مفيش تفسير هنا —
 /// السكربت هو اللي بيقرر، والغلاف بينقل.
 fn run_backup_child(node: &Path, script: &Path, job: &str) -> Result<String, String> {
+    run_backup_child_with_key(node, script, job, None)
+}
+
+/// نفس التشغيل، ومعاه مفتاح قفل المخزن لما العملية تحتاجه (النسخة بس).
+/// المفتاح بيوصل للعملية في البيئة، مش في الطلب، ومش بيتكتب في أي ملف.
+fn run_backup_child_with_key(
+    node: &Path,
+    script: &Path,
+    job: &str,
+    store_key: Option<&str>,
+) -> Result<String, String> {
     let mut backup_cmd = Command::new(node);
     backup_cmd
         .arg(script)
@@ -109,6 +120,9 @@ fn run_backup_child(node: &Path, script: &Path, job: &str) -> Result<String, Str
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .env("ELECTRON_RUN_AS_NODE", "1");
+    if let Some(key) = store_key {
+        backup_cmd.env("LEGALAI_STORE_KEY", key);
+    }
     hidden(&mut backup_cmd);
     let mut child = backup_cmd
         .spawn()
@@ -173,6 +187,43 @@ fn resolve_electron_script(app: &tauri::AppHandle, name: &str) -> Option<PathBuf
     candidates.into_iter().find(|p| p.exists())
 }
 
+
+/// الاستعادة لازم تكون والسيرفر واقف — ده مش تفضيل، ده شرط السلامة:
+/// السيرفر بيكتب المخزن في الذاكرة وبيعمل temp+rename كل ما البيانات تتغير،
+/// فلو الاستبدال حصل وهو شغال، أول كتابة بعده بتمسح الاستعادة أو تخلط
+/// نصين. الضمان هنا ثلاث خطوات مقاسة:
+///  1. الهب اللي الغلاف شغّله بيتقفل (kill + wait) — مش بنفترض إنه مات.
+///  2. بنستنى لحد ما البورت يرفض الاتصال ومفيش رد /api/health بهوية خدمتنا،
+///     بمهلة 15 ثانية. لو لسه بيرد، بنرفض الاستعادة بدل ما نكتب تحت سيرفر حي.
+///  3. الاستبدال نفسه ذرّي في السكربت (رينيم مجلد كامل)، فمفيش لحظة يكون
+///     فيها المخزن نصّه من النسخة ونصّه من الحالي.
+fn stop_hub_for_restore(app: &tauri::AppHandle, port: u16) -> Result<(), String> {
+    if let Some(state) = app.try_state::<HubProcess>() {
+        if let Ok(mut slot) = state.0.lock() {
+            if let Some(mut child) = slot.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        let probe = std::net::TcpStream::connect_timeout(
+            &std::net::SocketAddr::from(([127u8, 0, 0, 1], port)),
+            std::time::Duration::from_millis(250),
+        );
+        if probe.is_err() && hub_service_identity(port).is_none() {
+            return Ok(());
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err(format!(
+                "سيرفر المكتب لسه شغال على البورت {port} — مش هسترجع والبيانات بتتكتب. اقفل البرنامج من التري وافتحه وجرب تاني."
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+}
+
 /// النسخة الاحتياطية بعبارة مرور: العملية نفسها في tauriBackupHost.cjs،
 /// والعبارة بتيجي في الطلب وبتفضل في الذاكرة — مفيش كتابة ليها في أي مكان.
 #[tauri::command]
@@ -183,9 +234,64 @@ async fn backup_job(app: tauri::AppHandle, job: String) -> Result<String, String
     let job = with_data_dir(&job)?;
     let script = resolve_electron_script(&app, "tauriBackupHost.cjs")
         .ok_or_else(|| "سكربت النسخة الاحتياطية مش موجود في الحزمة (resources/electron/tauriBackupHost.cjs).".to_string())?;
-    tauri::async_runtime::spawn_blocking(move || run_backup_child(&node, &script, &job))
-        .await
-        .map_err(|err| format!("خيط النسخة الاحتياطية فشل: {err}"))?
+    // مفتاح المخزن بيتحسب هنا للعمليات اللي بتحتاجه بس (نسخة). الاستعادة
+    // بتاخد الأرشيف مكشوف، ومحتاجة مفتاح جديد بعدها — مش القديم.
+    let needs_key = serde_json::from_str::<serde_json::Value>(&job)
+        .ok()
+        .and_then(|v| v.get("op").and_then(|o| o.as_str()).map(|o| o == "backup" || o == "runPortable"))
+        .unwrap_or(false);
+    let store_key = if needs_key {
+        serde_json::from_str::<serde_json::Value>(&job)
+            .ok()
+            .and_then(|v| v.get("dataDir").and_then(|d| d.as_str()).map(|d| d.to_string()))
+            .and_then(|dir| store_seal_key(std::path::Path::new(&dir)).ok())
+    } else {
+        None
+    };
+    let is_restore = serde_json::from_str::<serde_json::Value>(&job)
+        .ok()
+        .and_then(|v| v.get("op").and_then(|o| o.as_str()).map(|o| o == "restore"))
+        .unwrap_or(false);
+    let mut hub_stopped = false;
+    if is_restore {
+        let office = load_office().ok_or_else(|| "مفيش مكتب مسجّل على الجهاز ده.".to_string())?;
+        stop_hub_for_restore(&app, office.port)?;
+        hub_stopped = true;
+        append_hub_log(&office.dir, "restore: hub stopped and port closed");
+    }
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        run_backup_child_with_key(&node, &script, &job, store_key.as_deref())
+    })
+    .await
+    .map_err(|err| format!("خيط النسخة الاحتياطية فشل: {err}"))?;
+    if is_restore {
+        let dir = load_office().map(|o| o.dir);
+        match &outcome {
+            Ok(_) => {
+                if let Some(dir) = dir {
+                    append_hub_log(&dir, "restore: files swapped, restarting");
+                }
+            }
+            Err(err) => {
+                if let Some(dir) = dir {
+                    append_hub_log(&dir, &format!("restore failed after hub stop: {err}"));
+                }
+                if hub_stopped {
+                    return Err(format!(
+                        "{err} — سيرفر المكتب واقف دلوقتي ومفيش حاجة اتلمست في البيانات الحالية. اقفل البرنامج وافتحه تاني."
+                    ));
+                }
+            }
+        }
+    }
+    outcome
+}
+
+/// إعادة تشغيل البرنامج بعد استعادة ناجحة: الهب الجديد بيقفل المخزن المستعاد
+/// بمفتاح جديد للجهاز ده، والنافذة بتفتح على بيانات النسخة.
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) {
+    app.restart();
 }
 
 /// ذيل stderr بتاع سيرفر المكتب: آخر 4 كيلو بايت بس، بقصّ آمن على حدود
@@ -304,17 +410,18 @@ fn hub_health_body(port: u16, read_timeout_secs: u64) -> Option<String> {
     Some(body)
 }
 
-/// المخزن جاهز = الهب ردّ على /api/health وفي ردّه مسار مخزن ومصدره مش فشل.
+/// المخزن جاهز = الهب ردّ على /api/health وقال إن المخزن جاهز ومصدره مش فشل.
+/// الرد العام مبقاش فيه مسار المخزن (ده كان بيتعرض لأي حد على الشبكة)، فبنقرا
+/// العلامة المخصصة: storeReady / storeSource.
 fn hub_store_ready(port: u16) -> bool {
     let Some(body) = hub_health_body(port, 12) else {
         return false;
     };
     match serde_json::from_str::<serde_json::Value>(&body) {
         Ok(json) => {
-            let store = json.get("store");
-            let path = store.and_then(|s| s.get("path")).and_then(|v| v.as_str()).unwrap_or("");
-            let source = store.and_then(|s| s.get("source")).and_then(|v| v.as_str()).unwrap_or("");
-            !path.is_empty() && source != "failed"
+            let ready = json.get("storeReady").and_then(|v| v.as_bool()).unwrap_or(false);
+            let source = json.get("storeSource").and_then(|v| v.as_str()).unwrap_or("");
+            ready && source != "failed"
         }
         // لو الجسم اتقطّع (chunked أو قراءة ناقصة) بنعتبره مش جاهز ونعيد،
         // مش بنفتح النافذة على شك.
@@ -629,6 +736,24 @@ fn pick_backup_folder(app: tauri::AppHandle, suggested: Option<String>) -> Resul
         dialog = dialog.set_directory(dir);
     }
     match dialog.blocking_pick_folder() {
+        Some(path) => Ok(path.into_path().ok().map(|p| p.display().to_string())),
+        None => Ok(None),
+    }
+}
+
+/// اختيار ملف نسخة للاستعادة من مربع حوار الغلاف. الشاشة ما بتكتبش مسار
+/// بإيدها، والمسار اللي بيرجع هو اللي بيتفحص قبل أي استعادة.
+#[tauri::command]
+fn pick_backup_file(app: tauri::AppHandle, suggested: Option<String>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut dialog = app.dialog().file();
+    dialog = dialog
+        .set_title("اختار ملف النسخة الاحتياطية")
+        .add_filter("نسخة LegalAI Pro", &["laip", "zip"]);
+    if let Some(dir) = suggested.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+        dialog = dialog.set_directory(dir);
+    }
+    match dialog.blocking_pick_file() {
         Some(path) => Ok(path.into_path().ok().map(|p| p.display().to_string())),
         None => Ok(None),
     }
@@ -1305,6 +1430,8 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
   window.appRuntime = {{ kind: 'office', platform: 'win32', edition: 'main' }};
   // الاسم الحقيقي للجسر: hostApi. الاسم القديم electronAPI بيفضل موجود كاسم
   // تاني لنفس الكائن لحد ما كل الواجهة تتحوّل، عشان مفيش حاجة تتكسر.
+{backup_bridge}
+  const backupApi = window.__installLegalaiBackupBridge ? window.__installLegalaiBackupBridge(invoke) : undefined;
   window.hostApi = window.electronAPI = {{
     isElectron: true,
     platform: 'win32',
@@ -1315,32 +1442,10 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
       if (!invoke) throw new Error('الغلاف مش جاهز');
       return invoke('backup_snapshot', {{ job: typeof job === 'string' ? job : JSON.stringify(job) }});
     }},
-    // النسخة الاحتياطية: العبارة بتتكتب في الشاشة وبتتبعت للطلب بس.
-    backup: {{
-      chooseFolder: async (suggested) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        return invoke('pick_backup_folder', {{ suggested: String(suggested || '') }});
-      }},
-      state: async (folder) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'state', folder: folder || '' }}) }}));
-      }},
-      // نفس اللي الشاشة بتناديه للنسخة الكاملة: العبارة بتيجي مع الطلب.
-      runPortable: async (job) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'runPortable', ...(job || {{}}) }}) }}));
-      }},
-      // الغلاف مش بيحفظ عبارة مرور — النداء ده مقفول بالاسم مش بالنسيان.
-      passphrase: async () => ({{ ok: false, error: 'النسخة دي مش بتحفظ عبارة المرور.' }}),
-      inspect: async (job) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'inspect', ...(job || {{}}) }}) }}));
-      }},
-      restore: async (job) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'restore', ...(job || {{}}) }}) }}));
-      }},
-    }},
+    // النسخة الاحتياطية: الشكل اللي الشاشة بتناديه (FullBackupAPI) جاي من
+    // ملف JS واحد (bridge/backup-bridge.js) بيتحقن هنا وبيتحاكى في اختبار
+    // الشاشة — منطق واحد، مش نسختين.
+    backup: backupApi,
     // لون شريط عنوان النافذة نفسه حسب الثيم.
     setTitlebarTheme: async (args) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
@@ -1433,7 +1538,8 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
 }})();"#,
         secret = secret,
         version = version,
-        port = port
+        port = port,
+        backup_bridge = include_str!("../bridge/backup-bridge.js")
     )
 }
 
@@ -1885,8 +1991,47 @@ fn proof_browser_args() -> Option<String> {
     Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={}", port))
 }
 
+/// ترميز بسيط للاستعلام: أي حرف غير آمن بيتحوّل لـ%XX. من غير مكتبات زيادة.
+fn pct_encode(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for byte in input.as_bytes() {
+        match *byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(*byte as char),
+            _ => out.push_str(&format!("%{:02X}", byte)),
+        }
+    }
+    out
+}
+
+/// آخر سطور سجل التشغيل — الشاشة بتعرضها بنفسها، فالمستخدم مش بيدور على ملف.
+fn startup_log_tail(dir: &Path, lines: usize) -> String {
+    let text = std::fs::read_to_string(dir.join("hub.log")).unwrap_or_default();
+    let mut tail: Vec<&str> = text.lines().rev().take(lines).collect();
+    tail.reverse();
+    tail.join("\n")
+}
+
 fn open_startup_problem(app: &tauri::AppHandle, reason: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let mut builder = WebviewWindowBuilder::new(app, "startup-problem", WebviewUrl::App(format!("index.html?reason={}", reason).into()))
+    // كود مسمّى لكل سبب + آخر ٣٠ سطر من السجل + مساره، كلهم في الشاشة نفسها.
+    let root = offices_root();
+    let code = match reason {
+        "port" => "HUB_PORT_BUSY",
+        "legacy" => "LEGACY_STORE_FOUND",
+        "foreign-store" => "FOREIGN_STORE_FOUND",
+        "many-offices" => "MULTIPLE_OFFICES",
+        "store" => "STORE_NOT_READY",
+        _ => "HUB_START_FAILED",
+    };
+    let log_path = root.join("hub.log");
+    let tail = startup_log_tail(&root, 30);
+    let query = format!(
+        "index.html?reason={}&code={}&path={}&log={}",
+        pct_encode(reason),
+        pct_encode(code),
+        pct_encode(&log_path.display().to_string()),
+        pct_encode(&tail)
+    );
+    let mut builder = WebviewWindowBuilder::new(app, "startup-problem", WebviewUrl::App(query.into()))
         .title("تعذّر فتح المكتب")
         .inner_size(660.0, 380.0);
     if let Some(args) = proof_browser_args() {
@@ -1912,7 +2057,7 @@ fn main() {
             });
         })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job])
+        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job, restart_app, pick_backup_file])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();

@@ -51,6 +51,13 @@ jobs:
           if (-not (Test-Path 'dist/server.cjs')) { Write-Error 'الهب ما اتبناش'; exit 1 }
           Write-Host "HUB_BUILT: $((Get-Item dist/server.cjs).Length) بايت"
 
+      # نفس فحص التكرار اللي مسار الأندرويد بيشغّله: نسخة تعدي من باب وتقع من
+      # باب تاني أسوأ من تكرار.
+      - name: كل حاجة في مكان واحد (منع التكرار)
+        working-directory: office
+        shell: pwsh
+        run: node scripts/verify-no-duplication.mjs
+
       - name: تجهيز sidecar node وموارد الهب
         shell: pwsh
         run: |

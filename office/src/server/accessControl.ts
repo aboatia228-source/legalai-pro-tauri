@@ -34,6 +34,7 @@ import {
   roleDefaultModules,
   type ModuleKey,
   type RoleProfile,
+  setOfficeIdentityUid,
 } from '../auth/roles';
 import { SYNC_ENTITY_MODULES } from '../auth/syncScope';
 
@@ -66,14 +67,35 @@ export interface AccessControllerOptions {
 /**
  * The office machine acting as itself. It is not a row in the users table and it
  * is not a device: nothing can revoke it, and no account has to exist for it.
+ *
+ * القيم اللي تحت **احتياطي لأول تشغيل بس**. المصدر الحقيقي للهوية هو سجل
+ * `officeDevice` في المخزن، وبيتغذّى هنا وقت الإقلاع عبر
+ * `setOfficeAuthorityIdentity` — عشان الصلاحية تيجي من البيانات مش من ثابت.
  */
-export const OFFICE_AUTHORITY_PROFILE: RoleProfile = {
+let officeAuthorityProfile: RoleProfile = {
   uid: 'office',
   email: '',
   displayName: 'جهاز المكتب',
-  role: 'office',
+  // جهاز المكتب مالوش دور: معرّفه من السجل هو اللي بيعطيه صلاحيته.
+  role: '' as unknown as RoleProfile['role'],
   branchId: 'main',
 };
+
+/** السجل هو اللي بيسمّي المكتب وبيعطيه معرّفه. */
+export function setOfficeAuthorityIdentity(identity: { id: string; displayName?: string }): void {
+  officeAuthorityProfile = {
+    ...officeAuthorityProfile,
+    uid: String(identity.id || officeAuthorityProfile.uid),
+    displayName: String(identity.displayName || officeAuthorityProfile.displayName),
+  };
+  // الصلاحية بتتغذّى من السجل: المعرّف هو اللي بيقول «ده جهاز المكتب».
+  setOfficeIdentityUid(officeAuthorityProfile.uid);
+}
+
+export const officeAuthorityProfileOf = (): RoleProfile => officeAuthorityProfile;
+
+/** للتوافق: أي كود لسه بيقرا الاسم القديم بياخد القيمة الحالية للسجل. */
+export const OFFICE_AUTHORITY_PROFILE: RoleProfile = officeAuthorityProfile;
 
 /** أسباب رفض السجلات عند المصدر — كل سبب بعدّده ومسمّى. */
 export interface PushRefusals {
@@ -82,6 +104,8 @@ export interface PushRefusals {
   identity: number;
   /** المحامي المساعد ما بيكتبش على بيانات الموكلين خالص. */
   clientData?: number;
+  /** سبب رفض الهوية: نص مسمّى بيوصله الجهاز/الواجهة. */
+  identityReason?: string;
   /** تغيير في بيانات القضية الأساسية (رقم، محكمة، نوع، خصم). */
   caseCore?: number;
   /** تعديل سجل مش هو اللي دخلّه. */
@@ -196,9 +220,9 @@ export function createAccessController(options: AccessControllerOptions): Access
 
     // واجهة المكتب نفسها (سر محلي أو كوكي) هي المكتب — حتى لو معاها معرّف جهاز.
     // من غير ده، تطبيق المكتب اللي عنده صف جهاز قديم بياخد نطاق الجهاز بدل المكتب،
-    // فبيقرا صفر سجلات والمخزن فيه ١٤١ صف. السر دليل هوية الواجهة، والجهاز لأ.
+    // فبيقرا صفر سجلات والمخزن فيه 141 صف. السر دليل هوية الواجهة، والجهاز لأ.
     if (options.isOfficeRequest && options.isOfficeRequest(req)) {
-      return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
+      return { profile: officeAuthorityProfileOf(), source: 'office', deviceId: '', uid: officeAuthorityProfileOf().uid };
     }
 
     // جهاز مربوط بيقول هويته: هويته هي اللي تمشي، حتى لو الطلب جاي من نفس جهاز المكتب.
@@ -219,7 +243,7 @@ export function createAccessController(options: AccessControllerOptions): Access
 
     // مفيش جهاز معروف: لو الطلب من جهاز المكتب نفسه، دي هوية المكتب.
     if (options.isOfficeRequest && options.isOfficeRequest(req)) {
-      return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
+      return { profile: officeAuthorityProfileOf(), source: 'office', deviceId: '', uid: officeAuthorityProfileOf().uid };
     }
 
     if (uid && options.trustUidHeader) {
@@ -297,7 +321,9 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
     if (actor?.source === 'office') return body;
     // غياب الهوية أو عدم صلاحيتها لا يمنح قراءة نسخة المكتب.
     if (!isActiveProfile(profile)) return {};
-    if (profile.role === 'general_manager' || profile.role === 'office') return body;
+    // جهاز المكتب بياخد نسخته الكاملة من هويته (source === 'office') فوق —
+    // مش من دور مستخدم. اللي بيفضل هنا هو المدير العام بس.
+    if (profile.role === 'general_manager') return body;
 
     let filtered: any = filterPayloadForProfile(body as OfficePayload, profile);
     if (body && typeof body === 'object') {
@@ -323,7 +349,17 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
       return {
         data: {},
         dropped,
-        refused: { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [], identity: dropped },
+        refused: {
+          module: 0,
+          branch: 0,
+          managerOnly: 0,
+          finance: 0,
+          financeIds: [],
+          identity: dropped,
+          // السبب مكتوب: المكتب اللي هويته ما قامتش بيرفض كل صفوفه، والرسالة
+          // لازم تقول كده بدل رقم صامت.
+          identityReason: actor?.source === 'office' ? 'office_identity_unavailable' : 'profile_not_active',
+        },
       };
     }
     // المصروف الميداني بيتسجل من المحامي بس — القاعدة تتبع هوية صاحب الحساب،
@@ -355,7 +391,7 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
       if (droppedOffice === 0) return { data, dropped: 0 };
       return { data: out, dropped: droppedOffice, refused: refusedOffice };
     }
-    if (profile.role === 'general_manager' || profile.role === 'office') return { data, dropped: 0 };
+    if (profile.role === 'general_manager') return { data, dropped: 0 };
 
     let dropped = 0;
     // كل سبب لوحده: الرقم العام مش بيقول للمستخدم ليه سجله مرفوض.
@@ -493,7 +529,7 @@ export function createStoreRoleDirectory(getStore: () => any): RoleDirectory {
     // role defaults for this account only. The general manager is never limited.
     const override = Array.isArray(row.modules) ? row.modules.map(String) : null;
     const modules =
-      role === 'general_manager' || role === 'office'
+      role === 'general_manager'
         ? roleDefaultModules(role)
         : override && override.length >= 0 && row.modulesCustom
         ? (override as any)

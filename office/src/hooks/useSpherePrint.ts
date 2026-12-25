@@ -88,7 +88,7 @@ export function useSpherePrint(enabled = true) {
       mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
       mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-glass', 'data-theme-mode'] });
     } catch {}
-    // تبديل التليفون/الكمبيوتر (نقطة ٧٦٨) مش شرط يجيب resize على كل متصفح.
+    // تبديل التليفون/الكمبيوتر (نقطة 768) مش شرط يجيب resize على كل متصفح.
     const mq = window.matchMedia('(max-width: 767px)');
     const onMq = () => schedule();
     try { mq.addEventListener('change', onMq); } catch { (mq as any).addListener?.(onMq); }

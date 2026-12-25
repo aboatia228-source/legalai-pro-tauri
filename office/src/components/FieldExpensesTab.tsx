@@ -40,7 +40,9 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
   // جهاز المكتب: الشاشة للمتابعة والمراجعة بس. الإدخال من تليفون المحامي،
   // والهب نفسه بيرفض أي مصروف ميداني مصدره جهاز المكتب بكود مسمّى.
   // جهاز المكتب بيتعرف بطريقتين: الغلاف (إلكترون/Tauri) أو هوية الهب (uid=office).
-  const viewOnly = readOnly !== undefined ? readOnly : isOfficeHostEdition() || actor?.uid === 'office';
+  // جهاز المكتب: الغلاف (إلكترون/Tauri) أو الهب اللي قال إن الطلب ده جهاز المكتب
+  // (readOnly جاي من الشاشة اللي بتقرا هوية الهب). مفيش معرّف مستخدم ثابت هنا.
+  const viewOnly = readOnly !== undefined ? readOnly : isOfficeHostEdition();
 
   // جهاز المكتب (عرض بس): بيشوف مصروفات كل المحامين وإجماليها، ومع كل صف
   // اسم صاحبه. المحامي على تليفونه بيشوف مصروفاته هو بس.

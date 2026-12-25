@@ -13,7 +13,6 @@ import {
 } from '../types';
 import { JudicialDraftSeed } from '../lib/judicialAiClient';
 import { JudicialAIStudio, JudicialCategory } from './JudicialAIStudio';
-import { MyRequestsTab } from './MyRequestsTab';
 import { AiModelPanel } from './AiModelPanel';
 import { CaseIntelligenceAnalyzer } from './CaseIntelligenceAnalyzer';
 import { LegalDeadlinesResearcher } from './LegalDeadlinesResearcher';
@@ -134,7 +133,7 @@ export const AIAssistantTab: React.FC<Props> = ({
             <button
               type="button"
               data-workspace-mode="requests"
-              onClick={() => setWorkspaceMode('requests')}
+              onClick={() => onNavigateTab?.('my-requests')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                 workspaceMode === 'requests'
                   ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-xs font-bold'
@@ -176,8 +175,6 @@ export const AIAssistantTab: React.FC<Props> = ({
           </div>
         )}
       </div>
-
-      {workspaceMode === 'requests' && <MyRequestsTab onNotify={onNotify} userName={officeName || 'المستخدم'} />}
 
       {workspaceMode === 'studio' && (
         <JudicialAIStudio

@@ -5,7 +5,6 @@ import {
   Users,
   UserPlus,
   ShieldCheck,
-  Building2,
   Loader2,
   AlertTriangle,
   CheckCircle2,
@@ -35,11 +34,8 @@ import {
 } from '../auth/roles';
 import {
   addUser,
-  createBranch,
-  listBranches,
   listUsers,
   updateUserAccess,
-  type BranchRecord,
   type ManagedUser,
   USERNAME_PATTERN,
 } from '../auth/usersRepo';
@@ -92,7 +88,6 @@ const MODULE_LABELS: Record<string, string> = {
  */
 export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const [users, setUsers] = useState<ManagedUser[]>([]);
-  const [branches, setBranches] = useState<BranchRecord[]>([]);
   const [conflicts, setConflicts] = useState<PendingConflictRecord[] | null>(null);
   const [pairingTokens, setPairingTokens] = useState<PairingOffer[]>([]);
   const [pairingOffer, setPairingOffer] = useState<{
@@ -118,21 +113,18 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const [newUsername, setNewUsername] = useState('');
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('assistant_lawyer');
-  const [branchName, setBranchName] = useState('');
 
   const loadAll = async () => {
     setLoading(true);
-    const [userRows, branchRows, conflictRows, tokenRows, identityState] = await Promise.all([
+    const [userRows, conflictRows, tokenRows, identityState] = await Promise.all([
       listUsers(),
-      listBranches(),
       hubListConflicts(),
-        hubListPairingTokens(),
+      hubListPairingTokens(),
       hubOfficeIdentityState(),
     ]);
     // من أول تحميل: لو هوية المكتب ناقصة، الشريط وزر الإصلاح بيظهروا فورًا.
     setIdentityMissing(identityState.missing);
     setUsers(userRows);
-    setBranches(branchRows);
     setConflicts(conflictRows);
     setPairingTokens(tokenRows || []);
     setLoading(false);
@@ -151,17 +143,6 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const branchOptions = useMemo(() => {
-    const map = new Map<string, string>();
-    branches.forEach((b) => map.set(b.id, b.name));
-    users.forEach((u) => {
-      if (u.branchId && !map.has(u.branchId)) map.set(u.branchId, u.branchId);
-    });
-    if (actor.branchId && !map.has(actor.branchId)) map.set(actor.branchId, actor.branchId);
-    if (!map.has('main')) map.set('main', 'الفرع الرئيسي');
-    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
-  }, [branches, users, actor.branchId]);
-
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusyKey('add');
@@ -172,7 +153,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       return;
     }
     try {
-      // مفيش اختيار فرع في الواجهة (قرار المستخدم ٢٤ ديسمبر: «شيله خالص»).
+      // مفيش اختيار فرع في الواجهة (قرار المستخدم 24 ديسمبر: «شيله خالص»).
       // القيمة بتتاخد من الحساب اللي بيعمل الإنشاء كبيان على الصف، ومفيش
       // فلترة بيها في أي مكان.
       await addUser({ username, displayName: newName, role: newRole, branchId: actor.branchId || 'main' }, actor);
@@ -211,20 +192,6 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
     }
   };
 
-  const handleCreateBranch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusyKey('branch');
-    try {
-      await createBranch(branchName, actor);
-      setBranchName('');
-      onNotify('✅ تم إنشاء الفرع.');
-      await loadAll();
-    } catch (err: any) {
-      onNotify(`⚠️ ${err?.message || 'تعذر إنشاء الفرع.'}`);
-    } finally {
-      setBusyKey(null);
-    }
-  };
 
   const handleResolve = async (id: string, decision: 'incoming' | 'existing') => {
     setBusyKey(id);
@@ -994,23 +961,8 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                       ))}
                     </select>
 
-                    <select
-                      value={user.branchId}
-                      disabled={isSelf || rowBusy}
-                      onChange={(e) => handleUpdate(user, { branchId: e.target.value })}
-                      className={selectClass}
-                      title={isSelf ? 'لا يمكنك تغيير فرعك بنفسك' : 'الفرع'}
-                    >
-                      {branchOptions.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))}
-                      {!branchOptions.some((b) => b.id === user.branchId) && (
-                        <option value={user.branchId}>{user.branchId}</option>
-                      )}
-                    </select>
-
+                    {/* مفيش اختيار فرع لكل مستخدم: مفيش فروع في النظام.
+                        الفرع ('main') قيمة واحدة ضمنية في بيانات المكتب. */}
                     <button
                       type="button"
                       disabled={isSelf || rowBusy}
@@ -1150,38 +1102,10 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         </div>
       )}
 
-      <form onSubmit={handleCreateBranch} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-          <Building2 className="w-4 h-4 text-emerald-400" />
-          <span>الفروع ({branchOptions.length})</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {branchOptions.map((b) => (
-            <span
-              key={b.id}
-              className="text-[11px] px-2.5 py-1 rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.03] text-slate-500 dark:text-slate-300"
-            >
-              {b.name}
-            </span>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={branchName}
-            onChange={(e) => setBranchName(e.target.value)}
-            placeholder="اسم فرع جديد"
-            className={`flex-1 ${inputClass}`}
-          />
-          <button
-            type="submit"
-            disabled={busyKey === 'branch'}
-            className="px-4 py-2 rounded-xl border border-emerald-500/40 text-emerald-300 text-xs font-bold hover:bg-emerald-500/10 disabled:opacity-60"
-          >
-            إضافة فرع
-          </button>
-        </div>
-      </form>
+      {/* قسم «الفروع» اتشال: المستخدم قرر إن مفيش فروع ومفيش نظام فروع
+          (خطة الإصلاح: no branches and no branch-based view restrictions،
+          وقرار 21 ديسمبر: «فرع اى معتش في جهاز فرع»). الفرع بقى قيمة واحدة
+          ضمنية ('main') في بيانات المكتب، مش قسم بيدير فروع. */}
     </div>
   );
 };

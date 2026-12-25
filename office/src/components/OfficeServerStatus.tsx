@@ -89,7 +89,7 @@ export const OfficeServerStatus: React.FC = () => {
         }
         if (!cancelled) {
           setState('problem');
-          setReason(msg === 'The operation was aborted.' ? 'مفيش رد خلال ٣ ثواني' : msg);
+          setReason(msg === 'The operation was aborted.' ? 'مفيش رد خلال 3 ثواني' : msg);
           setLastAttempt(new Date().toISOString());
         }
       } finally {

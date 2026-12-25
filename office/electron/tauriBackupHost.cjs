@@ -24,12 +24,15 @@ const writeFolder = (dataDir, folder) => {
   } catch { return false; }
 };
 
-// شكل الحالة اللي شاشة الإعدادات بتقراه (نفس شكل إلكترون) — عشان الشاشة
-// تشتغل زي ما هي من غير أي تغيير فيها.
+// شكل الحالة اللي شاشة الإعدادات بتقراه — نفس شكل إلكترون بالظبط، عشان
+// الشاشة تشتغل زي ما هي. أي خانة مش موجودة في نسخة Tauri بتتحط فاضية مش
+// بمعلومة مخترعة: مفيش نسخة تلقائية على جدول، ومفيش مجلد خارجي.
 function screenState(dataDir) {
   const folder = readFolder(dataDir);
   const st = backup.state({ folder });
   const last = st.lastBackup;
+  const folderExists = Boolean(folder) && fs.existsSync(folder);
+  const empty = { lastOkAt: '', lastRunAt: '', sizeBytes: 0, counts: null, error: '' };
   return {
     config: {
       localFolder: folder,
@@ -39,13 +42,41 @@ function screenState(dataDir) {
       passphraseWarningSeen: false,
     },
     status: {
+      local: { ...empty },
+      offsite: { ...empty },
       portable: last
-        ? { lastOkAt: last.at, sizeBytes: last.sizeBytes, file: last.file, error: '' }
-        : { lastOkAt: '', sizeBytes: 0, file: '', error: '' },
-      lastRunAt: last ? last.at : '',
-      busy: false,
+        ? { lastOkAt: last.at, lastRunAt: last.at, sizeBytes: last.sizeBytes, counts: null, file: last.file, error: '' }
+        : { ...empty, file: '' },
     },
+    busy: false,
+    driveSuggestion: '',
+    sameVolume: false,
+    localUnavailable: Boolean(folder) && !folderExists,
+    offsiteUnavailable: false,
+    oldLocalCopy: false,
+    oldExternalCopy: false,
+    destination: { folder, chosen: Boolean(folder), unavailable: Boolean(folder) && !folderExists },
+    restore: readRestoreResult(dataDir),
   };
+}
+
+// نتيجة آخر استعادة: ملف صغير جنب المخزن (من غير أي سر) عشان الشاشة تعرض
+// «تمت الاستعادة» بعد ما البرنامج يعيد التشغيل.
+const restoreFile = (dataDir) => path.join(String(dataDir || ''), 'restore-last.json');
+function readRestoreResult(dataDir) {
+  try {
+    const raw = fs.readFileSync(restoreFile(dataDir), 'utf-8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+function writeRestoreResult(dataDir, value) {
+  try {
+    fs.mkdirSync(String(dataDir || ''), { recursive: true });
+    fs.writeFileSync(restoreFile(dataDir), JSON.stringify(value, null, 2), 'utf-8');
+  } catch { /* الشاشة هتقول النتيجة من الرد نفسه */ }
 }
 
 (async () => {
@@ -65,6 +96,7 @@ function screenState(dataDir) {
       if (!folder) { say({ ok: false, error: 'اختار مجلد النسخة الأول.' }); process.exitCode = 2; }
       else {
         const res = await backup.backup({ dataDir: job.dataDir, folder, password: job.password,
+          storeKeyHex: process.env.LEGALAI_STORE_KEY,
           onProgress: (p) => say({ progress: p }) });
         say({ ok: true, state: screenState(job.dataDir), result: { file: res.file, name: res.name, sizeBytes: res.sizeBytes } });
       }
@@ -73,14 +105,41 @@ function screenState(dataDir) {
         dataDir: job.dataDir,
         folder: job.folder,
         password: job.password,
+        storeKeyHex: process.env.LEGALAI_STORE_KEY,
         onProgress: (p) => say({ progress: p }),
       });
       say({ ok: true, result: { file: res.file, name: res.name, sizeBytes: res.sizeBytes, files: res.records, createdAt: res.createdAt } });
     } else if (op === 'inspect') {
       const res = await backup.inspect({ archivePath: job.archivePath, password: job.password });
-      say({ ok: true, result: { files: res.files, createdAt: res.createdAt } });
+      const name = path.basename(String(job.archivePath || ''));
+      say({
+        ok: true,
+        preview: {
+          file: name,
+          archivePath: String(job.archivePath || ''),
+          createdAt: res.createdAt,
+          sealed: true, // كل نسخ .laip مقفولة بعبارة المرور
+          files: res.files,
+          portable: res.portable,
+          documents: res.counts ? res.counts.documents : 0,
+          counts: res.counts,
+          editions: [{ name: 'LegalAIPro_MasterStorage', counts: res.counts }],
+        },
+      });
     } else if (op === 'restore') {
-      const res = await backup.restore({ archivePath: job.archivePath, password: job.password, dataDir: job.dataDir });
+      const res = await backup.restore({
+        archivePath: job.archivePath,
+        password: job.password,
+        dataDir: job.dataDir,
+        // الاستعادة على نفس الجهاز بس هي اللي مسموح لها تقبل نسخة فيها مفتاح جهاز.
+        allowLegacyMachineKeys: job.allowLegacyMachineKeys === true,
+      });
+      writeRestoreResult(job.dataDir, {
+        ok: true,
+        setAside: res.previousStoreKeptAt || '',
+        files: res.files,
+        at: new Date().toISOString(),
+      });
       say({ ok: true, result: { files: res.files, previousStoreKeptAt: res.previousStoreKeptAt } });
     } else {
       say({ ok: false, error: 'عملية غير معروفة' });

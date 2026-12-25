@@ -79,7 +79,7 @@ function downloadFile(url, target, options) {
         const appending = status === 206 && startAt > 0;
         if (onEvent) onEvent({ kind: 'response', status, startAt, contentRange: String(res.headers['content-range'] || ''), acceptRanges: String(res.headers['accept-ranges'] || '') });
         if (!appending && startAt > 0) {
-          // السيرفر رد ٢٠٠ بعد تحويل: مش بيدعم الاستكمال، فبنبدأ من الأول.
+          // السيرفر رد 200 بعد تحويل: مش بيدعم الاستكمال، فبنبدأ من الأول.
           if (onEvent) onEvent({ kind: 'restart', reason: `السيرفر رد ${status} بدل 206 — بنبدأ من أول بايت` });
           startAt = 0;
         }

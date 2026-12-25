@@ -65,13 +65,14 @@ const readStore = dir => JSON.parse(fs.readFileSync(dir + '/.office_sync_db.json
 // السجل لازم ييجي بختم وقت أحدث، وإلا نواة الدمج بتعتبره من غير تغيير (applied:0).
 const stamp = row => ({ ...row, updatedAt: new Date().toISOString(), version: Number(row?.version || 0) + 1 });
 
-async function push(base, token, deviceId, body) {
+async function push(base, token, deviceId, body, extraHeaders = {}) {
   const res = await fetch(base + '/api/sync', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       'x-legalai-device-id': deviceId,
+      ...extraHeaders,
     },
     body: JSON.stringify({ deviceId, ...body }),
   });
@@ -101,6 +102,13 @@ const child = spawn('node', ['dist/server.cjs'], {
 const office = { child, base: lanIp ? `http://${lanIp}:${PORT}` : `http://127.0.0.1:${PORT}` };
 for (let i = 0; i < 120; i++) {
   try { const r = await fetch(office.base + '/api/health'); if (r.ok) break; } catch {}
+  await sleep(250);
+}
+// هوية المكتب من إثبات واجهته — نفس اللي البرنامج بيبعته. مفيش دور اسمه 'office'.
+let officeUiSecret = '';
+for (let i = 0; i < 40; i++) {
+  try { officeUiSecret = fs.readFileSync(path.join(dir, '.office_ui_secret'), 'utf8').trim(); } catch {}
+  if (officeUiSecret) break;
   await sleep(250);
 }
 try {
@@ -150,9 +158,9 @@ try {
   {
     const before = readStore(dir);
     const target = (before.cases || []).find(c => c.id === 'k_perm') || {};
-    const r = await push(office.base, tokens.office, 'ph_branch', {
+    const r = await push(office.base, '', 'pc_local', {
       cases: [stamp({ ...target, court: 'محكمة المنصورة' })],
-    });
+    }, { 'x-legalai-office-ui': officeUiSecret });
     const after = readStore(dir);
     const changed = (after.cases || []).find(c => c.id === 'k_perm') || {};
     check('٥ المكتب: تعديل بيانات القضية الأساسية', String(changed.court) === 'محكمة المنصورة', `status=${r.status} court=${changed.court} رد=${JSON.stringify(r.json).slice(0, 120)}`);

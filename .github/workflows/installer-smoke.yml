@@ -1,0 +1,152 @@
+name: Installer smoke (Windows)
+
+# البوابة اللي كانت ناقصة: بنقيس الـSetup نفسه، مش الكود في الهارنس.
+# السيناريو اللي وقّع المستخدم: نسخة قديمة شغالة وnode.exe ماسك الملفات،
+# وبعدها تثبيت النسخة الجديدة فوقها. لازم التثبيت يقفل القديمة، يكتب كامل،
+# يقلع، و/api/health يرد.
+on:
+  # GitHub ما بيسمحش بتشغيل workflow_dispatch لـworkflow مش على الفرع الافتراضي،
+  # فالدفع على الملف نفسه بيشغّله (نفس اللي اتعمل في android-test-apk.yml).
+  push:
+    paths:
+      - '.github/workflows/installer-smoke.yml'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'رقم تشغيل tauri-windows اللي فيه مثبّت النسخة الجديدة (فاضي = آخر تشغيل ناجح)'
+        required: false
+        default: ''
+      old_url:
+        description: 'رابط مثبّت النسخة القديمة (اللي هيتم التثبيت فوقها)'
+        required: true
+        default: 'https://github.com/aboatia228-source/legalai-downloads/releases/download/v1.1.9/Legal.AI.Pro.M-1.1.9.x64-setup.exe'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  smoke:
+    name: تثبيت فوق نسخة شغالة
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: تنزيل مثبّت النسخة الجديدة
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rid = '${{ inputs.run_id }}'
+          if (-not $rid) {
+            $rid = gh run list --repo ${{ github.repository }} --workflow tauri-windows.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+            Write-Host "RUN_ID_RESOLVED=$rid"
+          }
+          if (-not $rid) { Write-Error 'مفيش تشغيل ناجح لـtauri-windows'; exit 1 }
+          gh run download $rid --repo ${{ github.repository }} -n LegalAI-Pro-T-windows -D new
+          $setup = Get-ChildItem -Path new -Recurse -Filter '*-setup.exe' | Select-Object -First 1
+          if (-not $setup) { Write-Error 'مفيش مثبّت في الأرتيفاكت'; exit 1 }
+          Copy-Item $setup.FullName new-setup.exe
+          Write-Host "NEW: $($setup.Name) $($setup.Length) بايت"
+
+      - name: تنزيل مثبّت النسخة القديمة
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # push trigger مبيمررش inputs، فالقيمة الافتراضية لازم تتحدد هنا كمان.
+          $url = '${{ inputs.old_url }}'
+          if (-not $url) { $url = 'https://github.com/aboatia228-source/legalai-downloads/releases/download/v1.1.9/Legal.AI.Pro.M-1.1.9.x64-setup.exe' }
+          Write-Host "OLD_URL=$url"
+          Invoke-WebRequest -Uri $url -OutFile old-setup.exe
+          Write-Host "OLD: $((Get-Item old-setup.exe).Length) بايت"
+
+      - name: تثبيت النسخة القديمة وتشغيلها
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Find-App {
+            $c = @()
+            foreach ($root in @($env:LOCALAPPDATA, $env:APPDATA, (Join-Path $env:LOCALAPPDATA 'Programs'))) {
+              if (Test-Path $root) { $c += Get-ChildItem $root -Recurse -Filter 'Legal AI Pro*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*setup*' } }
+            }
+            return $c
+          }
+          # محاولة ١: /S مع -Wait -PassThru
+          $p1 = Start-Process -FilePath .\old-setup.exe -ArgumentList '/S' -Wait -PassThru
+          Write-Host "TRY1_EXIT=$($p1.ExitCode)"
+          Start-Sleep -Seconds 3
+          $app = Find-App
+          # محاولة ٢: --silent
+          if (-not $app) {
+            $p2 = Start-Process -FilePath .\old-setup.exe -ArgumentList '--silent' -Wait -PassThru
+            Write-Host "TRY2_EXIT=$($p2.ExitCode)"
+            Start-Sleep -Seconds 3
+            $app = Find-App
+          }
+          # محاولة ٣: تفاعلي + استنى ظهور الـexe لحد ١٢٠ ثانية
+          if (-not $app) {
+            Start-Process -FilePath .\old-setup.exe
+            for ($i = 0; $i -lt 40 -and -not $app; $i++) { Start-Sleep -Seconds 3; $app = Find-App }
+            Write-Host "TRY3_FOUND=$([bool]$app)"
+          }
+          $app | ForEach-Object { Write-Host "CANDIDATE $($_.FullName)" }
+          $exe = ($app | Select-Object -First 1).FullName
+          if (-not $exe) { Write-Error 'النسخة القديمة ما اتثبتتش بعد ٣ محاولات'; exit 1 }
+          Write-Host "OLD_EXE=$exe"
+          Start-Process -FilePath $exe
+          Start-Sleep -Seconds 25
+          $node = Get-Process node -ErrorAction SilentlyContinue
+          Write-Host "NODE_OLD_RUNNING=$([bool]$node)"
+
+      - name: تثبيت النسخة الجديدة فوق الشغالة
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Start-Process -FilePath .\new-setup.exe -ArgumentList '/S' -PassThru -Wait
+          Write-Host "NEW_INSTALL_EXIT=$($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { Write-Error "المثبّت رجع $($p.ExitCode)"; exit 1 }
+          $node = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'node.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $node) { Write-Error 'node.exe مش موجود بعد التثبيت — تثبيت ناقص'; exit 1 }
+          Write-Host "NODE_SIZE=$($node.Length) PATH=$($node.FullName)"
+
+      - name: تشغيل النسخة الجديدة والتحقق من /api/health
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'Legal AI Pro*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*setup*' } | Select-Object -First 1).FullName
+          if (-not $exe) { Write-Error 'البرنامج مش موجود بعد التثبيت'; exit 1 }
+          Start-Process -FilePath $exe
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Seconds 3
+            $node = Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*Legal AI Pro T*' }
+            if (-not $node) { continue }
+            $conn = Get-NetTCPConnection -State Listen -OwningProcess $node.Id -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $conn) { continue }
+            try {
+              $r = Invoke-WebRequest -Uri "http://127.0.0.1:$($conn.LocalPort)/api/health" -TimeoutSec 10 -UseBasicParsing
+              if ($r.StatusCode -eq 200) { Write-Host "HEALTH_OK port=$($conn.LocalPort)"; $ok = $true; break }
+            } catch { }
+          }
+          if (-not $ok) {
+            Write-Host '--- hub.log ---'
+            Get-ChildItem (Join-Path $env:APPDATA 'LegalAIPro-Offices') -Recurse -Filter 'hub.log' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+            Write-Error 'خدمة المكتب ما ردتش على /api/health'
+            exit 1
+          }
+          Write-Host 'INSTALLER_SMOKE_OK'
+
+      - name: التأكد إن التثبيت النضيف عمل اللي المفروض
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:APPDATA 'LegalAIPro-Offices'
+          if (-not (Test-Path $root)) { Write-Error 'مجلد بيانات المكتب الجديد مش موجود بعد التثبيت'; exit 1 }
+          $backups = Get-ChildItem $env:APPDATA -Directory -Filter 'LegalAIPro-Offices-backup-*' -ErrorAction SilentlyContinue
+          if (-not $backups) { Write-Error 'مفيش مجلد احتياطي للبيانات القديمة — التثبيت مسحها'; exit 1 }
+          foreach ($b in $backups) {
+            $n = (Get-ChildItem $b.FullName -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+            Write-Host "BACKUP_OK $($b.FullName) files=$n"
+          }
+          Write-Host 'CLEAN_INSTALL_OK'
+

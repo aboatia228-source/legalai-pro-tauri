@@ -43,10 +43,24 @@ fs.writeFileSync(path.join(restoredDir, '.office_sync_db.json'), JSON.stringify(
 const restored = await backup.restore({ archivePath: made.file, password: PASSWORD, dataDir: restoredDir });
 const text = fs.readFileSync(path.join(restoredDir, '.office_sync_db.json'), 'utf8');
 check('٦ الاستعادة بعبارة الصح بترجّع السجلات', restored.ok === true && text.includes(SECRET), `files=${restored.files}`);
-const asideText = restored.previousStoreKeptAt && fs.existsSync(restored.previousStoreKeptAt)
-  ? fs.readFileSync(path.join(restored.previousStoreKeptAt, '.office_sync_db.json'), 'utf8')
-  : '';
-check('٧ المخزن القديم بيتحفظ جانبًا قبل الاستبدال', asideText.includes('سجل_قبل_الاستعادة'), String(restored.previousStoreKeptAt));
+// المخزن القديم بيتحفظ أرشيف **مقفول** بعبارة المرور (مش مجلد مكشوف)، والـRollback
+// نفسه لسه شغال: بنفتحه بنفس العبارة ونقارن المحتوى.
+let asideText = '';
+let asideNote = String(restored.previousStoreKeptAt);
+if (restored.previousStoreKeptAt && fs.existsSync(restored.previousStoreKeptAt)) {
+  const opened = await backup.inspect({ archivePath: restored.previousStoreKeptAt, password: PASSWORD, keep: true, allowLegacyMachineKeys: true });
+  try {
+    asideText = fs.readFileSync(path.join(opened.stage, '.office_sync_db.json'), 'utf8');
+  } finally {
+    fs.rmSync(opened.workDir, { recursive: true, force: true });
+  }
+  asideNote = `${asideNote} sealed=${/\.laip$/.test(restored.previousStoreKeptAt)}`;
+}
+const asidePlainDirLeft = restored.previousStoreKeptAt
+  ? fs.existsSync(restored.previousStoreKeptAt.replace(/\.laip$/, ''))
+  : false;
+check('٧ المخزن القديم بيتحفظ جانبًا قبل الاستبدال', asideText.includes('سجل_قبل_الاستعادة'), asideNote);
+check('٧ب الحالة القديمة مقفولة ومفيش مجلد مكشوف فاضل', /\.laip$/.test(String(restored.previousStoreKeptAt)) && !asidePlainDirLeft, `plainDirLeft=${asidePlainDirLeft}`);
 
 console.log(failures === 0 ? 'TAURI_BACKUP_OK' : `TAURI_BACKUP_FAILED ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

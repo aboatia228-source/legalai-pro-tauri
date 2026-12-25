@@ -11,6 +11,10 @@ on:
         description: 'versionName — سيبها فاضية وهياخدها من package.json'
         required: false
         default: ''
+      publish:
+        description: 'نشر الإصدار على GitHub؟ (false = بناء للفحص بس)'
+        required: false
+        default: 'false'
 
 permissions:
   contents: write
@@ -78,7 +82,7 @@ jobs:
 
       - name: فحص الأرقام على الشاشات المرسومة
         working-directory: office
-        run: node scripts/verify-digits.mjs || true
+        run: node scripts/verify-digits.mjs
 
       - name: فحص النسخة من مصدر واحد — package.json
         working-directory: office
@@ -190,6 +194,8 @@ jobs:
           echo "APK_VERSION_OK" 
 
       - name: نشر الإصدار على GitHub
+        # البناء للفحص بس هو الافتراضي: النشر لازم يتطلب صريح.
+        if: ${{ inputs.publish == 'true' }}
         working-directory: office
         shell: bash
         env:

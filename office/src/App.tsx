@@ -8,6 +8,7 @@ import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
 import type { ExecutionItem, NoteItem, Session } from './types';
 import { TopNavbar } from './components/TopNavbar';
 import { StorageHealthBanner } from './components/StorageHealthBanner';
+import { OfficeIdentityBanner } from './components/OfficeIdentityBanner';
 import { AiRuntimeBanner } from './components/AiRuntimeBanner';
 import { PushNotificationSystem } from './components/PushNotificationSystem';
 import { useSpherePrint } from './hooks/useSpherePrint';
@@ -30,6 +31,8 @@ import { BackupScreen } from './components/BackupScreen';
 import { BackupBanner, useBackupState } from './components/FullBackupPanel';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
 import { OfficeServerStatus } from './components/OfficeServerStatus';
+import { TailscalePeersCard } from './components/TailscalePeersCard';
+import { HubConnectionCard } from './components/HubConnectionCard';
 import { useOfficeSelfStatus } from './lib/officeSelfStatus';
 import { ApprovalListTab } from './components/ApprovalListTab';
 import { RecoveredStoreBanner } from './components/RecoveredStoreBanner';
@@ -110,8 +113,10 @@ export default function App() {
   // ميداني من الكمبيوتر، لازم يتنسب للمستخدم اللي على الجهاز نفسه — مش لكيان
   // «المكتب» — عشان يتحسب في مصروفاته هو وفي إجمالي المحامي الصح.
   const [deskUserProfile, setDeskUserProfile] = useState<RoleProfile | null>(null);
+  // جهاز المكتب بيتعرف من هويته اللي الهب رجّعها، مش من معرّف مستخدم ثابت.
+  const officeDeviceIdentity = session.state.officeIdentity || null;
   useEffect(() => {
-    if (!roleProfile || roleProfile.uid !== 'office') {
+    if (!officeDeviceIdentity) {
       setDeskUserProfile(null);
       return;
     }
@@ -587,9 +592,23 @@ export default function App() {
     const pendingCount = Number((sync as any).pendingSyncCount) || 0;
     const officeHost = isOfficeHostEdition();
     if (officeHost) {
-      return officeStatus === 'active'
-        ? { tone: 'ok' as const, label: 'متصل', title: 'الإنترنت وشبكة المكتب شغالين.', detail: 'البرنامج شغال على بيانات المكتب على الجهاز ده.', lastUpload }
-        : { tone: 'bad' as const, label: 'غير متصل', title: 'الإنترنت أو شبكة المكتب واقفة.', detail: 'البرنامج شغال عادي على بيانات الجهاز ده.', lastUpload };
+      // تلات حالات مفهومة على جهاز المكتب، مش اتنين:
+      //  شغال · شغال بس شبكة المكتب (Tailscale) واقفة · فيه مشكلة.
+      // «غير متصل» على مكتب شغال بتتقري كأنها عطل، والمكتب فعلاً بيكتب
+      // ويقرا من مخزنه — اللي واقف هو وصول الأجهزة التانية.
+      if (problem) {
+        return { tone: 'bad' as const, label: 'فيه مشكلة', title: sync.syncErrorDetail || 'آخر محاولة مزامنة فشلت.', detail: causeText, lastUpload };
+      }
+      if (officeStatus !== 'active') {
+        return {
+          tone: 'ok' as const,
+          label: 'المكتب شغال',
+          title: 'شبكة المكتب (Tailscale) واقفة.',
+          detail: 'البرنامج شغال على بيانات المكتب على الجهاز ده؛ الأجهزة التانية مش هتوصل لحد ما شبكة المكتب ترجع.',
+          lastUpload,
+        };
+      }
+      return { tone: 'ok' as const, label: 'متصل', title: 'الإنترنت وشبكة المكتب شغالين.', detail: 'البرنامج شغال على بيانات المكتب على الجهاز ده.', lastUpload };
     }
     if (problem) {
       return { tone: 'bad' as const, label: 'غير متصل', title: sync.syncErrorDetail || 'آخر محاولة مزامنة فشلت.', detail: causeText, lastUpload };
@@ -651,11 +670,11 @@ export default function App() {
          بتنتهي عندهم بدل ما تمتد تحتهم. */
       /* الارتفاع من #root (عنده height:100% وبديل dvh)، مش من dvh هنا:
          التعريف بـdvh على عنصر واحد مالوش بديل — WebView أقدم بيرميه كله
-         فيبقى الجذر بلا ارتفاع والشريطين بره الشاشة (عيب الأندرويد ٢٥ ديسمبر). */
+         فيبقى الجذر بلا ارتفاع والشريطين بره الشاشة (عيب الأندرويد 25 ديسمبر). */
       /* النسبة المئوية بتتحسب بوحدات الـlayout قبل الـzoom، والشريطان
          بيتقاسوا بالبكسل الحقيقي — فبنقسم ارتفاعهم على الـzoom بدل ما نقسم
          الارتفاع كله. القسمة القديمة كانت بتخلي الجذر أطول من الشاشة
-         (قياس ٣٩٠×٨٤٤: الجذر 903 والمحتوى بينزل تحت الشريط). */
+         (قياس 390×844: الجذر 903 والمحتوى بينزل تحت الشريط). */
       style={{ height: 'calc(100% - (var(--app-bottombar-h) + var(--bottom-strip-h, 0px)) / var(--ui-zoom, 1))' }}
       className={`app-zoom-root relative overflow-hidden flex flex-col antialiased text-right theme-${settings.themeMode} palette-${settings.palette} ${
         settings.themeMode === 'light'
@@ -797,6 +816,7 @@ export default function App() {
               الغد جوه كارت الجلسات، والباقي في قايمة الجرس). أول حاجة تحت
               الهيدر هي الكروت، على الكمبيوتر والتليفون. */}
           <StorageHealthBanner />
+          <OfficeIdentityBanner />
           {/* شريط حالة الذكاء المحلي: كان مكتوب بس مش متحمّل في أي شاشة،
               فالمستخدم ما كانش بيشوف لا نسبة ولا رسالة خطأ أثناء التنزيل. */}
           <AiRuntimeBanner />
@@ -1152,7 +1172,7 @@ export default function App() {
             {activeTab === 'field-expenses' && canAccess('field-expenses') && (
               <FieldExpensesTab
                 actor={deskUserProfile || roleProfile}
-                readOnly={roleProfile?.uid === 'office'}
+                readOnly={Boolean(officeDeviceIdentity)}
                 transactions={visibleFinance}
                 cases={visibleCases}
                 onSave={store.handleSaveTransaction}
@@ -1176,12 +1196,28 @@ export default function App() {
               </div>
             )}
 
-            {/* حالة سيرفر المكتب: بتتعرض في شاشة «الربط والمزامنة» على أي
-                إصدار — جهاز المكتب (اللي شايل السيرفر) كان مستثنى من اللوحة
-                اللي فيها الكارت، فحالته ما كانتش بتبان خالص. */}
+            {/* حالة سيرفر المكتب: مكان واحد بس — أول شاشة «المستخدمون والمزامنة»
+                على أي إصدار. كان فيه تركيبين تانيين (واحد لجهاز المكتب هنا
+                وواحد جوّه P2pSettingsPanel)، فالكارت كان بيطلع مرتين على نفس
+                الشاشة. */}
             {activeTab === 'users-sync' && (
               <div className="mx-1 mb-2">
                 <OfficeServerStatus />
+              </div>
+            )}
+
+            {/* جهاز المكتب: الشاشة بتعرض التلاتة بنفسها — الحالة، شبكة المكتب
+                (Tailscale) بحالتها وأجهزتها، ومنفذ الربط اللي الـQR بيحمله.
+                قبل كده كانت بتعرض الحالة بس، والاتنين التانيين كانوا جوّه
+                P2pSettingsPanel المشروط بـ!isOfficeHostEdition() فما كانوش
+                بيظهروا على المكتب خالص. */}
+            {activeTab === 'users-sync' && usersSyncTab === 'sync' && isOfficeHostEdition() && (
+              <div className="mx-1 mb-2 grid gap-2 lg:grid-cols-2">
+                {/* min-w-0 على كل عمود: نص إنجليزي طويل جوّه الكارت (رابط
+                    تنزيل Tailscale) كان بيوسّع عموده ويعمل تراكب على الكارت
+                    اللي جنبه. الاتنين بيقعدوا في عمودهم بالظبط. */}
+                <div className="min-w-0"><TailscalePeersCard /></div>
+                <div className="min-w-0"><HubConnectionCard onNotify={showToast} officeMode /></div>
               </div>
             )}
 
@@ -1300,15 +1336,6 @@ export default function App() {
               />
             )}
 
-            {/* جهاز المكتب كمان لازم يشوف حالة سيرفره: هو اللي شايل السيرفر،
-                وأول واحد محتاج يعرف لو فيه مشكلة. الكارت كان جوّه P2pSettingsPanel
-                اللي مش بيرندر على جهاز المكتب خالص، فالحالة كانت مستحيلة تبان. */}
-            {activeTab === 'users-sync' && usersSyncTab === 'sync' && isOfficeHostEdition() && (
-              <div className="p-2">
-                <OfficeServerStatus />
-              </div>
-            )}
-
             {activeTab === 'users-sync' && usersSyncTab === 'sync' && canAccess('mesh-sync') && !isOfficeHostEdition() && (
               <P2pSettingsPanel
                 isPhone={isNativeShell()}
@@ -1413,8 +1440,8 @@ export default function App() {
           className={`theme-${settings.themeMode} palette-${settings.palette}`}
           dir="rtl"
           /* الحاوية كانت div عادي في تدفّق body: الشريط السفلي (position
-             relative) كان بيتحط بعد #root اللي ارتفاعه ١٠٠٪، فبيقع تحت
-             الشاشة (قياس ٤١٢×٩١٥: top=915 في شاشة 915 — البار مش موجود).
+             relative) كان بيتحط بعد #root اللي ارتفاعه 100٪، فبيقع تحت
+             الشاشة (قياس 412×915: top=915 في شاشة 915 — البار مش موجود).
              الحاوية بقت مثبّتة على قاع الشاشة الحقيقي وعمود flex، فالشريطين
              فوق بعض جوه الشاشة على أي WebView. الـportal نفسه سايب زي ما هو
              لأن الجذر عليه zoom، وأي عنصر جوّه بيتصغّر معاه. */

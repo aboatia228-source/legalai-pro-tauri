@@ -56,7 +56,7 @@ try {
     bad.length ? bad.slice(0, 5).map((c) => `${c.cls} bf=${c.bf} wbf=${c.wbf}`).join(' | ') : `checked=${cards.length}`);
 
   // شاشة الربط والمزامنة — فيها أكبر تجمّع بطاقات
-  await page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/ }).first().click({ timeout: 5000 }).catch(() => {});
+  await page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/, exact: true }).first().click({ timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(1200);
   await page.getByText('المستخدمون والمزامنة', { exact: true }).first().click({ timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(2500);

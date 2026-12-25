@@ -6,7 +6,7 @@
  * مبني على مفاتيح الوحدات المستخدمة فعلاً في التنقل (TabId / ModuleKey)،
  * فلو شاشة اتغير اسمها أو اتقفلت بصلاحية، الجواب بيتغير معاها.
  */
-import { PERMISSION_MATRIX, ROLE_LABELS, type ModuleKey, type RoleProfile, canAccessModule } from '../auth/roles';
+import { PERMISSION_MATRIX, ROLE_LABELS, type ModuleKey, type RoleProfile, canAccessModule, USER_ROLES } from '../auth/roles';
 import { NAV_ITEMS } from '../config/navigation';
 
 export interface AppModuleGuide {
@@ -53,7 +53,7 @@ export function buildAssistantAppGuide(profile: RoleProfile | null | undefined):
 export function modulesPerRole(): Record<string, number> {
   const out: Record<string, number> = {};
   (Object.keys(PERMISSION_MATRIX) as ModuleKey[]).forEach(() => undefined);
-  (['office', 'general_manager', 'assistant_lawyer'] as const).forEach((role) => {
+  USER_ROLES.forEach((role) => {
     out[role] = APP_MODULE_GUIDE.filter((module) => (PERMISSION_MATRIX[module.id] || []).includes(role)).length;
   });
   return out;

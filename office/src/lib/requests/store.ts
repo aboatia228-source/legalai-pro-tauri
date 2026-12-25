@@ -43,7 +43,7 @@ export const STATUS_LABELS: Record<RequestStatus, string> = {
   final: 'نهائي',
 };
 
-function readAll(): RequestRecord[] {
+function readRequestRows(): RequestRecord[] {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return [];
@@ -56,7 +56,7 @@ function readAll(): RequestRecord[] {
 
 /** بيرجّع false لو الكتابة فشلت (مساحة ممتلئة أو تخزين ممنوع) — عشان الشاشة
  *  تقول للمستخدم الحقيقة بدل ما تسيبه فاكر إن الحفظ تم. */
-function writeAll(rows: RequestRecord[]): boolean {
+function writeRequestRows(rows: RequestRecord[]): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(rows));
     return true;
@@ -73,11 +73,11 @@ export class SaveFailedError extends Error {
 }
 
 export function listRequests(): RequestRecord[] {
-  return readAll().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  return readRequestRows().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
 }
 
 export function getRequest(id: string): RequestRecord | null {
-  return readAll().find((r) => r.id === id) ?? null;
+  return readRequestRows().find((r) => r.id === id) ?? null;
 }
 
 export interface SaveInput {
@@ -94,7 +94,7 @@ export interface SaveInput {
 /** حفظ: بيضيف نسخة للسجل كل مرة، وبيعمل صف جديد لو مفيش id. */
 export function saveRequest(input: SaveInput): RequestRecord {
   const now = new Date().toISOString();
-  const rows = readAll();
+  const rows = readRequestRows();
   const existing = input.id ? rows.find((r) => r.id === input.id) : undefined;
   if (existing) {
     existing.title = input.title;
@@ -109,7 +109,7 @@ export function saveRequest(input: SaveInput): RequestRecord {
       ...(existing.versions ?? []),
       { at: now, by: input.user, body: input.body, values: input.values, title: input.title },
     ];
-    if (!writeAll(rows)) throw new SaveFailedError();
+    if (!writeRequestRows(rows)) throw new SaveFailedError();
     return existing;
   }
   const record: RequestRecord = {
@@ -128,17 +128,17 @@ export function saveRequest(input: SaveInput): RequestRecord {
     updatedBy: input.user,
     versions: [{ at: now, by: input.user, body: input.body, values: input.values, title: input.title }],
   };
-  if (!writeAll([...rows, record])) throw new SaveFailedError();
+  if (!writeRequestRows([...rows, record])) throw new SaveFailedError();
   return record;
 }
 
 export function deleteRequest(id: string) {
-  writeAll(readAll().filter((r) => r.id !== id));
+  writeRequestRows(readRequestRows().filter((r) => r.id !== id));
 }
 
 /** استرجاع نسخة: بتتحفظ كنسخة جديدة، فالسجل ما بيرجعش لورا ولا بيضيع. */
 export function restoreVersion(id: string, at: string, user: string): RequestRecord | null {
-  const rows = readAll();
+  const rows = readRequestRows();
   const row = rows.find((r) => r.id === id);
   if (!row) return null;
   const version = (row.versions ?? []).find((v) => v.at === at);
@@ -150,6 +150,6 @@ export function restoreVersion(id: string, at: string, user: string): RequestRec
   row.updatedAt = now;
   row.updatedBy = user;
   row.versions = [...(row.versions ?? []), { at: now, by: user, body: version.body, values: version.values, title: version.title }];
-  if (!writeAll(rows)) throw new SaveFailedError();
+  if (!writeRequestRows(rows)) throw new SaveFailedError();
   return row;
 }

@@ -24,7 +24,7 @@ export interface PairingQrData {
 
 export type PairingQrResult =
   | { ok: true; data: PairingQrData; message?: undefined }
-  | { ok: false; error: 'NOT_A_PAIRING_CODE' | 'UNSUPPORTED_VERSION' | 'MISSING_FIELD' | 'EXPIRED' | 'OTHER_OFFICE'; message: string };
+  | { ok: false; error: 'NOT_A_PAIRING_CODE' | 'UNSUPPORTED_VERSION' | 'MISSING_FIELD' | 'MISSING_PORT' | 'EXPIRED' | 'OTHER_OFFICE'; message: string };
 
 const normalizeAddress = (value: unknown): string =>
   String(value || '')
@@ -65,6 +65,18 @@ export function parsePairingQr(raw: string, options?: { now?: number; expectedOf
   }
   if (!hub && !lan && !tailscale) {
     return { ok: false, error: 'MISSING_FIELD', message: 'الكود ناقص: مفيش عنوان للمكتب جواه.' };
+  }
+  // البورت جزء من العنوان اللي المكتب ولّده. لو العنوان جاي بلا بورت، ما بنكمّلش
+  // ببورت افتراضي — بنرفض بالكود المسمّى، لأن أي بورت من عندنا ممكن يكون
+  // مش اللي المكتب سامع عليه.
+  const hasPort = (address: string): boolean => /:\d{2,5}$/.test(address);
+  const addresses = [hub, lan, tailscale].filter(Boolean);
+  if (!addresses.some(hasPort)) {
+    return {
+      ok: false,
+      error: 'MISSING_PORT',
+      message: 'كود الربط ناقص: عنوان المكتب جواه من غير منفذ. اطلب كود جديد من المكتب.',
+    };
   }
   const officeId = String(payload.officeId || '').trim();
   const expectedOfficeId = String(options?.expectedOfficeId || '').trim();

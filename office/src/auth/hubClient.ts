@@ -35,6 +35,15 @@ export interface HubWhoami {
   deleted?: boolean;
   /** true when the account itself is stopped — a different message from "not paired". */
   disabled: boolean;
+  /**
+   * جهاز المكتب نفسه: معرّفه من سجل `officeDevice`، مش حساب مستخدم.
+   * المكتب مالوش دور ولا صف في users، فالشاشة كانت بتعرفهُ من معرّف مستخدم
+   * ثابت اسمه «office» — وده اتشال. ده الحقل الرسمي الوحيد اللي بيقول
+   * «أنا جهاز المكتب».
+   */
+  officeIdentity?: { deviceId: string } | null;
+  /** سبب الرفض من الخادم (كود + رسالة) — للعرض بس، مش لقرار. */
+  refusal?: { status: number; error: string; message: string } | null;
 }
 
 function safeStorage(): Storage | null {
@@ -259,7 +268,14 @@ async function requestOnce(path: string, init: RequestInit | undefined, timeoutM
       signal: controller ? controller.signal : undefined,
       headers: { ...hubHeaders(readHubIdentity()), ...(init?.headers as Record<string, string> | undefined) },
     });
-    if (!res.ok) return { __status: res.status };
+    if (!res.ok) {
+      // __status زي ما هو (كل الفروع اللي بتقراه ما بتتغيّرش)، وزيادة __error
+      // فيه جسم الرد للعرض بس: الشاشة تقدر تقول الكود والسبب، ومحدش يبني
+      // عليه قرار.
+      let body: any = null;
+      try { body = await res.json(); } catch { body = null; }
+      return { __status: res.status, __error: body && typeof body === 'object' ? body : null };
+    }
     // لو الخادم رد بصفحة HTML بدل JSON، الجهاز بيكلم حاجة مش الـAPI (نسخة مكتب
     // قديمة أو عنوان غلط) — منرجّع علامة واضحة بدل ما نكسر JSON.
     const type = String(res.headers.get('content-type') || '').toLowerCase();
@@ -319,7 +335,18 @@ export async function hubWhoami(): Promise<HubWhoami> {
     body = await request('/api/access/whoami', undefined, 8000);
   }
   if (!body || body.__status) {
-    return { available: false, authenticated: false, claimed: false, mode: 'off', profile: null, modules: [], revoked: false, disabled: false };
+    return {
+      available: false,
+      authenticated: false,
+      claimed: false,
+      mode: 'off',
+      profile: null,
+      modules: [],
+      revoked: false,
+      disabled: false,
+      // للعرض: سبب الرفض اللي الخادم قاله، لو قال.
+      refusal: body?.__error ? { status: Number(body.__status || 0), error: String(body.__error.error || ''), message: String(body.__error.message || '') } : null,
+    };
   }
   const role = normalizeRole(body.role);
   if (role) rememberDeviceRole(role);
@@ -327,7 +354,22 @@ export async function hubWhoami(): Promise<HubWhoami> {
   // الحساب الموقوف: البروفايل بيوصل عشان الشاشة تقول «موقوف»، بس مش بيتحسب
   // مستخدم نشط في أي مكان.
   const accountDisabled = Boolean(body.disabled) || Boolean(body.profile?.disabled);
-  const profile: RoleProfile | null =
+  const officeIdentity = body.kind === 'office' ? { deviceId: String(body.deviceId || '') } : null;
+  // جهاز المكتب: مالوش دور ولا صف مستخدم، والشاشة لازم تفتح. البروفايل ده
+  // للعرض بس (كل الوحدات اللي الهب قال إنها متاحة) — الصلاحية الحقيقية
+  // بتتحسب على السيرفر من سجل الهوية، مش من الدور ده.
+  const officeDisplayProfile: RoleProfile | null = officeIdentity
+    ? {
+        uid: String(officeIdentity.deviceId || ''),
+        email: '',
+        displayName: String(body.displayName || ''),
+        role: 'general_manager',
+        branchId: String(body.branchId || DEFAULT_BRANCH_ID),
+        disabled: false,
+        ...(Array.isArray(body.capabilities) ? { modules: body.capabilities.map(String) as any } : {}),
+      }
+    : null;
+  const profile: RoleProfile | null = officeDisplayProfile || (
     (body.authenticated || accountDisabled) && role
       ? {
           uid: String(body.uid || identity?.deviceId || ''),
@@ -338,7 +380,7 @@ export async function hubWhoami(): Promise<HubWhoami> {
           disabled: accountDisabled,
           ...(modules ? { modules: modules as any } : {}),
         }
-      : null;
+      : null);
   return {
     available: true,
     authenticated: Boolean(profile),
@@ -349,6 +391,7 @@ export async function hubWhoami(): Promise<HubWhoami> {
     revoked: Boolean(body.revoked),
     deleted: Boolean(body.deleted),
     disabled: accountDisabled,
+    officeIdentity,
   };
 }
 

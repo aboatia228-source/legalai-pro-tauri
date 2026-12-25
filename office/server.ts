@@ -36,7 +36,10 @@ import {
   createAccessController,
   createStoreRoleDirectory,
   type AccessMode,
+  setOfficeAuthorityIdentity,
 } from './src/server/accessControl';
+import { ensureOfficeDevice, officeKeyFingerprint, officeSecretHash, OFFICE_DEVICE_ID } from './src/server/officeIdentity';
+import { sealStorePayload as sealStorePayloadShared, openStoreText as openStoreTextShared, isSealedStoreText as isSealedStoreTextShared } from './src/server/storeSeal';
 import {
   applyVersionGuard,
   appendAuditLog,
@@ -59,6 +62,9 @@ import {
   isActiveProfile,
   isFullAccessRole,
   roleDefaultModules,
+  officeIdentityUidOf,
+  isOfficeIdentityProfile,
+  ALL_MODULES,
 } from './src/auth/roles';
 import { canReadOfficeFinance } from './src/lib/financeVisibility';
 import { makeNoticeFeed } from './src/server/noticeFeed';
@@ -261,6 +267,20 @@ function detectServerNetworkInterfaces() {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  // آخر نتيجة حفظ: مكانها هنا (مش جنب دوال الحفظ) لأن إقلاع هوية المكتب
+  // و/api/health بيقروها قبل ما كود الحفظ يتحمّل — و`let` متأخر بيرمي
+  // ReferenceError في أول تشغيل على جهاز جديد، فالهوية ما بتتقريش أصلاً.
+  let lastPersistOkAt = '';
+  let lastPersistError = '';
+  // حالة إقلاع هوية المكتب: لو ما قامتش، البرنامج بيقولها للمستخدم ويمنع
+  // الكتابة بكود مسمّى. سطر في اللوج مش كفاية — النسخة اللي هويتها ما قامتش
+  // ما كانتش بتكتب أي حاجة، وكانت بترفض الدفع بـrefused.identity من غير تفسير.
+  let officeIdentityBoot: { ok: boolean; error: string; at: string; deviceId: string } = {
+    ok: false,
+    error: 'office_identity_not_started',
+    at: '',
+    deviceId: '',
+  };
   // مجلد البيانات أول حاجة: مسار المنافذ والمخزن والنسخ كلهم بيتبنوا عليه.
   // (كان معرّف تحت أول استخدام بيه، فكان بيرمي ReferenceError في أول تشغيل
   // على جهاز جديد وملف المنافذ ما بيتكتبش.)
@@ -772,7 +792,7 @@ async function startServer() {
     // الاعتمادات: المدير العام ومدير الفرع (الموديل: المدير أو المكتب يعتمد).
     const approvalPath = String(req.originalUrl || req.url || req.path || '');
     if (/\/api\/mesh\/approvals\b/.test(approvalPath) || /^\/mesh\/approvals\b/.test(approvalPath)) {
-      if (isFullAccessRole(profile.role)) return next();
+      if (isFullAccessRole(profile.role) || isOfficeIdentityProfile(profile)) return next();
       return res.status(403).json({
         success: false,
         error: 'APPROVAL_REQUIRES_MANAGER',
@@ -781,7 +801,8 @@ async function startServer() {
     }
     // عمليات الإدارة (المفاتيح، النسخ الاحتياطية، السجل، المستمع، كتابة
     // الإعدادات) للمدير العام فقط. مدير الفرع له مسار الربط وحده أدناه.
-    if (isFullAccessRole(profile.role)) return next();
+    // وجهاز المكتب بصلاحيته من هويته (دوره '' بعد ما اتشال)، مش من دوره.
+    if (isFullAccessRole(profile.role) || isOfficeIdentityProfile(profile)) return next();
     return res.status(403).json({
       success: false,
       error: 'FORBIDDEN',
@@ -957,7 +978,7 @@ async function startServer() {
   });
 
   // ---------- المستخدمون: يُعرَّفون هنا فقط، وتُدفع أدوارهم للأجهزة ----------
-  const HUB_ROLES = ['office', 'general_manager', 'assistant_lawyer'];
+  const HUB_ROLES = ['general_manager', 'assistant_lawyer'];
   const HUB_MODULES = [
     'dashboard',
     'clients',
@@ -1008,7 +1029,8 @@ async function startServer() {
    */
   function requireFullAccess(req: express.Request, res: express.Response, message?: string): any | null {
     const { profile } = hubActorOf(req);
-    if (isFullAccessRole(profile?.role)) return profile;
+    // جهاز المكتب صلاحيته من هويته في السجل، مش من دور مستخدم (دوره '').
+    if (isFullAccessRole(profile?.role) || isOfficeIdentityProfile(profile)) return profile;
     if (message) res.status(403).json({ success: false, error: 'FORBIDDEN', message });
     else res.status(403).json({ success: false, error: 'FORBIDDEN' });
     return null;
@@ -1061,6 +1083,11 @@ async function startServer() {
   function hubActorOf(req: express.Request): { profile: any; deviceId: string } {
     const actor: any = (req as any).legalaiActor || {};
     return { profile: actor.profile || null, deviceId: actor.deviceId || '' };
+  }
+
+  /// مين بيحكم في قائمة الاعتماد: المدير العام بس. دور «المكتب» (فرع) طرف.
+  function isApprovalsJudge(role: string): boolean {
+    return role === 'general_manager' || role === 'owner' || role === 'main_office';
   }
 
   function isMainOfficeActor(req: express.Request): boolean {
@@ -1164,6 +1191,98 @@ async function startServer() {
     }
   });
 
+
+  /**
+   * هوية جهاز المكتب على /api/access/whoami — أربع شروط كلها لازم:
+   *  ١) الطلب من الجهاز نفسه (loopback أو عنوان الجهاز).
+   *  ٢) السر مطابق لهاش السر اللي في السجل.
+   *  ٣) بصمة مفتاح المخزن مطابقة لبصمة السجل.
+   *  ٤) السجل سليم ومكتمل (علامة الاكتمال موجودة).
+   * أي شرط يفشل بيرجع كود مسمّى **بلا هوية**، وكل فشل بيتكتب في التدقيق.
+   */
+  /**
+   * سطر تدقيق لهوية المكتب: في المخزن (للشاشة) وفي ملف مستقل (لأن كل فشل لازم
+   * يفضل مكتوب حتى لو المخزن ما اتحفظش). ملف بسيط، سطر JSON لكل حدث.
+   */
+  const auditOfficeIdentity = (action: string, code: string, extra: Record<string, any> = {}) => {
+    try { appendAuditEntry('office_identity', action, OFFICE_DEVICE_ID, 'whoami'); } catch { /* مش شرط */ }
+    try {
+      const line = JSON.stringify({ at: new Date().toISOString(), action, code, deviceId: OFFICE_DEVICE_ID, ...extra });
+      fs.appendFileSync(path.join(DATA_DIR, '.office_identity_audit.log'), `${line}\n`, { mode: 0o600 });
+    } catch { /* القرص مش قابل للكتابة */ }
+  };
+
+  /** السر اللي الطلب قدّمه (هيدر أو كوكي)، من غير أي مقارنة — المقارنة في الهوية. */
+  const presentedOfficeSecret = (req: express.Request): string => {
+    const header = String(req.headers['x-legalai-office-ui'] || '').trim();
+    if (header) return header;
+    const cookie = String(req.headers.cookie || '');
+    const match = /(?:^|;\s*)legalai_office_ui=([a-f0-9]{48})/.exec(cookie);
+    return match ? match[1] : '';
+  };
+
+  const officeVerifiedIdentity = (req: express.Request):
+    | { ok: true; body: Record<string, any> }
+    | { ok: false; status: number; code: string; message: string } => {
+    const store = ensureStoreInitialized() as any;
+    const record = store?.officeDevice;
+    const presented = presentedOfficeSecret(req);
+    const fromThisDevice = isLoopbackRequest(req);
+    // الطلب اللي معاه توكن جهاز أو معرّف جهاز هو جهاز، مش المكتب — حتى لو جاي
+    // من نفس الجهاز (لوب-باك). قبل كده أي طلب محلي من غير السر كان بيتحسب
+    // «مكتب بلا سر» ويترفض 401، فتليفون مربوط (أو محاكي على نفس الجهاز)
+    // ما كانش يقدر ياخد هويته خالص.
+    // السر بيسبق: واجهة المكتب بتبعت توكن جهاز قديم كمان، والسر هو اللي
+    // بيقول إن الطلب ده المكتب. الجهاز اللي معاه توكن وبدون سر بيمشي مسار
+    // الجهاز العادي (قبل كده كان بيترفض 401 لأنه جاي من لوب-باك).
+    // التوكن هو الدليل، مش معرّف الجهاز: واجهة المكتب نفسها بتولّد معرّف
+    // جهاز محلي، فمعرّف لوحده ما بيفرّقش جهاز عن مكتب.
+    const deviceClaim = Boolean(extractBearerTokenFromReq(req));
+    if (!presented && deviceClaim) return { ok: true, body: {} };
+    // الطلب مش بيدّعي إنه المكتب: مفيش سر ومش من الجهاز → مسار الجهاز العادي.
+    if (!presented && !fromThisDevice) return { ok: true, body: {} };
+    if (!record) {
+      auditOfficeIdentity('whoami_denied', 'office_not_initialized');
+      return { ok: false, status: 503, code: 'office_not_initialized', message: 'هوية جهاز المكتب لسه ما اتعملتش على الجهاز ده.' };
+    }
+    if (!presented) {
+      auditOfficeIdentity('whoami_denied', 'office_secret_missing');
+      return { ok: false, status: 401, code: 'office_secret_missing', message: 'الطلب مش حامل سر واجهة المكتب (x-legalai-office-ui).' };
+    }
+    if (!fromThisDevice) {
+      auditOfficeIdentity('whoami_denied', 'office_identity_elsewhere');
+      return { ok: false, status: 409, code: 'office_identity_elsewhere', message: 'هوية المكتب مش من الجهاز ده.' };
+    }
+    if (officeSecretHash(presented) !== String(record.secretHash || '')) {
+      auditOfficeIdentity('whoami_denied', 'office_identity_mismatch');
+      return { ok: false, status: 401, code: 'office_identity_mismatch', message: 'السر مش مطابق لسجل هوية المكتب.' };
+    }
+    const fingerprint = officeKeyFingerprint(String(process.env.LEGALAI_STORE_KEY || ''));
+    if (fingerprint && record.keyFingerprint && fingerprint !== record.keyFingerprint) {
+      auditOfficeIdentity('whoami_denied', 'office_identity_elsewhere');
+      return { ok: false, status: 409, code: 'office_identity_elsewhere', message: 'مفتاح المخزن مش مفتاح المكتب اللي في السجل.' };
+    }
+    const ready = (() => {
+      try { return fs.existsSync(path.join(DATA_DIR, '.office_identity.ready')); } catch { return false; }
+    })();
+    if (!ready) {
+      auditOfficeIdentity('whoami_denied', 'office_not_initialized');
+      return { ok: false, status: 503, code: 'office_not_initialized', message: 'سجل هوية المكتب ناقص (علامة الاكتمال مش موجودة).' };
+    }
+    auditOfficeIdentity('whoami_ok', '');
+    return {
+      ok: true,
+      body: {
+        kind: 'office',
+        deviceId: String(record.id || OFFICE_DEVICE_ID),
+        displayName: String(record.officeName || ''),
+        // المكتب مش دور مستخدم: مفيش role.
+        role: null,
+        capabilities: ALL_MODULES,
+      },
+    };
+  };
+
   app.get('/api/access/whoami', (req, res) => {
     // Never blank, never cached: the first-run screen depends on this answer.
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -1173,6 +1292,20 @@ async function startServer() {
       const revoked = Boolean(deviceId) && hubDeviceRevoked(deviceId);
       // الحساب اتحذف من المكتب: الجهاز مطلوب منه يمسح كل حاجة، مش يقف على «مش مربوط» بس.
       const deleted = Boolean(deviceId) && Boolean(hubDeviceRecord(deviceId)?.wipeRequired);
+      // هوية جهاز المكتب أولاً: رد واحد معرّف (kind/deviceId/role:null/capabilities)
+      // أو كود فشل مسمّى — مش وصف حساب.
+      const officeIdentity = officeVerifiedIdentity(req);
+      if (officeIdentity.ok === false) {
+        return res.status(officeIdentity.status).json({
+          success: false,
+          error: officeIdentity.code,
+          message: officeIdentity.message,
+          kind: 'office',
+        });
+      }
+      if (officeIdentity.body && officeIdentity.body.kind === 'office') {
+        return res.json({ success: true, ...officeIdentity.body });
+      }
       const described = accessControl.describeActor(req);
       return res.json({
         success: true,
@@ -1237,8 +1370,28 @@ async function startServer() {
     pid: process.pid,
   };
 
-  app.get('/api/health', (_req, res) => {
+  // حالة الاستماع الفعلية: بتتحدد وقت الإقلاع من listenAddress:listenPort
+  // المخزّنين — مش من استنتاج، ومش من قيمة محسوبة في الواجهة.
+  let hubBindState: { mode: string; addrs: string[]; note: string; listening: string[]; address: string; port: number; configured: boolean; error: string } = {
+    mode: 'unknown', addrs: [], note: '', listening: [], address: '', port: PORT, configured: false, error: '',
+  };
+
+  app.get('/api/health', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    // الرد العام: أي حد على الشبكة بيشوفه، فمفيهوش مسار مخزن ولا أعداد موكلين
+    // ولا قايمة واجهات. اللي بيفضل: الخدمة حية + هل المخزن جاهز.
+    // التفاصيل الكاملة لواجهة المكتب بس (سرها)، وهي اللي بتعرضها لصاحب المكتب.
+    if (!isOfficeUiRequest(req)) {
+      return res.json({
+        success: true,
+        service: 'office-sync',
+        apiVersion: HUB_API_VERSION,
+        app: 'legalai-hub',
+        ready: true,
+        storeReady: storeLoadSource !== 'failed',
+        storeSource: String(storeLoadSource || ''),
+      });
+    }
     return res.json({
       success: true,
       // هوية الخدمة: الغلاف بيسأل قبل ما يشغّل سيرفر جديد — لو البورت بيرد
@@ -1255,7 +1408,15 @@ async function startServer() {
         hubUrl: hubPublicUrl(),
         meshPort: Number(ensureStoreInitialized().meshConfig?.port) || 5050,
         meshIp: String(ensureStoreInitialized().meshConfig?.meshIp || ''),
-        bindMode: String(ensureStoreInitialized().meshConfig?.bindMode || 'all'),
+        // عنوان ومنفذ الاستماع الفعليين — نفس المصدر اللي الشاشة والـQR بيقروا منه.
+        listen: {
+          address: hubBindState.address || '',
+          port: Number(hubBindState.port || PORT),
+          configured: Boolean(hubBindState.configured),
+          listening: hubBindState.listening.join(','),
+          error: String(hubBindState.error || ''),
+          wantedAddress: hubBindState.error ? String(hubBindState.address || '') : '',
+        },
         qrCarries: 'hubUrl',
         // الواجهات اللي السيرفر بيسمع عليها فعلاً — اللوحة بتعرضها من هنا،
         // مش من قيمة مخزنة. كل عنوان متاح للربط دلوقتي، بالاسم والنوع.
@@ -1270,7 +1431,22 @@ async function startServer() {
             return { lan: [], mesh: [] };
           }
         })(),
-        listening: String(ensureStoreInitialized().meshConfig?.bindMode || 'all') === 'vpn' ? 'vpn' : 'all',
+        // اللي السيرفر سامع عليه فعلًا، مش النية المخزنة.
+        listening: hubBindState.listening.length ? hubBindState.listening.join(',') : 'loopback',
+        bindNote: hubBindState.note || '',
+      },
+      // هوية المكتب: الشاشة بتقرا منها وتقول «المكتب مش قادر يثبت هويته» لو
+      // ما قامتش، بدل ما الكتابة ترفض من غير سبب ظاهر.
+      officeIdentity: {
+        ok: officeIdentityBoot.ok && Boolean(officeIdentityUidOf()),
+        error: officeIdentityBoot.error,
+        deviceId: officeIdentityBoot.deviceId,
+        // معرّف نسخة المخزن: الاستعادة بتقارن بيه، والأداة بتطبع بيه النسخة
+        // اللي المستخدم لازم يأكدها. من غير ما يبقى في رد مقروء، مفيش طريقة
+        // رسمية إن حد يشوفه.
+        storeInstanceId: String((ensureStoreInitialized() as any)?.officeDevice?.storeInstanceId || ''),
+        authoritySet: Boolean(officeIdentityUidOf()),
+        at: officeIdentityBoot.at,
       },
       // حالة الحفظ على القرص: لو فشل، الواجهة بتقولها للمستخدم بالمسار والسبب.
       storeRevision: STORE_REVISION,
@@ -1815,7 +1991,11 @@ async function startServer() {
     const store = ensureStoreInitialized();
     const netInfo = detectServerNetworkInterfaces();
     // منفذ واحد للربط: المنفذ اللي المكتب بيسمع عليه فعلًا. مش إعداد تاني في المخزن.
-    const port = portOverride || PORT;
+    const port = portOverride || Number(hubBindState.port) || PORT;
+    // عنوان صريح اتكتب في المخزن: هو الوحيد اللي الـQR بيحمله. مفيش تخمين
+    // عنوان تاني جنبه — وإلا الجهاز بيتوجه لعنوان المكتب مش سامع عليه.
+    const explicit = String(store?.meshConfig?.listenAddress || '').trim();
+    if (explicit && explicit !== '0.0.0.0' && isUsableHubIPv4(explicit)) return [`http://${explicit}:${port}`];
     const ips: string[] = [];
     const push = (ip?: string | null) => {
       const value = String(ip || '').trim();
@@ -1935,7 +2115,9 @@ async function startServer() {
   // حالة هوية المكتب: قراءة بس — عشان الشاشة تعرف من أول تحميل إن الهوية
   // ناقصة وتوري طريق الإصلاح، بدل ما تنتظر محاولة فاشلة.
   app.get('/api/office/identity', (req, res) => {
-    if (!isLoopbackRequest(req)) {
+    // هوية المكتب من جهاز المكتب بس، وبسر واجهة المكتب — الاتصال المحلي لوحده
+    // مش كفاية (أي عملية على نفس الجهاز كانت بتقراها).
+    if (!isLoopbackRequest(req) || !isOfficeUiRequest(req)) {
       return res.status(403).json({ success: false, error: 'OFFICE_ONLY' });
     }
     const current = String((ensureStoreInitialized() as any).officeId || '');
@@ -1945,16 +2127,15 @@ async function startServer() {
       officeId: onDisk,
       missing: !onDisk,
       storeLoadSource,
-      storePath: DB_STORAGE_PATH,
     });
   });
 
   app.post('/api/office/identity', (req, res) => {
-    if (!isLoopbackRequest(req)) {
+    if (!isLoopbackRequest(req) || !isOfficeUiRequest(req)) {
       return res.status(403).json({
         success: false,
         error: 'OFFICE_ONLY',
-        message: 'تثبيت هوية المكتب من جهاز المكتب نفسه بس.',
+        message: 'تثبيت هوية المكتب من جهاز المكتب نفسه بس، وبسر واجهة المكتب.',
       });
     }
     if (storeLoadSource === 'failed') {
@@ -2020,10 +2201,11 @@ async function startServer() {
       }
       // الرمز يتصدر دائماً بدور وفرع الحساب نفسه، فالربط لا يغيّر صلاحيات الحساب.
       const role = String((account && account.role) || body.role || 'assistant_lawyer');
-      if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
       // «المكتب» مش دور تليفون: المكتب هو الكمبيوتر نفسه. قبل كده كان الربط
       // بدور office بينجح ويقعد يترفض بعدين بـ403 على /api/sync — رفض متأخر
       // من غير سبب مسمّى. دلوقتي بيترفض عند الباب بكوده.
+      // والفحص ده قبل فحص HUB_ROLES: «office» مش دور في النظام خلاص، فلو
+      // سبق الفحص العام كان الرفض بيرجع BAD_ROLE ويضيّع السبب الحقيقي.
       if (role === 'office') {
         return res.status(403).json({
           success: false,
@@ -2031,6 +2213,7 @@ async function startServer() {
           message: 'دور «المكتب» لجهاز المكتب الرئيسي نفسه. للتليفون: الرئيس أو المحامي.',
         });
       }
+      if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
       const list = hubPairingTokens();
       // المنفذ الحقيقي اللي الطلب وصل عليه — مش ثابت مكتوب. لو المكتب اشتغل
       // على منفذ تاني (3000 مشغول)، الـQR لازم يحمل الرقم اللي بيسمع عليه فعلًا.
@@ -2503,38 +2686,11 @@ async function startServer() {
   if (STORE_SEAL_REQUIRED && !STORE_SEAL_KEY) {
     throw new Error('الغلاف ما بعتش مفتاح قفل المخزن — مش بنفتح مخزن مكشوف.');
   }
-  const isSealedStoreText = (raw: string) => raw.trimStart().startsWith('{"sealed"');
-  function sealStorePayload(plain: string): string {
-    if (!STORE_SEAL_KEY) return plain;
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', STORE_SEAL_KEY, iv);
-    const data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-    return JSON.stringify({
-      sealed: 'v1',
-      iv: iv.toString('base64'),
-      tag: cipher.getAuthTag().toString('base64'),
-      data: data.toString('base64'),
-    });
-  }
-  function openStoreText(raw: string): string {
-    if (!isSealedStoreText(raw)) {
-      if (STORE_SEAL_REQUIRED) throw new Error('المخزن اللي على القرص مش مقفول.');
-      return raw;
-    }
-    if (!STORE_SEAL_KEY) throw new Error('المخزن مقفول ومفتاحه مش موجود على الجهاز.');
-    let box: any;
-    try {
-      box = JSON.parse(raw);
-    } catch {
-      throw new Error('المخزن المقفول تالف: مش قادر أقرا محتواه.');
-    }
-    const decipher = crypto.createDecipheriv('aes-256-gcm', STORE_SEAL_KEY, Buffer.from(String(box.iv), 'base64'));
-    decipher.setAuthTag(Buffer.from(String(box.tag), 'base64'));
-    return Buffer.concat([
-      decipher.update(Buffer.from(String(box.data), 'base64')),
-      decipher.final(),
-    ]).toString('utf8');
-  }
+  // الفك والقفل في `src/server/storeSeal.ts` — نفس الكود بيستخدمه السيرفر
+  // وأداة إصلاح الهوية، عشان ما يبقاش فيه نسختين من قواعد الفك.
+  const sealStorePayload = (plain: string) => sealStorePayloadShared(plain, STORE_SEAL_KEY);
+  const openStoreText = (raw: string) => openStoreTextShared(raw, STORE_SEAL_KEY, STORE_SEAL_REQUIRED);
+  const isSealedStoreText = isSealedStoreTextShared;
 
   // قفل المخزن اللي كان مكشوف: لو الملف موجود مش مقفول والمفتاح إلزامي،
   // بنقفله في مكانه بالترتيب ده بالظبط — قفل، قراءة تانية من نفس القارئ،
@@ -2638,28 +2794,59 @@ async function startServer() {
     /* اللوج مايكسرش التشغيل */
   }
 
-  // طابور الاعتماد اتشال من البرنامج. أي سجل قديم متطبع `pending_review` من
-  // إصدار سابق بيتحوّل «معتمد» مرة واحدة عند الإقلاع، وإلا كان بيفضل مخفي
-  // للأبد لأن السحب بيرمي الحالة دي (server.ts:2883). اللي المكتب حسمه
-  // (`approved` / `rejected`) ما بيتلمسش.
+  // هوية جهاز المكتب: سجل واحد في المخزن (`officeDevice`). بيتبنّى السر الموجود
+  // على القرص من غير ما يتغيّر، والسجل هو اللي بيسمّي المكتب — مش ثابت في الكود.
+  try {
+    const officeIdentity = ensureOfficeDevice({
+      dataDir: DATA_DIR,
+      store: ensureStoreInitialized(),
+      officeName: String((ensureStoreInitialized() as any)?.meshConfig?.officeName || ''),
+      storeKeyHex: String(process.env.LEGALAI_STORE_KEY || ''),
+    });
+    if (officeIdentity.created) {
+      persistOfficeDbStoreSync();
+      console.log('[office] identity record created:', officeIdentity.record?.id, 'adoptedSecret:', officeIdentity.adoptedSecret);
+    }
+    if (officeIdentity.error) console.warn('[office] identity init:', officeIdentity.error);
+    if (officeIdentity.record) {
+      setOfficeAuthorityIdentity({ id: officeIdentity.record.id, displayName: officeIdentity.record.officeName });
+    }
+    const authoritySet = Boolean(officeIdentity.record) && officeIdentityUidOf() === String(officeIdentity.record?.id || '');
+    officeIdentityBoot = {
+      ok: Boolean(officeIdentity.record) && authoritySet && !officeIdentity.error,
+      error: officeIdentity.error || (authoritySet ? '' : 'office_authority_not_set'),
+      at: new Date().toISOString(),
+      deviceId: String(officeIdentity.record?.id || ''),
+    };
+    if (!officeIdentityBoot.ok) console.error('[office] identity NOT established:', officeIdentityBoot.error);
+  } catch (err) {
+    officeIdentityBoot = { ok: false, error: `office_identity_init_failed: ${String(err)}`, at: new Date().toISOString(), deviceId: '' };
+    console.error('[office] identity init failed:', String(err));
+  }
+
+
+  // طابور الاعتماد بيفضل زي ما هو بعد إعادة التشغيل.
+  // كان هنا تحويل تلقائي لأي صف `pending_review` لـ«معتمد» + مسح كامل
+  // لـ`pendingApprovals` عند كل إقلاع — يعني تعديل جهاز بنسخة أقدم كان
+  // بيتسجل معلّق، وأول إعادة تشغيل كانت بتحوّله «معتمد» من غير مراجعة، أو
+  // بتمسحه. الاتنين اتشالوا: مفيش تحويل تلقائي، ومفيش مسح.
+  // اللي بيفضل: تقليم بحد أقصى بيحافظ على كل الصفوف المعلّقة، وبيشيل المحسومة
+  // القديمة بس لو الطابور زاد عن الحد.
   if (officeDbStore && typeof officeDbStore === 'object') {
-    let released = 0;
-    for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'financeTransactions', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases']) {
-      const list = (officeDbStore as any)[key];
-      if (!Array.isArray(list)) continue;
-      for (const row of list) {
-        if (row && row.approval_status === 'pending_review') {
-          row.approval_status = 'approved';
-          released += 1;
-        }
-      }
+    const MAX_PENDING_APPROVALS = 500;
+    const queue: any[] = Array.isArray((officeDbStore as any).pendingApprovals) ? (officeDbStore as any).pendingApprovals : [];
+    if (queue.length > MAX_PENDING_APPROVALS) {
+      const open = queue.filter((i: any) => i && i.status === 'pending_review');
+      const closed = queue
+        .filter((i: any) => !i || i.status !== 'pending_review')
+        .sort((a: any, b: any) => String(a?.at || '').localeCompare(String(b?.at || '')));
+      const room = Math.max(0, MAX_PENDING_APPROVALS - open.length);
+      (officeDbStore as any).pendingApprovals = [...open, ...closed.slice(Math.max(0, closed.length - room))];
+      console.log(
+        '[approvals] pruned queue:', queue.length, '->', (officeDbStore as any).pendingApprovals.length,
+        'pending kept:', open.length
+      );
     }
-    if (Array.isArray((officeDbStore as any).pendingApprovals) && (officeDbStore as any).pendingApprovals.length) {
-      const open = (officeDbStore as any).pendingApprovals.filter((i: any) => i && i.status === 'pending_review').length;
-      (officeDbStore as any).pendingApprovals = [];
-      if (open > 0) console.log('[store] released pending approvals:', open);
-    }
-    if (released > 0) console.log('[store] released pending records:', released);
   }
 
   const STORE_COLLECTION_KEYS = [
@@ -2704,6 +2891,8 @@ async function startServer() {
   // القاعدة، مش بملكية التحويل بس.
   function deviceMaySeeDocument(profile: any, deviceRow: any, docRow: any): boolean {
     if (!docRow) return false;
+    // جهاز المكتب: هوية، مش دور.
+    if (isOfficeIdentityProfile(profile)) return true;
     const role = String(profile?.role || deviceRow?.role || '');
     if (isFullAccessRole(role)) return true;
     const docBranch = String(docRow.branchId || 'main');
@@ -3472,7 +3661,11 @@ async function startServer() {
     // المستندات: ملكية المستند بتتحسب على السيرفر قبل الإرسال.
     const documentReaderProfile: any = (req as any).legalaiActor?.profile || null;
     const documentReaderDevice: any = (req as any).legalaiActor?.device || null;
-    const documentReaderSeesAll = !documentReaderProfile || isFullAccessRole(documentReaderProfile.role);
+    // المكتب بيشوف كل المستندات بهويته، مش بدور: دوره بقى '' لما الدور اتشال،
+    // وكانت المستندات بتتشال من رد المكتب (صفر مستندات في الشاشة والملف موجود).
+    const documentReaderSeesAll = !documentReaderProfile
+      || isFullAccessRole(documentReaderProfile.role)
+      || isOfficeIdentityProfile(documentReaderProfile);
     const documentsList = filterSince(
       sortByUpdatedDesc(
         (Array.isArray(store.documents) ? store.documents : [])
@@ -4271,6 +4464,17 @@ async function startServer() {
           });
         }
       }
+      // بصمة الطابور قبل التعارض: الصفوف المعلّقة والمراجعات بتتغيّر هنا حتى
+      // لو الدفعة اترفضت بالكامل، ولازم تتكتب على القرص.
+      // البصمة لازم تشمل **قائمة المراجعة** نفسها (`reviews`) كمان: المحرّك
+      // بيفتح بند مراجعة للتعارض من غير ما يزوّد صف في pendingApprovals، فبند
+      // كان بيتفتح في الذاكرة وما يتكتبش على القرص ويضيع بعد أول إعادة تشغيل.
+      const openReviewsOf = (st: any) => (Array.isArray(st?.reviews) ? st.reviews.filter((r: any) => r && r.status === 'open').length : 0);
+      const approvalsSigBefore = JSON.stringify({
+        pending: Array.isArray(nextStore.pendingApprovals) ? nextStore.pendingApprovals.length : 0,
+        reviews: Array.isArray(nextStore.reviewCases) ? nextStore.reviewCases.length : 0,
+        openReviews: openReviewsOf(nextStore),
+      });
       // تعارض جهاز مع نسخة المكتب بيتسجل كاقتراح معلّق، وبعدها بيترفع لقائمة
       // المراجعة. فشل التسجيل مايوقفش الدفع: التعديل اتحفظ فوق، والخطأ بيتسجل.
       // ونفس الجهاز ما بيفتحش مراجعة تانية بنفس التعديل — مفتاح واحد لكل
@@ -4302,6 +4506,9 @@ async function startServer() {
               operation: 'upsert',
               record: (conflict as any)?.rejected,
               status: 'pending_review',
+              // سبب الرفض: التعارض بالنسخة الأقدم هو اللي بيستاهل بند مراجعة
+              // حتى لو جهاز واحد.
+              reason: String((conflict as any)?.reason || ''),
               at: new Date().toISOString(),
             });
           }
@@ -4329,8 +4536,16 @@ async function startServer() {
       ensureClientFileNumbers(nextStore);
       ensureOpponentRecords(nextStore);
       officeDbStore = nextStore;
-      // دفعة اترفضت بالكامل بقاعدة دور: مفيش أي سجل دخل، فمفيش كتابة على المخزن.
-      const nothingApplied = report.applied.length === 0 && rejectedRecords.length > 0;
+      // دفعة اترفضت بالكامل بقاعدة دور: مفيش أي سجل دخل، فمفيش كتابة على المخزن —
+      // إلا لو الطابور أو المراجعات اتغيّرت، لأن التعارض بيسجّل صفوف معلّقة
+      // ومحتاج يتكتب على القرص، وإلا بتضيع بعد أول إعادة تشغيل.
+      const approvalsSigAfter = JSON.stringify({
+        pending: Array.isArray(nextStore.pendingApprovals) ? nextStore.pendingApprovals.length : 0,
+        reviews: Array.isArray(nextStore.reviewCases) ? nextStore.reviewCases.length : 0,
+        openReviews: openReviewsOf(nextStore),
+      });
+      const approvalsChanged = approvalsSigBefore !== approvalsSigAfter;
+      const nothingApplied = report.applied.length === 0 && rejectedRecords.length > 0 && !approvalsChanged;
       const persisted = nothingApplied ? false : persistOfficeDbStoreSync();
       // سطر واحد لكل مزامنة ناجحة: مين، وكم سجل دخل، وكم اترفض، وهل الحفظ تم.
       console.log(
@@ -4445,7 +4660,10 @@ async function startServer() {
       // القائمة للمكتب وللمدير العام بس. مدير الفرع طرف في الخلاف، مش الحكم.
       const actor = hubActorOf(req);
       const readerRole = callerRoleOf(req);
-      if (!actor.profile || (actor.profile && !isMainOfficeActor(req) && !isFullAccessRole(readerRole))) {
+      // القائمة للمدير العام على جهاز المكتب بس. دور «المكتب» (فرع) طرف في
+      // الخلاف اللي بيتحسم، مش الحكم — حتى لو الجهاز على الفرع الرئيسي.
+      // القراءة: المدير العام، أو واجهة المكتب اللي بتحمل سرها (الشاشة نفسها).
+      if (!actor.profile || (!isApprovalsJudge(readerRole) && !isOfficeUiRequest(req))) {
         return res.status(403).json({
           success: false,
           error: 'APPROVALS_OFFICE_ONLY',
@@ -4453,6 +4671,12 @@ async function startServer() {
         });
       }
       const store = ensureStoreInitialized();
+      // تعديل جهاز واحد بنسخة أقدم من نسخة المكتب: بيتسجل معلّق وقت الدفع،
+      // وهنا بيتفتح له بند مراجعة أول ما المكتب يفتح القائمة — قبل كده كان
+      // بيفضل معلّق ومحدش يشوفه ومحدش يقدر يقرر فيه (العيب الموثّق).
+      try {
+        if (promoteSingleDeviceVersionConflicts(store)) persistOfficeDbStoreSync();
+      } catch { /* القراءة ما تفشلش عشان الترقية */ }
       const open = visibleSyncReviews(req, store.reviews || []);
       // المحسوم كمان: تعديل المكتب بيتطبق فورًا وبيتعرض في القائمة كبند معتمد
       // باسم صاحبه ووقته، وآخر القرارات بتفضل ظاهرة لحد ما تدخل الجديدة.
@@ -4494,8 +4718,9 @@ async function startServer() {
       if (!collection || !id) return res.status(400).json({ success: false, error: 'ناقص' });
       // الاعتماد للمدير العام أو للمكتب نفسه بس. مدير الفرع ما بيعتمدش.
       const deciderRole = callerRoleOf(req);
-      const deciderIsOffice = isLoopbackRequest(req);
-      if (!deciderIsOffice && !isFullAccessRole(deciderRole)) {
+      // الاعتماد للمدير العام بس (أو واجهة المكتب اللي بتحمل سرها). الاتصال
+      // المحلي لوحده مش هوية.
+      if (!isApprovalsJudge(deciderRole) && !isOfficeUiRequest(req)) {
         return res.status(403).json({
           success: false,
           error: 'APPROVAL_REQUIRES_GENERAL_MANAGER',
@@ -4504,8 +4729,20 @@ async function startServer() {
       }
       const store = ensureStoreInitialized();
       const decision = body.rejectBoth === true || body.reject === true
-        ? { rejectBoth: true as const }
+        ? { rejectBoth: true as const, reason: String(body.reason || '') }
         : { approveDeviceId: String(body.approveDeviceId || body.approve || '') };
+      // لو البند لسه ما اتفتحش (تعارض جهاز واحد)، بنفتحه هنا كمان — القرار
+      // ما يعتمدش على إن المكتب فتح القائمة الأول.
+      try { if (promoteSingleDeviceVersionConflicts(store)) persistOfficeDbStoreSync(); } catch { /* القرار يكمل */ }
+      // البند اللي فتحه محرّك الدمج مش بيكون فيه فروق الحقول؛ بنحسبها هنا قبل
+      // القرار عشان الاعتماد يسجّل القيمة القديمة في التدقيق.
+      const openItem: any = (Array.isArray(store.reviews) ? store.reviews : [])
+        .find((r: any) => r && r.collection === collection && r.id === id && r.status === 'open');
+      if (openItem && (!Array.isArray(openItem.fields) || openItem.fields.length === 0)) {
+        const wanted = 'approveDeviceId' in decision ? String((decision as any).approveDeviceId || '') : '';
+        const chosen = (openItem.candidates || []).find((c: any) => String(c?.deviceId || '') === wanted) || (openItem.candidates || [])[0];
+        openItem.fields = reviewFieldDiffs(openItem.baseRow, chosen?.row);
+      }
       const { store: nextStore, item } = authorityDecideReview(store, collection as any, id, decision);
       if (!item) return res.status(404).json({ success: false, error: 'مفيش مراجعة مفتوحة للسجل ده' });
       officeDbStore = nextStore;
@@ -4523,6 +4760,44 @@ async function startServer() {
   app.post(['/api/sync', '/api/sync/channel/:channel'], (req, res) => {
     // مسار واحد للكتابة على المكتب. مفيش مسار تاني ومفيش نواة تانية.
     // الكتابة كمان محتاجة هوية: توكن جهاز مربوط أو واجهة المكتب.
+    // المكتب اللي هويته ما قامتش ما بيكتبش: رفض مسمّى برسالة للمستخدم، مش
+    // refused.identity عام بيخلّي الشاشة تقول «مفيش سجلات» من غير سبب.
+    // المكتب مش سامع على العنوان المحفوظ: مفيش استماع على عنوان تاني،
+    // والكتابة بتترفض بكود مسمّى لحد ما المستخدم يصلّح الإعداد.
+    if (hubBindState.error === 'LISTEN_ADDRESS_UNAVAILABLE') {
+      return res.status(503).json({
+        success: false,
+        error: 'LISTEN_ADDRESS_UNAVAILABLE',
+        message: `المكتب مش سامع على العنوان المحفوظ ${hubBindState.address || '(فاضي)'}. اختار عنوان موجود على الجهاز.`,
+        wantedAddress: String(hubBindState.address || ''),
+        listening: hubBindState.listening.join(','),
+      });
+    }
+    // جهاز على عنوان قديم: بيقول العنوان اللي هو متوجه له، ولو مش عنوان
+    // المكتب الحالي بيرجع كود مسمّى بدل مهلة صامتة.
+    const claimedHub = String(req.headers['x-legalai-hub-url'] || '').trim();
+    if (claimedHub) {
+      const currentHub = hubPublicUrl();
+      const norm = (u: string) => String(u || '').replace(/\/+$/, '').toLowerCase();
+      if (norm(claimedHub) !== norm(currentHub) && !claimedHub.startsWith('http://127.0.0.1')) {
+        return res.status(409).json({
+          success: false,
+          error: 'HUB_ADDRESS_CHANGED',
+          message: `عنوان المكتب اتغيّر. الجهاز متوجه لـ${claimedHub}، والمكتب دلوقتي على ${currentHub}. امسح QR جديد من المكتب.`,
+          currentHubUrl: currentHub,
+          deviceHubUrl: claimedHub,
+        });
+      }
+    }
+    if (isOfficeUiRequest(req) && !officeIdentityBoot.ok) {
+      return res.status(503).json({
+        success: false,
+        error: 'OFFICE_IDENTITY_UNAVAILABLE',
+        message: 'المكتب مش قادر يثبت هويته، فمفيش كتابة على البيانات.',
+        detail: officeIdentityBoot.error,
+        storeUntouched: true,
+      });
+    }
     const callerAuth = checkSyncCallerAuth(req);
     if (!callerAuth) {
       const actor = (req as any).legalaiActor;
@@ -5215,9 +5490,13 @@ async function startServer() {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    /* الخلفية على html كمان: الصفحة بتتعرض جوّه iframe، ولما html يفضل
+       شفاف المتصفح بيرسم أبيض، والنص الفاتح يبقى مش مقروء (شاشة بيضا). */
+    html { background: #020617; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Cairo', Tahoma, sans-serif;
-      background: radial-gradient(circle at 50% 20%, #0f172a 0%, #020617 100%);
+      background-color: #020617;
+      background-image: radial-gradient(circle at 50% 20%, #0f172a 0%, #020617 100%);
       color: #f1f5f9;
       min-height: 100vh;
       display: flex;
@@ -6628,9 +6907,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   // آخر نتيجة حفظ: بتتعرض في /api/health عشان الواجهة تقولها للمستخدم بدل
   // ما الحفظ يفشل في صمت والبيانات تختفي بعد إعادة التشغيل.
-  let lastPersistOkAt = '';
-  let lastPersistError = '';
-
   /**
    * أرقام ملفات الموكلين: رقم لكل موكل، بيتاخد مرة واحدة، ما بيتغيّرش، وما
    * بيتعاد استخدامه — حتى لو الموكل اتحذف. الرقم هو هوية المجلد على القرص،
@@ -7307,7 +7583,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           const fullPath = path.join(dir, fileName);
           const stat = fs.statSync(fullPath);
           if (!stat.isFile()) return null;
-          const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
+          const parsed = readQuickBackup(fullPath);
           if (!parsed || !parsed.data) return null;
           const parsedMs = parsed.createdAt ? new Date(parsed.createdAt).getTime() : NaN;
           return {
@@ -7366,8 +7642,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       data: store,
     };
     const serialized = JSON.stringify(snapshot, null, 2);
+    // الملف بيتكتب مقفول: لو مفيش مفتاح جهاز، بنفشل باسمنا بدل ما نكتب نص مكشوف.
+    const sealedText = sealQuickBackup(serialized);
     const tempPath = `${filePath}.tmp-${Date.now()}`;
-    fs.writeFileSync(tempPath, serialized, 'utf-8');
+    fs.writeFileSync(tempPath, sealedText, { mode: 0o600 });
     fs.renameSync(tempPath, filePath);
     const prunedCount = options?.skipPrune ? 0 : pruneWebBackups(2, [fileName]);
     if (safeLabel === 'auto' && store.meshConfig) {
@@ -7382,7 +7660,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       prunedCount,
       label: safeLabel,
       createdAt: now.toISOString(),
-      sizeBytes: Buffer.byteLength(serialized, 'utf-8'),
+      sizeBytes: Buffer.byteLength(sealedText, 'utf-8'),
       counts: {
         cases: Array.isArray(store.cases) ? store.cases.filter((x: any) => !x?.isDeleted && !x?.is_deleted).length : 0,
         clients: Array.isArray(store.clients) ? store.clients.filter((x: any) => !x?.isDeleted && !x?.is_deleted).length : 0,
@@ -7481,21 +7759,113 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   // منفذ المكتب (اللي الربط والمزامنة بيمشوا عليه). بيتحفظ في ports.json اللي
   // البرنامج بيقراه وقت التشغيل، فالتغيير بيبان بعد إعادة التشغيل — والشاشة بتقول كده.
+  // عناوين الاستماع الحقيقية على الجهاز: كل IPv4 محلي + عنوان Tailscale لو
+  // موجود، وكل واحد بنوعه وحالته. الشاشة بتعرضهم كاختيار — مفيش عنوان
+  // «افتراضي» بيتحسب في الواجهة.
+  app.get('/api/mesh/listen-options', (req, res) => {
+    const profile = requireFullAccess(req, res, 'إعدادات الاستماع للمدير العام أو جهاز المكتب.');
+    if (!profile) return;
+    try {
+      const options: Array<{ address: string; kind: 'lan' | 'tailscale'; name: string; status: 'up' }> = [];
+      for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
+        for (const a of (addrs || []) as any[]) {
+          if (!a || a.family !== 'IPv4' || a.internal) continue;
+          const second = a.address.startsWith('100.') ? Number(String(a.address).split('.')[1]) : -1;
+          const isTailscale = /tailscale|wg|wireguard/i.test(name) || (second >= 64 && second <= 127);
+          options.push({ address: String(a.address), kind: isTailscale ? 'tailscale' : 'lan', name: String(name), status: 'up' });
+        }
+      }
+      const store = ensureStoreInitialized();
+      const saved = {
+        address: String((store as any)?.meshConfig?.listenAddress || ''),
+        port: Number((store as any)?.meshConfig?.listenPort || 0) || Number(hubBindState.port) || PORT,
+        configured: Boolean(String((store as any)?.meshConfig?.listenAddress || '').trim()),
+      };
+      return res.json({
+        success: true,
+        current: {
+          address: hubBindState.address || '',
+          port: Number(hubBindState.port) || PORT,
+          configured: Boolean(hubBindState.configured),
+          listening: hubBindState.listening.join(','),
+          error: String(hubBindState.error || ''),
+        },
+        saved,
+        // نفس العنوان اللي الـQR بيحمله، من نفس المصدر — الشاشة ما بتحسبش عنوان.
+        qrUrl: hubPublicUrl(),
+        options,
+        allInterfacesOption: { address: '0.0.0.0', kind: 'all', name: 'كل الواجهات', status: 'up' },
+        pairedDevices: (Array.isArray((store as any)?.lawyerDevices) ? (store as any).lawyerDevices : [])
+          .filter((d: any) => d && d.isActive !== false && d.status !== 'revoked').length,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'LISTEN_OPTIONS_FAILED', message: String(err?.message || err) });
+    }
+  });
+
   app.post('/api/mesh/hub-port', (req, res) => {
     try {
-      const profile = requireFullAccess(req, res, 'منفذ المكتب للمدير العام فقط.');
+      const profile = requireFullAccess(req, res, 'منفذ المكتب للمدير العام أو جهاز المكتب.');
       if (!profile) return;
-      const requested = Number((req.body || {}).port);
+      const body: any = req.body || {};
+      const requested = Number(body.port);
       if (!Number.isInteger(requested) || requested < 1024 || requested > 65535) {
-        return res.status(400).json({ success: false, error: 'BAD_PORT', message: 'المنفذ لازم يكون رقم بين 1024 و65535.' });
+        return res.status(400).json({ success: false, error: 'BAD_PORT', message: 'المنفذ لازم يكون رقم صحيح بين 1024 و65535.' });
       }
+      const store = ensureStoreInitialized();
+      const wantedAddress = body.address === undefined
+        ? String((store as any)?.meshConfig?.listenAddress || '')
+        : String(body.address || '').trim();
+      if (wantedAddress && wantedAddress !== '0.0.0.0' && !/^\d{1,3}(\.\d{1,3}){3}$/.test(wantedAddress)) {
+        return res.status(400).json({ success: false, error: 'BAD_ADDRESS', message: 'العنوان لازم يكون IPv4 أو 0.0.0.0.' });
+      }
+      const paired = (Array.isArray((store as any)?.lawyerDevices) ? (store as any).lawyerDevices : [])
+        .filter((d: any) => d && d.isActive !== false && d.status !== 'revoked').length;
+      const addressChanged = wantedAddress !== String((store as any)?.meshConfig?.listenAddress || '');
+      // الأجهزة المربوطة هتحتاج العنوان الجديد وQR جديد — تأكيد صريح، مش إجراء صامت.
+      if (paired > 0 && addressChanged && body.confirm !== true) {
+        return res.status(409).json({
+          success: false,
+          error: 'LISTEN_CHANGE_NEEDS_CONFIRM',
+          message: `فيه ${paired} جهاز مربوط على العنوان الحالي. لو غيّرت العنوان، كل جهاز هيحتاج QR جديد.`,
+          pairedDevices: paired,
+          requestedAddress: wantedAddress,
+        });
+      }
+      // المنفذ المستخدم: بنحاول نفتحه قبل ما نحفظ، والفشل بكود مسمّى.
+      const portBusy = (() => {
+        try {
+          const probe = require('net').createServer();
+          probe.listen(requested, wantedAddress || '0.0.0.0');
+          probe.close();
+          return false;
+        } catch { return true; }
+      })();
+      if (portBusy && requested !== Number(hubBindState.port)) {
+        return res.status(409).json({ success: false, error: 'PORT_IN_USE', message: `المنفذ ${requested} مستخدم على الجهاز.` });
+      }
+      (store as any).meshConfig = {
+        ...((store as any).meshConfig || {}),
+        listenAddress: wantedAddress,
+        listenPort: requested,
+        bindMode: wantedAddress === '0.0.0.0' || !wantedAddress ? 'all' : 'explicit',
+      };
+      persistOfficeDbStoreSync();
       const file = path.join(DATA_DIR, 'ports.json');
       let current: any = {};
       try { current = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { current = {}; }
-      const next = { ...current, hub: requested };
-      fs.writeFileSync(file, JSON.stringify(next, null, 2));
-      appendAuditEntry('mesh_config', 'hub_port', String(requested), 'web');
-      return res.json({ success: true, port: requested, restartRequired: requested !== PORT, currentPort: PORT });
+      fs.writeFileSync(file, JSON.stringify({ ...current, hub: requested }, null, 2));
+      appendAuditEntry('mesh_config', 'listen_config', `${wantedAddress || '0.0.0.0'}:${requested}`, 'web');
+      const restartRequired = requested !== Number(hubBindState.port) || wantedAddress !== String(hubBindState.address || '');
+      return res.json({
+        success: true,
+        address: wantedAddress,
+        port: requested,
+        restartRequired,
+        currentAddress: hubBindState.address || '',
+        currentPort: Number(hubBindState.port) || PORT,
+        hubUrl: `http://${wantedAddress && wantedAddress !== '0.0.0.0' ? wantedAddress : (hubPublicUrl().replace(/^https?:\/\//, '').split(':')[0])}:${requested}`,
+      });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: 'HUB_PORT_FAILED', message: String(err && err.message ? err.message : err) });
     }
@@ -8521,6 +8891,79 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return res.json({ success: true, item: store.pendingApprovals[idx] });
   });
 
+  // ---- النسخة السريعة (JSON) بقت مقفولة ----
+  // الملف ده كان نص عادي فيه أسماء الموكلين والقضايا، وأي حد يفتحه من المستكشف
+  // كان بيقراه. دلوقتي بيتكتب مقفول بمفتاح الجهاز (نفس مفتاح قفل المخزن،
+  // AES-256-GCM)، والقفل بيتفتح على نفس الجهاز بس — وده كفاية لوظيفته: رجوع
+  // لحظي (Rollback) على نفس المكتب. النسخة اللي بتفتح على جهاز تاني هي
+  // النسخة الكاملة (.laip) بعبارة المرور.
+  const quickBackupKey = (): Buffer | null => {
+    const hex = String(process.env.LEGALAI_STORE_KEY || '').trim();
+    return /^[a-fA-F0-9]{64}$/.test(hex) ? Buffer.from(hex, 'hex') : null;
+  };
+  const isSealedQuickBackup = (raw: string) => raw.trimStart().startsWith('{"sealed-quick-backup"');
+  function sealQuickBackup(plain: string): string {
+    const key = quickBackupKey();
+    if (!key) {
+      throw new Error('QUICK_BACKUP_KEY_REQUIRED: مفيش مفتاح جهاز، ومش بنكتب نسخة سريعة مكشوفة. اقفل البرنامج وافتحه تاني.');
+    }
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+    return JSON.stringify({
+      'sealed-quick-backup': 'v1',
+      iv: iv.toString('base64'),
+      tag: cipher.getAuthTag().toString('base64'),
+      data: data.toString('base64'),
+    });
+  }
+  function openQuickBackup(raw: string): { text: string; sealed: boolean } {
+    if (!isSealedQuickBackup(raw)) return { text: raw, sealed: false };
+    const key = quickBackupKey();
+    if (!key) {
+      throw new Error('QUICK_BACKUP_KEY_MISSING: النسخة السريعة دي مقفولة بمفتاح الجهاز، والمفتاح مش موجود على الجهاز ده.');
+    }
+    const box = JSON.parse(raw);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(String(box.iv), 'base64'));
+    decipher.setAuthTag(Buffer.from(String(box.tag), 'base64'));
+    return {
+      text: Buffer.concat([decipher.update(Buffer.from(String(box.data), 'base64')), decipher.final()]).toString('utf8'),
+      sealed: true,
+    };
+  }
+  /** قراءة أي نسخة سريعة: مقفولة، أو قديمة مكشوفة بتتقفل في مكانها بعد قراءتها. */
+  function readQuickBackup(filePath: string): any {
+    const raw = fs.readFileSync(filePath, 'utf-8');
+    const opened = openQuickBackup(raw);
+    const parsed = JSON.parse(opened.text);
+    if (!opened.sealed && quickBackupKey()) {
+      try {
+        const tmp = `${filePath}.seal-${process.pid}`;
+        fs.writeFileSync(tmp, sealQuickBackup(opened.text), { mode: 0o600 });
+        fs.renameSync(tmp, filePath);
+      } catch { /* القراءة نجحت؛ الترحيل بيتكرر المرة الجاية */ }
+    }
+    return parsed;
+  }
+  /** ترحيل نسخ قديمة مكشوفة في أول تشغيل: الملف النصي بيتقفل في مكانه. */
+  function migratePlainQuickBackups(): void {
+    if (!quickBackupKey()) return;
+    for (const dir of webBackupDirs()) {
+      let names: string[] = [];
+      try { names = fs.readdirSync(dir).filter((f) => f.startsWith('backup_') && f.endsWith('.json')); } catch { continue; }
+      for (const name of names) {
+        const full = path.join(dir, name);
+        try {
+          const raw = fs.readFileSync(full, 'utf-8');
+          if (isSealedQuickBackup(raw)) continue;
+          const tmp = `${full}.seal-${process.pid}`;
+          fs.writeFileSync(tmp, sealQuickBackup(raw), { mode: 0o600 });
+          fs.renameSync(tmp, full);
+        } catch { /* ملف تالف أو مش مقروء: ما بنلمسوش */ }
+      }
+    }
+  }
+
   // النسخة السريعة بقت في المجلد اللي المستخدم اختاره، فالبحث والاستعادة
   // والحذف لازم يدوّروا فيه الأول، وبعدين في مجلد البرنامج (نسخ قديمة أو
   // نسخة ما قبل الاستعادة).
@@ -8529,6 +8972,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const chosen = String(store?.meshConfig?.backupDirectory || '').trim();
     return chosen && fs.existsSync(chosen) ? [chosen, BACKUPS_DIR] : [BACKUPS_DIR];
   }
+  // أول ما السيرفر يقوم: أي نسخة سريعة قديمة مكشوفة بتتقفل في مكانها.
+  try { migratePlainQuickBackups(); } catch { /* مفيش مجلد نسخ لسه */ }
+
   function findWebBackup(name: string): string | null {
     for (const dir of webBackupDirs()) {
       const candidate = path.join(dir, name);
@@ -8554,7 +9000,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           try {
             const fullPath = path.join(dir, fileName);
             const stat = fs.statSync(fullPath);
-            const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
+            const parsed = readQuickBackup(fullPath);
             const d = parsed.data || {};
             return {
               id: fileName,
@@ -8601,14 +9047,57 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const cleanName = path.basename(String(req.params.id || ''));
       const targetPath = findWebBackup(cleanName);
       if (!targetPath) return res.status(404).json({ success: false, error: 'BACKUP_FILE_NOT_FOUND' });
-      const parsed = JSON.parse(fs.readFileSync(targetPath, 'utf-8'));
+      const parsed = readQuickBackup(targetPath);
       if (!parsed || !parsed.data) return res.status(400).json({ success: false, error: 'INVALID_BACKUP_FORMAT' });
+
+      // هوية النسخة مقابل هوية المكتب الحالي — قبل أي كتابة، ولا حتى نسخة
+      // «ما قبل الاستعادة». المستخدم عنده نسخ قديمة كتير، فالمسار لازم يبقى
+      // واضح: رفض مسمّى + طريقة صريحة لو هو متأكد إن النسخة بتاعته.
+      const incomingIdentity: any = (parsed.data as any)?.officeDevice || null;
+      const currentIdentity: any = (officeDbStore as any)?.officeDevice || null;
+      const incomingInstance = String(incomingIdentity?.storeInstanceId || '');
+      const currentInstance = String(currentIdentity?.storeInstanceId || '');
+      const restoreBody: any = req.body || {};
+      const adoptIdentity = restoreBody.adoptIdentity === true;
+      const confirmText = String(restoreBody.confirm || '').trim();
+      const otherOffice = Boolean(incomingIdentity && currentIdentity && incomingInstance && currentInstance && incomingInstance !== currentInstance);
+      if (otherOffice && !adoptIdentity) {
+        appendAuditEntry('backup', 'restore_refused_other_identity', cleanName, 'web');
+        return res.status(409).json({
+          success: false,
+          error: 'BACKUP_FROM_ANOTHER_OFFICE',
+          message: 'النسخة دي من مكتب تاني: معرّف المكتب اللي اتعملت عليه مش معرّف مكتبك الحالي.',
+          backupInstanceId: incomingInstance,
+          currentInstanceId: currentInstance,
+          hint: `لو النسخة دي بتاعتك (مكتبك القديم) ومتأكد، أعد الطلب بـadoptIdentity=true وconfirm="${incomingInstance}". البيانات هترجع، وهوية الجهاز الحالية هي اللي تفضل.`,
+        });
+      }
+      if (otherOffice && adoptIdentity && confirmText !== incomingInstance) {
+        return res.status(400).json({
+          success: false,
+          error: 'RESTORE_CONFIRM_MISMATCH',
+          message: `التأكيد لازم يبقى معرّف النسخة بالحرف: ${incomingInstance}`,
+          backupInstanceId: incomingInstance,
+        });
+      }
+
       createWebLocalBackup('pre_restore', { skipPrune: true });
-      officeDbStore = parsed.data;
-      appendAuditEntry('backup', 'restore', cleanName, 'web');
+      // البيانات بترجع من النسخة، والهوية تفضل هوية الجهاز: مكتب حقيقي ما
+      // بيغيّرش معرّفه لأن حد استرجع نسخة قديمة. لو مفيش هوية محلية (جهاز
+      // جديد)، بناخد هوية النسخة زي الأول.
+      officeDbStore = currentIdentity
+        ? { ...parsed.data, officeDevice: currentIdentity, officeId: (officeDbStore as any)?.officeId || currentIdentity.storeInstanceId }
+        : parsed.data;
+      appendAuditEntry('backup', otherOffice ? 'restore_other_identity_confirmed' : 'restore', cleanName, 'web');
       persistOfficeDbStoreSync();
       pruneWebBackups(2);
-      return res.json({ success: true, restoredFrom: cleanName });
+      return res.json({
+        success: true,
+        restoredFrom: cleanName,
+        identityKept: Boolean(currentIdentity),
+        backupInstanceId: incomingInstance || null,
+        currentInstanceId: currentInstance || null,
+      });
     } catch (err: any) {
       return sendServerError(res, err);
     }
@@ -8670,6 +9159,72 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * بيبقوا بند مراجعة واحد فيه النسختين، والمدير العام يعتمد واحدة أو يرفض
    * الاتنين. بيتنادى بعد ما الطابور يتكتب، فشكل الطلب نفسه مايتغيّرش.
    */
+  /// فروق الصف: القيمة القديمة والجديدة لكل حقل — اللي المكتب بيشوفه قبل ما يقرر،
+  /// واللي بيتحفظ في التدقيق بعد القرار.
+  const reviewFieldDiffs = (base: any, next: any) => {
+    const skip = new Set(['version', 'updatedAt', 'updated_at', 'createdAt', 'created_at', 'server_stamp', 'sync_status', 'pending_review', 'review_status', 'office_note', 'approval_status', 'uuid']);
+    const out: any[] = [];
+    const keys = new Set([...Object.keys(base || {}), ...Object.keys(next || {})]);
+    for (const field of keys) {
+      if (skip.has(field)) continue;
+      const before = base ? base[field] : null;
+      const after = next ? next[field] : null;
+      if (JSON.stringify(before) !== JSON.stringify(after)) out.push({ field, oldValue: before ?? null, newValue: after ?? null });
+    }
+    return out;
+  };
+
+  /// تعارض جهاز واحد (نسخته أقدم من نسخة المكتب): بند مراجعة بيتفتح وقت
+  /// قراءة القائمة. مش بنعملها وقت الدفع عشان رد الدفع ومسار الأجهزة المتعددة
+  /// ما يتغيّروش.
+  const promoteSingleDeviceVersionConflicts = (store: any): number => {
+    if (!store || !Array.isArray(store.pendingApprovals)) return 0;
+    if (!Array.isArray(store.reviews)) store.reviews = [];
+    const collectionOf: Record<string, string> = { client: 'clients', case: 'cases', session: 'sessions', document: 'documents', note: 'notes', execution: 'executions', borrow: 'borrowings', expense: 'financeTransactions', archive: 'archive', review_case: 'reviewCases', audio_note: 'audio_notes' };
+    let opened = 0;
+    for (const item of store.pendingApprovals) {
+      if (!item || item.status !== 'pending_review') continue;
+      if (String(item.reason || '') !== 'older-version') continue;
+      const collection = collectionOf[String(item.entityType || '')] || '';
+      const recordId = String(item.recordId || '');
+      if (!collection || !recordId) continue;
+      const existing = store.reviews.find((r: any) => r && r.status === 'open' && r.id === recordId && r.collection === collection);
+      // نفس التعديل اللي اتحسم قبل كده لنفس الجهاز: إعادة إرساله مش تعارض جديد
+      // ومش بتفتح مراجعة تانية (نفس قاعدة محرّك الدمج).
+      const fingerprint = JSON.stringify(item.record || null);
+      const decidedSameEdit = store.reviews.some((r: any) => r && r.status !== 'open' && r.id === recordId && r.collection === collection
+        && (r.candidates || []).some((c: any) => String(c?.deviceId || '') === String(item.deviceId || '') && JSON.stringify(c?.row || null) === fingerprint));
+      if (decidedSameEdit) continue;
+      const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r && String(r.id) === String(recordId)) || null;
+      const candidate = {
+        deviceId: String(item.deviceId || ''),
+        channel: String(item.channel || ''),
+        row: item.record,
+        authorName: String(item.authorName || item.deviceName || ''),
+        authorUid: String(item.authorUid || ''),
+        submittedAt: String(item.at || ''),
+        fields: reviewFieldDiffs(currentRow, item.record),
+      };
+      if (existing) {
+        if (candidate.deviceId && !existing.candidates.some((c: any) => String(c?.deviceId || '') === candidate.deviceId)) existing.candidates.push(candidate);
+      } else {
+        store.reviews.push({
+          collection, id: recordId,
+          baseVersion: Number(currentRow?.version) || 1,
+          baseRow: currentRow,
+          candidates: [candidate],
+          fields: candidate.fields,
+          changeKind: 'update',
+          status: 'open',
+          openedAt: new Date().toISOString(),
+        });
+        opened += 1;
+      }
+      item.status = 'in_review';
+    }
+    return opened;
+  };
+
   const promoteCompetingProposalsToReview = (store: any): number => {
     if (!store || !Array.isArray(store.pendingApprovals)) return 0;
     if (!Array.isArray(store.reviews)) store.reviews = [];
@@ -8681,15 +9236,30 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       byRecord.get(key)!.push(item);
     }
     let opened = 0;
+    const diffFields = reviewFieldDiffs;
     for (const [key, items] of byRecord) {
+      // تعارض جهاز واحد بيتفتح له بند مراجعة زي تعارض جهازين بالظبط. قبل كده
+      // كان الشرط «جهازين على الأقل»، فتعديل جهاز واحد بنسخة أقدم كان بيتسجّل
+      // معلّق ومحدش بيشوفه ومحدش بيقدر يقرر فيه → التعديل يضيع.
       const devices = new Set(items.map((i) => String(i.deviceId || '')).filter(Boolean));
+      // تعدد الأجهزة بيفتح البند وقت الدفع (زي الأول بالظبط). تعارض جهاز واحد
+      // بيتفتح عند أول قراءة لقائمة الاعتماد (تحت) — عشان ما يتغيّرش رد الدفع
+      // في مسار الأجهزة المتعددة.
       if (devices.size < 2) continue;
       const [entityType, recordId] = key.split('::');
       const collection = ({ client: 'clients', case: 'cases', session: 'sessions', document: 'documents', note: 'notes', execution: 'executions', borrow: 'borrowings', expense: 'financeTransactions', archive: 'archive', review_case: 'reviewCases', audio_note: 'audio_notes' } as Record<string, string>)[entityType] || '';
       if (!collection) continue;
       const existing = store.reviews.find((r: any) => r && r.status === 'open' && r.id === recordId && r.collection === collection);
       const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r && String(r.id) === String(recordId)) || null;
-      const candidates = items.slice(0, 2).map((i) => ({ deviceId: String(i.deviceId || ''), channel: String(i.channel || ''), row: i.record }));
+      const candidates = items.slice(0, 2).map((i) => ({
+        deviceId: String(i.deviceId || ''),
+        channel: String(i.channel || ''),
+        row: i.record,
+        authorName: String(i.authorName || i.deviceName || ''),
+        authorUid: String(i.authorUid || ''),
+        submittedAt: String(i.at || ''),
+        fields: diffFields(currentRow, i.record),
+      }));
       if (existing) {
         for (const c of candidates) if (!existing.candidates.some((x: any) => x.deviceId === c.deviceId)) existing.candidates.push(c);
       } else {
@@ -8698,6 +9268,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           baseVersion: Number(currentRow?.version) || 1,
           baseRow: currentRow,
           candidates,
+          // الفروق على مستوى البند كمان: التدقيق بيسجلها وقت الاعتماد.
+          fields: candidates[0]?.fields || [],
+          changeKind: 'update',
           channels: [...new Set(candidates.map((c) => String(c.channel || '')).filter(Boolean))],
           status: 'open',
           openedAt: new Date().toISOString(),
@@ -8947,23 +9520,98 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   }
 
   const httpServer = http.createServer(app);
+  // سيرفر تاني للـloopback: البرنامج نفسه (الواجهة والغلاف) لازم يوصل دايمًا،
+  // حتى في وضع «VPN بس».
+  const loopbackServer = http.createServer(app);
 
-  // بلا عنوان: يستمع على IPv6 و IPv4 معاً. على ويندوز يُحل localhost إلى ::1
-  // أولاً، فربط 0.0.0.0 وحده قد يجعل المتصفح يفشل في الوصول أحياناً.
-  const onListening = () => {
-    console.log(`Server running on http://0.0.0.0:${PORT} (Mesh VPN API)`);
+  // bindMode بقى له أثر حقيقي: بنحدد العنوان اللي بنسمع عليه من الواجهات
+  // الموجودة فعلًا على الجهاز. لو الواجهة المطلوبة مش موجودة، **مش بنرجع**
+  // لـ0.0.0.0 كبديل — بنسمع على loopback بس وبنقول إن المزامنة مش شغالة.
+  const planBind = () => {
+    // ── عنوان ومنفذ الاستماع: إعدادات صريحة بيكتبها المستخدم ──
+    // قبل كده كان التطبيق بيستنتج العنوان من bindMode وواجهات الجهاز. دلوقتي
+    // المصدر الوحيد هو listenAddress:listenPort في المخزن، والسيرفر بيسمع
+    // عليهم بالظبط. لو العنوان مش موجود على الجهاز: مفيش استماع على عنوان
+    // تاني ومفيش استنتاج — السيرفر بيفضل على loopback، والصحة بتقول الكود.
+    const store = ensureStoreInitialized();
+    const rawAddress = String(store?.meshConfig?.listenAddress || '').trim();
+    const rawPort = Number(store?.meshConfig?.listenPort || 0);
+    const configuredPort = Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535 ? rawPort : PORT;
+    const present = (() => {
+      try {
+        const list: string[] = [];
+        for (const addrs of Object.values(os.networkInterfaces())) {
+          for (const a of (addrs || []) as any[]) {
+            if (!a || a.family !== 'IPv4' || a.internal) continue;
+            list.push(String(a.address));
+          }
+        }
+        return list;
+      } catch { return [] as string[]; }
+    })();
+    if (!rawAddress) {
+      // أول تشغيل قبل ما المستخدم يختار: بنسمع على كل الواجهات ونقولها صريحة
+      // في الصحة (configured:false). مفيش عنوان «مختار» من طرفنا.
+      return { mode: 'unset', addrs: ['0.0.0.0'], note: 'LISTEN_NOT_CONFIGURED', address: '', port: configuredPort, configured: false, error: '' };
+    }
+    if (rawAddress === '0.0.0.0' || present.includes(rawAddress)) {
+      return { mode: 'explicit', addrs: [rawAddress], note: '', address: rawAddress, port: configuredPort, configured: true, error: '' };
+    }
+    return {
+      mode: 'unavailable',
+      addrs: [],
+      note: 'LISTEN_ADDRESS_UNAVAILABLE',
+      address: rawAddress,
+      port: configuredPort,
+      configured: true,
+      error: 'LISTEN_ADDRESS_UNAVAILABLE',
+    };
   };
 
+  const plan = planBind();
+  const LISTEN_PORT = Number(plan.port) || PORT;
+  hubBindState = {
+    mode: plan.mode,
+    addrs: plan.addrs,
+    note: plan.note,
+    listening: ['127.0.0.1'],
+    address: String(plan.address || ''),
+    port: LISTEN_PORT,
+    configured: Boolean(plan.configured),
+    error: String(plan.error || ''),
+  };
+  const describe = () => hubBindState.listening.join(',');
+
   httpServer.on('error', (err: any) => {
-    if (err && err.code === 'EAFNOSUPPORT') {
-      httpServer.listen(PORT, '0.0.0.0', onListening);
-      return;
-    }
-    console.error('[server] listen failed:', err);
+    // فشل ربط الواجهة المطلوبة مش بيحوّلنا لكل الواجهات: بنقول السبب ونكمل
+    // على loopback بس.
+    hubBindState = {
+      ...hubBindState,
+      note: `BIND_FAILED: ${err?.code || ''} ${String(err?.message || err)} — السيرفر على 127.0.0.1 بس.`,
+      listening: ['127.0.0.1'],
+    };
+    console.error('[server] listen failed on requested interface:', err?.code || err);
   });
 
   try { loadTransferIndex(); } catch { /* فهرس مش متاح */ }
-  httpServer.listen(PORT, onListening);
+
+  // loopback دايمًا. لو اخترنا 0.0.0.0 مش بنحتاجه (بيغطيه).
+  if (!plan.addrs.includes('0.0.0.0')) {
+    loopbackServer.listen(LISTEN_PORT, '127.0.0.1', () => {
+      console.log(`Server running on http://127.0.0.1:${LISTEN_PORT} (office loopback)`);
+    });
+    loopbackServer.on('error', (err: any) => console.error('[server] loopback listen failed:', err?.code || err));
+  }
+
+  if (plan.addrs.length) {
+    const primary = plan.addrs[0];
+    httpServer.listen(LISTEN_PORT, primary, () => {
+      hubBindState = { ...hubBindState, listening: ['127.0.0.1', primary] };
+      console.log(`Server listening on ${describe()}:${LISTEN_PORT} (listen=${hubBindState.address || 'all'})`);
+    });
+  } else {
+    console.warn(`[server] ${plan.note}`);
+  }
 }
 
 startServer();
