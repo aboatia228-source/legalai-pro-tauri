@@ -153,7 +153,7 @@ export const CasesTab: React.FC<Props> = ({
     >
       <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <SectionHeaderBar
-        icon={<Briefcase className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />}
+        icon={<Briefcase className="w-5 h-5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] shrink-0" />}
         title="جدول قضايا وملفات المكتب"
         count={filtered.length}
         subtitle="إدارة كافة القضايا مع إمكانية الوصول السريع إلى مجلدات المستندات والمذكرات على الجهاز"
@@ -175,7 +175,7 @@ export const CasesTab: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => onOpenFolderTree({})}
-            className="flex items-center gap-2 rounded-xl border border-amber-400/60 px-3 py-2 text-xs font-bold text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
+            className="flex items-center gap-2 rounded-xl border border-[color:var(--app-accent-border)] px-3 py-2 text-xs font-bold text-[color:var(--app-accent-text)] hover:bg-[color:var(--app-accent-soft)] dark:text-[color:var(--app-accent-text)]"
           >
             <FolderTree className="w-4 h-4" />
             شجرة الملفات
@@ -320,7 +320,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                   onClick={() => onOpenCaseDetails?.(cs)}
                   className={`transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-400/10 border-amber-400/30'
+                      ? 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)]'
                       : 'hover:bg-slate-100/80 dark:hover:bg-white/[0.05]'
                   }`}
                   title="انقر لعرض تفاصيل القضية وخط سير الجلسات التراكمي"
@@ -332,7 +332,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       className="group flex w-[104px] flex-col items-start gap-0.5 overflow-hidden text-right font-bold cursor-pointer sm:w-[150px]"
                       title={UI.t20}
                     >
-                      <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 group-hover:text-amber-700 dark:group-hover:text-amber-300 group-hover:underline tabular-nums">
+                      <span className="inline-flex items-center gap-1 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] group-hover:text-[color:var(--app-accent-text)] dark:group-hover:text-[color:var(--app-accent-text)] group-hover:underline tabular-nums">
                         <Briefcase className="w-3 h-3 shrink-0 opacity-70 group-hover:opacity-100 transition-opacity" />
                         <span className="min-w-0 flex-1 truncate">{cs.no}</span>
                       </span>
@@ -351,11 +351,11 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                           key={`${cp.name}-${idx}`}
                           type="button"
                           onClick={() => openClientByName(cp.name)}
-                          className="flex w-full min-w-0 items-start gap-1.5 text-right hover:underline text-slate-800 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-400 font-medium cursor-pointer"
+                          className="flex w-full min-w-0 items-start gap-1.5 text-right hover:underline text-slate-800 dark:text-slate-200 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] font-medium cursor-pointer"
                           title="عرض بطاقة الموكل والملف الشامل"
                         >
                           {cp.role && (
-                            <span className="shrink-0 whitespace-nowrap text-[9.5px] px-1 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 font-semibold leading-tight">
+                            <span className="shrink-0 whitespace-nowrap text-[9.5px] px-1 py-0.5 rounded bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)] font-semibold leading-tight">
                               {cp.role}
                             </span>
                           )}
@@ -415,7 +415,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                     <div className="flex items-center gap-1">
                       <button
                         onClick={(e) => { e.stopPropagation(); return onOpenCaseFolder ? onOpenCaseFolder(cs) : onOpenFolder(cs.dir, cs.no); }}
-                        className="truncate text-amber-700 dark:text-amber-300 hover:text-amber-600 dark:hover:text-amber-200 hover:underline cursor-pointer"
+                        className="truncate text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] hover:underline cursor-pointer"
                         title={`فتح المجلد: ${cs.dir}`}
                       >
                         {cs.dir || 'غير محدد'}
@@ -423,7 +423,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       {cs.dir && (
                         <button
                           onClick={() => handleCopyPath(cs.id, cs.dir)}
-                          className="p-0.5 hover:text-amber-600 dark:hover:text-amber-400 rounded transition-colors shrink-0 cursor-pointer"
+                          className="p-0.5 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] rounded transition-colors shrink-0 cursor-pointer"
                           title="نسخ المسار"
                         >
                           {copiedId === cs.id ? (
@@ -453,10 +453,10 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       {onOpenCaseDetails && (
                         <button
                           onClick={() => onOpenCaseDetails(cs)}
-                          className="flex items-center gap-1 px-2 py-1 liquid-glass-btn bg-amber-500/20 hover:bg-amber-500 text-amber-800 dark:text-amber-300 hover:text-slate-950 rounded-lg text-[10.5px] font-bold transition-all border border-amber-500/40 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+                          className="flex items-center gap-1 px-2 py-1 liquid-glass-btn bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-slate-950 rounded-lg text-[10.5px] font-bold transition-all border border-[color:var(--app-accent-border)] shadow-xs cursor-pointer whitespace-nowrap shrink-0"
                           title="عرض بيانات القضية وخط سير الجلسات بمجرد النقر"
                         >
-                          <Calendar className="w-3 h-3 text-amber-500" />
+                          <Calendar className="w-3 h-3 text-[color:var(--app-accent-text)]" />
                           <span className="hidden sm:inline">خط السير</span>
                         </button>
                       )}
@@ -464,7 +464,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       {!phoneNoPaths && (
                       <button
                         onClick={(e) => { e.stopPropagation(); return onOpenCaseFolder ? onOpenCaseFolder(cs) : onOpenFolder(cs.dir, cs.no); }}
-                        className="flex items-center gap-1 px-2 py-1 liquid-glass-btn bg-slate-100 dark:bg-white/[0.06] hover:bg-amber-400 text-slate-800 dark:text-slate-200 hover:text-slate-950 rounded-lg text-[10.5px] font-bold transition-all border border-slate-300 dark:border-white/10 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+                        className="flex items-center gap-1 px-2 py-1 liquid-glass-btn bg-slate-100 dark:bg-white/[0.06] hover:bg-[color:var(--app-accent-strong)] text-slate-800 dark:text-slate-200 hover:text-slate-950 rounded-lg text-[10.5px] font-bold transition-all border border-slate-300 dark:border-white/10 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
                         title="فتح مجلد مستندات القضية على الجهاز"
                       >
                         <FolderOpen className="w-3 h-3" />
@@ -475,10 +475,10 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       {onOpenNoteForCase && (
                         <button
                           onClick={() => onOpenNoteForCase(cs)}
-                          className="relative flex items-center gap-1 px-1.5 py-1 liquid-glass-btn bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-amber-400/20 text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-300 rounded-lg text-[10.5px] font-bold transition-all border border-slate-300 dark:border-white/10 hover:border-amber-400/40 cursor-pointer whitespace-nowrap shrink-0"
+                          className="relative flex items-center gap-1 px-1.5 py-1 liquid-glass-btn bg-white dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-[color:var(--app-accent-soft)] text-slate-700 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] rounded-lg text-[10.5px] font-bold transition-all border border-slate-300 dark:border-white/10 hover:border-[color:var(--app-accent-border)] cursor-pointer whitespace-nowrap shrink-0"
                           title="تدوين أو عرض ملاحظات القضية بالمفكرة"
                         >
-                          <StickyNote className="w-3 h-3 text-amber-500 dark:text-amber-400" />
+                          <StickyNote className="w-3 h-3 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                           {(() => {
                             const caseNotesCount = notes.filter(
                               (n) =>
@@ -487,7 +487,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                                 (cs.appealNo && n.caseNo === cs.appealNo)
                             ).length;
                             return caseNotesCount > 0 ? (
-                              <span className="text-[9.5px] font-mono px-1 rounded bg-amber-400 text-[var(--accent-contrast)] font-bold tabular-nums">
+                              <span className="text-[9.5px] font-mono px-1 rounded bg-[color:var(--app-accent)] text-[var(--accent-contrast)] font-bold tabular-nums">
                                 {caseNotesCount}
                               </span>
                             ) : (
@@ -499,7 +499,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
 
                       <button
                         onClick={() => onEditCase(cs)}
-                        className="p-1 text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                        className="p-1 text-slate-600 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                         title="تعديل بيانات القضية"
                       >
                         <Edit3 className="w-3.5 h-3.5" />

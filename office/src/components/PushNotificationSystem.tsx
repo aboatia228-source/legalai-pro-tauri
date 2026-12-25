@@ -465,7 +465,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
       {/* إشعارات سطح المكتب مقفولة من المتصفح: بنقولها بالنص بدل ما تفشل بصمت. */}
       {browserPermission === 'denied' && (
         <div
-          className="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] w-[calc(100%-2rem)] max-w-md rounded-xl border border-amber-500/40 bg-amber-50 px-4 py-2.5 text-center text-xs font-bold text-amber-900 shadow-xl"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] w-[calc(100%-2rem)] max-w-md rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)] px-4 py-2.5 text-center text-xs font-bold text-[color:var(--app-accent-text)] shadow-xl"
           dir="rtl"
           role="status"
         >
@@ -481,21 +481,21 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
           {/* Pending Approvals Auto-Notification Card */}
           {isApprovalBannerVisible && pendingApprovals.length > 0 && (
             <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.35)] rounded-2xl overflow-hidden border border-emerald-500/45 bg-white/95 dark:bg-slate-950/95 text-slate-900 dark:text-slate-100">
-              <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500 animate-pulse" />
+              <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-[color:var(--app-accent)] to-emerald-500 animate-pulse" />
 
               <div className="p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-3 mb-2.5">
                   <div className="flex items-center gap-2.5">
                     <div className="relative p-2 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                       <ClipboardCheck className="w-5 h-5" />
-                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full animate-ping" />
+                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[color:var(--app-accent)] rounded-full animate-ping" />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs font-black tracking-wide text-emerald-700 dark:text-emerald-400">
                           إشعار مزامنة • بيانات تحتاج إلى اعتماد
                         </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/35">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
                           {pendingApprovals.length} بانتظار المراجعة
                         </span>
                       </div>
@@ -522,7 +522,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[10px] font-bold shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)] text-[10px] font-bold shrink-0">
                             {ENTITY_LABELS[item.entityType] || item.entityType}
                           </span>
                           {item.operation === 'delete' && (
@@ -546,7 +546,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                     </div>
                   ))}
                   {pendingApprovals.length > 3 && (
-                    <div className="text-center text-[11px] font-semibold text-amber-700 dark:text-amber-300 pt-0.5">
+                    <div className="text-center text-[11px] font-semibold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] pt-0.5">
                       + {pendingApprovals.length - 3} سجلات أخرى بانتظار الاعتماد
                     </div>
                   )}
@@ -574,7 +574,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                           setBusyApprovalId(null);
                         }
                       }}
-                      className="flex items-center gap-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                      className="flex items-center gap-1 py-2 px-3 rounded-xl bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] font-bold text-xs transition cursor-pointer disabled:opacity-50"
                       title="اعتماد السجل مباشرة"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -611,7 +611,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
                   <button
                     onClick={toggleSound}
-                    className="p-2 rounded-xl bg-slate-100 dark:bg-white/[0.05] hover:bg-slate-200 dark:hover:bg-white/[0.1] text-slate-500 dark:text-slate-400 hover:text-amber-500 transition cursor-pointer"
+                    className="p-2 rounded-xl bg-slate-100 dark:bg-white/[0.05] hover:bg-slate-200 dark:hover:bg-white/[0.1] text-slate-500 dark:text-slate-400 hover:text-[color:var(--app-accent-text)] transition cursor-pointer"
                     title={soundEnabled ? 'كتم صوت الإشعار' : 'تفعيل صوت الإشعار'}
                   >
                     {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-500" /> : <VolumeX className="w-4 h-4 text-slate-600 dark:text-slate-400" />}
@@ -623,21 +623,21 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
           {/* Floating Push Notification Banner for Approaching Session */}
           {activeAlert && (
-            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.5)] rounded-2xl overflow-hidden border border-amber-400/40 bg-slate-950/95 dark:bg-slate-950/95 text-slate-100">
+            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.5)] rounded-2xl overflow-hidden border border-[color:var(--app-accent-border)] bg-slate-950/95 dark:bg-slate-950/95 text-slate-100">
           {/* Top urgency strip */}
-          <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 via-rose-500 to-amber-400 animate-pulse" />
+          <div className="h-1.5 w-full bg-gradient-to-r from-[color:var(--app-accent)] via-rose-500 to-[color:var(--app-accent-strong)] animate-pulse" />
 
           <div className="p-4 sm:p-5">
             {/* Header row with Icon, Badge & Close */}
             <div className="flex items-start justify-between gap-3 mb-2.5">
               <div className="flex items-center gap-2.5">
-                <div className="relative p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                <div className="relative p-2 rounded-xl bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
                   <BellRing className="w-5 h-5 animate-bounce" />
                   <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 rounded-full animate-ping" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-black tracking-wide text-amber-400 uppercase">
+                    <span className="text-xs font-black tracking-wide text-[color:var(--app-accent-text)] uppercase">
                       إشعار دفع • تنبيه جلسة قضائية
                     </span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
@@ -645,7 +645,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
-                    <Clock className="w-3 h-3 text-amber-400" />
+                    <Clock className="w-3 h-3 text-[color:var(--app-accent-text)]" />
                     <span>{activeAlert.formattedTimeText}</span>
                   </p>
                 </div>
@@ -664,7 +664,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
             <div className="bg-white/[0.04] rounded-xl p-3 border border-slate-200/70 dark:border-white/10 space-y-2 mb-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-slate-500 dark:text-slate-400">رقم القضية / الرول:</span>
-                <span className="font-extrabold text-amber-300 font-mono">{activeAlert.session.no}</span>
+                <span className="font-extrabold text-[color:var(--app-accent-text)] font-mono">{activeAlert.session.no}</span>
               </div>
 
               <div className="flex items-center justify-between text-xs">
@@ -679,7 +679,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
               {activeAlert.session.action && (
                 <div className="text-xs pt-1 border-t border-white/5">
-                  <span className="text-amber-400 font-semibold block mb-0.5">المطلوب بالجلسة:</span>
+                  <span className="text-[color:var(--app-accent-text)] font-semibold block mb-0.5">المطلوب بالجلسة:</span>
                   <p className="text-slate-300 text-[11px] leading-relaxed line-clamp-2 bg-black/20 p-1.5 rounded-lg">
                     {activeAlert.session.action}
                   </p>
@@ -691,7 +691,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
             <div className="flex items-center gap-2">
               <button
                 onClick={() => handleGoToSession(activeAlert)}
-                className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black rounded-xl text-xs transition shadow-[0_0_15px_var(--accent-glow)] cursor-pointer"
+                className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 font-black rounded-xl text-xs transition shadow-[0_0_15px_var(--accent-glow)] cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5" />
                 <span>الانتقال للجلسة في الرول</span>
@@ -707,7 +707,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
               <button
                 onClick={toggleSound}
-                className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-slate-500 dark:text-slate-400 hover:text-amber-400 transition cursor-pointer"
+                className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] text-slate-500 dark:text-slate-400 hover:text-[color:var(--app-accent-text)] transition cursor-pointer"
                 title={soundEnabled ? 'كتم صوت الإشعار' : 'تفعيل صوت الإشعار'}
               >
                 {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-600 dark:text-slate-400" />}

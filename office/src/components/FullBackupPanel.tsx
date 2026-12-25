@@ -27,7 +27,7 @@ export type FullBackupAPI = {
   restore(payload: { ticket: string }): Promise<{ queued: boolean }>;
 };
 
-const cta = 'rounded-lg border border-amber-400/60 bg-amber-100 px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-200 disabled:opacity-50 dark:bg-amber-500/15 dark:text-amber-100';
+const cta = 'rounded-lg border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)] px-3 py-2 text-xs font-bold text-[color:var(--app-accent-text)] hover:bg-[color:var(--app-accent-strong)] disabled:opacity-50 dark:bg-[color:var(--app-accent-soft)] dark:text-[color:var(--app-accent-text)]';
 const quiet = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-white/20 dark:bg-slate-800 dark:text-slate-100';
 const card = 'rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 dark:border-white/10 dark:bg-slate-900';
 const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-white/20 dark:bg-slate-950';
@@ -87,7 +87,7 @@ export function BackupBanner({ state, onSettings }: { state: BackupState | null;
   const reason = folderMissing ? 'مفيش مجلد للنسخ الاحتياطي. اختار المجلد الأول: مفيش نسخة بتتعمل لحد ما تختار.'
     : folderGone ? 'مجلد النسخ مش متاح (اتحذف أو القرص مش موصول). مفيش نسخة بتتعمل لحد ما يرجع أو تختار مجلد تاني.'
     : 'مفيش نسخة كاملة مشفرة في آخر 48 ساعة.';
-  return <div aria-label="حالة النسخ الاحتياطي" className="mx-2 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/60 bg-amber-50 p-2.5 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"><ShieldAlert className="size-4" aria-hidden="true" /><span className="flex-1">{reason}</span><button type="button" onClick={onSettings} className="font-semibold underline">إعدادات النسخ</button></div>;
+  return <div aria-label="حالة النسخ الاحتياطي" className="mx-2 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)] p-2.5 text-xs text-[color:var(--app-accent-text)] dark:bg-[color:var(--app-accent-soft)] dark:text-[color:var(--app-accent-text)]"><ShieldAlert className="size-4" aria-hidden="true" /><span className="flex-1">{reason}</span><button type="button" onClick={onSettings} className="font-semibold underline">إعدادات النسخ</button></div>;
 }
 export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; initialState?: BackupState }) {
   const { state: fetched, setState, error: stateError } = useBackupState(api);
@@ -126,17 +126,17 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
   const folderChosen = state.destination?.chosen ?? Boolean(folder);
   const folderGone = Boolean(folder) && (state.destination?.unavailable ?? state.localUnavailable);
   return <div id="full-backup-settings" className="space-y-3 text-slate-900 dark:text-slate-100" dir="rtl">
-    {feedback && <p role="status" className="rounded-lg bg-amber-100 p-2 text-xs text-amber-950">{feedback}</p>}
+    {feedback && <p role="status" className="rounded-lg bg-[color:var(--app-accent)] p-2 text-xs text-[color:var(--app-accent-text)]">{feedback}</p>}
 
     <section className={card}>
       <header className="space-y-1">
-        <h4 className="flex items-center gap-2 font-bold"><Archive className="size-4 text-amber-600" />النسخة الكاملة المشفرة</h4>
+        <h4 className="flex items-center gap-2 font-bold"><Archive className="size-4 text-[color:var(--app-accent-text)]" />النسخة الكاملة المشفرة</h4>
         <p className={detail}>فيها كل حاجة: الموكلين والقضايا والجلسات والحركات المالية وإعدادات المكتب، ومستندات السكانر كمان. ملف واحد مشفر بعبارة المرور.</p>
         <p className={detail}>بتروح المجلد اللي بتخلّي Google Drive يزامنه؛ الملف جوّاه مشفر، فآمن إنه يترفع زي ما هو. البرنامج ما بيرفعش بنفسه، Drive للكمبيوتر هو اللي بيرفع. والنسخة دي هي اللي بتفتح على جهاز تاني أو حساب ويندوز تاني بعبارة المرور وحدها.</p>
       </header>
       {folder
         ? <p className="break-all text-xs" dir="ltr">{folder}</p>
-        : <p className="rounded-lg border border-amber-400/70 bg-amber-50 p-2 text-xs font-semibold text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">مفيش مجلد مختار، فمفيش أي نسخة بتتعمل لحد ما تختار. اختار المجلد اللي بتزامنه مع Google Drive.</p>}
+        : <p className="rounded-lg border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)] p-2 text-xs font-semibold text-[color:var(--app-accent-text)] dark:bg-[color:var(--app-accent-soft)] dark:text-[color:var(--app-accent-text)]">مفيش مجلد مختار، فمفيش أي نسخة بتتعمل لحد ما تختار. اختار المجلد اللي بتزامنه مع Google Drive.</p>}
       <button type="button" className={folder ? quiet : cta} disabled={!enabled} onClick={() => void run(() => api.chooseFolder({ kind: 'local' }))}><FolderOpen className="ms-1 inline size-4" /> {folder ? 'تغيير المجلد' : 'اختار مجلد النسخ'}</button>
       {folderGone && <p className="text-xs text-red-700 dark:text-red-300">المجلد مش متاح (اتحذف أو القرص مش موصول). مفيش نسخة بتتعمل لحد ما يرجع أو تختار مجلد تاني.</p>}
       <label className="block text-xs">عبارة المرور<input className={field} type="password" autoComplete="new-password" value={archivePass} onChange={(e) => setArchivePass(e.target.value)} /></label>
@@ -146,7 +146,7 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
         onClick={async () => { if (await run(() => api.runPortable({ passphrase: archivePass }))) { setArchivePass(''); setArchiveAgain(''); setArchiveAck(false); } }}>اعمل النسخة الكاملة دلوقتي</button>
       <p className={detail}>آخر نسخة كاملة: {when(archive?.lastOkAt)}{archive?.sizeBytes ? ` · ${size(archive.sizeBytes)} بعد الضغط والتشفير` : ''}{archive?.documents ? ` · ${formatNumber(archive.documents)} ملف مستندات` : ''}</p>
       {archive?.counts && <Counts counts={archive.counts} />}
-      {archive?.lastOkAt && stale(archive.lastOkAt) && <p className="text-xs text-amber-800 dark:text-amber-300">آخر نسخة كاملة بقالها أكتر من 48 ساعة. لو المجلد اتغير أو Drive وقف، ده بيبان من التاريخ ده.</p>}
+      {archive?.lastOkAt && stale(archive.lastOkAt) && <p className="text-xs text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]">آخر نسخة كاملة بقالها أكتر من 48 ساعة. لو المجلد اتغير أو Drive وقف، ده بيبان من التاريخ ده.</p>}
       {archive?.error && <p className="text-xs text-red-700 dark:text-red-300">{archive.error}</p>}
       <p className={detail}>بنحتفظ بآخر 3 نسخ كاملة في المجلد، والأقدم بيتحذف تلقائيًا.</p>
     </section>

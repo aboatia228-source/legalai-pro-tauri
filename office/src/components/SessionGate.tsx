@@ -76,7 +76,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[color:var(--app-bg)] text-slate-100" dir="rtl">
       <div className="w-full max-w-lg liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-2xl p-6 space-y-5">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-amber-500/15 border border-amber-400/30 text-amber-400">
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)]">
             <Scale className="w-6 h-6" />
           </div>
           <div>
@@ -101,7 +101,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   if (state.status === 'loading') {
     return card(
       <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-300">
-        <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+        <Loader2 className="w-4 h-4 animate-spin text-[color:var(--app-accent-text)]" />
         <span>جارٍ التحقق من صلاحيات هذا الجهاز…</span>
       </div>
     );
@@ -110,7 +110,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   if (state.status === 'hub_outdated') {
     return card(
       <div className="space-y-4">
-        <div className="flex items-start gap-2 text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
+        <div className="flex items-start gap-2 text-xs text-[color:var(--app-accent-text)] bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] rounded-xl p-3">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
             جهاز المكتب يعمل لكن نسخته أقدم من نسخة هذه الواجهة، فلا يعرف مسارات الربط. شغّل نسخة المكتب
@@ -124,7 +124,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
         )}
         <button
           onClick={() => void repairAndReload()}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-[var(--accent-contrast)] text-xs font-bold hover:bg-amber-400"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[color:var(--app-accent)] text-[var(--accent-contrast)] text-xs font-bold hover:bg-[color:var(--app-accent-strong)]"
         >
           <RotateCcw className="w-4 h-4" />
           <span>مسح الكاش وتحديث الصفحة</span>
@@ -156,14 +156,14 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
         <button
           onClick={() => run(session.refresh)}
           disabled={busy}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500 disabled:opacity-60"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] text-slate-950 text-xs font-bold hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] disabled:opacity-60"
         >
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
           <span>إعادة المحاولة</span>
         </button>
         <button
           onClick={copyDeviceId}
-          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-300 font-mono hover:border-amber-400/40"
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-300 font-mono hover:border-[color:var(--app-accent-border)]"
         >
           <span className="truncate">{deviceId}</span>
           {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
@@ -176,21 +176,21 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   if (isOfficePc) {
     return card(
       <div className="space-y-4">
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-100 leading-relaxed">
+        <div className="rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] p-3 text-[11px] text-[color:var(--app-accent-text)] leading-relaxed">
           جهاز المكتب هو الأساس، وبيشتغل من غير أي حساب. الشاشة دي معناها إن البرنامج مش قادر
           يقرا نفسه من المكتب — جرّب «إعادة المحاولة»، ولو فضلت، شغّل نسخة المكتب من جديد.
         </div>
         <button
           onClick={() => run(session.refresh)}
           disabled={busy}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500 disabled:opacity-60"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] text-slate-950 text-xs font-bold hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] disabled:opacity-60"
         >
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
           <span>إعادة المحاولة</span>
         </button>
         <button
           onClick={copyDeviceId}
-          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-300 font-mono hover:border-amber-400/40"
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-300 font-mono hover:border-[color:var(--app-accent-border)]"
         >
           <span className="truncate">{deviceId}</span>
           {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
@@ -219,9 +219,9 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   // والسبب وإعادة المحاولة معاهم. زرار الكاميرا مش هنا (ده تليفون بس).
   return card(
     <div className="space-y-4">
-      {state.error && <p className="text-[11px] text-amber-200 leading-relaxed">{state.error}</p>}
+      {state.error && <p className="text-[11px] text-[color:var(--app-accent-text)] leading-relaxed">{state.error}</p>}
       {pairStuck && (
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-100">
+        <div className="rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] p-3 text-[11px] leading-relaxed text-[color:var(--app-accent-text)]">
           <b>الربط تم، بس الدخول ما كملش.</b> السبب: {pairStuck}. جرّب «إعادة المحاولة»، ولو اتكرر اتأكد إن التليفون على نفس شبكة المكتب.
         </div>
       )}

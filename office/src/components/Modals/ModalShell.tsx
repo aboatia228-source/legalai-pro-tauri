@@ -17,7 +17,7 @@ type ModalHeaderProps = {
 export function ModalHeader({ icon, title, onClose, closeType, closeClassName }: ModalHeaderProps) {
   return (
     <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
-      <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-base">
+      <div className="flex items-center gap-2 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] font-bold text-base">
         {icon}
         <span>{title}</span>
       </div>
@@ -85,7 +85,7 @@ export function ModalFooter({ onClose, submitLabel, submitClassName }: {
       </button>
       <button
         type="submit"
-        className={submitClassName || 'px-4 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer'}
+        className={submitClassName || 'px-4 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 font-bold rounded-xl transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer'}
       >
         {submitLabel}
       </button>

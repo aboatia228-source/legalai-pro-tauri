@@ -19,10 +19,10 @@ export const PhoneApprovalsCard: React.FC<PhoneApprovalsCardProps> = ({ items, c
   const pending = (items || []).filter((item) => item && item.status === 'pending_review');
   if (!canDecide || pending.length === 0) return null;
   return (
-    <section className="liquid-glass liquid-glass-card app-card rounded-xl border border-amber-400/30 p-4 space-y-3 text-right" dir="rtl">
+    <section className="liquid-glass liquid-glass-card app-card rounded-xl border border-[color:var(--app-accent-border)] p-4 space-y-3 text-right" dir="rtl">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <ClipboardCheck className="w-4 h-4 text-amber-400" />
+          <ClipboardCheck className="w-4 h-4 text-[color:var(--app-accent-text)]" />
           <h3 className="text-sm font-bold text-slate-100">مستني اعتمادك ({pending.length})</h3>
         </div>
       </div>

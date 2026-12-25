@@ -76,7 +76,7 @@ export const PleadingDesignPanel: React.FC<PleadingDesignPanelProps> = ({
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700">
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-2">
-            <Ruler className="w-4 h-4 text-amber-600" />
+            <Ruler className="w-4 h-4 text-[color:var(--app-accent-text)]" />
             <span className="text-sm font-bold text-slate-900 dark:text-slate-50 whitespace-nowrap">تصميم العريضة</span>
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
               يُحفظ مرة واحدة وتخرج به كل العرايض
@@ -206,7 +206,7 @@ export const PleadingDesignPanel: React.FC<PleadingDesignPanelProps> = ({
             <button
               type="button"
               onClick={() => patchBox({ fixedLines: fixedLinesForGender('male') })}
-              className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+              className="text-[11px] font-semibold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:underline cursor-pointer"
             >
               إرجاع الصيغة الافتراضية (كطلب الطالب / وتحت مسؤوليته / وكيل الطالب / المحامى)
             </button>
@@ -369,7 +369,7 @@ export const PleadingDesignPanel: React.FC<PleadingDesignPanelProps> = ({
             <button
               type="button"
               onClick={onSave}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] text-xs font-bold hover:bg-slate-800 dark:hover:bg-amber-400 cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-[color:var(--app-accent)] text-white dark:text-[var(--accent-contrast)] text-xs font-bold hover:bg-slate-800 dark:hover:bg-[color:var(--app-accent-strong)] cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span>حفظ التصميم</span>

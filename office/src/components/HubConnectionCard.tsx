@@ -118,7 +118,7 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void 
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
           </div>
-          {saved && <p className="text-[11px] text-amber-200">{saved}</p>}
+          {saved && <p className="text-[11px] text-[color:var(--app-accent-text)]">{saved}</p>}
           <div className="rounded-lg border border-slate-200/60 dark:border-white/10 px-2.5 py-2 space-y-1">
             <p className="text-[11px] font-bold text-slate-300">العناوين اللي المكتب بيسمع عليها دلوقتي</p>
             {(() => {

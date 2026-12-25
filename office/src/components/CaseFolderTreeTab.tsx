@@ -236,7 +236,7 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, ini
               <span className="flex items-center gap-2">
                 {client.name}
                 {!knownClients.has(client.name) && (
-                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-normal text-amber-800">
+                  <span className="rounded bg-[color:var(--app-accent)] px-1.5 py-0.5 text-[11px] font-normal text-[color:var(--app-accent-text)]">
                     مجلد مش مسجّل كموكل
                   </span>
                 )}
@@ -294,14 +294,14 @@ export function CaseFolderTreeTab({ clients, clientsBasePath, initialClient, ini
                   );
                 })}
                 {client.hasSharedFolder && (
-                  <div className="rounded-lg bg-amber-50 p-2 dark:bg-amber-950/30">
+                  <div className="rounded-lg bg-[color:var(--app-accent)] p-2 dark:bg-[color:var(--app-accent-soft)]">
                     <div className="text-sm font-semibold">قضايا الخصوم المشتركة</div>
                     <div className="text-xs text-slate-600 dark:text-slate-300">
                       {client.sharedCases.length} قضية بأكتر من خصم — مكانها هنا وبس، ومش في مجلد أي خصم.
                     </div>
                     <div className="mt-1 space-y-1">
                       {client.sharedCases.map((cs) => (
-                        <div key={cs.dirName} className="rounded border border-amber-200 p-2 text-[11px] dark:border-amber-800">
+                        <div key={cs.dirName} className="rounded border border-[color:var(--app-accent-border)] p-2 text-[11px] dark:border-[color:var(--app-accent-border)]">
                           <span className="font-semibold">قضية {cs.caseNo || 'بدون رقم'}</span> — {cs.files.length} ملف
                         </div>
                       ))}

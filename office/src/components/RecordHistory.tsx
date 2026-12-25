@@ -50,10 +50,10 @@ export const RecordHistory: React.FC<Props> = ({ record, compact = false }) => {
         className="w-full flex items-center justify-between gap-2 text-[11px] font-bold text-slate-200"
       >
         <span className="flex items-center gap-1.5">
-          <History className="w-3.5 h-3.5 text-amber-400" />
+          <History className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
           سجل التغييرات
           {entries.length > 0 && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
               {entries.length}
             </span>
           )}

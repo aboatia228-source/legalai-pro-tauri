@@ -437,8 +437,8 @@ export const SessionModal: React.FC<Props> = ({
 
         {/* Smart Linking Notification */}
         {linkNotice && (
-          <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-semibold animate-in fade-in duration-200">
-            <Sparkles className="w-4 h-4 shrink-0 text-amber-500 dark:text-amber-400" />
+          <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] text-xs font-semibold animate-in fade-in duration-200">
+            <Sparkles className="w-4 h-4 shrink-0 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
             <span>{linkNotice}</span>
           </div>
         )}
@@ -448,11 +448,11 @@ export const SessionModal: React.FC<Props> = ({
           <div className="relative" ref={clientDropdownRef}>
             <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <User className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+                <User className="w-4 h-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                 اسم الموكل
               </span>
               {clientCases.length > 0 && (
-                <span className="text-[11px] text-amber-700 dark:text-amber-300 font-bold bg-amber-500/15 px-2.5 py-0.5 rounded-full border border-amber-400/30">
+                <span className="text-[11px] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] font-bold bg-[color:var(--app-accent-soft)] px-2.5 py-0.5 rounded-full border border-[color:var(--app-accent-border)]">
                   مرتبط بـ {clientCases.length} قضية مسجلة
                 </span>
               )}
@@ -473,10 +473,10 @@ export const SessionModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setIsClientDropdownOpen((prev) => !prev)}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-500 dark:hover:text-amber-300 p-1 rounded-md transition-colors cursor-pointer"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] p-1 rounded-md transition-colors cursor-pointer"
                 title="عرض قائمة الموكلين"
               >
-                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isClientDropdownOpen ? 'rotate-180 text-amber-500' : ''}`} />
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isClientDropdownOpen ? 'rotate-180 text-[color:var(--app-accent-text)]' : ''}`} />
               </button>
             </div>
 
@@ -485,7 +485,7 @@ export const SessionModal: React.FC<Props> = ({
               <div className="absolute top-full right-0 left-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 rounded-xl shadow-2xl overflow-hidden max-h-52 overflow-y-auto animate-in fade-in duration-150">
                 <div className="p-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between">
                   <span>دليل موكلي المكتب ({filteredClients.length})</span>
-                  <span className="text-[10px] text-amber-600 dark:text-amber-400">انقر لاختيار الموكل وعرض قضاياه</span>
+                  <span className="text-[10px] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]">انقر لاختيار الموكل وعرض قضاياه</span>
                 </div>
                 <div className="divide-y divide-slate-100 dark:divide-white/5">
                   {filteredClients.map((c) => {
@@ -495,16 +495,16 @@ export const SessionModal: React.FC<Props> = ({
                         key={c.id}
                         type="button"
                         onClick={() => handleSelectClient(c.name)}
-                        className="w-full p-2.5 text-right flex items-center justify-between hover:bg-amber-50 dark:hover:bg-amber-400/10 text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
+                        className="w-full p-2.5 text-right flex items-center justify-between hover:bg-[color:var(--app-accent-strong)] dark:hover:bg-[color:var(--app-accent-soft)] text-slate-800 dark:text-slate-200 transition-colors cursor-pointer"
                       >
                         <div className="flex items-center gap-2">
-                          <User className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                          <User className="w-3.5 h-3.5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                           <span className="font-semibold">{c.name}</span>
                           {c.phone && <span className="text-[11px] text-slate-400 font-mono dir-ltr">({c.phone})</span>}
                         </div>
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                           cCount > 0 
-                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/30' 
+                            ? 'bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]' 
                             : 'bg-slate-100 dark:bg-white/5 text-slate-400'
                         }`}>
                           {cCount} قضايا
@@ -521,7 +521,7 @@ export const SessionModal: React.FC<Props> = ({
           <div className="relative" ref={caseDropdownRef}>
             <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5 flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Briefcase className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+                <Briefcase className="w-4 h-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                 <span>رقم الدعوى / القضية *</span>
               </span>
               {client.trim() && clientCases.length > 0 && (
@@ -550,22 +550,22 @@ export const SessionModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setIsCaseDropdownOpen((prev) => !prev)}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-500 dark:hover:text-amber-300 p-1 rounded-md transition-colors cursor-pointer"
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] p-1 rounded-md transition-colors cursor-pointer"
                 title="فتح قائمة أرقام القضايا"
               >
-                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isCaseDropdownOpen ? 'rotate-180 text-amber-500' : ''}`} />
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isCaseDropdownOpen ? 'rotate-180 text-[color:var(--app-accent-text)]' : ''}`} />
               </button>
             </div>
 
             {/* Custom Popup Dropdown: Immediately reveals client case numbers upon client selection! */}
             {isCaseDropdownOpen && (
-              <div className="absolute top-full right-0 left-0 mt-1.5 z-40 bg-white dark:bg-slate-900 border-2 border-amber-500/40 rounded-xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto animate-in fade-in duration-150">
+              <div className="absolute top-full right-0 left-0 mt-1.5 z-40 bg-white dark:bg-slate-900 border-2 border-[color:var(--app-accent-border)] rounded-xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto animate-in fade-in duration-150">
                 {/* Header in Popup */}
                 <div className="p-2.5 bg-slate-100 dark:bg-slate-800/95 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100 font-bold text-xs">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                     {client.trim() && !showAllCasesOverride && clientCases.length > 0 ? (
-                      <span>قضايا الموكل: <span className="text-amber-600 dark:text-amber-400 underline">{client}</span> ({clientCases.length})</span>
+                      <span>قضايا الموكل: <span className="text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] underline">{client}</span> ({clientCases.length})</span>
                     ) : (
                       <span>كافة قضايا المكتب ({cases.length})</span>
                     )}
@@ -575,7 +575,7 @@ export const SessionModal: React.FC<Props> = ({
                     <button
                       type="button"
                       onClick={() => setShowAllCasesOverride((prev) => !prev)}
-                      className="text-[10px] text-amber-600 dark:text-amber-400 hover:underline font-bold cursor-pointer"
+                      className="text-[10px] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:underline font-bold cursor-pointer"
                     >
                       {showAllCasesOverride ? 'عرض قضايا الموكل فقط' : 'عرض كافة قضايا المكتب'}
                     </button>
@@ -592,7 +592,7 @@ export const SessionModal: React.FC<Props> = ({
                           <button
                             type="button"
                             onClick={() => setShowAllCasesOverride(true)}
-                            className="text-xs text-amber-600 dark:text-amber-400 underline font-semibold cursor-pointer"
+                            className="text-xs text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] underline font-semibold cursor-pointer"
                           >
                             البحث في كافة قضايا المكتب الأخرى
                           </button>
@@ -611,7 +611,7 @@ export const SessionModal: React.FC<Props> = ({
                           key={cs.id}
                           className={`w-full p-2.5 text-right transition-all flex flex-col gap-1.5 ${
                             isSelected 
-                              ? 'bg-amber-100/70 dark:bg-amber-400/15 text-slate-900 dark:text-slate-100 border-r-4 border-amber-500' 
+                              ? 'bg-[color:var(--app-accent-soft)] dark:bg-[color:var(--app-accent-soft)] text-slate-900 dark:text-slate-100 border-r-4 border-[color:var(--app-accent-border)]' 
                               : 'hover:bg-slate-50 dark:hover:bg-white/[0.06] text-slate-800 dark:text-slate-200'
                           }`}
                         >
@@ -621,7 +621,7 @@ export const SessionModal: React.FC<Props> = ({
                               onClick={() => handleSelectCase(cs, 'first_instance')}
                               className="flex items-center gap-2 cursor-pointer hover:underline text-right"
                             >
-                              <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-xs tabular-nums">
+                              <span className="font-mono font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] text-xs tabular-nums">
                                 {cs.no}
                               </span>
                               <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
@@ -705,8 +705,8 @@ export const SessionModal: React.FC<Props> = ({
                   onClick={() => applyCaseWithDegree(activeMatchedCase, 'first_instance')}
                   className={`px-3 py-2 rounded-xl border text-right transition-all cursor-pointer ${
                     litigationDegree === 'first_instance'
-                      ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-400 font-bold shadow-xs'
-                      : 'bg-white/70 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-amber-400/50'
+                      ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] border-[color:var(--app-accent-border)] font-bold shadow-xs'
+                      : 'bg-white/70 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-[color:var(--app-accent-border)]'
                   }`}
                 >
                   <div className="text-[11px] font-bold">أول درجة (الأساسي)</div>
@@ -775,7 +775,7 @@ export const SessionModal: React.FC<Props> = ({
           {/* Row 3.5: Case Type */}
           <div>
             <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5 flex items-center gap-1.5">
-              <Tag className="w-3.5 h-3.5 text-amber-500" />
+              <Tag className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
               <span>نوع القضية / الموضوع</span>
             </label>
             <input
@@ -843,16 +843,16 @@ export const SessionModal: React.FC<Props> = ({
 
           {/* Row 5: Conditional Consecutive Postponement Sessions Builder */}
           {isPostponedStatus && (
-            <div className="p-3.5 sm:p-4 rounded-xl bg-amber-500/10 border border-amber-400/40 space-y-3 animate-in fade-in duration-150">
+            <div className="p-3.5 sm:p-4 rounded-xl bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] space-y-3 animate-in fade-in duration-150">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300 font-bold text-xs">
-                  <CalendarClock className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+                <div className="flex items-center gap-1.5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] font-bold text-xs">
+                  <CalendarClock className="w-4 h-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                   <span>خانة التأجيل — إضافة جلسات متتالية في أجندة التقويم ({followUpSessions.length})</span>
                 </div>
                 <button
                   type="button"
                   onClick={handleAddFollowUpRow}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] transition shadow-xs cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] transition shadow-xs cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>إضافة جلسة تالية</span>
@@ -867,11 +867,11 @@ export const SessionModal: React.FC<Props> = ({
                   return (
                     <div
                       key={item.id}
-                      className="p-2.5 sm:p-3 rounded-xl bg-white/80 dark:bg-slate-900/75 border border-amber-400/30 space-y-2"
+                      className="p-2.5 sm:p-3 rounded-xl bg-white/80 dark:bg-slate-900/75 border border-[color:var(--app-accent-border)] space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
-                          <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/30 font-mono tabular-nums">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]">
+                          <span className="px-2 py-0.5 rounded-md bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] font-mono tabular-nums">
                             جلسة تالية #{idx + 1}
                           </span>
                           {idx === followUpSessions.length - 1 && (
@@ -904,7 +904,7 @@ export const SessionModal: React.FC<Props> = ({
                             value={item.date}
                             min={date || undefined}
                             onChange={(e) => handleUpdateFollowUpRow(item.id, { date: e.target.value })}
-                            className="w-full liquid-glass-input rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 focus:outline-none font-mono tabular-nums border-amber-400/40"
+                            className="w-full liquid-glass-input rounded-lg px-2.5 py-1.5 text-slate-900 dark:text-slate-100 focus:outline-none font-mono tabular-nums border-[color:var(--app-accent-border)]"
                           />
                         </div>
 
@@ -943,7 +943,7 @@ export const SessionModal: React.FC<Props> = ({
                       </div>
 
                       {isBeforePrev && (
-                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]">
                           <AlertTriangle className="w-3 h-3 shrink-0" />
                           <span>تنبيه: تاريخ هذه الجلسة يسبق الجلسة السابقة ({prevDate}) — سيتم ترتيبها زمنياً تلقائياً في التقويم.</span>
                         </div>
@@ -962,7 +962,7 @@ export const SessionModal: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={handleAddFollowUpRow}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/15 hover:bg-amber-500 text-amber-800 dark:text-amber-300 hover:text-slate-950 border border-amber-500/30 transition cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-slate-950 border border-[color:var(--app-accent-border)] transition cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-3 h-3" />
                   <span>+ جلسة أخرى</span>
@@ -982,7 +982,7 @@ export const SessionModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
+              className="px-5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 font-bold rounded-xl transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
             >
               {isEditing
                 ? followUpSessions.length > 0

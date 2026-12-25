@@ -190,7 +190,7 @@ export const SettingsTab: React.FC<Props> = ({
       onCloseFullscreen={() => setIsFullscreen(false)}
     >
       <SectionHeaderBar
-        icon={<PaletteIcon className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />}
+        icon={<PaletteIcon className="w-5 h-5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] shrink-0" />}
         title="إعدادات النظام والمظهر وهوية المحامي ومسارات الملفات"
         subtitle="تخصيص الواجهة الزجاجية، لوحة الترحيب، مسارات الحفظ المحلية، وبطاقة هوية المحامي"
         isFullscreen={isFullscreen}
@@ -255,7 +255,7 @@ export const SettingsTab: React.FC<Props> = ({
       {/* 1. Appearance & Customization */}
       <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-          <PaletteIcon className="w-4 h-4 text-amber-400" />
+          <PaletteIcon className="w-4 h-4 text-[color:var(--app-accent-text)]" />
           <span>تخصيص نمط الواجهة الزجاجية السائلة (Liquid Glass) والألوان ودرجة الشفافية</span>
         </h3>
 
@@ -264,7 +264,7 @@ export const SettingsTab: React.FC<Props> = ({
           <div className="p-4 liquid-glass rounded-xl border border-[color:var(--app-border)] space-y-2.5">
             <div className="flex justify-between text-xs font-semibold">
               <span className="text-slate-500 dark:text-slate-300">درجة شفافية الزجاج السائل:</span>
-              <span className="text-amber-400 font-bold">{Math.round(opacity * 100)}%</span>
+              <span className="text-[color:var(--app-accent-text)] font-bold">{Math.round(opacity * 100)}%</span>
             </div>
             <input
               type="range"
@@ -298,8 +298,8 @@ export const SettingsTab: React.FC<Props> = ({
                     title={cfg.label}
                     className={`text-right rounded-xl border px-2.5 py-2 transition-all cursor-pointer ${
                       active
-                        ? 'border-[var(--accent-primary)] shadow-[0_0_14px_var(--accent-glow)] scale-[1.02]'
-                        : 'border-slate-200/70 dark:border-white/10 hover:border-[var(--accent-border)]'
+                        ? 'border-[var(--app-accent)] shadow-[0_0_14px_var(--accent-glow)] scale-[1.02]'
+                        : 'border-slate-200/70 dark:border-white/10 hover:border-[var(--app-accent-border)]'
                     }`}
                     style={{ background: cfg.appBg }}
                   >
@@ -338,7 +338,7 @@ export const SettingsTab: React.FC<Props> = ({
         <div className="hidden md:block p-4 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Monitor className="w-4 h-4 text-amber-400 shrink-0" />
+              <Monitor className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0" />
               <span className="text-xs font-bold text-slate-200">نسبة عرض الواجهة</span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
                 (تُطبّق على كامل التطبيق والمتصفح الحكومي المدمج)
@@ -346,7 +346,7 @@ export const SettingsTab: React.FC<Props> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black text-amber-400 tabular-nums min-w-[3.2rem] text-center">
+              <span className="text-xs font-black text-[color:var(--app-accent-text)] tabular-nums min-w-[3.2rem] text-center">
                 {Math.round(uiZoom * 100)}%
               </span>
               <button
@@ -388,7 +388,7 @@ export const SettingsTab: React.FC<Props> = ({
                   onClick={() => onUpdateUiZoom?.(preset.value)}
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                     isActive
-                      ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-[0_0_12px_var(--accent-glow)] scale-105'
+                      ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] shadow-[0_0_12px_var(--accent-glow)] scale-105'
                       : 'liquid-glass-btn bg-white/[0.05] text-slate-500 dark:text-slate-300 hover:bg-white/[0.1] border border-slate-200/70 dark:border-white/10'
                   }`}
                 >
@@ -424,7 +424,7 @@ export const SettingsTab: React.FC<Props> = ({
       {/* تنبيهات الجلسات — قابلة للتعديل */}
       <div className="p-4 liquid-glass liquid-glass-card app-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-          <Bell className="w-4 h-4 text-amber-400" />
+          <Bell className="w-4 h-4 text-[color:var(--app-accent-text)]" />
           <span>تنبيهات الجلسات (تشتغل والتطبيق مقفول)</span>
         </h3>
         <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -471,10 +471,10 @@ export const SettingsTab: React.FC<Props> = ({
                 <span className="text-slate-500 dark:text-slate-400">المجدول على التليفون: </span>
                 <span className="font-bold tabular-nums">{agendaStatus ? agendaStatus.count : '…'}</span> تنبيه
               </span>
-              <span className={agendaStatus?.notify ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+              <span className={agendaStatus?.notify ? 'text-emerald-700 dark:text-emerald-400' : 'text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]'}>
                 {agendaStatus ? (agendaStatus.notify ? 'إشعارات النظام: مسموح' : 'إشعارات النظام: مقفولة') : 'إشعارات النظام: …'}
               </span>
-              <span className={agendaStatus?.exact ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}>
+              <span className={agendaStatus?.exact ? 'text-emerald-700 dark:text-emerald-400' : 'text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]'}>
                 {agendaStatus ? (agendaStatus.exact ? 'دقة المواعيد: دقيقة' : 'دقة المواعيد: تقريبية') : 'دقة المواعيد: …'}
               </span>
             </div>
@@ -486,12 +486,12 @@ export const SettingsTab: React.FC<Props> = ({
               </p>
             )}
             {agendaStatus && !agendaStatus.notify && (
-              <button type="button" onClick={() => { void OfficeNotices.askPermission().catch(() => {}); }} className="text-[11px] font-bold text-amber-700 dark:text-amber-400 underline underline-offset-2">
+              <button type="button" onClick={() => { void OfficeNotices.askPermission().catch(() => {}); }} className="text-[11px] font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] underline underline-offset-2">
                 السماح بالإشعارات
               </button>
             )}
             {agendaStatus && !agendaStatus.exact && (
-              <button type="button" onClick={() => { void OfficeNotices.openExactAlarmSettings().catch(() => {}); }} className="block text-[11px] font-bold text-amber-700 dark:text-amber-400 underline underline-offset-2 text-start">
+              <button type="button" onClick={() => { void OfficeNotices.openExactAlarmSettings().catch(() => {}); }} className="block text-[11px] font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] underline underline-offset-2 text-start">
                 فتح إعدادات دقة المواعيد (Alarms &amp; reminders)
               </button>
             )}
@@ -506,7 +506,7 @@ export const SettingsTab: React.FC<Props> = ({
       {/* 2. Welcome Banner Customization */}
       <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-amber-400" />
+          <Sparkles className="w-4 h-4 text-[color:var(--app-accent-text)]" />
           <span>تخصيص لوحة الترحيب بالشاشة الرئيسية (قابلة للتغيير بالكامل)</span>
         </h3>
 
@@ -535,7 +535,7 @@ export const SettingsTab: React.FC<Props> = ({
 
         <button
           onClick={() => onSaveWelcome(wUser.trim() || 'المستشار المحامي', wRole.trim())}
-          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
         >
           <Save className="w-3.5 h-3.5" />
           <span className="dark:text-white">حفظ لوحة الترحيب</span>
@@ -547,17 +547,17 @@ export const SettingsTab: React.FC<Props> = ({
       <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-            <FolderGit2 className="w-4 h-4 text-amber-400" />
+            <FolderGit2 className="w-4 h-4 text-[color:var(--app-accent-text)]" />
             <span>مسارات النظام والملفات المعتمدة على الجهاز</span>
           </h3>
-          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-amber-400/10 text-amber-300 border border-amber-400/20 font-bold">
+          <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)] font-bold">
             المسار الأساسي لملفات التطبيق
           </span>
         </div>
 
         {/* Informational Banner explaining base path */}
-        <div className="p-3.5 liquid-glass rounded-xl border border-amber-400/20 bg-amber-500/[0.05] flex items-start gap-3 text-xs text-slate-500 dark:text-slate-300">
-          <Info className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+        <div className="p-3.5 liquid-glass rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)]/[0.05] flex items-start gap-3 text-xs text-slate-500 dark:text-slate-300">
+          <Info className="w-5 h-5 text-[color:var(--app-accent-text)] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             المسار الرئيسي هو المسار المعتمد لإنشاء أي ملفات عن طريق التطبيق، يُحفظ بداخله كافة البيانات الخاصة بالتطبيق من ناحية القضايا والموكلين وغيرها. 
             وتُنشأ ملفات الموكلين تلقائياً باسم كل موكل داخل مجلد الموكلين المحدد أدناه، وتفتح مباشرة بضغطة زر.
@@ -568,14 +568,14 @@ export const SettingsTab: React.FC<Props> = ({
         {!phoneNoPaths && (<>
         <div className="p-4 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 space-y-2 bg-white/[0.02]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <label className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+            <label className="text-xs font-bold text-[color:var(--app-accent-text)] flex items-center gap-1.5">
               <span>المسار الرئيسي للتطبيق والموسوعة القانونية على الجهاز:</span>
             </label>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => basePathPickerRef.current?.click()}
-                className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 rounded-lg text-xs font-bold border border-amber-400/30 transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] hover:text-slate-950 rounded-lg text-xs font-bold border border-[color:var(--app-accent-border)] transition-all cursor-pointer"
                 title={UI.t11}
               >
                 <FolderSearch className="w-3.5 h-3.5" />
@@ -604,7 +604,7 @@ export const SettingsTab: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setBPath(DEFAULT_APP_BASE_PATH)}
-                className="p-1 text-slate-500 dark:text-slate-400 hover:text-amber-300 rounded transition-colors cursor-pointer"
+                className="p-1 text-slate-500 dark:text-slate-400 hover:text-[color:var(--app-accent-text)] rounded transition-colors cursor-pointer"
                 title="استعادة المسار الافتراضي"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -629,14 +629,14 @@ export const SettingsTab: React.FC<Props> = ({
         {/* Path 2: Clients Files Base Path */}
         <div className="p-4 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 space-y-2 bg-white/[0.02]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <label className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+            <label className="text-xs font-bold text-[color:var(--app-accent-text)] flex items-center gap-1.5">
               <span>مسار ملفات الموكلين على الجهاز:</span>
             </label>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => clientsPathPickerRef.current?.click()}
-                className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 rounded-lg text-xs font-bold border border-amber-400/30 transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1 liquid-glass-btn bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] hover:text-slate-950 rounded-lg text-xs font-bold border border-[color:var(--app-accent-border)] transition-all cursor-pointer"
                 title={UI.t11}
               >
                 <FolderSearch className="w-3.5 h-3.5" />
@@ -665,7 +665,7 @@ export const SettingsTab: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setCPath(`${bPath}\\الموكلين`)}
-                className="p-1 text-slate-500 dark:text-slate-400 hover:text-amber-300 rounded transition-colors cursor-pointer"
+                className="p-1 text-slate-500 dark:text-slate-400 hover:text-[color:var(--app-accent-text)] rounded transition-colors cursor-pointer"
                 title="استعادة المسار الافتراضي للموكلين"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -688,7 +688,7 @@ export const SettingsTab: React.FC<Props> = ({
         {!phoneNoPaths && (
         <button
           onClick={handleSaveAllPaths}
-          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
         >
           <Save className="w-3.5 h-3.5" />
           <span className="dark:text-white">حفظ مسارات النظام والملفات</span>
@@ -700,7 +700,7 @@ export const SettingsTab: React.FC<Props> = ({
       {/* 4. Lawyer Profile ID Card Details */}
       <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-          <UserCheck className="w-4 h-4 text-amber-400" />
+          <UserCheck className="w-4 h-4 text-[color:var(--app-accent-text)]" />
           <span>بيانات بطاقة هوية المحامي الرسمية</span>
         </h3>
 
@@ -806,14 +806,14 @@ export const SettingsTab: React.FC<Props> = ({
               onClick={() => { void printLawyerProfilePdf({ profile: prof, onNotify }); }}
               title="طباعة بطاقة بيانات المحامي PDF"
               aria-label="طباعة بطاقة بيانات المحامي"
-              className="px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-slate-950 text-xs font-bold transition-all flex items-center gap-1.5"
+              className="px-3 py-2 rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] hover:bg-[color:var(--app-accent-strong)] hover:text-slate-950 text-xs font-bold transition-all flex items-center gap-1.5"
             >
               <Printer className="w-4 h-4" />
               <span>طباعة البطاقة</span>
             </button>
             <button
             onClick={() => onSaveProfile(prof)}
-            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
             <span className="dark:text-white">حفظ بيانات بطاقة المحامي</span>
@@ -918,7 +918,7 @@ export const SettingsTab: React.FC<Props> = ({
 
       <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
         <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">نسخة التطبيق</span>
-        <span className="text-[11px] font-mono text-amber-600 dark:text-amber-300 tabular-nums" dir="ltr">
+        <span className="text-[11px] font-mono text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] tabular-nums" dir="ltr">
           {APP_VERSION}{APP_VERSION_CODE > 0 ? ` (${APP_VERSION_CODE})` : ''}
         </span>
       </div>

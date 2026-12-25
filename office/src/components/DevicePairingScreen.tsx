@@ -15,7 +15,7 @@ export const DevicePairingScreen: React.FC<Props> = ({ onLinked }) => (
     <PairingForm
       onPaired={onLinked}
       intro={
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-100">
+        <div className="rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] p-3 text-[11px] leading-relaxed text-[color:var(--app-accent-text)]">
           الجهاز ده تابع للمكتب الرئيسي. اطلب من المكتب كود ربط من شاشة «المستخدمون والمزامنة»،
           وامسحه بالكاميرا أو اكتبه مع عنوان جهاز المكتب. المكتب هو اللي بيحدد دورك وصلاحياتك.
         </div>

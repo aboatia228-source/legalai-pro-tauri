@@ -109,7 +109,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
     syncStatus === 'error'
       ? 'text-rose-400'
       : syncStatus === 'syncing'
-      ? 'text-amber-300'
+      ? 'text-[color:var(--app-accent-text)]'
       : syncStatus === 'offline' || !online
       ? 'text-slate-500 dark:text-slate-400'
       : 'text-emerald-400';
@@ -165,7 +165,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
               <span className="text-slate-900 dark:text-slate-200 font-mono">{isPhone ? (lastSuccessfulUploadAt ? formatSyncTime(lastSuccessfulUploadAt) : 'لسه مفيش رفع ناجح') : (lastSyncTime || formatSyncTime(null))}</span>
             </div>
             {pushPending && (
-              <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-2 py-1.5 text-[11px] text-amber-300 leading-relaxed">
+              <div className="rounded-lg bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] px-2 py-1.5 text-[11px] text-[color:var(--app-accent-text)] leading-relaxed">
                 البيانات نزلت من المكتب. رفع تعديلاتك لسه ما تمّ، والمحاولة بتتكرر تلقائياً.
                 {pushPendingMessage ? ` (${pushPendingMessage})` : ''}
               </div>
@@ -173,7 +173,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
             {pendingApprovalsCount > 0 && (
               <div className="flex items-center justify-between">
                 <span className="text-slate-600 dark:text-slate-400">بانتظار الاعتماد</span>
-                <span className="text-amber-300 font-bold">{pendingApprovalsCount}</span>
+                <span className="text-[color:var(--app-accent-text)] font-bold">{pendingApprovalsCount}</span>
               </div>
             )}
           </div>
@@ -239,7 +239,7 @@ export const SyncStatusMenu: React.FC<Props> = ({
               className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 cursor-pointer"
             >
               <span className="flex items-center gap-1.5 text-slate-200 font-bold">
-                <FolderOpen className="w-4 h-4 text-amber-400" /> ملفات الهاتف والمستندات
+                <FolderOpen className="w-4 h-4 text-[color:var(--app-accent-text)]" /> ملفات الهاتف والمستندات
               </span>
               <span className="text-slate-500 dark:text-slate-400 font-bold">{counts.documents}</span>
             </button>

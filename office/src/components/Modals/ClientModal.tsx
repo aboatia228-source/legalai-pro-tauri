@@ -254,15 +254,15 @@ export const ClientModal: React.FC<Props> = ({
           {!phoneNoPaths && (
           <div className="p-3 liquid-glass rounded-xl border border-white/10 space-y-1.5 bg-white/[0.02]">
             <div className="flex items-center justify-between">
-              <label className="block text-amber-300 font-bold text-xs flex items-center gap-1.5">
-                <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+              <label className="block text-[color:var(--app-accent-text)] font-bold text-xs flex items-center gap-1.5">
+                <FolderOpen className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                 <span>مسار مجلد الموكل الخاص على الجهاز:</span>
               </label>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={handleBrowseFolder}
-                  className="flex items-center gap-1 px-2 py-0.5 liquid-glass-btn bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 rounded-lg text-[10px] font-bold border border-amber-400/30 transition-all cursor-pointer"
+                  className="flex items-center gap-1 px-2 py-0.5 liquid-glass-btn bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] hover:text-slate-950 rounded-lg text-[10px] font-bold border border-[color:var(--app-accent-border)] transition-all cursor-pointer"
                   title={UI.t11}
                 >
                   <FolderSearch className="w-3 h-3" />
@@ -271,7 +271,7 @@ export const ClientModal: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={handleResetDefaultPath}
-                  className="p-1 text-slate-400 hover:text-amber-300 rounded transition-colors cursor-pointer"
+                  className="p-1 text-slate-400 hover:text-[color:var(--app-accent-text)] rounded transition-colors cursor-pointer"
                   title="استعادة المسار الافتراضي التلقائي"
                 >
                   <RefreshCw className="w-3 h-3" />

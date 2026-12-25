@@ -217,7 +217,7 @@ export const ClientDossierModal: React.FC<Props> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04]">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500 dark:text-amber-400 shadow-[0_0_12px_var(--accent-glow)]">
+            <div className="w-11 h-11 rounded-xl bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] flex items-center justify-center text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] shadow-[0_0_12px_var(--accent-glow)]">
               <UserCheck className="w-6 h-6" />
             </div>
             <div>
@@ -242,7 +242,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                 data-print-trigger="client-dossier"
               type="button"
               onClick={handlePrintClientPdf}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] rounded-xl text-xs font-extrabold transition-all border border-amber-400/50 shadow-xs cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] rounded-xl text-xs font-extrabold transition-all border border-[color:var(--app-accent-border)] shadow-xs cursor-pointer"
               title="معاينة وطباعة تقرير بيانات الموكل وقضاياه"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -253,14 +253,14 @@ export const ClientDossierModal: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onOpenFolder(clientFolderPath, `مجلد الموكل: ${client.name}`)}
-              className="flex items-center gap-1.5 px-3 py-1.5 liquid-glass-btn bg-amber-500/20 hover:bg-amber-400 text-amber-300 hover:text-slate-950 rounded-xl text-xs font-bold transition-all border border-amber-400/30 shadow-xs cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 liquid-glass-btn bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] hover:text-slate-950 rounded-xl text-xs font-bold transition-all border border-[color:var(--app-accent-border)] shadow-xs cursor-pointer"
               title="فتح مجلد الموكل الخاص مباشرة"
             >
               <FolderOpen className="w-3.5 h-3.5" />
               <span>فتح مجلد الموكل</span>
             </button>
             )}
-          {onScanDocuments && <button type="button" onClick={() => onScanDocuments(client)} className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400"><FileText className="h-4 w-4" /> مسح/إرفاق مستند خاص بالموكل</button>}
+          {onScanDocuments && <button type="button" onClick={() => onScanDocuments(client)} className="inline-flex items-center gap-2 rounded-xl bg-[color:var(--app-accent)] px-3 py-2 text-xs font-bold text-slate-950 hover:bg-[color:var(--app-accent-strong)]"><FileText className="h-4 w-4" /> مسح/إرفاق مستند خاص بالموكل</button>}
 
             <button
               type="button"
@@ -297,12 +297,12 @@ export const ClientDossierModal: React.FC<Props> = ({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Client Folder Bar — على الهاتف لا مسارات */}
           {!phoneNoPaths && (
-          <div className="p-3.5 liquid-glass rounded-xl border border-amber-400/25 bg-amber-500/[0.04] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-3.5 liquid-glass rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)]/[0.04] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 overflow-hidden">
-              <FolderOpen className="w-4 h-4 text-amber-400 shrink-0" />
+              <FolderOpen className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0" />
               <div className="overflow-hidden text-xs">
                 <span className="text-slate-300 font-medium block">مسار مجلد الموكل في مسار ملفات الموكلين:</span>
-                <code className="text-amber-300 font-mono text-[11px] truncate block" title={clientFolderPath}>
+                <code className="text-[color:var(--app-accent-text)] font-mono text-[11px] truncate block" title={clientFolderPath}>
                   {clientFolderPath}
                 </code>
               </div>
@@ -310,7 +310,7 @@ export const ClientDossierModal: React.FC<Props> = ({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 onClick={() => onOpenFolder(clientFolderPath, `مجلد الموكل: ${client.name}`)}
-                className="flex items-center gap-1 px-3 py-1.5 liquid-glass-btn bg-amber-400 text-[var(--accent-contrast)] font-bold rounded-lg text-xs hover:bg-amber-300 transition-all cursor-pointer shadow-xs"
+                className="flex items-center gap-1 px-3 py-1.5 liquid-glass-btn bg-[color:var(--app-accent)] text-[var(--accent-contrast)] font-bold rounded-lg text-xs hover:bg-[color:var(--app-accent-strong)] transition-all cursor-pointer shadow-xs"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
                 <span>فتح مجلد الموكل</span>
@@ -336,7 +336,7 @@ export const ClientDossierModal: React.FC<Props> = ({
             </div>
             <div className="p-4 bg-slate-100/90 dark:bg-slate-900/60 border border-slate-200 dark:border-white/10 rounded-xl">
               <span className="text-xs text-slate-500 dark:text-slate-400 block mb-1">رقم وسنة التوكيل</span>
-              <span className="text-sm font-semibold text-amber-600 dark:text-amber-400">
+              <span className="text-sm font-semibold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]">
                 {client.poa || 'غير مدخل'}
               </span>
             </div>
@@ -373,8 +373,8 @@ export const ClientDossierModal: React.FC<Props> = ({
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div>
-                <h4 className="text-sm font-bold text-amber-400 flex items-center gap-2">
-                  <FolderOpen className="w-4 h-4 text-amber-400" />
+                <h4 className="text-sm font-bold text-[color:var(--app-accent-text)] flex items-center gap-2">
+                  <FolderOpen className="w-4 h-4 text-[color:var(--app-accent-text)]" />
                   <span>قضايا الموكل المنظمة تلقائياً ({rawClientCases.length})</span>
                 </h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
@@ -388,10 +388,10 @@ export const ClientDossierModal: React.FC<Props> = ({
                   <button
                     onClick={handleAutoOrganizeFolders}
                     disabled={isOrganizing}
-                    className="flex items-center gap-1.5 px-3 py-1.5 liquid-glass-btn bg-gradient-to-r from-amber-500/30 to-amber-600/30 hover:from-amber-500 hover:to-amber-600 text-amber-300 hover:text-slate-950 text-xs font-bold rounded-xl border border-amber-400/30 transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                    className="flex items-center gap-1.5 px-3 py-1.5 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)]/30 to-[color:var(--app-accent-strong)]/30 hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] hover:text-slate-950 text-xs font-bold rounded-xl border border-[color:var(--app-accent-border)] transition-all cursor-pointer shadow-xs disabled:opacity-50"
                     title="إنشاء وترتيب ملفات الخصوم والقضايا داخل مجلد الموكل على الجهاز"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <Sparkles className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                     <span>{isOrganizing ? 'جارٍ الإنشاء والترتيب...' : 'إنشاء وترتيب ملفات الخصوم على الجهاز'}</span>
                   </button>
                 )}
@@ -402,7 +402,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                     onClick={() => setViewByOpponent(true)}
                     className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                       viewByOpponent
-                        ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold shadow-xs'
+                        ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] font-bold shadow-xs'
                         : 'text-slate-300 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
@@ -413,7 +413,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                     onClick={() => setViewByOpponent(false)}
                     className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                       !viewByOpponent
-                        ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold shadow-xs'
+                        ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] font-bold shadow-xs'
                         : 'text-slate-300 hover:text-slate-950 dark:hover:text-white'
                     }`}
                   >
@@ -424,7 +424,7 @@ export const ClientDossierModal: React.FC<Props> = ({
 
                 {/* Sort Option Dropdown */}
                 <div className="flex items-center gap-1 bg-white/[0.04] px-2 py-1 rounded-xl border border-white/10 text-xs text-slate-300">
-                  <ArrowUpDown className="w-3 h-3 text-amber-400" />
+                  <ArrowUpDown className="w-3 h-3 text-[color:var(--app-accent-text)]" />
                   <select
                     value={sortOption}
                     onChange={(e) => setSortOption(e.target.value as CaseSortOption)}
@@ -475,11 +475,11 @@ export const ClientDossierModal: React.FC<Props> = ({
                   return (
                     <div
                       key={group.opponent}
-                      className="p-4 rounded-xl border border-amber-500/30 dark:border-amber-400/20 bg-slate-100/90 dark:bg-slate-900/60 space-y-3 hover:border-amber-500/50 dark:hover:border-amber-400/40 transition-all"
+                      className="p-4 rounded-xl border border-[color:var(--app-accent-border)] dark:border-[color:var(--app-accent-border)] bg-slate-100/90 dark:bg-slate-900/60 space-y-3 hover:border-[color:var(--app-accent-border)] dark:hover:border-[color:var(--app-accent-border)] transition-all"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 pb-2.5">
                         <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-300">
+                          <div className="w-8 h-8 rounded-lg bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] flex items-center justify-center text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]">
                             📁
                           </div>
                           <div>
@@ -487,7 +487,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                               <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">
                                 ملف الخصم: {group.opponent}
                               </span>
-                              <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                              <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
                                 {group.cases.length} {group.cases.length === 1 ? 'قضية' : 'قضايا'}
                               </span>
                             </div>
@@ -502,7 +502,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             onClick={() => onOpenFolder(oppFolder, `ملف الخصم: ${group.opponent}`)}
-                            className="flex items-center gap-1 px-2.5 py-1 bg-amber-500/20 hover:bg-amber-400 text-amber-700 dark:text-amber-300 hover:text-slate-950 rounded-lg text-xs font-bold transition-all border border-amber-500/30 cursor-pointer shadow-xs"
+                            className="flex items-center gap-1 px-2.5 py-1 bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-slate-950 rounded-lg text-xs font-bold transition-all border border-[color:var(--app-accent-border)] cursor-pointer shadow-xs"
                             title="فتح مجلد ملف الخصم في مسار الموكل"
                           >
                             <FolderOpen className="w-3.5 h-3.5" />
@@ -523,12 +523,12 @@ export const ClientDossierModal: React.FC<Props> = ({
                         {group.cases.map((cs) => (
                           <div
                             key={cs.id}
-                            className="p-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] flex items-center justify-between text-xs hover:border-amber-400/40 transition-colors"
+                            className="p-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] flex items-center justify-between text-xs hover:border-[color:var(--app-accent-border)] transition-colors"
                           >
                             <div className="overflow-hidden space-y-0.5 flex-1 pr-1">
                               <button
                                 onClick={() => onSelectCase?.(cs)}
-                                className="font-bold text-amber-600 dark:text-amber-300 hover:underline truncate block text-right cursor-pointer"
+                                className="font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:underline truncate block text-right cursor-pointer"
                                 title="عرض بيانات القضية وخط سير الجلسات"
                               >
                                 {cs.no}
@@ -549,7 +549,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                               {onSelectCase && (
                                 <button
                                   onClick={() => onSelectCase(cs)}
-                                  className="px-2 py-1 bg-amber-500/15 hover:bg-amber-400 text-amber-700 dark:text-amber-300 hover:text-slate-950 rounded-lg text-[10px] font-bold border border-amber-400/20 cursor-pointer"
+                                  className="px-2 py-1 bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-slate-950 rounded-lg text-[10px] font-bold border border-[color:var(--app-accent-border)] cursor-pointer"
                                   title="عرض خط سير جلسات القضية"
                                 >
                                   خط السير
@@ -557,7 +557,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                               )}
                               <button
                                 onClick={() => onOpenFolder(cs.dir || oppFolder, cs.no)}
-                                className="px-2 py-1 bg-slate-100 dark:bg-white/[0.06] hover:bg-amber-500/20 text-slate-700 dark:text-slate-300 rounded-lg text-[10px] font-medium border border-slate-200 dark:border-white/10 cursor-pointer"
+                                className="px-2 py-1 bg-slate-100 dark:bg-white/[0.06] hover:bg-[color:var(--app-accent-soft)] text-slate-700 dark:text-slate-300 rounded-lg text-[10px] font-medium border border-slate-200 dark:border-white/10 cursor-pointer"
                                 title="فتح مجلد مستندات هذه القضية"
                               >
                                 المستندات
@@ -574,7 +574,7 @@ export const ClientDossierModal: React.FC<Props> = ({
               /* Standard Table View, automatically sorted */
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] shadow-inner">
                 <table className="w-full text-right text-xs">
-                  <thead className="bg-slate-100 dark:bg-white/[0.06] text-amber-600 dark:text-amber-300 font-bold border-b border-slate-200 dark:border-white/10">
+                  <thead className="bg-slate-100 dark:bg-white/[0.06] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] font-bold border-b border-slate-200 dark:border-white/10">
                     <tr>
                       <th className="p-3.5">رقم الدعوى</th>
                       <th className="p-3.5">ملف الخصم</th>
@@ -595,11 +595,11 @@ export const ClientDossierModal: React.FC<Props> = ({
 
                       return (
                         <tr key={cs.id} className="hover:bg-slate-100/80 dark:hover:bg-white/[0.04] transition-colors">
-                          <td className="p-3.5 font-semibold text-amber-600 dark:text-amber-300">
+                          <td className="p-3.5 font-semibold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]">
                             <div className="flex flex-col items-start gap-1">
                               <button
                                 onClick={() => onSelectCase?.(cs)}
-                                className="hover:underline font-bold text-amber-600 dark:text-amber-300 cursor-pointer"
+                                className="hover:underline font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] cursor-pointer"
                                 title="عرض بيانات القضية وخط سير الجلسات"
                               >
                                 {cs.no}
@@ -631,7 +631,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                               {onSelectCase && (
                                 <button
                                   onClick={() => onSelectCase(cs)}
-                                  className="px-2 py-1 bg-amber-500/15 hover:bg-amber-400 text-amber-700 dark:text-amber-300 hover:text-slate-950 rounded-lg text-[10px] font-bold transition-all border border-amber-400/20 cursor-pointer"
+                                  className="px-2 py-1 bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-slate-950 rounded-lg text-[10px] font-bold transition-all border border-[color:var(--app-accent-border)] cursor-pointer"
                                   title={UI.t20}
                                 >
                                   خط السير
@@ -639,7 +639,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                               )}
                               <button
                                 onClick={() => onOpenFolder(oppDir, `ملف الخصم: ${cs.opp}`)}
-                                className="px-2 py-1 bg-slate-100 dark:bg-white/[0.06] hover:bg-amber-400 text-slate-700 dark:text-slate-300 hover:text-slate-950 rounded-lg text-[10px] font-bold transition-all border border-slate-200 dark:border-white/10 cursor-pointer"
+                                className="px-2 py-1 bg-slate-100 dark:bg-white/[0.06] hover:bg-[color:var(--app-accent-strong)] text-slate-700 dark:text-slate-300 hover:text-slate-950 rounded-lg text-[10px] font-bold transition-all border border-slate-200 dark:border-white/10 cursor-pointer"
                                 title="فتح ملف الخصم في مسار الموكل"
                               >
                                 ملف الخصم
@@ -664,7 +664,7 @@ export const ClientDossierModal: React.FC<Props> = ({
 
           {/* Section: Automatically filed phone documents */}
           <div>
-            <h4 className="text-sm font-bold text-amber-500 dark:text-amber-400 flex items-center gap-2 mb-3">
+            <h4 className="text-sm font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] flex items-center gap-2 mb-3">
               <FileText className="w-4 h-4 text-sky-500" />
               <span>المستندات الخاصة بالموكل ({clientDocuments.length})</span>
             </h4>
@@ -683,7 +683,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                       </div>
                     </div>
                     {doc.file_url && (
-                      <button type="button" onClick={() => onOpenFolder(doc.file_url, doc.title)} className="shrink-0 px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-400 text-amber-700 dark:text-amber-300 hover:text-slate-950 text-[11px] font-bold border border-amber-400/20">
+                      <button type="button" onClick={() => onOpenFolder(doc.file_url, doc.title)} className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-slate-950 text-[11px] font-bold border border-[color:var(--app-accent-border)]">
                         فتح الملف
                       </button>
                     )}
@@ -695,7 +695,7 @@ export const ClientDossierModal: React.FC<Props> = ({
 
           {/* Section: Sessions */}
           <div>
-            <h4 className="text-sm font-bold text-amber-500 dark:text-amber-400 flex items-center gap-2 mb-3">
+            <h4 className="text-sm font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] flex items-center gap-2 mb-3">
               <Calendar className="w-4 h-4 text-sky-500" />
               <span>جلسات ورول الموكل ({clientSessions.length})</span>
             </h4>
@@ -706,7 +706,7 @@ export const ClientDossierModal: React.FC<Props> = ({
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10 liquid-glass shadow-inner">
                 <table className="w-full text-right text-xs">
-                  <thead className="bg-slate-100 dark:bg-white/[0.06] text-amber-700 dark:text-amber-300 font-bold border-b border-slate-200 dark:border-white/10">
+                  <thead className="bg-slate-100 dark:bg-white/[0.06] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] font-bold border-b border-slate-200 dark:border-white/10">
                     <tr>
                       <th className="p-3.5">التاريخ</th>
                       <th className="p-3.5">رقم القضية</th>
@@ -732,7 +732,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                               {matchedCase && onSelectCase ? (
                                 <button
                                   onClick={() => onSelectCase(matchedCase)}
-                                  className="text-amber-600 dark:text-amber-300 hover:underline font-bold cursor-pointer"
+                                  className="text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:underline font-bold cursor-pointer"
                                   title="عرض لوحة معلومات القضية وخط السير"
                                 >
                                   {s.no}
@@ -779,7 +779,7 @@ export const ClientDossierModal: React.FC<Props> = ({
 
           {/* Section: Executions & Borrowed Documents */}
           <div>
-            <h4 className="text-sm font-bold text-amber-400 flex items-center gap-2 mb-3">
+            <h4 className="text-sm font-bold text-[color:var(--app-accent-text)] flex items-center gap-2 mb-3">
               <Stamp className="w-4 h-4 text-orange-400" />
               <span>الإعلانات القضائية والمستندات المعارة ({clientExecs.length + clientBorrows.length})</span>
             </h4>
@@ -823,8 +823,8 @@ export const ClientDossierModal: React.FC<Props> = ({
 
           {/* Section: Client Notes & Memorandums */}
           <div>
-            <h4 className="text-sm font-bold text-amber-500 dark:text-amber-400 flex items-center gap-2 mb-3">
-              <StickyNote className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+            <h4 className="text-sm font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] flex items-center gap-2 mb-3">
+              <StickyNote className="w-4 h-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
               <span>ملاحظات المفكرة المرتبطة بالموكل وقضاياه ({clientNotes.length})</span>
             </h4>
             <div className="space-y-2.5">
@@ -833,7 +833,7 @@ export const ClientDossierModal: React.FC<Props> = ({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-900 dark:text-slate-100">{n.title}</span>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 font-medium">
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)] font-medium">
                         {n.category || 'ملاحظة'}
                       </span>
                       {n.caseNo && (

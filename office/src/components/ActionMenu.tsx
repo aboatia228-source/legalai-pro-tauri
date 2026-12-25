@@ -125,7 +125,7 @@ export const ActionMenu: React.FC<Props> = ({
         }}
         className={`flex items-center justify-center gap-1 px-2 py-1 liquid-glass-btn rounded-lg text-xs font-semibold transition-all border cursor-pointer ${
           isOpen
-            ? 'bg-amber-400 text-[var(--accent-contrast)] border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
+            ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)]'
             : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-slate-100 border-slate-200/70 dark:border-white/10'
         }`}
         title={title}
@@ -141,7 +141,7 @@ export const ActionMenu: React.FC<Props> = ({
           } mt-1.5 w-52 py-1.5 dropdown-surface-clean rounded-xl z-50 text-xs animate-fade-in fast-gpu`}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-3 py-1 text-[10px] font-bold text-amber-500 dark:text-amber-400 border-b border-slate-200 dark:border-white/10 uppercase tracking-wider mb-1">
+          <div className="px-3 py-1 text-[10px] font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border-b border-slate-200 dark:border-white/10 uppercase tracking-wider mb-1">
             {title}
           </div>
 
@@ -160,7 +160,7 @@ export const ActionMenu: React.FC<Props> = ({
                     item.variant === 'danger'
                       ? 'text-rose-500 dark:text-rose-400 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10'
                       : item.variant === 'primary'
-                      ? 'text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300'
+                      ? 'text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)]'
                       : 'text-slate-700 dark:text-slate-200'
                   }`}
                 >
@@ -178,9 +178,9 @@ export const ActionMenu: React.FC<Props> = ({
                 onEdit();
                 setIsOpen(false);
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
-              <Edit3 className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <Edit3 className="w-3.5 h-3.5 text-[color:var(--app-accent-text)] shrink-0" />
               <span>تعديل السجل</span>
             </button>
           )}
@@ -192,9 +192,9 @@ export const ActionMenu: React.FC<Props> = ({
                 openFolder?.();
                 setIsOpen(false);
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <FolderOpen className="w-3.5 h-3.5 text-[color:var(--app-accent-text)] shrink-0" />
               <span className="truncate">{folderLabel}</span>
             </button>
           )}
@@ -232,7 +232,7 @@ export const ActionMenu: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => handleCopyActionText(onCopyText.text, 'text')}
-              className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5 truncate">
                 <Copy className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
@@ -246,7 +246,7 @@ export const ActionMenu: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => handleCopyActionText(onCopyFull.text, 'full')}
-              className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5 truncate">
                 <FileText className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
@@ -263,9 +263,9 @@ export const ActionMenu: React.FC<Props> = ({
                 onToggleSelect();
                 setIsOpen(false);
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
-              <Bookmark className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-amber-500 fill-amber-500' : 'text-slate-500 dark:text-slate-400'}`} />
+              <Bookmark className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[color:var(--app-accent-text)] fill-[color:var(--app-accent)]' : 'text-slate-500 dark:text-slate-400'}`} />
               <span>{isSelected ? 'إلغاء تحديد السجل' : 'تحديد / تمييز السجل'}</span>
             </button>
           )}

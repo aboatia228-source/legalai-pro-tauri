@@ -97,7 +97,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
       return 'text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30';
     }
     if (label.includes('عاجل')) {
-      return 'text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30';
+      return 'text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border-[color:var(--app-accent-border)] dark:border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] dark:bg-[color:var(--app-accent-soft)]';
     }
     return 'text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30';
   };
@@ -110,7 +110,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-[color:var(--app-accent)] text-white dark:text-[var(--accent-contrast)] flex items-center justify-center shrink-0">
             <CalendarClock className="w-5 h-5" />
           </div>
           <div>
@@ -164,7 +164,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
             <select
               value={actionOrJudgmentType}
               onChange={(e) => setActionOrJudgmentType(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[color:var(--app-accent-border)]"
             >
               {DEADLINE_PRESETS.map((preset) => (
                 <option key={preset} value={preset}>
@@ -183,7 +183,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                 type="date"
                 value={eventDate}
                 onChange={(e) => setEventDate(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs tabular-nums focus:outline-none focus:border-amber-500"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs tabular-nums focus:outline-none focus:border-[color:var(--app-accent-border)]"
               />
             </div>
             <div>
@@ -195,7 +195,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                 value={courtDegree}
                 onChange={(e) => setCourtDegree(e.target.value)}
                 placeholder="مدني / أسرة / جنح / إداري"
-                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-amber-500"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-[color:var(--app-accent-border)]"
               />
             </div>
           </div>
@@ -208,7 +208,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
               <select
                 value={selectedCaseId}
                 onChange={(e) => setSelectedCaseId(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[color:var(--app-accent-border)]"
               >
                 <option value="">-- بدون ربط بقضية محددة --</option>
                 {activeCases.map((c) => (
@@ -229,7 +229,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
               value={queryText}
               onChange={(e) => setQueryText(e.target.value)}
               placeholder="مثال: صدر حكم غيابي في دعوى صحة توقيع أو تبديد، متى يبدأ ميعاد المعارضة وما أثر إعلان المتهم لجهة الإدارة؟"
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-xs leading-relaxed resize-none focus:outline-none focus:border-amber-500"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-xs leading-relaxed resize-none focus:outline-none focus:border-[color:var(--app-accent-border)]"
             />
           </div>
 
@@ -243,7 +243,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-[color:var(--app-accent)] hover:bg-slate-800 dark:hover:bg-[color:var(--app-accent-strong)] text-white dark:text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
             <span>{loading ? 'جاري البحث وحساب المواعيد...' : 'حساب الميعاد والبحث في المبادئ'}</span>
@@ -260,7 +260,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
             </div>
           ) : !result ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center py-14 px-6">
-              <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-amber-400 mb-3">
+              <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-[color:var(--app-accent-text)] mb-3">
                 <Gavel className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1.5">
@@ -292,7 +292,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                         });
                         onNotify?.('تم إدراج الموعد القانوني في جدول الإعلانات والتنبيهات');
                       }}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] text-xs font-bold transition cursor-pointer whitespace-nowrap"
                     >
                       <Stamp className="w-3.5 h-3.5" />
                       <span>إدراج بجدول الإعلانات</span>
@@ -413,7 +413,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                           {p.summary}
                         </p>
                         {p.citationNote && (
-                          <div className="text-[11px] text-amber-700 dark:text-amber-400">
+                          <div className="text-[11px] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]">
                             المرجع القانوني: {p.citationNote}
                           </div>
                         )}

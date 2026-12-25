@@ -98,7 +98,7 @@ export const AIAssistantTab: React.FC<Props> = ({
               onClick={() => setWorkspaceMode('studio')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                 workspaceMode === 'studio'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-xs font-bold'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-[color:var(--app-accent-text)] shadow-xs font-bold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -110,7 +110,7 @@ export const AIAssistantTab: React.FC<Props> = ({
               onClick={() => setWorkspaceMode('analyzer')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                 workspaceMode === 'analyzer'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-xs font-bold'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-[color:var(--app-accent-text)] shadow-xs font-bold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -122,7 +122,7 @@ export const AIAssistantTab: React.FC<Props> = ({
               onClick={() => setWorkspaceMode('deadlines')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                 workspaceMode === 'deadlines'
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-amber-400 shadow-xs font-bold'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-[color:var(--app-accent-text)] shadow-xs font-bold'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >

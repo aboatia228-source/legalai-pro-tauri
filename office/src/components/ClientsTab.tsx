@@ -88,7 +88,7 @@ export const ClientsTab: React.FC<Props> = ({
     >
       <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <SectionHeaderBar
-        icon={<Users className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />}
+        icon={<Users className="w-5 h-5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] shrink-0" />}
         title="دليل الموكلين وملفاتهم المستقلة"
         count={filtered.length}
         subtitle={
@@ -97,7 +97,7 @@ export const ClientsTab: React.FC<Props> = ({
           ) : (
             <>
               مسار الموكلين الرئيسي:{' '}
-              <code className="text-amber-700 dark:text-amber-300 font-mono text-[11px] liquid-glass px-2 py-0.5 rounded border border-slate-200 dark:border-white/10">
+              <code className="text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] font-mono text-[11px] liquid-glass px-2 py-0.5 rounded border border-slate-200 dark:border-white/10">
                 {clientsBasePath}
               </code>
             </>
@@ -148,11 +148,11 @@ export const ClientsTab: React.FC<Props> = ({
                 className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 active:scale-[0.995] transition"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-bold text-[13px] text-amber-600 dark:text-amber-300 flex items-center gap-1 min-w-0">
+                  <span className="font-bold text-[13px] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] flex items-center gap-1 min-w-0">
                     <Users className="w-3.5 h-3.5 shrink-0 opacity-80" />
                     <span className="truncate">{client.name}</span>
                   </span>
-                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/25 text-amber-600 dark:text-amber-300 text-[10px] font-bold tabular-nums">
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] text-[10px] font-bold tabular-nums">
                     {linkedCount} قضية
                   </span>
                 </div>
@@ -164,7 +164,7 @@ export const ClientsTab: React.FC<Props> = ({
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button
                     onClick={(e) => { e.stopPropagation(); onOpenDossier(client); }}
-                    className="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold"
+                    className="px-2.5 py-1 rounded-lg bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] text-[10.5px] font-bold"
                   >
                     ملف الموكل
                   </button>
@@ -233,15 +233,15 @@ export const ClientsTab: React.FC<Props> = ({
                   onClick={() => onOpenDossier(client)}
                   className={`transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-amber-400/10 border-amber-400/30'
+                      ? 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)]'
                       : 'hover:bg-slate-100/80 dark:hover:bg-white/[0.05]'
                   }`}
                   title="انقر لعرض بطاقة بيانات الموكل وكافة القضايا الخاصة به"
                 >
-                  <td className="px-2 py-1.5 font-bold text-amber-700 dark:text-amber-300 max-w-[160px]" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-2 py-1.5 font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] max-w-[160px]" onClick={(e) => e.stopPropagation()}>
                     <button
                       onClick={() => onOpenDossier(client)}
-                      className="hover:underline text-right cursor-pointer flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400 max-w-full"
+                      className="hover:underline text-right cursor-pointer flex items-center gap-1 font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] max-w-full"
                       title={client.name}
                     >
                       <Users className="w-3 h-3 opacity-70 shrink-0" />
@@ -274,17 +274,17 @@ export const ClientsTab: React.FC<Props> = ({
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => onOpenFolder(resolvedFolderPath, client.name)}
-                        className="flex items-center gap-1 text-amber-700 dark:text-amber-300 hover:text-amber-600 dark:hover:text-amber-200 underline font-medium truncate cursor-pointer"
+                        className="flex items-center gap-1 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] underline font-medium truncate cursor-pointer"
                         title={`فتح المجلد: ${resolvedFolderPath}`}
                       >
-                        <FolderOpen className="w-3 h-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <FolderOpen className="w-3 h-3 shrink-0 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                         <span className="truncate">{client.name}</span>
                       </button>
                     </div>
                   </td>
                   )}
                   <td className="px-2 py-1.5 text-center whitespace-nowrap">
-                    <span className="px-1.5 py-0.5 liquid-glass-btn bg-amber-500/15 text-amber-700 dark:text-amber-300 rounded-md text-[10.5px] font-semibold border border-amber-400/25 whitespace-nowrap tabular-nums">
+                    <span className="px-1.5 py-0.5 liquid-glass-btn bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] rounded-md text-[10.5px] font-semibold border border-[color:var(--app-accent-border)] whitespace-nowrap tabular-nums">
                       {linkedCount} قضايا
                     </span>
                   </td>
@@ -302,7 +302,7 @@ export const ClientsTab: React.FC<Props> = ({
                       {!phoneNoPaths && (
                       <button
                         onClick={() => onOpenFolder(resolvedFolderPath, client.name)}
-                        className="flex items-center gap-1 px-2 py-1 liquid-glass-btn bg-slate-100 dark:bg-white/[0.06] hover:bg-amber-400 text-slate-800 dark:text-slate-200 hover:text-slate-950 border border-slate-300 dark:border-white/10 rounded-lg text-[10.5px] font-bold transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0"
+                        className="flex items-center gap-1 px-2 py-1 liquid-glass-btn bg-slate-100 dark:bg-white/[0.06] hover:bg-[color:var(--app-accent-strong)] text-slate-800 dark:text-slate-200 hover:text-slate-950 border border-slate-300 dark:border-white/10 rounded-lg text-[10.5px] font-bold transition-all shadow-xs cursor-pointer whitespace-nowrap shrink-0"
                         title="فتح مجلد ملف الموكل مباشرة على الجهاز"
                       >
                         <FolderOpen className="w-3 h-3" />
@@ -312,7 +312,7 @@ export const ClientsTab: React.FC<Props> = ({
 
                       <button
                         onClick={() => onEditClient(client)}
-                        className="p-1 text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                        className="p-1 text-slate-600 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                         title="تعديل بيانات الموكل"
                       >
                         <Edit3 className="w-3.5 h-3.5" />

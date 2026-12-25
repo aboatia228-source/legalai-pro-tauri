@@ -24,7 +24,7 @@ const CATEGORIES: NoteItem['category'][] = [
 ];
 
 const COLORS: { id: NoteItem['color']; label: string; bgClass: string; borderClass: string }[] = [
-  { id: 'amber', label: 'عنبري', bgClass: 'bg-amber-500/20 text-amber-300', borderClass: 'border-amber-400/40' },
+  { id: 'amber', label: 'عنبري', bgClass: 'bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)]', borderClass: 'border-[color:var(--app-accent-border)]' },
   { id: 'blue', label: 'أزرق', bgClass: 'bg-sky-500/20 text-sky-300', borderClass: 'border-sky-400/40' },
   { id: 'emerald', label: 'زمردي', bgClass: 'bg-emerald-500/20 text-emerald-300', borderClass: 'border-emerald-400/40' },
   { id: 'purple', label: 'أرجواني', bgClass: 'bg-purple-500/20 text-purple-300', borderClass: 'border-purple-400/40' },
@@ -194,7 +194,7 @@ export const NoteModal: React.FC<Props> = ({
                 onClick={() => setIsPinned(!isPinned)}
                 className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold ${
                   isPinned
-                    ? 'bg-amber-400 text-[var(--accent-contrast)] border-amber-300 shadow-[0_0_12px_var(--accent-glow)]'
+                    ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)]'
                     : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
                 }`}
                 title={isPinned ? 'مثبتة في القمة' : UI.t14}
@@ -209,7 +209,7 @@ export const NoteModal: React.FC<Props> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5 flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-amber-400" />
+                <Tag className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                 تصنيف الملاحظة
               </label>
               <select
@@ -235,7 +235,7 @@ export const NoteModal: React.FC<Props> = ({
                     onClick={() => setColor(c.id)}
                     className={`w-7 h-7 rounded-lg transition-all border cursor-pointer ${c.bgClass} ${
                       color === c.id
-                        ? `${c.borderClass} ring-2 ring-amber-400/80 scale-110 shadow-md`
+                        ? `${c.borderClass} ring-2 ring-[color:var(--app-accent-border)] scale-110 shadow-md`
                         : 'border-transparent opacity-60 hover:opacity-100'
                     }`}
                     title={c.label}
@@ -253,9 +253,9 @@ export const NoteModal: React.FC<Props> = ({
                   type="checkbox"
                   checked={isLinkedToCase}
                   onChange={(e) => setIsLinkedToCase(e.target.checked)}
-                  className="w-4 h-4 rounded text-amber-500 bg-slate-800 border-white/20 focus:ring-0 cursor-pointer"
+                  className="w-4 h-4 rounded text-[color:var(--app-accent-text)] bg-slate-800 border-white/20 focus:ring-0 cursor-pointer"
                 />
-                <span className="flex items-center gap-1.5 text-amber-400">
+                <span className="flex items-center gap-1.5 text-[color:var(--app-accent-text)]">
                   <FolderOpen className="w-4 h-4" />
                   ربط هذه الملاحظة بملف قضية مسجلة
                 </span>
@@ -275,7 +275,7 @@ export const NoteModal: React.FC<Props> = ({
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1 flex items-center justify-between">
                       <span>اختر من القضايا المسجلة بالمكتب:</span>
-                      <span className="text-[10px] text-amber-300 font-normal">يتم ملء رقم القضية والموكل والمحكمة تلقائياً</span>
+                      <span className="text-[10px] text-[color:var(--app-accent-text)] font-normal">يتم ملء رقم القضية والموكل والمحكمة تلقائياً</span>
                     </label>
                     <select
                       value={selectedCaseId}
@@ -364,7 +364,7 @@ export const NoteModal: React.FC<Props> = ({
                 type="checkbox"
                 checked={attachToDesktopNotebook}
                 onChange={(e) => setAttachToDesktopNotebook(e.target.checked)}
-                className="w-4 h-4 rounded text-amber-500 bg-slate-800 border-white/20 focus:ring-0 cursor-pointer"
+                className="w-4 h-4 rounded text-[color:var(--app-accent-text)] bg-slate-800 border-white/20 focus:ring-0 cursor-pointer"
               />
               <span className="text-[11px]">توجيه للمفكرة المركزية والمزامنة مع الهاتف</span>
             </label>
@@ -384,7 +384,7 @@ export const NoteModal: React.FC<Props> = ({
           </div>
 
           {/* Modal Actions */}
-          <ModalFooter onClose={onClose} submitLabel={isEditing ? 'حفظ التعديلات' : 'حفظ الملاحظة بالمفكرة'} submitClassName="px-5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer" />
+          <ModalFooter onClose={onClose} submitLabel={isEditing ? 'حفظ التعديلات' : 'حفظ الملاحظة بالمفكرة'} submitClassName="px-5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 font-bold rounded-xl transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer" />
         </form>
     </ModalFrame>
   );

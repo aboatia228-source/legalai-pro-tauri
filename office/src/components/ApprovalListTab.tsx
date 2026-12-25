@@ -147,9 +147,9 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
     <div className="space-y-3 p-1 mx-auto w-full max-w-5xl">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-slate-200 flex items-center gap-2">
-          <ClipboardCheck className="w-4 h-4 text-amber-400" />
+          <ClipboardCheck className="w-4 h-4 text-[color:var(--app-accent-text)]" />
           قائمة الاعتماد
-          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/40">
+          <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
             {items.length}
           </span>
         </h2>
@@ -194,8 +194,8 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
 
             {/* الحقل المتعارض: قيمتين جنب بعض — مش سجلين كاملين */}
             {Array.isArray((item as any).conflictFields) && (item as any).conflictFields.length > 0 && (
-              <div data-conflict-fields="1" className="rounded-lg border border-amber-400/40 bg-amber-400/5 p-2">
-                <div className="text-[11px] font-bold text-amber-200 mb-1">الحقل اللي اختلف عليه:</div>
+              <div data-conflict-fields="1" className="rounded-lg border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] p-2">
+                <div className="text-[11px] font-bold text-[color:var(--app-accent-text)] mb-1">الحقل اللي اختلف عليه:</div>
                 <table className="w-full text-[11px] text-slate-200">
                   <thead>
                     <tr className="text-slate-400">
@@ -234,7 +234,7 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
                   key={candidate.deviceId}
                   className="rounded-lg border border-slate-200/60 dark:border-white/10 p-2 space-y-1"
                 >
-                  <div className="text-[11px] font-bold text-amber-300">
+                  <div className="text-[11px] font-bold text-[color:var(--app-accent-text)]">
                     {candidate.authorName || candidate.authorUid || candidate.deviceId}
                     {candidate.channel ? <span className="text-slate-500 font-normal"> — {candidate.channel}</span> : null}
                   </div>

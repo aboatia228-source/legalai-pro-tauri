@@ -26,6 +26,8 @@ const ALLOWED = [
 ];
 const allowed = new Map(ALLOWED);
 const PATTERN = /#[0-9a-fA-F]{3,8}\b|\brgba?\(\s*\d+\s*,|\bhsla?\(\s*\d+\s*,/;
+// كلاسات التمييز الثابتة (amber/yellow) ممنوعة كمان: التمييز لازم يتبع البلِتة.
+const ACCENT_PATTERN = /\b(?:bg|text|border|ring|from|via|to|fill|stroke)-(?:amber|yellow)-\d{2,3}\b/;
 
 const files = [];
 for (const dir of SCAN_DIRS) {
@@ -50,6 +52,7 @@ for (const rel of files) {
     // استثناء مكتوب على السطر نفسه: // color-gate-allow: <السبب>
     if (/color-gate-allow:\s*\S/.test(line)) return;
     if (PATTERN.test(line)) hits.push(`${normalized}:${i + 1}: ${line.trim().slice(0, 100)}`);
+    else if (ACCENT_PATTERN.test(line)) hits.push(`${normalized}:${i + 1}: كلاس تمييز ثابت — ${line.trim().slice(0, 90)}`);
   });
 }
 

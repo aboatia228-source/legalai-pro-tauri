@@ -104,12 +104,12 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
   };
 
   const inputClass =
-    'w-full bg-slate-900/70 border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-400/60';
+    'w-full bg-slate-900/70 border border-white/15 rounded-xl px-3 py-2 text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[color:var(--app-accent-border)]';
 
   return (
     <div className="space-y-5 animate-fadeIn flex-1 flex flex-col min-h-0" dir="rtl">
       <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-1">
-        <div className="flex items-center gap-2 text-amber-400">
+        <div className="flex items-center gap-2 text-[color:var(--app-accent-text)]">
           <Wallet className="w-5 h-5" />
           <span className="text-xs font-bold tracking-wide uppercase">المصروفات الميدانية</span>
         </div>
@@ -213,10 +213,10 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
         <div className={`${viewOnly ? '' : 'lg:col-span-2'} liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
-              <Receipt className="w-4 h-4 text-amber-400" />
+              <Receipt className="w-4 h-4 text-[color:var(--app-accent-text)]" />
               <span>{viewOnly ? `مصروفات المحامين (${mine.length})` : `مصروفاتي (${mine.length})`}</span>
             </div>
-            <span className="text-xs font-black text-amber-300">{formatNumber(total)} ج.م</span>
+            <span className="text-xs font-black text-[color:var(--app-accent-text)]">{formatNumber(total)} ج.م</span>
           </div>
 
           {lawyerTotals.length > 0 && (

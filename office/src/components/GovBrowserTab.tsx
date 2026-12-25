@@ -657,7 +657,7 @@ export const GovBrowserTab: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-white to-slate-200/80 border border-[color:var(--app-border)] flex items-center justify-center text-slate-800 shadow-2xs shrink-0">
-                <ActivePortalIcon className="w-4 h-4 text-amber-600" />
+                <ActivePortalIcon className="w-4 h-4 text-[color:var(--app-accent-text)]" />
               </div>
               <div className="flex items-center gap-2 min-w-0 text-xs">
                 <span className="font-black text-slate-900 truncate">{selectedPortal.shortTitle}</span>
@@ -693,7 +693,7 @@ export const GovBrowserTab: React.FC<{
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/85 hover:bg-white text-slate-800 border border-slate-200/90 text-xs font-bold shadow-2xs transition cursor-pointer whitespace-nowrap shrink-0"
                 title="توسيع الترويسة لعرض كل البوابات والإجراءات السريعة"
               >
-                <ChevronDown className="w-3.5 h-3.5 text-amber-600" />
+                <ChevronDown className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                 <span>تغيير الوجهة</span>
               </button>
 
@@ -799,7 +799,7 @@ export const GovBrowserTab: React.FC<{
             {/* Compact Security & Session Metadata Strip */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-lg liquid-glass-strip border border-[color:var(--app-border)] text-[11px]">
               <div className="flex items-center gap-1.5 text-slate-700">
-                <KeyRound className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <KeyRound className="w-3.5 h-3.5 text-[color:var(--app-accent-text)] shrink-0" />
                 <span className="font-semibold text-emerald-700">الجلسات محفوظة تلقائياً</span>
                 <span aria-hidden="true" className="text-slate-500 dark:text-slate-400">·</span>
                 <span className="truncate">
@@ -817,7 +817,7 @@ export const GovBrowserTab: React.FC<{
             <div className="pt-1.5 border-t border-slate-200/70 space-y-1.5">
               <div className="flex items-center justify-between text-[11px] text-slate-600">
                 <span className="font-semibold flex items-center gap-1.5 text-slate-800">
-                  <Sparkles className="w-3 h-3 text-amber-600" />
+                  <Sparkles className="w-3 h-3 text-[color:var(--app-accent-text)]" />
                   <span>البوابات الرسمية (تنضم الترويسة تلقائياً بعد الاختيار):</span>
                 </span>
                 <span className="hidden sm:inline text-[10px] text-slate-600">
@@ -841,7 +841,7 @@ export const GovBrowserTab: React.FC<{
                           : 'bg-white/85 hover:bg-white text-slate-700 border border-slate-200/90 hover:border-slate-300 dark:bg-white/10 dark:hover:bg-white/15 dark:text-slate-200 dark:border-white/15'
                       }`}
                     >
-                      <IconComp className={`w-3.5 h-3.5 ${isActive ? 'text-amber-600' : 'text-slate-600'}`} />
+                      <IconComp className={`w-3.5 h-3.5 ${isActive ? 'text-[color:var(--app-accent-text)]' : 'text-slate-600'}`} />
                       {/* الشريحة خلفيتها فاتحة في الوضعين — النص غامق صريح عشان ما يورثش أبيض من الأب */}
                       <span>{portal.shortTitle}</span>
                     </button>
@@ -1013,7 +1013,7 @@ export const GovBrowserTab: React.FC<{
                 id="gov-browser-popout-btn"
                 onClick={() => handleOpenElectronWindow()}
                 title="فتح في نافذة متصفح مستقلة"
-                className="p-1.5 rounded-lg bg-white/95 hover:bg-white text-amber-600 hover:text-amber-700 border border-slate-200/90 shadow-2xs transition cursor-pointer flex items-center gap-1 text-xs"
+                className="p-1.5 rounded-lg bg-white/95 hover:bg-white text-[color:var(--app-accent-text)] hover:text-[color:var(--app-accent-text)] border border-slate-200/90 shadow-2xs transition cursor-pointer flex items-center gap-1 text-xs"
               >
                 <ExternalLink className="w-4 h-4" />
               </button>
@@ -1024,7 +1024,7 @@ export const GovBrowserTab: React.FC<{
                 target="_blank"
                 rel="noopener noreferrer"
                 title="فتح في تبويب متصفح خارجي"
-                className="p-1.5 rounded-lg bg-white/95 hover:bg-white text-amber-600 hover:text-amber-700 border border-slate-200/90 shadow-2xs transition flex items-center gap-1 text-xs"
+                className="p-1.5 rounded-lg bg-white/95 hover:bg-white text-[color:var(--app-accent-text)] hover:text-[color:var(--app-accent-text)] border border-slate-200/90 shadow-2xs transition flex items-center gap-1 text-xs"
               >
                 <ExternalLink className="w-4 h-4" />
               </a>
@@ -1087,7 +1087,7 @@ export const GovBrowserTab: React.FC<{
                   href={currentUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-amber-700 hover:text-amber-800 font-bold underline"
+                  className="text-[color:var(--app-accent-text)] hover:text-[color:var(--app-accent-text)] font-bold underline"
                 >
                   فتح مباشرة
                 </a>
@@ -1141,7 +1141,7 @@ export const GovBrowserTab: React.FC<{
             /* على التليفون: نافذة تصفح حقيقية بدل الإطار */
             isNativeShell ? (
               <div className="w-full min-h-0 flex flex-col items-center gap-3 p-5 pt-7 bg-white dark:bg-slate-900 text-center">
-                <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center border border-amber-200 dark:border-amber-400/30">
+                <div className="w-14 h-14 rounded-2xl bg-[color:var(--app-accent)] dark:bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] flex items-center justify-center border border-[color:var(--app-accent-border)] dark:border-[color:var(--app-accent-border)]">
                   <Landmark className="w-7 h-7" />
                 </div>
                 <div className="space-y-1.5 max-w-lg">
@@ -1162,7 +1162,7 @@ export const GovBrowserTab: React.FC<{
                     type="button"
                     disabled={nativeStarting}
                     onClick={() => void openNativeWebView(currentUrl)}
-                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] font-bold text-xs cursor-pointer"
                   >
                     {nativeStarting ? 'جاري فتح النافذة…' : 'فتح الموقع في المتصفح الداخلي'}
                   </button>
@@ -1217,7 +1217,7 @@ export const GovBrowserTab: React.FC<{
 
           {hasIframeError && (
             <div className="absolute inset-0 bg-gradient-to-br from-white/95 via-slate-50/95 to-slate-200/90 flex flex-col items-center justify-center p-6 text-center z-30 space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200 shadow-xs">
+              <div className="w-14 h-14 rounded-2xl bg-[color:var(--app-accent)] text-[color:var(--app-accent-text)] flex items-center justify-center border border-[color:var(--app-accent-border)] shadow-xs">
                 <AlertCircle className="w-8 h-8" />
               </div>
               <div className="space-y-1.5 max-w-lg">

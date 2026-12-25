@@ -740,7 +740,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           aria-label="فتح المستشار القضائي الذكي"
           title="المستشار القضائي الذكي"
           style={{ bottom: 'calc(var(--status-strip-h) + var(--plate-lift) + var(--app-bottombar-h, 64px) + 40px)' }}
-          className="fixed left-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 shadow-xl shadow-amber-500/30 border border-amber-300/60 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+          className="fixed left-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] text-slate-950 shadow-xl shadow-amber-500/30 border border-[color:var(--app-accent-border)] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
         >
           <Bot className="w-7 h-7" />
         </button>
@@ -755,10 +755,10 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           className="fixed left-3 right-3 sm:right-auto sm:left-4 bottom-20 md:bottom-6 z-40 sm:w-[410px] w-auto max-w-[calc(100vw-1.5rem)] max-h-[80vh] flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 shadow-2xl"
         >
           {/* الرأس */}
-          <div className="flex items-center justify-between gap-2 px-4 py-3 bg-gradient-to-l from-amber-500 to-amber-600 text-slate-950 shrink-0">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 bg-gradient-to-l from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] text-slate-950 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-full bg-white/90 flex items-center justify-center shrink-0">
-                <Brain className="w-5 h-5 text-amber-700" />
+                <Brain className="w-5 h-5 text-[color:var(--app-accent-text)]" />
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-extrabold truncate">المستشار القضائي الذكي</div>
@@ -792,11 +792,11 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           {/* ربط المحادثة بقضية محددة */}
           {activeCases.length > 0 && (
             <div className="px-3 py-2 border-b border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-950 flex items-center gap-2 shrink-0">
-              <Scale className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <Scale className="w-3.5 h-3.5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] shrink-0" />
               <select
                 value={selectedCaseId}
                 onChange={(e) => setSelectedCaseId(e.target.value)}
-                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-800 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[color:var(--app-accent-border)]"
               >
                 <option value="">السياق: عموم سجلات المكتب ({activeCases.length} قضية)</option>
                 {activeCases.map((c) => (
@@ -815,7 +815,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                 <div
                   className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-line ${
                     m.from === 'user'
-                      ? 'bg-amber-500 text-[var(--accent-contrast)] rounded-br-sm font-medium'
+                      ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] rounded-br-sm font-medium'
                       : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/10 rounded-bl-sm'
                   }`}
                 >
@@ -831,7 +831,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                             if (onOpenCitation) onOpenCitation(c.citation);
                             else if (c.source) window.open(c.source, '_blank', 'noopener');
                           }}
-                          className="w-full text-right px-2 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[10.5px] font-semibold text-amber-800 dark:text-amber-200 cursor-pointer"
+                          className="w-full text-right px-2 py-1.5 rounded-lg bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] text-[10.5px] font-semibold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] cursor-pointer"
                           title={c.source || ''}
                         >
                           {c.citation}
@@ -852,7 +852,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                           key={i}
                           type="button"
                           onClick={() => executeAction(a)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 cursor-pointer whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)] hover:bg-[color:var(--app-accent-soft)] cursor-pointer whitespace-nowrap"
                         >
                           {a.kind === 'note' && <BookMarked className="w-3 h-3" />}
                           {a.kind === 'draft' && <Scale className="w-3 h-3" />}
@@ -869,7 +869,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                           key={idx}
                           type="button"
                           onClick={() => send(q)}
-                          className="text-right px-2 py-1 rounded-md text-[11px] bg-slate-100 dark:bg-slate-700/70 hover:bg-amber-500/20 text-slate-700 dark:text-slate-200 cursor-pointer transition"
+                          className="text-right px-2 py-1 rounded-md text-[11px] bg-slate-100 dark:bg-slate-700/70 hover:bg-[color:var(--app-accent-soft)] text-slate-700 dark:text-slate-200 cursor-pointer transition"
                         >
                           {q}
                         </button>
@@ -896,7 +896,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                 key={c}
                 type="button"
                 onClick={() => send(c)}
-                className="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-amber-500/20 cursor-pointer whitespace-nowrap"
+                className="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-[color:var(--app-accent-soft)] cursor-pointer whitespace-nowrap"
               >
                 {c}
               </button>
@@ -916,13 +916,13 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="اسأل عن دفوع، ميعاد طعن، صياغة، أو جلسات..."
-              className="flex-1 min-w-0 rounded-xl px-3 py-2 text-sm bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+              className="flex-1 min-w-0 rounded-xl px-3 py-2 text-sm bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)]"
             />
             <button
               type="submit"
               disabled={!input.trim() || typing}
               aria-label="إرسال"
-              className="w-9 h-9 rounded-xl bg-amber-500 text-[var(--accent-contrast)] flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+              className="w-9 h-9 rounded-xl bg-[color:var(--app-accent)] text-[var(--accent-contrast)] flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
             >
               <Send className="w-4 h-4 -scale-x-100" />
             </button>

@@ -216,16 +216,16 @@ const MeshLimitedView: React.FC<{
     <div className="space-y-4 p-4" dir="rtl">
       <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         {identityMissing && (
-          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[12px] text-amber-200 space-y-2">
+          <div className="rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] px-4 py-3 text-[12px] text-[color:var(--app-accent-text)] space-y-2">
             <div className="font-bold">هوية المكتب مش موجودة في مخزن المكتب، فمفيش رمز ربط يتصدر.</div>
-            <div className="text-amber-100/80 leading-relaxed">
+            <div className="text-[color:var(--app-accent-text)]/80 leading-relaxed">
               البيانات سليمة. الضغط على الزر بيثبّت هوية واحدة للمكتب ده، وبيتسجل في hub.log. اعملها مرة واحدة بس.
             </div>
             <button
               type="button"
               onClick={() => void mintOfficeIdentity()}
               disabled={mintingIdentity}
-              className="rounded-lg bg-amber-500 px-3 py-2 text-[11px] font-bold text-slate-950 disabled:opacity-60"
+              className="rounded-lg bg-[color:var(--app-accent)] px-3 py-2 text-[11px] font-bold text-slate-950 disabled:opacity-60"
             >
               {mintingIdentity ? 'جارٍ التثبيت…' : 'ثبّت هوية المكتب الآن'}
             </button>
@@ -233,7 +233,7 @@ const MeshLimitedView: React.FC<{
         )}
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-            <Radar className="w-4 h-4 text-amber-400" />
+            <Radar className="w-4 h-4 text-[color:var(--app-accent-text)]" />
             <span>الربط الشبكي والمزامنة</span>
           </h2>
           <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-white/5 border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300 font-bold">
@@ -270,7 +270,7 @@ const MeshLimitedView: React.FC<{
             disabled={busy}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 text-slate-200 text-xs font-bold hover:bg-white/5 disabled:opacity-50 cursor-pointer"
           >
-            <Activity className={`w-4 h-4 text-amber-400 ${busy ? 'animate-pulse' : ''}`} />
+            <Activity className={`w-4 h-4 text-[color:var(--app-accent-text)] ${busy ? 'animate-pulse' : ''}`} />
             <span>اختبار الاتصال</span>
           </button>
           {canPair && (
@@ -278,7 +278,7 @@ const MeshLimitedView: React.FC<{
               type="button"
               onClick={() => void issueCode()}
               disabled={busy}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:from-amber-400 hover:to-amber-500 disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] text-slate-950 text-xs font-bold hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] disabled:opacity-50 cursor-pointer"
             >
               <QrCode className="w-4 h-4" />
               <span>كود ربط لجهاز في فرعي</span>
@@ -287,7 +287,7 @@ const MeshLimitedView: React.FC<{
         </div>
 
         {note && (
-          <p className="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/25 rounded-xl p-3 leading-relaxed">
+          <p className="text-[11px] text-[color:var(--app-accent-text)]/90 bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] rounded-xl p-3 leading-relaxed">
             {note}
           </p>
         )}
@@ -295,7 +295,7 @@ const MeshLimitedView: React.FC<{
         {pairing && (
           <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/50 p-4 space-y-3">
             <p className="text-[11px] text-slate-500 dark:text-slate-400">امسح الكود من التطبيق على الجهاز الجديد، أو اكتب الكود:</p>
-            <p className="text-lg font-black tracking-[0.3em] text-amber-300 text-center" dir="ltr">{pairing.code}</p>
+            <p className="text-lg font-black tracking-[0.3em] text-[color:var(--app-accent-text)] text-center" dir="ltr">{pairing.code}</p>
             {pairing.qrDataUrl && (
               <img src={pairing.qrDataUrl} alt="QR" className="mx-auto w-44 h-44 rounded-xl bg-white p-2" />
             )}
@@ -357,7 +357,7 @@ const PhonePairingView: React.FC<{
       <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-            <QrCode className="w-4 h-4 text-amber-400" />
+            <QrCode className="w-4 h-4 text-[color:var(--app-accent-text)]" />
             <span>ربط هذا الهاتف بالمكتب</span>
           </h2>
           <span
@@ -397,7 +397,7 @@ const PhonePairingView: React.FC<{
             <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/30 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-[12px] font-bold text-slate-100 flex items-center gap-1.5">
-                  <Activity className="w-3.5 h-3.5 text-amber-400" />
+                  <Activity className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                   <span>آخر ما تمت مزامنته</span>
                 </h3>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">{recentSync?.length || 0} من آخر السجلات</span>
@@ -415,7 +415,7 @@ const PhonePairingView: React.FC<{
                       </span>
                       <span className="shrink-0 text-left">
                         <span className="block text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">{sinceLabel(row.ts)}</span>
-                        <span className={`block text-[9.5px] font-semibold ${row.source === 'mobile' ? 'text-amber-300' : 'text-emerald-300'}`}>
+                        <span className={`block text-[9.5px] font-semibold ${row.source === 'mobile' ? 'text-[color:var(--app-accent-text)]' : 'text-emerald-300'}`}>
                           {row.source === 'mobile' ? 'من الهاتف' : 'متزامن'}
                         </span>
                       </span>
@@ -428,8 +428,8 @@ const PhonePairingView: React.FC<{
             </div>
 
             {confirmUnpair ? (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-3">
-                <p className="text-[11px] text-amber-100 leading-relaxed">
+              <div className="rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] p-3 space-y-3">
+                <p className="text-[11px] text-[color:var(--app-accent-text)] leading-relaxed">
                   فصل الربط بيوقف المزامنة على هذا الهاتف. البيانات المسجلة عليه تفضل موجودة.
                 </p>
                 <div className="flex items-center gap-2">
@@ -439,7 +439,7 @@ const PhonePairingView: React.FC<{
                       setConfirmUnpair(false);
                       onUnpair();
                     }}
-                    className="px-3.5 py-2 rounded-lg bg-amber-500 text-[var(--accent-contrast)] text-[11px] font-bold cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg bg-[color:var(--app-accent)] text-[var(--accent-contrast)] text-[11px] font-bold cursor-pointer"
                   >
                     نعم، افصل الربط
                   </button>
@@ -458,7 +458,7 @@ const PhonePairingView: React.FC<{
                 onClick={() => setConfirmUnpair(true)}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 text-slate-200 text-xs font-bold hover:bg-white/5 cursor-pointer"
               >
-                <ShieldOff className="w-4 h-4 text-amber-400" />
+                <ShieldOff className="w-4 h-4 text-[color:var(--app-accent-text)]" />
                 <span>فصل الربط</span>
               </button>
             )}
@@ -1015,7 +1015,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           «غير متصل» الغامضة مش كفاية — لازم يبان هل الواجهة موجودة أصلاً. */}
       <div className="shrink-0 liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-2 min-w-0">
-          <Activity className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <Activity className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0 mt-0.5" />
           <div className="min-w-0">
             <p className="text-xs font-bold text-slate-100">حالة Tailscale على الجهاز ده</p>
             <p className="text-[11px] text-slate-500 dark:text-slate-300 leading-relaxed">
@@ -1083,13 +1083,13 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-slate-200/70 dark:border-white/10 hover:bg-white/[0.08] cursor-pointer disabled:opacity-50"
           >
             <span className="text-slate-500 dark:text-slate-400 block text-[10px]">حالة الإقران</span>
-            <span className={isPairingAllowed ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
+            <span className={isPairingAllowed ? 'text-emerald-400 font-bold' : 'text-[color:var(--app-accent-text)] font-bold'}>
               {togglingPairing ? '...' : isPairingAllowed ? 'مفعل' : 'متوقف'}
             </span>
           </button>
           <div className="px-3 py-1.5 rounded-lg bg-white/[0.04] border border-slate-200/70 dark:border-white/10">
             <span className="text-slate-500 dark:text-slate-400 block text-[10px]">بانتظار الاعتماد</span>
-            <span className={pendingReviewCount > 0 ? 'text-amber-400 font-bold' : 'text-slate-200 font-bold'}>
+            <span className={pendingReviewCount > 0 ? 'text-[color:var(--app-accent-text)] font-bold' : 'text-slate-200 font-bold'}>
               {pendingReviewCount}
             </span>
           </div>
@@ -1099,7 +1099,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               type="button"
               onClick={() => onTriggerSync()}
               disabled={syncStatus === 'syncing'}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] text-xs font-bold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-60"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] text-xs font-bold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
               <span>{syncStatus === 'syncing' ? 'جارِ المزامنة...' : 'مزامنة المكتب الآن'}</span>
@@ -1143,7 +1143,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       <form onSubmit={handleSaveConfig} className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
-            <Server className="w-4 h-4 text-amber-400" />
+            <Server className="w-4 h-4 text-[color:var(--app-accent-text)]" />
             <h3 className="text-sm font-bold text-slate-100">
               1. إعدادات عنوان الشبكة الافتراضية ومنفذ الاستقبال (Hub Endpoint)
             </h3>
@@ -1161,7 +1161,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 text-[11px] font-semibold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-50"
               title="إعادة فحص واجهات الشبكة وVPN المتاحة على الجهاز"
             >
-              <Radar className={`w-3.5 h-3.5 text-amber-400 ${scanningInterfaces ? 'animate-spin' : ''}`} />
+              <Radar className={`w-3.5 h-3.5 text-[color:var(--app-accent-text)] ${scanningInterfaces ? 'animate-spin' : ''}`} />
               <span>{scanningInterfaces ? 'جارِ الفحص...' : 'فحص واجهات الشبكة'}</span>
             </button>
           </div>
@@ -1265,7 +1265,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             <button
               type="submit"
               disabled={savingConfig}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] text-xs font-bold cursor-pointer transition"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] text-xs font-bold cursor-pointer transition"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{savingConfig ? 'جارِ الحفظ...' : 'حفظ وإعادة ربط المنفذ'}</span>
@@ -1278,7 +1278,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             className={`p-3 rounded-lg border text-xs flex flex-wrap items-center justify-between gap-2 ${
               testResult.reachable
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                : 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)]'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -1302,7 +1302,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           <button
             type="button"
             onClick={() => setShowFirewallCmd((v) => !v)}
-            className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 hover:text-amber-300 cursor-pointer transition"
+            className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 hover:text-[color:var(--app-accent-text)] cursor-pointer transition"
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>{showFirewallCmd ? 'إخفاء أمر جدار حماية ويندوز' : 'عرض أمر فتح المنفذ في جدار حماية ويندوز (Windows Firewall)'}</span>
@@ -1310,7 +1310,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
           {showFirewallCmd && (
             <div className="mt-2 p-2.5 rounded-lg bg-slate-950/70 border border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
-              <code className="text-[11px] font-mono text-amber-300 overflow-x-auto" dir="ltr">
+              <code className="text-[11px] font-mono text-[color:var(--app-accent-text)] overflow-x-auto" dir="ltr">
                 {firewallCommand}
               </code>
               <button
@@ -1332,7 +1332,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       <div className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-amber-400" />
+            <KeyRound className="w-4 h-4 text-[color:var(--app-accent-text)]" />
             <h3 className="text-sm font-bold text-slate-100">2. الأجهزة المربوطة بالمكتب</h3>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 text-xs tabular-nums">
@@ -1345,7 +1345,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onOpenUsersPermissions?.()}
-              className="px-3 py-1.5 rounded-lg bg-amber-500 text-[var(--accent-contrast)] hover:bg-amber-400 text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition"
+              className="px-3 py-1.5 rounded-lg bg-[color:var(--app-accent)] text-[var(--accent-contrast)] hover:bg-[color:var(--app-accent-strong)] text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition"
               title="افتح شاشة الإقران وأضف جهاز جديد بكود أو QR"
             >
               <Users className="w-3.5 h-3.5" />
@@ -1354,7 +1354,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onOpenUsersPermissions?.()}
-              className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition"
+              className="px-3 py-1.5 rounded-lg bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition"
             >
               <Users className="w-3.5 h-3.5" />
               <span>صلاحيات المستخدمين</span>
@@ -1394,7 +1394,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                           </span>
                         )}
                         {isBlocked && (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
                             محظور مؤقتاً
                           </span>
                         )}
@@ -1414,7 +1414,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                         </span>
                         {owner && (
                           <span>
-                            الدور: <strong className="text-amber-300">{owner.roleLabel}</strong>
+                            الدور: <strong className="text-[color:var(--app-accent-text)]">{owner.roleLabel}</strong>
                           </span>
                         )}
                         {owner && (
@@ -1456,7 +1456,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       <div id="pending-approvals-section" className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
-            <ClipboardCheck className="w-4 h-4 text-amber-400" />
+            <ClipboardCheck className="w-4 h-4 text-[color:var(--app-accent-text)]" />
             <h3 className="text-sm font-bold text-slate-100">
               3. طابور المراجعة والاعتماد الميداني (Pending Approvals)
             </h3>
@@ -1478,8 +1478,8 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                   onClick={() => setApprovalFilter(tab.id)}
                   className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition whitespace-nowrap ${
                     approvalFilter === tab.id
-                      ? 'bg-amber-500 text-[var(--accent-contrast)]'
-                      : 'text-slate-500 dark:text-slate-300 hover:text-amber-300'
+                      ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)]'
+                      : 'text-slate-500 dark:text-slate-300 hover:text-[color:var(--app-accent-text)]'
                   }`}
                 >
                   {tab.label}
@@ -1549,7 +1549,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold">
+                        <span className="px-1.5 py-0.5 rounded bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)] text-[10px] font-bold">
                           {ENTITY_LABELS[item.entityType] || item.entityType}
                         </span>
                         {syncChannelLabel(item.channel) && (
@@ -1641,7 +1641,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <DatabaseBackup className="w-4 h-4 text-amber-400 shrink-0" />
+            <DatabaseBackup className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0" />
             <h3 className="text-sm font-bold text-slate-100">
               4. النسخ الاحتياطي المحلي واستعادة قاعدة البيانات (Local Backups)
             </h3>
@@ -1659,12 +1659,12 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           >
             {isBackupsExpanded ? (
               <>
-                <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
+                <Minimize2 className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                 <span>ضم البطاقة</span>
               </>
             ) : (
               <>
-                <Maximize2 className="w-3.5 h-3.5 text-amber-400" />
+                <Maximize2 className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                 <span>تكبير</span>
               </>
             )}
@@ -1742,12 +1742,12 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             >
               {isAuditLogExpanded ? (
                 <>
-                  <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
+                  <Minimize2 className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                   <span>ضم السجل</span>
                 </>
               ) : (
                 <>
-                  <Maximize2 className="w-3.5 h-3.5 text-amber-400" />
+                  <Maximize2 className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                   <span>عرض السجل</span>
                 </>
               )}

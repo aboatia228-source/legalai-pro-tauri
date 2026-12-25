@@ -104,7 +104,7 @@ export function AiModelPanel() {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-          <Cpu className="w-4 h-4 text-amber-400" />
+          <Cpu className="w-4 h-4 text-[color:var(--app-accent-text)]" />
           موديل الذكاء المحلي (Jais-3-3.7B)
         </h3>
         <span
@@ -114,7 +114,7 @@ export function AiModelPanel() {
               ? 'bg-rose-500/15 border-rose-500/30 text-rose-300'
               : state === 'ready'
                 ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-                : 'bg-amber-500/15 border-amber-500/30 text-amber-200'
+                : 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)]'
           }`}
         >
           {LABELS[state] || 'بيبدأ'}
@@ -128,7 +128,7 @@ export function AiModelPanel() {
       <div className="space-y-1.5">
         <div className="h-2 rounded-full bg-white/10 overflow-hidden">
           <div
-            className="h-full rounded-full bg-amber-500 transition-all"
+            className="h-full rounded-full bg-[color:var(--app-accent)] transition-all"
             style={{ width: `${percent}%` }}
             data-ai-model-progress={percent}
           />
@@ -148,7 +148,7 @@ export function AiModelPanel() {
       </div>
 
       {state === 'retrying' && secondsLeft > 0 && (
-        <p className="text-[11px] font-bold text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2">
+        <p className="text-[11px] font-bold text-[color:var(--app-accent-text)] bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] rounded-lg px-3 py-2">
           هيكمل بعد {secondsLeft} ثانية (محاولة {runtime?.attempt} من {runtime?.maxAttempts || 6})
         </p>
       )}
@@ -173,7 +173,7 @@ export function AiModelPanel() {
             void post('retry');
           }}
           disabled={busy !== ''}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer disabled:opacity-60"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[color:var(--app-accent)] text-slate-950 text-[11px] font-bold cursor-pointer disabled:opacity-60"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${busy === 'retry' ? 'animate-spin' : ''}`} />
           {state === 'ready' ? 'إعادة التنزيل' : 'إعادة المحاولة'}

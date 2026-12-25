@@ -221,7 +221,7 @@ export const TransactionModal: React.FC<Props> = ({
         </div>
 
         {editingTransaction?.device_type === 'mobile' && (
-          <div className="mb-4 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] font-bold text-amber-600 dark:text-amber-300 flex items-center justify-between gap-2">
+          <div className="mb-4 px-3 py-2 rounded-xl bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] text-[11px] font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] flex items-center justify-between gap-2">
             <span>📱 مصروف ميداني وارد من هاتف المحامي: {editingTransaction.created_by || editingTransaction.device_name || 'تطبيق الأندرويد'}</span>
             <span className="font-mono text-[10px] opacity-80">يُخصم من رصيد الخزينة</span>
           </div>
@@ -282,9 +282,9 @@ export const TransactionModal: React.FC<Props> = ({
                   placeholder="0.00"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900/60 font-bold text-base text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900/60 font-bold text-base text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)]"
                 />
-                <DollarSign className="w-4 h-4 text-amber-500 absolute right-3 top-3" />
+                <DollarSign className="w-4 h-4 text-[color:var(--app-accent-text)] absolute right-3 top-3" />
               </div>
             </div>
 
@@ -298,7 +298,7 @@ export const TransactionModal: React.FC<Props> = ({
                   required
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900/60 font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900/60 font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)]"
                 />
                 <Calendar className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
               </div>
@@ -314,7 +314,7 @@ export const TransactionModal: React.FC<Props> = ({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as TransactionCategory)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)]"
               >
                 {type === 'income' ? (
                   <>
@@ -365,7 +365,7 @@ export const TransactionModal: React.FC<Props> = ({
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)]"
               >
                 <option value="نقداً">نقداً (خزينة المكتب)</option>
                 <option value="تحويل بنكي">تحويل بنكي (Bank Transfer)</option>
@@ -385,7 +385,7 @@ export const TransactionModal: React.FC<Props> = ({
                 <select
                   value={clientId}
                   onChange={(e) => handleClientChange(e.target.value)}
-                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)]"
                 >
                   <option value="">-- اختياري: غير مرتبط بموكل محدد --</option>
                   {clients.map((c) => (
@@ -407,7 +407,7 @@ export const TransactionModal: React.FC<Props> = ({
                   value={caseId}
                   onChange={(e) => handleCaseChange(e.target.value)}
                   disabled={availableCases.length === 0}
-                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:opacity-50"
+                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)] disabled:opacity-50"
                 >
                   <option value="">-- اختياري: غير مرتبط بقضية محددة --</option>
                   {availableCases.map((cs) => (
@@ -433,7 +433,7 @@ export const TransactionModal: React.FC<Props> = ({
                   placeholder="مثال: REC-2026-1001"
                   value={receiptNo}
                   onChange={(e) => setReceiptNo(e.target.value)}
-                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full pl-3 pr-9 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 font-mono text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)]"
                 />
                 <Receipt className="w-4 h-4 text-slate-400 absolute right-3 top-3" />
               </div>
@@ -469,7 +469,7 @@ export const TransactionModal: React.FC<Props> = ({
               placeholder="مثال: سداد الدفعة الأولى من أتعاب دعوى صحة التعاقد رقم 4582 لسنة 2026 بموجب إيصال استلام نقدية..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)]"
             />
           </div>
 
@@ -491,7 +491,7 @@ export const TransactionModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold rounded-xl shadow-md transition-all cursor-pointer"
+              className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 font-extrabold rounded-xl shadow-md transition-all cursor-pointer"
             >
               <Save className="w-4 h-4" />
               <span>{editingTransaction ? 'حفظ التعديلات' : 'تسجيل السند وحفظه'}</span>

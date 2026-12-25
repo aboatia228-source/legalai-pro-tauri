@@ -183,7 +183,7 @@ export const BorrowModal: React.FC<Props> = ({
             <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5 flex items-center justify-between">
               <span>الموكل المرتبط بالمستند</span>
               {clientCases.length > 0 && (
-                <span className="text-[10px] text-amber-400 font-bold bg-amber-400/10 px-1.5 py-0.2 rounded border border-amber-400/20">
+                <span className="text-[10px] text-[color:var(--app-accent-text)] font-bold bg-[color:var(--app-accent-soft)] px-1.5 py-0.2 rounded border border-[color:var(--app-accent-border)]">
                   {clientCases.length} قضايا
                 </span>
               )}
@@ -203,8 +203,8 @@ export const BorrowModal: React.FC<Props> = ({
             </datalist>
 
             {clientCases.length > 0 && (
-              <div className="mt-2 p-2 rounded-xl bg-amber-400/5 border border-amber-400/20 space-y-1">
-                <div className="text-[11px] font-semibold text-amber-300 flex items-center gap-1">
+              <div className="mt-2 p-2 rounded-xl bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] space-y-1">
+                <div className="text-[11px] font-semibold text-[color:var(--app-accent-text)] flex items-center gap-1">
                   <FolderOpen className="w-3 h-3" />
                   قضايا مسجلة للموكل (انقر لتضمينها ببيان المستند):
                 </div>
@@ -218,7 +218,7 @@ export const BorrowModal: React.FC<Props> = ({
                           setDoc((prev) => (prev ? `${prev} (ملف قضية: ${c.no})` : `أوراق قضية رقم ${c.no}`));
                         }
                       }}
-                      className="px-2.5 py-1 rounded-lg text-xs bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 hover:border-amber-400/40 cursor-pointer font-mono"
+                      className="px-2.5 py-1 rounded-lg text-xs bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 hover:border-[color:var(--app-accent-border)] cursor-pointer font-mono"
                     >
                       + قضية {c.no}
                     </button>

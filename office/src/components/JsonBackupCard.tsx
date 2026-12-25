@@ -12,7 +12,7 @@ import type { LocalBackupInfo } from '../types';
  * الكاملة المشفرة اللي تحت هي اللي بتحمل المستندات.
  */
 const box = 'rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 dark:border-white/10 dark:bg-slate-900';
-const cta = 'rounded-lg border border-amber-400/60 bg-amber-100 px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-200 disabled:opacity-50 dark:bg-amber-500/15 dark:text-amber-100';
+const cta = 'rounded-lg border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)] px-3 py-2 text-xs font-bold text-[color:var(--app-accent-text)] hover:bg-[color:var(--app-accent-strong)] disabled:opacity-50 dark:bg-[color:var(--app-accent-soft)] dark:text-[color:var(--app-accent-text)]';
 const quiet = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50 dark:border-white/20 dark:bg-slate-800 dark:text-slate-100';
 const detail = 'text-xs text-slate-600 dark:text-slate-300';
 
@@ -91,7 +91,7 @@ export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNot
     </header>
     {folder
       ? <p className="break-all text-xs" dir="ltr">{folder}</p>
-      : <p className="rounded-lg border border-amber-400/70 bg-amber-50 p-2 text-xs font-semibold text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">مفيش مجلد مختار، فمفيش نسخة سريعة بتتعمل. اختار نفس مجلد النسخة الكاملة، أو مجلد تاني لو عايزهم منفصلين.</p>}
+      : <p className="rounded-lg border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)] p-2 text-xs font-semibold text-[color:var(--app-accent-text)] dark:bg-[color:var(--app-accent-soft)] dark:text-[color:var(--app-accent-text)]">مفيش مجلد مختار، فمفيش نسخة سريعة بتتعمل. اختار نفس مجلد النسخة الكاملة، أو مجلد تاني لو عايزهم منفصلين.</p>}
     <p className={detail}>آخر نسخة سريعة: {when(latest?.createdAt)}{latest?.sizeBytes ? ` · ${size(latest.sizeBytes)}` : ''}</p>
     {latest?.counts && <p className={detail}>{formatNumber(latest.counts.clients)} موكل · {formatNumber(latest.counts.cases)} قضية · {formatNumber(latest.counts.sessions)} جلسة</p>}
     <p className={detail}>بنحتفظ بآخر نسختين، والأقدم بيتحذف تلقائيًا.</p>

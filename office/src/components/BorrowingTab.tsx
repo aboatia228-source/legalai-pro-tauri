@@ -46,7 +46,7 @@ export const BorrowingTab: React.FC<Props> = ({
     >
       <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <SectionHeaderBar
-        icon={<FileSignature className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />}
+        icon={<FileSignature className="w-5 h-5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] shrink-0" />}
         title="تتبع إعارة المستندات وأصول التوكيلات الرسمية"
         count={borrowings.length}
         subtitle={
@@ -70,7 +70,7 @@ export const BorrowingTab: React.FC<Props> = ({
         isEmpty={borrowings.length === 0}
         emptyState={
           <div className="space-y-2 text-slate-500 dark:text-slate-400 text-xs">
-            <FileSignature className="w-8 h-8 mx-auto opacity-50 text-amber-400" />
+            <FileSignature className="w-8 h-8 mx-auto opacity-50 text-[color:var(--app-accent-text)]" />
             <p className="font-semibold">لا توجد مستندات معارة مسجلة حالياً.</p>
           </div>
         }
@@ -116,11 +116,11 @@ export const BorrowingTab: React.FC<Props> = ({
                   key={b.id}
                   className={`transition-colors ${
                     isSelected
-                      ? 'bg-amber-400/10 border-amber-400/30'
+                      ? 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)]'
                       : 'hover:bg-slate-100/60 dark:hover:bg-white/[0.04]'
                   }`}
                 >
-                  <td className="px-2 py-1.5 font-bold text-amber-700 dark:text-amber-300 max-w-[160px]" title={b.doc}>
+                  <td className="px-2 py-1.5 font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] max-w-[160px]" title={b.doc}>
                     <div className="truncate">{b.doc}</div>
                     {(itemType || poaNumber) && (
                       <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400 truncate">
@@ -134,7 +134,7 @@ export const BorrowingTab: React.FC<Props> = ({
                         if (linkedClient) onOpenClientDossier(linkedClient);
                       }}
                       title={b.client || '-'}
-                      className="hover:underline text-slate-800 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 font-medium cursor-pointer truncate block max-w-full text-right"
+                      className="hover:underline text-slate-800 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] font-medium cursor-pointer truncate block max-w-full text-right"
                     >
                       {b.client || '-'}
                     </button>
@@ -161,7 +161,7 @@ export const BorrowingTab: React.FC<Props> = ({
                           ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30'
                           : isOverdue
                           ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/40 animate-pulse'
-                          : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                          : 'bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border-[color:var(--app-accent-border)]'
                       }`}
                     >
                       {isReturned ? <CheckCircle2 className="w-3 h-3" /> : <RotateCcw className="w-3 h-3" />}
@@ -184,7 +184,7 @@ export const BorrowingTab: React.FC<Props> = ({
 
                       <button
                         onClick={() => onEditBorrow(b)}
-                        className="p-1 text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                        className="p-1 text-slate-600 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] dark:hover:text-[color:var(--app-accent-text)] hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                         title="تعديل بيانات الإعارة"
                       >
                         <Edit3 className="w-3.5 h-3.5" />

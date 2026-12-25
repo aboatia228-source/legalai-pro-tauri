@@ -106,8 +106,8 @@ export const OfficeServerStatus: React.FC = () => {
     ? 'border-emerald-500/30 bg-emerald-500/10'
     : state === 'problem'
       ? 'border-rose-500/30 bg-rose-500/10'
-      : 'border-amber-500/30 bg-amber-500/10';
-  const text = state === 'ready' ? 'text-emerald-300' : state === 'problem' ? 'text-rose-300' : 'text-amber-300';
+      : 'border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)]';
+  const text = state === 'ready' ? 'text-emerald-300' : state === 'problem' ? 'text-rose-300' : 'text-[color:var(--app-accent-text)]';
   const Icon = state === 'ready' ? CheckCircle2 : state === 'problem' ? AlertTriangle : Loader2;
   const label = state === 'ready' ? 'شغال' : state === 'problem' ? 'فيه مشكلة' : 'بيجهّز';
   return (

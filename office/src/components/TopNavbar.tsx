@@ -214,7 +214,7 @@ export const TopNavbar: React.FC<Props> = ({
     <header className="app-topbar liquid-glass border-b border-slate-200/70 dark:border-white/10 px-3 sm:px-4 flex items-center justify-between gap-3 sm:gap-4 select-none z-30 fast-gpu">
       {/* Search Input Box */}
       <div className="topbar-search relative flex-1 max-w-md hidden md:block" ref={searchContainerRef}>
-        <Search className="w-4 h-4 text-amber-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <Search className="w-4 h-4 text-[color:var(--app-accent-text)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
           value={searchQuery}
@@ -246,12 +246,12 @@ export const TopNavbar: React.FC<Props> = ({
                     className="p-3 hover:bg-slate-100 dark:hover:bg-white/[0.08] cursor-pointer flex items-center justify-between transition-colors"
                   >
                     <div>
-                      <span className="font-bold text-amber-600 dark:text-amber-400 block">{c.name}</span>
+                      <span className="font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] block">{c.name}</span>
                       <span className="text-[11px] text-slate-500 dark:text-slate-300">
                         هاتف: {c.phone} | توكيل: {c.poa || 'غير مدخل'}
                       </span>
                     </div>
-                    <span className="px-2 py-1 bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-400/30 rounded-lg text-[10px] font-semibold">
+                    <span className="px-2 py-1 bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)] rounded-lg text-[10px] font-semibold">
                       ملف الموكل
                     </span>
                   </div>
@@ -351,7 +351,7 @@ export const TopNavbar: React.FC<Props> = ({
             <Cloud className={`w-3.5 h-3.5 ${syncStatus === 'error' || syncStatus === 'offline' ? 'text-rose-400' : 'text-emerald-400'}`} />
           )}
           {pullOffset > 8 && (
-            <span className="text-[10px] font-bold text-amber-300" dir="rtl">
+            <span className="text-[10px] font-bold text-[color:var(--app-accent-text)]" dir="rtl">
               {pullOffset >= 40 ? 'اترك للتحديث' : 'اسحب للتحديث'}
             </span>
           )}
@@ -364,10 +364,10 @@ export const TopNavbar: React.FC<Props> = ({
         {onOpenAIAssistant && (
           <button
             onClick={onOpenAIAssistant}
-            className="topbar-ai hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-gradient-to-r from-amber-500/15 to-amber-600/15 border-amber-500/35 text-amber-300 hover:text-white hover:bg-amber-500/25 transition cursor-pointer shadow-sm"
+            className="topbar-ai hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-gradient-to-r from-[color:var(--app-accent)]/15 to-[color:var(--app-accent-strong)]/15 border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] hover:text-white hover:bg-[color:var(--app-accent-soft)] transition cursor-pointer shadow-sm"
             title="فتح نظام الذكاء الاصطناعي القضائي المتطور لصياغة العرائض والدعاوى"
           >
-            <BrainCircuit className="w-3.5 h-3.5 text-amber-400" />
+            <BrainCircuit className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
             <span className="text-[11px] font-bold">الذكاء القضائي</span>
           </button>
         )}
@@ -401,13 +401,13 @@ export const TopNavbar: React.FC<Props> = ({
                 aria-pressed={isNotificationOpen}
                 className={`relative p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer ${
                   totalNotifications > 0
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)]'
-                    : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-amber-400 border-slate-200/70 dark:border-white/10'
+                    ? 'bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)]'
+                    : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] border-slate-200/70 dark:border-white/10'
                 }`}
                 title="الإشعارات التلقائية (بيانات بانتظار الاعتماد وجلسات الـ 24 ساعة القادمة)"
               >
                 {totalNotifications > 0 ? (
-                  <BellRing className="w-4 h-4 text-amber-400" />
+                  <BellRing className="w-4 h-4 text-[color:var(--app-accent-text)]" />
                 ) : (
                   <Bell className="w-4 h-4" />
                 )}
@@ -437,7 +437,7 @@ export const TopNavbar: React.FC<Props> = ({
               {/* Dropdown Header */}
               <div className="flex items-start justify-between gap-2 px-3.5 py-3 border-b border-slate-200 dark:border-white/10 shrink-0">
                 <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-500 border border-amber-500/30">
+                  <div className="p-1.5 rounded-lg bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
                     <BellRing className="w-4 h-4" />
                   </div>
                   <div>
@@ -489,7 +489,7 @@ export const TopNavbar: React.FC<Props> = ({
                           <span className="font-bold text-slate-900 dark:text-slate-100 break-words leading-relaxed">
                             {item.summary}
                           </span>
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-bold shrink-0">
+                          <span className="px-1.5 py-0.5 rounded bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] text-[10px] font-bold shrink-0">
                             {ENTITY_LABELS[item.entityType] || item.entityType}
                           </span>
                         </div>
@@ -510,9 +510,9 @@ export const TopNavbar: React.FC<Props> = ({
                     setIsNotificationOpen(false);
                     onSimulatePushNotification();
                   }}
-                  className="mx-3.5 mt-3 w-[calc(100%-1.75rem)] flex items-center justify-center gap-2 py-2 px-3 bg-gradient-to-r from-amber-500/20 via-amber-500/30 to-amber-600/20 hover:from-amber-500/30 hover:to-amber-600/30 text-amber-700 dark:text-amber-300 font-bold rounded-xl text-xs border border-amber-500/40 transition cursor-pointer shadow-sm"
+                  className="mx-3.5 mt-3 w-[calc(100%-1.75rem)] flex items-center justify-center gap-2 py-2 px-3 bg-gradient-to-r from-[color:var(--app-accent)]/20 via-[color:var(--app-accent)]/30 to-[color:var(--app-accent-strong)]/20 hover:from-[color:var(--app-accent)]/30 hover:to-[color:var(--app-accent-strong)]/30 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] font-bold rounded-xl text-xs border border-[color:var(--app-accent-border)] transition cursor-pointer shadow-sm"
                 >
-                  <PlayCircle className="w-4 h-4 text-amber-500" />
+                  <PlayCircle className="w-4 h-4 text-[color:var(--app-accent-text)]" />
                   <span>⚡ محاكاة إشعار فوري (جلسة خلال 24 ساعة)</span>
                 </button>
               )}
@@ -529,10 +529,10 @@ export const TopNavbar: React.FC<Props> = ({
                           onNavigateToSession(info.session.date, info.session.id);
                         }
                       }}
-                      className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] hover:bg-amber-50 dark:hover:bg-amber-500/10 border border-slate-200 dark:border-white/10 hover:border-amber-400/40 transition cursor-pointer group"
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] hover:bg-[color:var(--app-accent-strong)] dark:hover:bg-[color:var(--app-accent-soft)] border border-slate-200 dark:border-white/10 hover:border-[color:var(--app-accent-border)] transition cursor-pointer group"
                     >
                       <div className="flex items-center justify-between text-xs mb-1">
-                        <span className="font-extrabold text-amber-700 dark:text-amber-200 font-mono">
+                        <span className="font-extrabold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] font-mono">
                           {info.session.no}
                         </span>
                         <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/20">
@@ -544,7 +544,7 @@ export const TopNavbar: React.FC<Props> = ({
                       </div>
                       <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5 flex items-center justify-between gap-2 flex-wrap">
                         <span>{info.session.court}</span>
-                        <span className="text-amber-700 dark:text-amber-200 font-medium group-hover:underline">
+                        <span className="text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] font-medium group-hover:underline">
                           عرض الجلسة ←
                         </span>
                       </div>
@@ -651,7 +651,7 @@ export const TopNavbar: React.FC<Props> = ({
           className="p-2 app-icon-btn rounded-xl text-xs transition-all cursor-pointer"
           title={themeMode === 'dark' ? 'التحويل للوضع الفاتح' : 'التحويل للوضع الداكن'}
         >
-          {themeMode === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-400" />}
+          {themeMode === 'dark' ? <Sun className="w-4 h-4 text-[color:var(--app-accent-text)]" /> : <Moon className="w-4 h-4 text-sky-400" />}
         </button>
       </div>
     </header>

@@ -113,7 +113,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
   };
 
   const field =
-    'w-full rounded-xl border border-slate-200/70 bg-slate-950/60 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400/40';
+    'w-full rounded-xl border border-slate-200/70 bg-slate-950/60 px-3 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[color:var(--app-accent-border)]';
 
   return (
     <form onSubmit={submit} className="space-y-3" dir="rtl">
@@ -122,7 +122,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
           type="button"
           onClick={() => void scan()}
           disabled={busy || scanning}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[color:var(--app-accent)] px-3 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-60"
         >
           {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4" />}
           {scanning ? 'الكاميرا مفتوحة — امسح كود الربط' : 'امسح كود الربط من شاشة المكتب'}
@@ -158,7 +158,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
       <button
         type="submit"
         disabled={busy}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[color:var(--app-accent)] px-3 py-2.5 text-sm font-bold text-slate-950 disabled:opacity-60"
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
         اربط الجهاز بالمكتب
@@ -175,7 +175,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
             <li key={`${a.hubUrl}-${i}`} className="text-[11px] leading-4 flex flex-wrap items-center gap-1">
               <span className="font-mono text-slate-300" dir="ltr">{a.hubUrl}</span>
               <span className="text-slate-500">—</span>
-              <span className={a.kind === 'ok' ? 'text-emerald-400' : a.kind === 'rejected' ? 'text-amber-300' : 'text-rose-300'}>
+              <span className={a.kind === 'ok' ? 'text-emerald-400' : a.kind === 'rejected' ? 'text-[color:var(--app-accent-text)]' : 'text-rose-300'}>
                 {a.message}
               </span>
             </li>

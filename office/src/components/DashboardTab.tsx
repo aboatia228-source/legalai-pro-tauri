@@ -311,7 +311,7 @@ export const DashboardTab: React.FC<Props> = ({
         <button
           type="button"
           onClick={onOpenSessionModal}
-          className="shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold border border-amber-400/40 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 transition-all cursor-pointer"
+          className="shrink-0 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold border border-[color:var(--app-accent-border)] bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 transition-all cursor-pointer"
         >
           + قيد جلسة بالرول
         </button>
@@ -328,11 +328,11 @@ export const DashboardTab: React.FC<Props> = ({
               {profile.name || 'بطاقة هوية المحامي والرقم النقابي'}
             </h3>
             {!profile.name && (
-              <span className="mt-1 inline-flex w-fit max-w-full items-center rounded-full px-2 py-0.5 text-[10px] font-bold border border-amber-500/30 bg-amber-500/20 text-amber-300">
+              <span className="mt-1 inline-flex w-fit max-w-full items-center rounded-full px-2 py-0.5 text-[10px] font-bold border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)]">
                 بانتظار إدخال البيانات
               </span>
             )}
-            <p className="text-[11.5px] font-semibold text-amber-500 mt-0.5 break-words">
+            <p className="text-[11.5px] font-semibold text-[color:var(--app-accent-text)] mt-0.5 break-words">
               {profile.title || 'انقر لتسجيل اللقب القضائي وبيانات القيد بالنقابة وعنوان المكتب في الإعدادات'}
             </p>
           </div>
@@ -342,7 +342,7 @@ export const DashboardTab: React.FC<Props> = ({
             onClick={(e) => { e.stopPropagation(); void printLawyerProfilePdf({ profile, onNotify }); }}
             title="طباعة بطاقة بيانات المحامي PDF"
             aria-label="طباعة بطاقة بيانات المحامي"
-            className="shrink-0 flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-2.5 py-2 text-amber-400 transition-all hover:bg-amber-500 hover:text-slate-950 cursor-pointer"
+            className="shrink-0 flex items-center gap-1.5 rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] px-2.5 py-2 text-[color:var(--app-accent-text)] transition-all hover:bg-[color:var(--app-accent-strong)] hover:text-slate-950 cursor-pointer"
           >
             <Printer className="w-4 h-4" />
             <span className="text-[11px] font-bold">طباعة</span>
@@ -392,10 +392,10 @@ export const DashboardTab: React.FC<Props> = ({
         <div className={isAgendaFullscreen ? 'liquid-glass liquid-glass-card app-card rounded-2xl p-4 sm:p-6 border border-slate-200/80 dark:border-white/10 shadow-xl flex-1 flex flex-col min-h-0 gap-3 overflow-hidden' : 'flex flex-col gap-3'}>
         <div className="dash-agenda-head shrink-0 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-amber-400" />
+            <Calendar className="w-4 h-4 text-[color:var(--app-accent-text)]" />
             <span>مواعيد الجلسات والإعلانات القادمة ({upcomingSessions.length})</span>
             {isAgendaFullscreen && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
                 العرض الكامل<span className="hidden sm:inline"> • Esc للخروج</span>
               </span>
             )}
@@ -466,7 +466,7 @@ export const DashboardTab: React.FC<Props> = ({
                 data-print-trigger="dashboard:roll"
                 onClick={() => setPrintMenuOpen((prev) => !prev)}
                 aria-expanded={printMenuOpen}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-400/30 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] hover:text-slate-950 border border-[color:var(--app-accent-border)] text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
                 title="طباعة الرول"
               >
                 <Printer className="w-3.5 h-3.5" />
@@ -486,7 +486,7 @@ export const DashboardTab: React.FC<Props> = ({
                         setPrintMenuOpen(false);
                         printRollRange(option.key as 'day' | 'week' | 'month');
                       }}
-                      className="w-full text-right px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-amber-500/15"
+                      className="w-full text-right px-2.5 py-1.5 rounded-lg text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-[color:var(--app-accent-soft)]"
                     >
                       {option.label}
                     </button>
@@ -499,8 +499,8 @@ export const DashboardTab: React.FC<Props> = ({
               onClick={() => setIsAgendaFullscreen((prev) => !prev)}
               className={`dash-agenda-fs flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border cursor-pointer whitespace-nowrap shrink-0 ${
                 isAgendaFullscreen
-                  ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-400'
-                  : 'liquid-glass-btn bg-white/[0.04] hover:bg-white/[0.1] text-amber-400 hover:text-amber-300 border-slate-200/70 dark:border-white/10'
+                  ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] border-[color:var(--app-accent-border)]'
+                  : 'liquid-glass-btn bg-white/[0.04] hover:bg-white/[0.1] text-[color:var(--app-accent-text)] hover:text-[color:var(--app-accent-text)] border-slate-200/70 dark:border-white/10'
               }`}
               title={isAgendaFullscreen ? 'إنهاء العرض الكامل (Esc)' : UI.t19}
             >
@@ -512,7 +512,7 @@ export const DashboardTab: React.FC<Props> = ({
                 setIsAgendaFullscreen(false);
                 onNavigateTab('calendar-sessions');
               }}
-              className="dash-agenda-cal text-xs text-slate-500 dark:text-slate-300 hover:text-amber-400 flex items-center gap-1 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="dash-agenda-cal text-xs text-slate-500 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] flex items-center gap-1 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <span>التقويم والرول</span>
               <ArrowUpLeft className="w-3.5 h-3.5" />
@@ -532,7 +532,7 @@ export const DashboardTab: React.FC<Props> = ({
               return <li key={s.id} className="space-y-0.5 rounded-lg border border-slate-200/90 bg-white/70 px-2 py-1 text-[11px] leading-[1.35] dark:border-white/10 dark:bg-slate-900/70">
                 <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-b border-slate-200 pb-0.5 dark:border-white/10">
                   <span className="font-bold text-slate-700 dark:text-slate-200 tabular-nums">{formatDateAr(s.date)}</span>
-                  {s.date === todayStr && <span className="rounded bg-amber-100 px-1 text-[9.5px] font-bold text-amber-950">اليوم</span>}
+                  {s.date === todayStr && <span className="rounded bg-[color:var(--app-accent)] px-1 text-[9.5px] font-bold text-[color:var(--app-accent-text)]">اليوم</span>}
                   {s.date === tomorrowStr && <span className="rounded bg-sky-100 px-1 text-[9.5px] font-bold text-sky-900">غداً</span>}
                   <span className="ms-auto min-w-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[10.5px] font-bold text-indigo-900 dark:bg-indigo-500/15 dark:text-indigo-200 [overflow-wrap:anywhere]">
                     <span className="font-normal text-indigo-700/80 dark:text-indigo-300/80">نوع القضية: </span>{caseType}
@@ -582,7 +582,7 @@ export const DashboardTab: React.FC<Props> = ({
                 <tr className="h-full">
                   <td colSpan={6} className="p-6 text-center text-slate-500 dark:text-slate-400 align-middle">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <Calendar className="w-8 h-8 opacity-40 text-amber-400" />
+                      <Calendar className="w-8 h-8 opacity-40 text-[color:var(--app-accent-text)]" />
                       <span className="text-xs">لا توجد جلسات قادمة في الرول الحالي. جميع الجلسات السابقة محفوظة في التقويم والأرشيف.</span>
                     </div>
                   </td>
@@ -590,11 +590,11 @@ export const DashboardTab: React.FC<Props> = ({
               ) : demoDash ? null : (
                 upcomingSessions.map((s) => (
                   <tr key={s.id} className="hover:bg-white/[0.05] transition-colors">
-                    <td className="px-1.5 sm:px-2.5 py-2 font-semibold text-amber-700 dark:text-amber-400 tabular-nums align-top">
+                    <td className="px-1.5 sm:px-2.5 py-2 font-semibold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] tabular-nums align-top">
                       <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 min-w-0">
                         <span className="max-w-full [overflow-wrap:anywhere] leading-snug">{formatDateAr(s.date)}</span>
                         {s.date === todayStr && (
-                          <span className="px-1 py-0.2 rounded bg-amber-400 text-[var(--accent-contrast)] text-[9px] font-extrabold">
+                          <span className="px-1 py-0.2 rounded bg-[color:var(--app-accent)] text-[var(--accent-contrast)] text-[9px] font-extrabold">
                             اليوم
                           </span>
                         )}
@@ -613,7 +613,7 @@ export const DashboardTab: React.FC<Props> = ({
                             const cl = clients.find(c => c.name === s.client);
                             if (cl) onOpenClientDossier(cl);
                           }}
-                          className="text-slate-500 dark:text-slate-300 hover:text-amber-400 cursor-pointer underline underline-offset-2"
+                          className="text-slate-500 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] cursor-pointer underline underline-offset-2"
                         >
                           {s.client}
                         </span>
@@ -664,7 +664,7 @@ export const DashboardTab: React.FC<Props> = ({
           <section className="liquid-glass liquid-glass-card app-card dash-card">
             <div className="dash-card__head">
               <h3 className="dash-card__title">
-                <CalendarClock className="w-4 h-4 text-[var(--accent-text)]" />
+                <CalendarClock className="w-4 h-4 text-[var(--app-accent-text)]" />
                 <span>المواعيد الحرجة</span>
               </h3>
               <button
@@ -738,7 +738,7 @@ export const DashboardTab: React.FC<Props> = ({
           <section className="liquid-glass liquid-glass-card app-card dash-card">
             <div className="dash-card__head">
               <h3 className="dash-card__title">
-                <FolderGit2 className="w-4 h-4 text-[var(--accent-text)]" />
+                <FolderGit2 className="w-4 h-4 text-[var(--app-accent-text)]" />
                 <span>حالة المزامنة</span>
               </h3>
               <span className={`dash-sync__badge${connectionLabel && !/غير/.test(connectionLabel) ? ' is-ok' : ''}`}>
@@ -756,7 +756,7 @@ export const DashboardTab: React.FC<Props> = ({
           <section className="liquid-glass liquid-glass-card app-card dash-card">
             <div className="dash-card__head">
               <h3 className="dash-card__title">
-                <Scale className="w-4 h-4 text-[var(--accent-text)]" />
+                <Scale className="w-4 h-4 text-[var(--app-accent-text)]" />
                 <span>توزيع القضايا</span>
               </h3>
               <span className="dash-card__count tabular-nums">{formatNumber(activeCases.length)}</span>

@@ -70,7 +70,7 @@ export const TailscalePeersCard: React.FC<{ officeBase?: string }> = ({ officeBa
     <div className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
         <div className="flex items-center gap-2">
-          <Network className="w-4 h-4 text-amber-400" />
+          <Network className="w-4 h-4 text-[color:var(--app-accent-text)]" />
           <h3 className="text-sm font-bold text-slate-100">أجهزة Tailscale</h3>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-semibold">
@@ -88,7 +88,7 @@ export const TailscalePeersCard: React.FC<{ officeBase?: string }> = ({ officeBa
       </div>
 
       {failed ? (
-        <p className="text-[11.5px] leading-relaxed text-amber-300">{failed}</p>
+        <p className="text-[11.5px] leading-relaxed text-[color:var(--app-accent-text)]">{failed}</p>
       ) : null}
 
       {data?.success && peers.length === 0 ? (
@@ -102,7 +102,7 @@ export const TailscalePeersCard: React.FC<{ officeBase?: string }> = ({ officeBa
               <span className="flex items-center gap-2 min-w-0">
                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${peer.online ? 'bg-emerald-400' : 'bg-slate-500'}`} />
                 <span className="font-bold text-slate-100 truncate">{peer.hostName || peer.dnsName || 'جهاز'}</span>
-                {peer.exitNode ? <span className="text-[10px] text-amber-300">Exit node</span> : null}
+                {peer.exitNode ? <span className="text-[10px] text-[color:var(--app-accent-text)]">Exit node</span> : null}
               </span>
               <span className="flex items-center gap-3 text-slate-400 tabular-nums" dir="ltr">
                 <span>{peer.tailscaleIp || '—'}</span>

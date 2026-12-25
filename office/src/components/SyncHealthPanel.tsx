@@ -127,7 +127,7 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
     <div data-sync-health-panel="1" className="rounded-2xl border border-slate-200 dark:border-white/10 liquid-glass liquid-glass-card app-card p-3 sm:p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h4 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
-          <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+          <Activity className="w-4 h-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
           <span>حالة الأجهزة والمزامنة</span>
           <div data-sync-devices="1" className="rounded-xl border border-slate-200 dark:border-white/10">
         <div className="px-2.5 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-white/10">

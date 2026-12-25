@@ -98,7 +98,7 @@ export const ClientStatementModal: React.FC<Props> = ({
         {/* Modal Top Bar (Hidden in Print) */}
         <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/10 shrink-0 print:hidden">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center border border-amber-400/30">
+            <div className="w-9 h-9 rounded-xl bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] flex items-center justify-center border border-[color:var(--app-accent-border)]">
               <Receipt className="w-5 h-5" />
             </div>
             <div>
@@ -115,7 +115,7 @@ export const ClientStatementModal: React.FC<Props> = ({
             <button
                 data-print-trigger="client-statement"
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-md cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 font-bold rounded-xl text-xs transition-all shadow-md cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>فتح PDF للطباعة</span>
@@ -135,13 +135,13 @@ export const ClientStatementModal: React.FC<Props> = ({
           className="print-paper-sheet bg-white text-slate-900 p-8 rounded-2xl border border-slate-300 shadow-lg overflow-y-auto print:shadow-none print:border-none print:p-0 print:m-0"
         >
           {/* Header with Lawyer Official Letterhead */}
-          <div className="border-b-2 border-amber-600 pb-4 mb-6">
+          <div className="border-b-2 border-[color:var(--app-accent-border)] pb-4 mb-6">
             <div className="flex justify-between items-start">
               <div>
                 <h1 className="text-xl font-black text-slate-900 tracking-wide">
                   {profile.name || UI.t35}
                 </h1>
-                <p className="text-xs font-bold text-amber-800 mt-0.5">
+                <p className="text-xs font-bold text-[color:var(--app-accent-text)] mt-0.5">
                   {profile.title || 'محامٍ بالنقض والدستورية والإدارية العليا'}
                 </p>
                 {profile.union && (
@@ -162,7 +162,7 @@ export const ClientStatementModal: React.FC<Props> = ({
               </div>
 
               <div className="text-left flex flex-col items-end">
-                <div className="w-16 h-16 rounded-2xl bg-white border border-amber-400 p-1 flex items-center justify-center mb-1.5 shadow-sm">
+                <div className="w-16 h-16 rounded-2xl bg-white border border-[color:var(--app-accent-border)] p-1 flex items-center justify-center mb-1.5 shadow-sm">
                   <img
                     src={APP_LOGO_PRINT_DATA_URI}
                     alt="شعار التطبيق"
@@ -253,7 +253,7 @@ export const ClientStatementModal: React.FC<Props> = ({
                   ? 'border-slate-200 bg-slate-50 text-slate-700'
                   : remainingBalance === 0
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-900'
+                    : 'border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)] text-[color:var(--app-accent-text)]'
               }`}>
                 <span className="text-[11px] font-bold block mb-1">
                   {normalizedAgreedFees <= 0 ? 'الأتعاب المتفق عليها' : remainingBalance === 0 ? 'حالة التصفية المالية' : 'المتبقي بذمة الموكل'}
@@ -370,8 +370,8 @@ export const ClientStatementModal: React.FC<Props> = ({
                     </>
                   ) : (
                     <>
-                      <AlertCircle className="w-4 h-4 text-amber-600" />
-                      <span className="text-amber-800">
+                      <AlertCircle className="w-4 h-4 text-[color:var(--app-accent-text)]" />
+                      <span className="text-[color:var(--app-accent-text)]">
                         {isSingleReceipt
                           ? 'هذا المستند يثبت حركة مالية واحدة فقط؛ راجع كشف الحساب للتأكد من إجمالي الرصيد والتصفية.'
                           : normalizedAgreedFees <= 0

@@ -283,10 +283,10 @@ export function CaseDocumentScanner({
       dir="rtl"
     >
       <div className="space-y-3">
-        <section className="rounded-2xl border border-amber-200/70 bg-white/80 p-4 shadow-sm dark:border-amber-300/10 dark:bg-slate-900/70">
+        <section className="rounded-2xl border border-[color:var(--app-accent-border)] bg-white/80 p-4 shadow-sm dark:border-[color:var(--app-accent-border)] dark:bg-slate-900/70">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ScanLine className="h-5 w-5 text-amber-600 shrink-0" />
+              <ScanLine className="h-5 w-5 text-[color:var(--app-accent-text)] shrink-0" />
               <div>
                 <h2 className="font-bold">
                   {clientOnly ? 'مستندات خاصة بالموكل (PDF محلي)' : 'ماسح ومؤرشف مستندات القضية (PDF محلي)'}
@@ -316,7 +316,7 @@ export function CaseDocumentScanner({
                 onClick={() => setSyncWithMobile(false)}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition ${
                   !syncWithMobile
-                    ? 'bg-amber-500/20 border-amber-500/40 text-amber-700 dark:text-amber-300'
+                    ? 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]'
                     : 'bg-slate-100 dark:bg-white/5 border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400'
                 }`}
               >
@@ -359,7 +359,7 @@ export function CaseDocumentScanner({
                   <button
                     type="button"
                     onClick={() => onOpenFolder(selectedCase.dir, selectedCase.no)}
-                    className="inline-flex items-center gap-1 font-bold text-amber-700 hover:underline dark:text-amber-300 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 font-bold text-[color:var(--app-accent-text)] hover:underline dark:text-[color:var(--app-accent-text)] whitespace-nowrap shrink-0"
                   >
                     <FolderOpen className="h-3.5 w-3.5" /> فتح مجلد القضية
                   </button>
@@ -406,7 +406,7 @@ export function CaseDocumentScanner({
           </>
         ) : (
           <div className="flex min-h-32 md:min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/50 p-4 md:p-8 text-center dark:border-white/15 dark:bg-white/[0.02]">
-            <ScanLine className="mb-3 h-9 w-9 text-amber-500" />
+            <ScanLine className="mb-3 h-9 w-9 text-[color:var(--app-accent-text)]" />
             <p className="font-bold">اختر القضية لبدء المسح المتعدد</p>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               سيظهر هنا استوديو المسح والتهذيب الجماعي وقائمة ملفات PDF المحفوظة محلياً.
@@ -418,7 +418,7 @@ export function CaseDocumentScanner({
           <section className="rounded-2xl border border-slate-200 bg-white/75 p-4 space-y-3 dark:border-white/10 dark:bg-slate-900/60">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold flex items-center gap-2">
-                <FileText className="h-4 w-4 text-amber-600" />
+                <FileText className="h-4 w-4 text-[color:var(--app-accent-text)]" />
                 <span>
                   {clientOnly
                     ? `ملفات PDF المحلية للموكل (${caseDocuments.length})`
@@ -433,7 +433,7 @@ export function CaseDocumentScanner({
                   onClick={() => setActiveCategoryFilter('all')}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     activeCategoryFilter === 'all'
-                      ? 'bg-amber-500 text-[var(--accent-contrast)] font-bold'
+                      ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] font-bold'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
                   }`}
                 >
@@ -451,7 +451,7 @@ export function CaseDocumentScanner({
                       onClick={() => setActiveCategoryFilter(cat.id)}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
                         activeCategoryFilter === cat.id
-                          ? 'bg-amber-500 text-[var(--accent-contrast)] font-bold'
+                          ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] font-bold'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
                       }`}
                     >
@@ -519,7 +519,7 @@ export function CaseDocumentScanner({
                           <button
                             type="button"
                             onClick={() => onOpenFolder(item.file_url, item.title)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300 whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] px-2.5 py-1 text-xs font-semibold text-[color:var(--app-accent-text)] hover:bg-[color:var(--app-accent-soft)] dark:text-[color:var(--app-accent-text)] whitespace-nowrap shrink-0"
                           >
                             <FolderOpen className="h-3.5 w-3.5" />
                             <span>المجلد</span>
@@ -586,7 +586,7 @@ export function CaseDocumentScanner({
           >
             <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
               <div className="flex items-center gap-2 min-w-0">
-                <FileText className="h-5 w-5 text-amber-600 shrink-0" />
+                <FileText className="h-5 w-5 text-[color:var(--app-accent-text)] shrink-0" />
                 <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
                   {previewPdf.title}
                 </h3>

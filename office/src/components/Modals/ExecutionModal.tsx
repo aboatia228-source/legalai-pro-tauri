@@ -207,16 +207,16 @@ export const ExecutionModal: React.FC<Props> = ({
 
         {/* Smart Linking Notification */}
         {linkNotice && (
-          <div className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-medium animate-fadeIn">
-            <Sparkles className="w-4 h-4 shrink-0 text-amber-400" />
+          <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] text-xs font-medium animate-fadeIn">
+            <Sparkles className="w-4 h-4 shrink-0 text-[color:var(--app-accent-text)]" />
             <span>{linkNotice}</span>
           </div>
         )}
 
         {/* Quick Predefined Case Selector */}
         {cases.length > 0 && !isEditing && (
-          <div className="p-2.5 rounded-xl bg-white/[0.03] border border-amber-400/20 space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] text-amber-400/90 font-bold">
+          <div className="p-2.5 rounded-xl bg-white/[0.03] border border-[color:var(--app-accent-border)] space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] text-[color:var(--app-accent-text)]/90 font-bold">
               <span className="flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" />
                 استدعاء سريع من قضايا المكتب
@@ -249,7 +249,7 @@ export const ExecutionModal: React.FC<Props> = ({
                   onClick={() => setType(t)}
                   className={`py-2 px-2 rounded-xl text-center font-bold text-[11px] transition-all cursor-pointer border ${
                     type === t
-                      ? 'bg-amber-400 text-[var(--accent-contrast)] border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
+                      ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)]'
                       : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border-white/10'
                   }`}
                 >
@@ -283,11 +283,11 @@ export const ExecutionModal: React.FC<Props> = ({
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5 flex items-center justify-between">
                 <span className="flex items-center gap-1">
-                  <User className="w-3.5 h-3.5 text-amber-400" />
+                  <User className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
                   اسم الموكل
                 </span>
                 {clientCases.length > 0 && (
-                  <span className="text-[10px] text-amber-400 font-bold bg-amber-400/10 px-1.5 py-0.2 rounded border border-amber-400/20">
+                  <span className="text-[10px] text-[color:var(--app-accent-text)] font-bold bg-[color:var(--app-accent-soft)] px-1.5 py-0.2 rounded border border-[color:var(--app-accent-border)]">
                     {clientCases.length} قضايا
                   </span>
                 )}
@@ -310,8 +310,8 @@ export const ExecutionModal: React.FC<Props> = ({
 
           {/* Client Cases Pills */}
           {clientCases.length > 0 && (
-            <div className="p-2 rounded-xl bg-amber-400/5 border border-amber-400/20 space-y-1">
-              <div className="text-[11px] font-semibold text-amber-300 flex items-center gap-1">
+            <div className="p-2 rounded-xl bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] space-y-1">
+              <div className="text-[11px] font-semibold text-[color:var(--app-accent-text)] flex items-center gap-1">
                 <FolderOpen className="w-3 h-3" />
                 قضايا مسجلة للموكل (انقر لاختيار رقم القضية):
               </div>
@@ -331,7 +331,7 @@ export const ExecutionModal: React.FC<Props> = ({
                       }}
                       className={`text-right px-2.5 py-1 rounded-lg text-xs transition-all flex items-center gap-1.5 cursor-pointer border ${
                         isSelected
-                          ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold border-amber-300 shadow-sm'
+                          ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] font-bold border-[color:var(--app-accent-border)] shadow-sm'
                           : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
                       }`}
                     >

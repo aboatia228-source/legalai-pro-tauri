@@ -167,7 +167,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
 
   const resultRow = (row: LibraryDoc & { snippet?: string }) => (
     <button key={row.id} onClick={() => void openDoc(row.id)}
-            className="w-full text-right rounded-xl border border-slate-200 dark:border-white/10 p-3 cursor-pointer hover:border-amber-400/60">
+            className="w-full text-right rounded-xl border border-slate-200 dark:border-white/10 p-3 cursor-pointer hover:border-[color:var(--app-accent-border)]">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 line-clamp-1">{row.citation || row.lawTitle}</span>
         <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">{BRANCH_LABELS[row.branch] || row.branch}</span>
@@ -180,7 +180,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
   if (doc) {
     return (
       <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
-        <button onClick={() => setDoc(null)} className="self-start flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-300 cursor-pointer">
+        <button onClick={() => setDoc(null)} className="self-start flex items-center gap-1 text-xs font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] cursor-pointer">
           <ChevronRight className="w-4 h-4" /> رجوع
         </button>
         <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">{doc.citation || doc.lawTitle}</h3>
@@ -199,14 +199,14 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
       <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="flex items-center justify-between gap-2">
           <button onClick={() => { setLibraryId(null); setResults([]); setQuery(''); setError(null); }}
-                  className="flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-300 cursor-pointer">
+                  className="flex items-center gap-1 text-xs font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] cursor-pointer">
             <ChevronRight className="w-4 h-4" /> المكتبات
           </button>
           <h3 className="text-sm font-black text-slate-800 dark:text-slate-100">{library.title}</h3>
         </div>
 
         {library.needsMapping ? (
-          <div className="rounded-xl border border-amber-400/40 bg-amber-500/5 p-4 text-xs leading-7 text-slate-700 dark:text-slate-200">{library.note}</div>
+          <div className="rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] p-4 text-xs leading-7 text-slate-700 dark:text-slate-200">{library.note}</div>
         ) : (
           <>
             <div className="flex gap-2">
@@ -217,21 +217,21 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
                        placeholder={`ابحث داخل ${library.title}…`}
                        className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 pr-9 pl-3 py-2 text-xs text-slate-800 dark:text-slate-100" />
               </div>
-              <button onClick={() => void runSearch(library)} className="px-3 rounded-xl bg-amber-500 text-[var(--accent-contrast)] text-xs font-black cursor-pointer">بحث</button>
+              <button onClick={() => void runSearch(library)} className="px-3 rounded-xl bg-[color:var(--app-accent)] text-[var(--accent-contrast)] text-xs font-black cursor-pointer">بحث</button>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
               {KIND_FILTERS.map((filter) => (
                 <button key={filter.id || 'all'} onClick={() => void applyKind(library, filter.id)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                          kind === filter.id ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-400' : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
+                          kind === filter.id ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] border-[color:var(--app-accent-border)]' : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
                         }`}>{filter.label}</button>
               ))}
             </div>
 
             {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-amber-400/40 bg-amber-500/5 p-3 text-[11px] text-slate-700 dark:text-slate-200">
-                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" /><span>{error}</span>
+              <div className="flex items-start gap-2 rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] p-3 text-[11px] text-slate-700 dark:text-slate-200">
+                <AlertTriangle className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0" /><span>{error}</span>
               </div>
             )}
 
@@ -242,7 +242,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
             {loading && <p className="text-[11px] text-slate-500 dark:text-slate-400">جاري التحميل…</p>}
             {!loading && !results.length && docs.length < total && (
               <button onClick={() => void loadMore(library)}
-                      className="w-full rounded-xl border border-amber-400/40 text-amber-600 dark:text-amber-300 text-[11px] font-bold py-2 cursor-pointer">
+                      className="w-full rounded-xl border border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] text-[11px] font-bold py-2 cursor-pointer">
                 المزيد ({docs.length} من {total})
               </button>
             )}
@@ -259,7 +259,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-amber-500" />
+              <BookOpen className="w-5 h-5 text-[color:var(--app-accent-text)]" />
               <span>المكتبة القانونية</span>
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -267,7 +267,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
             </p>
           </div>
           <button onClick={() => onOpenAIStudio?.('civil', UI.t17)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 text-xs font-black shadow-md shadow-amber-500/25 cursor-pointer active:scale-95 self-start">
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] text-slate-950 text-xs font-black shadow-md shadow-amber-500/25 cursor-pointer active:scale-95 self-start">
             <Sparkles className="w-4 h-4" /><span>صياغة عريضة (AI)</span>
           </button>
         </div>
@@ -280,12 +280,12 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
                    placeholder="ابحث في كل المكتبة…"
                    className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 pr-9 pl-3 py-2 text-xs text-slate-800 dark:text-slate-100" />
           </div>
-          <button onClick={() => void runSearch(undefined)} className="px-3 rounded-xl bg-amber-500 text-[var(--accent-contrast)] text-xs font-black cursor-pointer">بحث</button>
+          <button onClick={() => void runSearch(undefined)} className="px-3 rounded-xl bg-[color:var(--app-accent)] text-[var(--accent-contrast)] text-xs font-black cursor-pointer">بحث</button>
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 rounded-xl border border-amber-400/40 bg-amber-500/5 p-3 text-[11px] text-slate-700 dark:text-slate-200">
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" /><span>{error}</span>
+          <div className="flex items-start gap-2 rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] p-3 text-[11px] text-slate-700 dark:text-slate-200">
+            <AlertTriangle className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0" /><span>{error}</span>
           </div>
         )}
 
@@ -297,10 +297,10 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
               const count = countFor(lib);
               return (
                 <button key={lib.id} onClick={() => void openLibrary(lib)}
-                        className="text-right p-3.5 rounded-xl border border-slate-200/70 dark:border-white/10 liquid-glass hover:border-amber-400/60 transition-all cursor-pointer flex flex-col gap-1.5">
+                        className="text-right p-3.5 rounded-xl border border-slate-200/70 dark:border-white/10 liquid-glass hover:border-[color:var(--app-accent-border)] transition-all cursor-pointer flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                      <Library className="w-4 h-4 text-amber-500 shrink-0" />{lib.title}
+                      <Library className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0" />{lib.title}
                     </h4>
                     <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">
                       {lib.needsMapping ? 'روابط' : count === null ? '' : `${count} مستند`}

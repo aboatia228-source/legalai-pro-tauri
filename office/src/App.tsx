@@ -665,7 +665,7 @@ export default function App() {
           role="status"
           onClick={() => setActiveTab('settings')}
           title="افتح الربط والمزامنة"
-          className="relative z-20 mx-2 mt-1 w-[calc(100%-1rem)] rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-1.5 text-right text-[11.5px] leading-5 text-amber-900 dark:text-amber-200"
+          className="relative z-20 mx-2 mt-1 w-[calc(100%-1rem)] rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] px-3 py-1.5 text-right text-[11.5px] leading-5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]"
         >
           <b>المكتب مش واصل — شغال على البيانات المحلية.</b> كل تعديل بيتسجل على الجهاز ده،
           وأول ما المكتب يرجع هيتزامن تلقائيًا. آخر مزامنة ناجحة: {sync.lastSyncTime || 'لسه مفيش'}.
@@ -1156,12 +1156,12 @@ export default function App() {
                 <button
                   type="button" role="tab" aria-selected={usersSyncTab === 'users'}
                   onClick={() => { setUsersSyncTab('users'); setActiveTab('users-sync'); }}
-                  className={`rounded-t-lg px-4 py-2 text-xs font-bold cursor-pointer transition ${usersSyncTab === 'users' ? 'bg-white/10 text-amber-300 ring-1 ring-amber-400/40' : 'text-slate-400 hover:text-slate-200'}`}
+                  className={`rounded-t-lg px-4 py-2 text-xs font-bold cursor-pointer transition ${usersSyncTab === 'users' ? 'bg-white/10 text-[color:var(--app-accent-text)] ring-1 ring-[color:var(--app-accent-border)]' : 'text-slate-400 hover:text-slate-200'}`}
                 >المستخدمون والصلاحيات</button>
                 <button
                   type="button" role="tab" aria-selected={usersSyncTab === 'sync'}
                   onClick={() => { setUsersSyncTab('sync'); setActiveTab('users-sync'); }}
-                  className={`rounded-t-lg px-4 py-2 text-xs font-bold cursor-pointer transition ${usersSyncTab === 'sync' ? 'bg-white/10 text-amber-300 ring-1 ring-amber-400/40' : 'text-slate-400 hover:text-slate-200'}`}
+                  className={`rounded-t-lg px-4 py-2 text-xs font-bold cursor-pointer transition ${usersSyncTab === 'sync' ? 'bg-white/10 text-[color:var(--app-accent-text)] ring-1 ring-[color:var(--app-accent-border)]' : 'text-slate-400 hover:text-slate-200'}`}
                 >الربط والمزامنة</button>
               </div>
             )}
@@ -1192,7 +1192,7 @@ export default function App() {
               <div
                 data-hub-url-read-failed="1"
                 role="alert"
-                className="mx-1 mb-2 rounded-xl border border-amber-400/60 bg-amber-400/10 px-3 py-2 text-[11.5px] leading-5 text-amber-900 dark:text-amber-200"
+                className="mx-1 mb-2 rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] px-3 py-2 text-[11.5px] leading-5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]"
               >
                 <b>مقدرناش نقرأ عنوان المكتب من التخزين.</b> البرنامج مش عارف يروح للمكتب، فممكن تلاقيه
                 بيقول «مش مربوط» وهو مربوط. جرّب تقفله وتفتحه تاني، ولو المشكلة فضلت اكتب العنوان من شاشة الربط.
@@ -1203,7 +1203,7 @@ export default function App() {
               <div
                 data-secure-store-failed="1"
                 role="alert"
-                className="mx-1 mb-2 rounded-xl border border-amber-400/60 bg-amber-400/10 px-3 py-2 text-[11.5px] leading-5 text-amber-900 dark:text-amber-200"
+                className="mx-1 mb-2 rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] px-3 py-2 text-[11.5px] leading-5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]"
               >
                 <b>مقدرناش نحمّل بيانات الربط المشفّرة عند فتح البرنامج.</b> المكتب شغال وبياناتك في مكانها،
                 لكن المزامنة مع المكتب ممكن تكون واقفة لحد ما تقفل البرنامج وتفتحه تاني. لو فضلت، قول للمكتب.
@@ -1381,7 +1381,7 @@ export default function App() {
               className="block max-h-[78vh] w-auto"
             />
             <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm" dir="rtl">
-              <span className="font-bold text-amber-700">تصميم: المحامي محمد عطية</span>
+              <span className="font-bold text-[color:var(--app-accent-text)]">تصميم: المحامي محمد عطية</span>
               <button
                 type="button"
                 onClick={() => modals.setShowDesignerSignature(false)}
@@ -1496,7 +1496,7 @@ export default function App() {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-24 sm:bottom-10 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2 liquid-glass border border-amber-400/40 text-amber-300 text-xs font-bold rounded-xl shadow-2xl animate-fade-in flex items-center gap-2 leading-relaxed">
+        <div className="fixed bottom-24 sm:bottom-10 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2 liquid-glass border border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] text-xs font-bold rounded-xl shadow-2xl animate-fade-in flex items-center gap-2 leading-relaxed">
           <span>{toastMessage}</span>
         </div>
       )}

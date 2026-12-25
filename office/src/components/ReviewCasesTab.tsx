@@ -281,7 +281,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
         onCloseFullscreen={() => setIsFullscreen(false)}
       >
         <SectionHeaderBar
-          icon={<FileSearch className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />}
+          icon={<FileSearch className="w-5 h-5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] shrink-0" />}
           title="قضايا قيد الاطلاع"
           count={items.length}
           subtitle="إضافة مجموعة قضايا من المسجلة بالمكتب، تعديل المطلوب والقرار مباشرة داخل الجدول، ومعاينة التقرير وطباعته"
@@ -330,7 +330,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                       applyAssignment(selectedRowIds, value === '__clear__' ? '' : value);
                     }}
                     aria-label="إسناد القضايا المحددة"
-                    className="rounded-xl px-2 py-2 text-[11px] font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-amber-500"
+                    className="rounded-xl px-2 py-2 text-[11px] font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-[color:var(--app-accent-border)]"
                   >
                     <option value="">إسناد المحدد إلى…</option>
                     {assignUsers.map((u) => (
@@ -384,7 +384,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
           isEmpty={filteredItems.length === 0}
           emptyState={
             <div className="max-w-md mx-auto space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
+              <div className="w-12 h-12 rounded-2xl bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] flex items-center justify-center mx-auto text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]">
                 <FileSearch className="w-6 h-6" />
               </div>
               <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -401,7 +401,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={handleOpenPicker}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] font-bold rounded-xl text-xs transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>اختيار قضايا من المسجلة بالمكتب</span>
@@ -448,7 +448,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                 return (
                   <tr
                     key={item.id}
-                    className="hover:bg-amber-50/50 dark:hover:bg-white/[0.03] transition-colors align-top"
+                    className="hover:bg-[color:var(--app-accent-soft)] dark:hover:bg-white/[0.03] transition-colors align-top"
                   >
                     {canAssign && (
                       <td className="px-2 py-1.5 text-center">
@@ -477,7 +477,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                         disabled={!matchedCase || !onOpenCaseDetails}
                         className={`text-right font-bold tabular-nums ${
                           matchedCase && onOpenCaseDetails
-                            ? 'text-amber-700 dark:text-amber-300 hover:underline cursor-pointer'
+                            ? 'text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:underline cursor-pointer'
                             : 'text-slate-900 dark:text-slate-100 cursor-default'
                         }`}
                         title={matchedCase ? 'عرض بطاقة القضية وخط سيرها' : undefined}
@@ -487,7 +487,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                       {pendingApprovalIds.has(String(item.id)) && (
                         <span
                           data-pending-approval={item.id}
-                          className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40"
+                          className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]"
                           title="التعديل ده وصل المكتب ومستني قرار المدير العام"
                         >
                           في انتظار الاعتماد
@@ -529,7 +529,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                         }
                         placeholder="أدخل المطلوب..."
                         aria-label={`المطلوب للقضية ${item.caseNo}`}
-                        className="w-full min-h-[38px] resize-y rounded-lg px-2 py-1 text-[11.5px] leading-snug bg-white/90 dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/25 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
+                        className="w-full min-h-[38px] resize-y rounded-lg px-2 py-1 text-[11.5px] leading-snug bg-white/90 dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-[color:var(--app-accent-border)] focus:ring-2 focus:ring-[color:var(--app-accent-border)] placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
                       />
                     </td>
 
@@ -542,7 +542,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                         }
                         placeholder="أدخل القرار..."
                         aria-label={`القرار للقضية ${item.caseNo}`}
-                        className="w-full min-h-[38px] resize-y rounded-lg px-2 py-1 text-[11.5px] leading-snug bg-white/90 dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/25 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
+                        className="w-full min-h-[38px] resize-y rounded-lg px-2 py-1 text-[11.5px] leading-snug bg-white/90 dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-[color:var(--app-accent-border)] focus:ring-2 focus:ring-[color:var(--app-accent-border)] placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-colors"
                       />
                     </td>
 
@@ -553,7 +553,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                           value={assigneeOf(item)}
                           onChange={(e) => applyAssignment([item.id], e.target.value)}
                           aria-label={`إسناد القضية ${item.caseNo}`}
-                          className="w-full min-w-[130px] rounded-lg px-1.5 py-1 text-[11px] bg-white/90 dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-amber-500"
+                          className="w-full min-w-[130px] rounded-lg px-1.5 py-1 text-[11px] bg-white/90 dark:bg-slate-900/70 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-[color:var(--app-accent-border)]"
                         >
                           <option value="">غير مخصصة</option>
                           {assignUsers.map((u) => (
@@ -609,7 +609,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
             <div className="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
               <div>
                 <h4 className="text-sm sm:text-base font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
-                  <Briefcase className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <Briefcase className="w-4 h-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                   <span>إضافة قضايا من المسجلة في المكتب ({cases.length})</span>
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
@@ -636,7 +636,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                   onChange={(e) => setPickerSearch(e.target.value)}
                   placeholder="ابحث برقم الدعوى، اسم الموكل، الخصم، المحكمة، أو الموضوع..."
                   autoFocus
-                  className="w-full rounded-xl pr-9 pl-8 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-amber-500"
+                  className="w-full rounded-xl pr-9 pl-8 py-2 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-white/15 focus:outline-none focus:border-[color:var(--app-accent-border)]"
                 />
                 {pickerSearch && (
                   <button
@@ -655,7 +655,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                     type="checkbox"
                     checked={prefillFromSessions}
                     onChange={(e) => setPrefillFromSessions(e.target.checked)}
-                    className="rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                    className="rounded border-slate-300 text-[color:var(--app-accent-text)] focus:ring-[color:var(--app-accent-border)]"
                   />
                   <span>جلب آخر مطلوب/قرار من الجلسات</span>
                 </label>
@@ -704,7 +704,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                         alreadyAdded
                           ? 'bg-slate-50/70 dark:bg-white/[0.02] opacity-70 cursor-default'
                           : isChecked
-                          ? 'bg-amber-50/80 dark:bg-amber-500/10 cursor-pointer'
+                          ? 'bg-[color:var(--app-accent-soft)] dark:bg-[color:var(--app-accent-soft)] cursor-pointer'
                           : 'hover:bg-slate-50 dark:hover:bg-white/[0.04] cursor-pointer'
                       }`}
                     >
@@ -713,7 +713,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                           {alreadyAdded ? (
                             <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           ) : isChecked ? (
-                            <CheckSquare className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                            <CheckSquare className="w-4 h-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                           ) : (
                             <Square className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                           )}
@@ -756,7 +756,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                               e.stopPropagation();
                               handleQuickAddSingle(cs);
                             }}
-                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/15 hover:bg-amber-500 text-amber-800 dark:text-amber-300 hover:text-slate-950 border border-amber-500/30 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[color:var(--app-accent-soft)] hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] hover:text-slate-950 border border-[color:var(--app-accent-border)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             + إضافة
                           </button>
@@ -788,7 +788,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     selectedCaseIds.length === 0
                       ? 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                      : 'bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] shadow-sm'
+                      : 'bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] shadow-sm'
                   }`}
                 >
                   إضافة المحدد للقائمة ({selectedCaseIds.length})

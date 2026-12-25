@@ -37,7 +37,7 @@ export function StartupPrepScreen({
           بياناتك على الجهاز. البرنامج بيفتح المكتب كامل مرة واحدة بعد ما يخلص، مش نص مكتب.
         </div>
         {detail ? (
-          <div className="max-w-lg rounded-lg bg-slate-900 px-4 py-2 text-center text-xs text-amber-300">
+          <div className="max-w-lg rounded-lg bg-slate-900 px-4 py-2 text-center text-xs text-[color:var(--app-accent-text)]">
             {detail}
           </div>
         ) : null}

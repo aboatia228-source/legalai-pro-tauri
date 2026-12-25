@@ -427,7 +427,7 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
       className={`fixed z-[99999] min-w-[240px] max-w-[300px] rounded-2xl p-1.5 shadow-2xl transition-all duration-100 animate-in fade-in select-none fast-gpu ${
         isLight
           ? 'bg-white border border-slate-200 shadow-2xl text-slate-800 ring-1 ring-black/5'
-          : 'bg-[color:var(--app-surface)] border border-amber-500/30 shadow-2xl text-slate-100 ring-1 ring-white/10'
+          : 'bg-[color:var(--app-surface)] border border-[color:var(--app-accent-border)] shadow-2xl text-slate-100 ring-1 ring-white/10'
       }`}
       style={{
         left: `${position.x}px`,
@@ -445,17 +445,17 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
       {/* Header Info */}
       <div className={`px-3 py-1.5 mb-1 rounded-xl flex items-center justify-between border-b ${
         isLight 
-          ? 'bg-amber-50/70 border-amber-200/50 text-amber-950' 
-          : 'bg-amber-950/30 border-amber-500/20 text-amber-300'
+          ? 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)]' 
+          : 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)]'
       }`}>
         <div className="flex items-center gap-1.5 overflow-hidden">
-          <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+          <Sparkles className="w-3.5 h-3.5 text-[color:var(--app-accent-text)] shrink-0" />
           <span className="text-[11px] font-bold truncate">
             {fieldInfo.name || 'أوامر حقل الكتابة'}
           </span>
         </div>
         <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0 ${
-          isLight ? 'bg-amber-100/70 text-amber-800' : 'bg-amber-500/20 text-amber-200'
+          isLight ? 'bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)]' : 'bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)]'
         }`}>
           {fieldInfo.type}
         </span>
@@ -463,8 +463,8 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
 
       {/* Fallback Manual Paste Input when browser clipboard API is blocked */}
       {showManualPaste && (
-        <form onSubmit={handleManualPasteSubmit} className="p-2 mb-1.5 bg-amber-500/10 rounded-xl border border-amber-500/30">
-          <label className="block text-[10px] font-bold text-amber-600 dark:text-amber-400 mb-1">
+        <form onSubmit={handleManualPasteSubmit} className="p-2 mb-1.5 bg-[color:var(--app-accent-soft)] rounded-xl border border-[color:var(--app-accent-border)]">
+          <label className="block text-[10px] font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] mb-1">
             ألصق النص هنا (Ctrl + V) ثم اضغط تأكيد:
           </label>
           <div className="flex items-center gap-1">
@@ -474,11 +474,11 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
               value={manualPasteValue}
               onChange={(e) => setManualPasteValue(e.target.value)}
               placeholder="نص اللصق..."
-              className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              className="w-full px-2 py-1 text-xs rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-[color:var(--app-accent-border)]"
             />
             <button
               type="submit"
-              className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 shrink-0 cursor-pointer"
+              className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-slate-950 shrink-0 cursor-pointer"
             >
               تأكيد
             </button>
@@ -498,12 +498,12 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             !hasContent || isReadOnly
               ? 'opacity-40 cursor-not-allowed'
               : isLight
-                ? 'hover:bg-amber-500/15 text-slate-800 hover:text-amber-900 active:scale-[0.98]'
-                : 'hover:bg-amber-500/20 text-slate-200 hover:text-amber-300 active:scale-[0.98]'
+                ? 'hover:bg-[color:var(--app-accent-soft)] text-slate-800 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
+                : 'hover:bg-[color:var(--app-accent-soft)] text-slate-200 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <Scissors className="w-4 h-4 text-amber-500 shrink-0" />
+            <Scissors className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0" />
             <span>{hasSelection ? 'قص النص المحدد' : 'قص بيانات الحقل'}</span>
           </div>
           <kbd className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${
@@ -523,8 +523,8 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             !hasContent
               ? 'opacity-40 cursor-not-allowed'
               : isLight
-                ? 'hover:bg-amber-500/15 text-slate-800 hover:text-amber-900 active:scale-[0.98]'
-                : 'hover:bg-amber-500/20 text-slate-200 hover:text-amber-300 active:scale-[0.98]'
+                ? 'hover:bg-[color:var(--app-accent-soft)] text-slate-800 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
+                : 'hover:bg-[color:var(--app-accent-soft)] text-slate-200 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -548,8 +548,8 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             isReadOnly
               ? 'opacity-40 cursor-not-allowed'
               : isLight
-                ? 'hover:bg-amber-500/15 text-slate-800 hover:text-amber-900 active:scale-[0.98]'
-                : 'hover:bg-amber-500/20 text-slate-200 hover:text-amber-300 active:scale-[0.98]'
+                ? 'hover:bg-[color:var(--app-accent-soft)] text-slate-800 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
+                : 'hover:bg-[color:var(--app-accent-soft)] text-slate-200 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -575,8 +575,8 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             !hasContent
               ? 'opacity-40 cursor-not-allowed'
               : isLight
-                ? 'hover:bg-amber-500/15 text-slate-800 hover:text-amber-900 active:scale-[0.98]'
-                : 'hover:bg-amber-500/20 text-slate-200 hover:text-amber-300 active:scale-[0.98]'
+                ? 'hover:bg-[color:var(--app-accent-soft)] text-slate-800 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
+                : 'hover:bg-[color:var(--app-accent-soft)] text-slate-200 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -644,12 +644,12 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
             isReadOnly
               ? 'opacity-40 cursor-not-allowed'
               : isLight
-                ? 'hover:bg-amber-500/15 text-slate-800 hover:text-amber-900 active:scale-[0.98]'
-                : 'hover:bg-amber-500/20 text-slate-200 hover:text-amber-300 active:scale-[0.98]'
+                ? 'hover:bg-[color:var(--app-accent-soft)] text-slate-800 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
+                : 'hover:bg-[color:var(--app-accent-soft)] text-slate-200 hover:text-[color:var(--app-accent-text)] active:scale-[0.98]'
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <RotateCcw className="w-4 h-4 text-amber-500 shrink-0" />
+            <RotateCcw className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0" />
             <span>تراجع عن التعديل</span>
           </div>
           <kbd className={`text-[10px] px-1.5 py-0.5 rounded font-mono ${

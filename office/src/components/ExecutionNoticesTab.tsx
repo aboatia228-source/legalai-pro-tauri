@@ -62,7 +62,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
       case 'جلسة بيوع عقارية':
         return 'bg-orange-500/15 text-orange-400 border-orange-500/30';
       default:
-        return 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+        return 'bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border-[color:var(--app-accent-border)]';
     }
   };
 
@@ -73,7 +73,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
     >
       <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <SectionHeaderBar
-        icon={<Stamp className="w-5 h-5 text-amber-500 dark:text-amber-400 shrink-0" />}
+        icon={<Stamp className="w-5 h-5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] shrink-0" />}
         title="جدول متابعة الإعلانات القضائية ومأموريات الخبراء والتنفيذ"
         count={executions.length}
         subtitle="متابعة مواعيد أقلام المحضرين، مكاتب خبراء وزارة العدل، وجلسات المزادات العقارية"
@@ -104,7 +104,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           onClick={() => setActiveFilter('ALL')}
           className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'ALL'
-              ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold shadow-[0_0_12px_var(--accent-glow)]'
+              ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] font-bold shadow-[0_0_12px_var(--accent-glow)]'
               : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >
@@ -160,7 +160,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
         isEmpty={filtered.length === 0}
         emptyState={
           <div className="space-y-2 text-slate-500 dark:text-slate-400 text-xs">
-            <Stamp className="w-8 h-8 mx-auto opacity-50 text-amber-400" />
+            <Stamp className="w-8 h-8 mx-auto opacity-50 text-[color:var(--app-accent-text)]" />
             <p className="font-semibold">لا توجد إجراءات مسجلة في هذا القسم.</p>
           </div>
         }
@@ -243,7 +243,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                 <tr
                   key={e.id}
                   className={`transition-colors ${
-                    isSelected ? 'bg-amber-400/10 border-amber-400/30' : 'hover:bg-white/[0.04]'
+                    isSelected ? 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)]' : 'hover:bg-white/[0.04]'
                   }`}
                 >
                   <td className="px-2 py-1.5 whitespace-nowrap">
@@ -254,7 +254,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                   <td className="px-2 py-1.5 font-bold text-slate-200 tabular-nums whitespace-nowrap">
                     <div>{e.caseNo}</div>
                     {refNo && (
-                      <div className="text-[10px] font-normal text-amber-300/80">قيد: {refNo}</div>
+                      <div className="text-[10px] font-normal text-[color:var(--app-accent-text)]/80">قيد: {refNo}</div>
                     )}
                   </td>
                   <td className="px-2 py-1.5 max-w-[140px]">
@@ -263,7 +263,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                         if (linkedClient) onOpenClientDossier(linkedClient);
                       }}
                       title={e.client || '-'}
-                      className="hover:underline text-slate-500 dark:text-slate-300 hover:text-amber-400 font-medium cursor-pointer truncate block max-w-full text-right"
+                      className="hover:underline text-slate-500 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] font-medium cursor-pointer truncate block max-w-full text-right"
                     >
                       {e.client || '-'}
                     </button>
@@ -280,11 +280,11 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                       <div className="text-[10px] text-emerald-400 truncate tabular-nums">{amtText}</div>
                     )}
                   </td>
-                  <td className="px-2 py-1.5 font-bold text-amber-400 whitespace-nowrap tabular-nums">{e.date}</td>
+                  <td className="px-2 py-1.5 font-bold text-[color:var(--app-accent-text)] whitespace-nowrap tabular-nums">{e.date}</td>
                   <td className="px-2 py-1.5 text-slate-500 dark:text-slate-300 max-w-[175px]" title={e.notes ? `${e.action} — ${e.notes}` : e.action}>
                     <div className="truncate">{e.action || e.status || '-'}</div>
                     {e.status && e.status !== e.action && (
-                      <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-white/10 text-[9.5px] text-amber-300">
+                      <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-white/10 text-[9.5px] text-[color:var(--app-accent-text)]">
                         {e.status}
                       </span>
                     )}
@@ -305,7 +305,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                     <div className="flex items-center justify-center gap-1">
                       <button
                         onClick={() => onEditExecution(e)}
-                        className="p-1 text-slate-500 dark:text-slate-300 hover:text-amber-400 hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+                        className="p-1 text-slate-500 dark:text-slate-300 hover:text-[color:var(--app-accent-text)] hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                         title="تعديل بيانات الإجراء"
                       >
                         <Edit3 className="w-3.5 h-3.5" />

@@ -261,7 +261,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
       {/* Top Header */}
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-[color:var(--app-accent)] text-white dark:text-[var(--accent-contrast)] flex items-center justify-center shrink-0">
             <FileSearch className="w-5 h-5" />
           </div>
           <div>
@@ -278,7 +278,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
             <button
               type="button"
               onClick={() => handleExportDefensesToStudio()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <Wand2 className="w-3.5 h-3.5" />
               <span>صياغة مذكرة دفاع في A4</span>
@@ -308,7 +308,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
             <select
               value={selectedCaseId}
               onChange={(e) => setSelectedCaseId(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[color:var(--app-accent-border)]"
             >
               <option value="">-- تحليل مستندات مرفقة بدون ربط قضية --</option>
               {activeCases.map((c) => (
@@ -340,7 +340,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                <FolderOpen className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <FolderOpen className="w-3.5 h-3.5 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                 <span>المستندات الممسوحة المحلية ({caseDocuments.length})</span>
               </span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
@@ -361,7 +361,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
                       key={doc.id}
                       className={`flex items-start gap-2 p-2 rounded-lg border text-[11px] cursor-pointer transition ${
                         checked
-                          ? 'bg-amber-50/70 dark:bg-amber-500/10 border-amber-400/60'
+                          ? 'bg-[color:var(--app-accent-soft)] dark:bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)]'
                           : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
                       }`}
                     >
@@ -385,7 +385,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
 
             {/* Ad-hoc File Attachment */}
             <div className="pt-1">
-              <label className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-amber-500 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer transition">
+              <label className="flex items-center justify-center gap-2 w-full px-3 py-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-[color:var(--app-accent-border)] text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer transition">
                 <FileUp className="w-3.5 h-3.5" />
                 <span>إرفاق ملف PDF أو صورة إضافية للفحص</span>
                 <input
@@ -431,7 +431,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
               value={focusQuestion}
               onChange={(e) => setFocusQuestion(e.target.value)}
               placeholder="مثال: استخرج ثغرات الإعلان أو الصفة في العريضة واقتراح أقوى الدفوع الشكلية والموضوعية..."
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-xs leading-relaxed resize-none focus:outline-none focus:border-amber-500"
+              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-xs leading-relaxed resize-none focus:outline-none focus:border-[color:var(--app-accent-border)]"
             />
           </div>
 
@@ -446,7 +446,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
             type="button"
             onClick={handleRunAnalysis}
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-[color:var(--app-accent)] hover:bg-slate-800 dark:hover:bg-[color:var(--app-accent-strong)] text-white dark:text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Scale className="w-4 h-4" />}
             <span>{loading ? 'جاري فحص الملفات واستخلاص الدفوع...' : 'بدء التحليل القضائي الشامل'}</span>
@@ -464,7 +464,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
             </div>
           ) : !currentReport ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center py-14 px-6">
-              <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-amber-400 mb-3">
+              <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-700 dark:text-[color:var(--app-accent-text)] mb-3">
                 <FileSearch className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-1.5">
@@ -476,7 +476,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
               <button
                 type="button"
                 onClick={handleRunAnalysis}
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs cursor-pointer transition whitespace-nowrap"
+                className="px-4 py-2 rounded-xl bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] font-bold text-xs cursor-pointer transition whitespace-nowrap"
               >
                 تحليل الملف المختار الآن
               </button>
@@ -531,7 +531,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
                     </p>
                     {currentReport.legalQualification && (
                       <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800">
-                        <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400 mb-1">
+                        <div className="text-[11px] font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] mb-1">
                           التكييف القانوني الدقيق:
                         </div>
                         <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed m-0">
@@ -559,7 +559,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
 
                   <div className="space-y-2.5">
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <ShieldAlert className="w-4 h-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                       <span>الثغرات والمخاطر المكتشفة</span>
                     </h4>
                     {currentReport.gapsAndRisks.length === 0 ? (
@@ -580,7 +580,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
                                   gap.severity.includes('عالي')
                                     ? 'text-red-600 dark:text-red-400'
                                     : gap.severity.includes('متوسط')
-                                    ? 'text-amber-600 dark:text-amber-400'
+                                    ? 'text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]'
                                     : 'text-slate-500 dark:text-slate-400'
                                 }`}
                               >
@@ -620,7 +620,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
                         <button
                           type="button"
                           onClick={() => handleExportDefensesToStudio(idx)}
-                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-[color:var(--app-accent-strong)] hover:text-slate-950 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
                         >
                           <Wand2 className="w-3.5 h-3.5" />
                           <span>صياغة هذا الدفع في A4</span>
@@ -638,7 +638,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
                 <div className="space-y-4">
                   <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <FileCheck2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <FileCheck2 className="w-4 h-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                       <span>المستندات والأدلة المطلوب استيفاؤها</span>
                     </h4>
                     {currentReport.missingDocuments.length === 0 ? (
@@ -690,7 +690,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
                                 });
                                 onNotify?.(`تمت إضافة "${act.title}" إلى جدول الإعلانات`);
                               }}
-                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap"
+                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-[color:var(--app-accent-strong)] hover:text-slate-950 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap"
                             >
                               <Stamp className="w-3.5 h-3.5" />
                               <span>لجدول الإعلانات</span>
@@ -710,7 +710,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
                                 });
                                 onNotify?.(`تمت إضافة "${act.title}" إلى رول الجلسات`);
                               }}
-                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap"
+                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-[color:var(--app-accent-strong)] hover:text-slate-950 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap"
                             >
                               <CalendarPlus className="w-3.5 h-3.5" />
                               <span>لرول الجلسات</span>

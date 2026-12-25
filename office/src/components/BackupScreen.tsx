@@ -25,7 +25,7 @@ export function BackupScreen({ onNotify, jsonBackup }: {
     ) : (
       <div
         data-backup-unavailable="1"
-        className="rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[11px] font-bold text-amber-700 dark:text-amber-200"
+        className="rounded-xl border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent-soft)] px-3 py-2 text-[11px] font-bold text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]"
       >
         النسخة الكاملة المشفرة بتتعمل من غلاف البرنامج على الكمبيوتر. في الغلاف اللي شغّال دلوقتي النسخة السريعة (JSON) شغالة، والكاملة مش متاحة — مش هنسيبك تفتكر إنها اتعملت.
       </div>

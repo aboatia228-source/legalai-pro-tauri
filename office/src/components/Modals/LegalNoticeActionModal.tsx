@@ -367,12 +367,12 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 overflow-y-auto animate-fade-in">
-      <div className="relative w-full max-w-5xl bg-slate-900 border border-amber-500/30 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-5xl bg-slate-900 border border-[color:var(--app-accent-border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         
         {/* Modal Top Header */}
-        <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-900 via-amber-950/30 to-slate-900 border-b border-white/10 flex items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 bg-gradient-to-r from-slate-900 via-[color:var(--app-accent)]/30 to-slate-900 border-b border-white/10 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-inner">
+            <div className="w-11 h-11 rounded-xl bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)] flex items-center justify-center text-[color:var(--app-accent-text)] shadow-inner">
               <Stamp className="w-6 h-6" />
             </div>
             <div>
@@ -380,7 +380,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                 <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                   مركز إجراءات الإعلانات والإنذارات القانونية
                 </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
                   الموسوعة التفاعلية
                 </span>
               </div>
@@ -396,7 +396,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               title="فتح مجلد الإعلانات والإنذارات على جهاز الكمبيوتر"
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 text-xs font-semibold transition cursor-pointer"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-amber-400" />
+              <FolderOpen className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
               <span>مجلد النماذج بالكمبيوتر</span>
             </button>
 
@@ -421,7 +421,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                   onClose();
                   onOpenAddNoticeModal();
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 transition cursor-pointer active:scale-95"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 transition cursor-pointer active:scale-95"
               >
                 <Plus className="w-4 h-4" />
                 <span>قيد إعلان / إنذار رسمي في الجدول</span>
@@ -450,7 +450,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               onClick={() => setActiveSubTab('templates')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
                 activeSubTab === 'templates'
-                  ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-sm'
+                  ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] shadow-sm'
                   : 'text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -462,7 +462,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               onClick={() => setActiveSubTab('calculator')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
                 activeSubTab === 'calculator'
-                  ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-sm'
+                  ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] shadow-sm'
                   : 'text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -474,7 +474,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               onClick={() => setActiveSubTab('rules')}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
                 activeSubTab === 'rules'
-                  ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-sm'
+                  ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] shadow-sm'
                   : 'text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -495,7 +495,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               <div className="lg:col-span-4 space-y-2">
                 <div className="text-xs font-bold text-slate-300 flex items-center justify-between pb-1">
                   <span>اختر نوع الإنذار أو الإعلان:</span>
-                  <span className="text-[10px] text-amber-400 font-mono">جاهزة للنسخ</span>
+                  <span className="text-[10px] text-[color:var(--app-accent-text)] font-mono">جاهزة للنسخ</span>
                 </div>
 
                 <div className="space-y-1.5 max-h-[460px] overflow-y-auto pr-1">
@@ -507,16 +507,16 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                         onClick={() => setSelectedTemplateId(tpl.id)}
                         className={`w-full text-right p-3 rounded-xl border transition-all cursor-pointer flex flex-col gap-1 ${
                           isSelected
-                            ? 'bg-amber-500/20 border-amber-400/50 shadow-md text-white'
+                            ? 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)] shadow-md text-white'
                             : 'bg-white/[0.03] hover:bg-white/[0.06] border-white/5 text-slate-300'
                         }`}
                       >
                         <div className="flex items-center justify-between">
                           <span className="font-bold text-xs leading-snug line-clamp-1">{tpl.title}</span>
-                          {isSelected && <ChevronRight className="w-4 h-4 text-amber-400 shrink-0" />}
+                          {isSelected && <ChevronRight className="w-4 h-4 text-[color:var(--app-accent-text)] shrink-0" />}
                         </div>
                         <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                          <span className="text-amber-300/90 font-medium">{tpl.type}</span>
+                          <span className="text-[color:var(--app-accent-text)]/90 font-medium">{tpl.type}</span>
                           <span>•</span>
                           <span className="truncate">{tpl.article}</span>
                         </div>
@@ -530,7 +530,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               <div className="lg:col-span-8 flex flex-col space-y-3">
                 <div className="p-3.5 rounded-xl bg-slate-950/70 border border-white/10 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h4 className="text-sm font-black text-amber-300">{selectedTemplate.title}</h4>
+                    <h4 className="text-sm font-black text-[color:var(--app-accent-text)]">{selectedTemplate.title}</h4>
                     <p className="text-[11px] text-slate-400 mt-0.5">{selectedTemplate.description}</p>
                     <div className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-mono">
                       السند القانوني: {selectedTemplate.article}
@@ -542,7 +542,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                     <button
                       id="copy-template-btn"
                       onClick={handleCopyTemplate}
-                      className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[var(--accent-contrast)] text-xs font-bold transition shadow-sm cursor-pointer"
+                      className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] text-xs font-bold transition shadow-sm cursor-pointer"
                       title="نسخ الصيغة القانونية بالكامل"
                     >
                       {copied ? <Check className="w-3.5 h-3.5 text-slate-950" /> : <Copy className="w-3.5 h-3.5" />}
@@ -579,7 +579,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                   <span>💡 نصيحة: يمكنك استبدال النقاط بالبيانات المباشرة للموكل والخصم ومحكمة الاختصاص.</span>
                   <button
                     onClick={() => onOpenFolder(noticeFolderPath, selectedTemplate.title)}
-                    className="text-amber-400 hover:text-amber-300 underline font-medium cursor-pointer"
+                    className="text-[color:var(--app-accent-text)] hover:text-[color:var(--app-accent-text)] underline font-medium cursor-pointer"
                   >
                     حفظ في مجلد الإعلانات
                   </button>
@@ -592,9 +592,9 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
           {/* TAB 2: Legal Deadlines Calculator */}
           {activeSubTab === 'calculator' && (
             <div className="max-w-3xl mx-auto space-y-4">
-              <div className="p-4 rounded-xl bg-gradient-to-br from-amber-500/10 via-slate-950 to-slate-950 border border-amber-500/30 space-y-3">
+              <div className="p-4 rounded-xl bg-gradient-to-br from-[color:var(--app-accent)]/10 via-slate-950 to-slate-950 border border-[color:var(--app-accent-border)] space-y-3">
                 <div className="flex items-center gap-2">
-                  <Calculator className="w-5 h-5 text-amber-400" />
+                  <Calculator className="w-5 h-5 text-[color:var(--app-accent-text)]" />
                   <h4 className="font-bold text-sm text-slate-900 dark:text-white">
                     حاسبة المواعيد القانونية لمأموريات المحضرين والإعلانات
                   </h4>
@@ -610,7 +610,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                     <select
                       value={calcType}
                       onChange={(e) => setCalcType(e.target.value)}
-                      className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400"
+                      className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[color:var(--app-accent-border)]"
                     >
                       <option value="lawsuit_3months">إعلان أصل الصحيفة (3 أشهر - مادة 70 مرافعات)</option>
                       <option value="rent_warning_15days">إنذار سداد الأجرة والإخلاء (15 يوماً - ق 136 لسنة 1981)</option>
@@ -630,19 +630,19 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                       type="date"
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-400 font-mono"
+                      className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[color:var(--app-accent-border)] font-mono"
                     />
                   </div>
                 </div>
 
                 {/* Calculation Output Box */}
                 {deadlineResult && (
-                  <div className="mt-4 p-4 rounded-xl bg-slate-900/90 border border-amber-400/40 shadow-lg space-y-2">
+                  <div className="mt-4 p-4 rounded-xl bg-slate-900/90 border border-[color:var(--app-accent-border)] shadow-lg space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Clock className="w-5 h-5 text-amber-400" />
+                        <Clock className="w-5 h-5 text-[color:var(--app-accent-text)]" />
                         <span className="text-xs font-bold text-slate-200">تاريخ انتهاء الميعاد القانوني:</span>
-                        <span className="text-base font-black text-amber-300 font-mono px-2 py-0.5 rounded-lg bg-amber-400/10 border border-amber-400/30">
+                        <span className="text-base font-black text-[color:var(--app-accent-text)] font-mono px-2 py-0.5 rounded-lg bg-[color:var(--app-accent-soft)] border border-[color:var(--app-accent-border)]">
                           {deadlineResult.deadlineStr}
                         </span>
                       </div>
@@ -653,7 +653,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                             متبقي {deadlineResult.diffDays} يوم عمل
                           </span>
                         ) : deadlineResult.diffDays === 0 ? (
-                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                          <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
                             اليوم هو الميعاد الأخير!
                           </span>
                         ) : (
@@ -675,7 +675,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                             onClose();
                             onOpenAddNoticeModal();
                           }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[var(--accent-contrast)] text-xs font-bold transition shadow-sm cursor-pointer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[color:var(--app-accent)] hover:bg-[color:var(--app-accent-strong)] text-[var(--accent-contrast)] text-xs font-bold transition shadow-sm cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>إدراج هذا الميعاد في جدول إعلانات ومأموريات المحضرين</span>
@@ -692,7 +692,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
           {activeSubTab === 'rules' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
               <div className="p-4 rounded-xl bg-slate-950/70 border border-white/10 space-y-2">
-                <div className="flex items-center gap-2 text-amber-400 font-bold">
+                <div className="flex items-center gap-2 text-[color:var(--app-accent-text)] font-bold">
                   <ShieldCheck className="w-4 h-4" />
                   <span>قواعد تسليم الإعلانات لأقلام المحضرين</span>
                 </div>
@@ -746,7 +746,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-emerald-400" />
             <span>المسار النشط:</span>
-            <code className="text-amber-300/90 font-mono text-[11px]">{noticeFolderPath}</code>
+            <code className="text-[color:var(--app-accent-text)]/90 font-mono text-[11px]">{noticeFolderPath}</code>
           </div>
 
           <button

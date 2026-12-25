@@ -135,6 +135,44 @@ html.theme-light body {
   --accent-rgb: 212, 160, 23;
 }
 
+
+/* ألوان التمييز: أربع درجات لكل بلِتة، عشان كل بلِتة تبقى بلونها بدل الذهبي
+   الثابت. قيم rgold هي نفس قيم amber اللي كانت مكتوبة في الكود بالظبط،
+   فمفيش تغيير بصري في البلِتة الافتراضية. */
+:root,
+.palette-rgold {
+  --app-accent: #f59e0b;
+  --app-accent-strong: #d97706;
+  --app-accent-soft: rgba(245, 158, 11, 0.12);
+  --app-accent-text: #fcd34d;
+  --app-accent-border: rgba(251, 191, 36, 0.40);
+}
+.palette-lgreen {
+  --app-accent: #10b981;
+  --app-accent-strong: #059669;
+  --app-accent-soft: rgba(16, 185, 129, 0.12);
+  --app-accent-text: #6ee7b7;
+  --app-accent-border: rgba(52, 211, 153, 0.40);
+}
+.palette-cblue {
+  --app-accent: #0ea5e9;
+  --app-accent-strong: #0284c7;
+  --app-accent-soft: rgba(14, 165, 233, 0.12);
+  --app-accent-text: #7dd3fc;
+  --app-accent-border: rgba(56, 189, 248, 0.40);
+}
+.palette-rburgundy {
+  --app-accent: #be123c;
+  --app-accent-strong: #9f1239;
+  --app-accent-soft: rgba(190, 18, 60, 0.12);
+  --app-accent-text: #fda4af;
+  --app-accent-border: rgba(251, 113, 133, 0.40);
+}
+.theme-light.palette-rgold { --app-accent-text: #b45309; --app-accent-soft: rgba(245, 158, 11, 0.14); }
+.theme-light.palette-lgreen { --app-accent-text: #047857; }
+.theme-light.palette-cblue { --app-accent-text: #0369a1; }
+.theme-light.palette-rburgundy { --app-accent-text: #9f1239; }
+
 /* Palette Specific Overrides */
 .palette-gold {
   --accent-primary: #D4A017;

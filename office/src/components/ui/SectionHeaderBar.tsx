@@ -41,12 +41,12 @@ export const SectionHeaderBar: React.FC<SectionHeaderBarProps> = ({
           {icon}
           <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">{title}</h2>
           {typeof count === 'number' && (
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/30">
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
               {countLabel ? `${count} ${countLabel}` : count}
             </span>
           )}
           {isFullscreen && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-400/40">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
               ملء الشاشة • Esc للخروج
             </span>
           )}
@@ -91,12 +91,12 @@ export const SectionHeaderBar: React.FC<SectionHeaderBarProps> = ({
           >
             {isFullscreen ? (
               <>
-                <Minimize2 className="w-4 h-4 text-amber-400" />
+                <Minimize2 className="w-4 h-4 text-[color:var(--app-accent-text)]" />
                 <span>تصغير</span>
               </>
             ) : (
               <>
-                <Maximize2 className="w-4 h-4 text-amber-400" />
+                <Maximize2 className="w-4 h-4 text-[color:var(--app-accent-text)]" />
                 <span>عرض كامل</span>
               </>
             )}
@@ -107,7 +107,7 @@ export const SectionHeaderBar: React.FC<SectionHeaderBarProps> = ({
           <button
             type="button"
             onClick={onPrimaryAction}
-            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_15px_var(--accent-glow)] cursor-pointer whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_15px_var(--accent-glow)] cursor-pointer whitespace-nowrap shrink-0"
           >
             {primaryActionIcon}
             <span>{primaryActionLabel}</span>

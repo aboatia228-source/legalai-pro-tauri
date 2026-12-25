@@ -901,7 +901,7 @@ export function ScannerStudio({
 
       {/* AI Error Notification if any */}
       {aiError && (
-        <div className="flex items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200">
+        <div className="flex items-center justify-between gap-3 border-b border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)] px-4 py-2 text-xs text-[color:var(--app-accent-text)] dark:border-[color:var(--app-accent-border)] dark:bg-[color:var(--app-accent-soft)] dark:text-[color:var(--app-accent-text)]">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{aiError} — يمكنك متابعة القص والتحسين يدوياً بكل سلاسة.</span>
@@ -934,7 +934,7 @@ export function ScannerStudio({
               {folders.length > 0 && (
                 <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
                   <div className="mb-2.5 flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
-                    <FolderOpen className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <FolderOpen className="h-4 w-4 text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)]" />
                     <span>نوع الملف القضائي لملف PDF:</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -984,7 +984,7 @@ export function ScannerStudio({
                     {!scannerApi ? (
                       <div
                         data-scanner-unavailable="1"
-                        className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200"
+                        className="rounded-lg border border-[color:var(--app-accent-border)] bg-[color:var(--app-accent)] p-3 text-xs leading-relaxed text-[color:var(--app-accent-text)] dark:border-[color:var(--app-accent-border)] dark:bg-[color:var(--app-accent-soft)] dark:text-[color:var(--app-accent-text)]"
                       >
                         {typeof window !== 'undefined' && (window as any).hostApi
                           ? 'المسح المباشر من الماسح الضوئي مش متاح في الغلاف اللي شغّال دلوقتي. استورد صور الصفحات أو ملف PDF من الزرار اللي تحت، وكل حاجة تانية في الماسح شغالة زي ما هي.'
