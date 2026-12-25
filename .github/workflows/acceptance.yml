@@ -106,6 +106,10 @@ jobs:
       - name: سجل هوية جهاز المكتب
         run: node scripts/uitest/office-identity-record.mjs
 
+      # /api/access/whoami لهوية المكتب: أربع شروط وأكواد فشل مسمّاة.
+      - name: whoami هوية المكتب
+        run: node scripts/uitest/office-whoami-identity.mjs
+
       # النسخة الاحتياطية: الأرشيف بلا مفاتيح جهاز، والاستعادة على جهاز تاني
       # بتفتح المخزن بمفتاح جديد. أي خلية حمرا هنا بتوقف النشر.
       - name: النسخة الاحتياطية المحمولة

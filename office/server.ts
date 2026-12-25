@@ -38,7 +38,7 @@ import {
   type AccessMode,
   setOfficeAuthorityIdentity,
 } from './src/server/accessControl';
-import { ensureOfficeDevice } from './src/server/officeIdentity';
+import { ensureOfficeDevice, officeKeyFingerprint, officeSecretHash, OFFICE_DEVICE_ID } from './src/server/officeIdentity';
 import {
   applyVersionGuard,
   appendAuditLog,
@@ -61,6 +61,7 @@ import {
   isActiveProfile,
   isFullAccessRole,
   roleDefaultModules,
+  ALL_MODULES,
 } from './src/auth/roles';
 import { canReadOfficeFinance } from './src/lib/financeVisibility';
 import { makeNoticeFeed } from './src/server/noticeFeed';
@@ -1171,6 +1172,87 @@ async function startServer() {
     }
   });
 
+
+  /**
+   * هوية جهاز المكتب على /api/access/whoami — أربع شروط كلها لازم:
+   *  ١) الطلب من الجهاز نفسه (loopback أو عنوان الجهاز).
+   *  ٢) السر مطابق لهاش السر اللي في السجل.
+   *  ٣) بصمة مفتاح المخزن مطابقة لبصمة السجل.
+   *  ٤) السجل سليم ومكتمل (علامة الاكتمال موجودة).
+   * أي شرط يفشل بيرجع كود مسمّى **بلا هوية**، وكل فشل بيتكتب في التدقيق.
+   */
+  /**
+   * سطر تدقيق لهوية المكتب: في المخزن (للشاشة) وفي ملف مستقل (لأن كل فشل لازم
+   * يفضل مكتوب حتى لو المخزن ما اتحفظش). ملف بسيط، سطر JSON لكل حدث.
+   */
+  const auditOfficeIdentity = (action: string, code: string, extra: Record<string, any> = {}) => {
+    try { appendAuditEntry('office_identity', action, OFFICE_DEVICE_ID, 'whoami'); } catch { /* مش شرط */ }
+    try {
+      const line = JSON.stringify({ at: new Date().toISOString(), action, code, deviceId: OFFICE_DEVICE_ID, ...extra });
+      fs.appendFileSync(path.join(DATA_DIR, '.office_identity_audit.log'), `${line}\n`, { mode: 0o600 });
+    } catch { /* القرص مش قابل للكتابة */ }
+  };
+
+  /** السر اللي الطلب قدّمه (هيدر أو كوكي)، من غير أي مقارنة — المقارنة في الهوية. */
+  const presentedOfficeSecret = (req: express.Request): string => {
+    const header = String(req.headers['x-legalai-office-ui'] || '').trim();
+    if (header) return header;
+    const cookie = String(req.headers.cookie || '');
+    const match = /(?:^|;\s*)legalai_office_ui=([a-f0-9]{48})/.exec(cookie);
+    return match ? match[1] : '';
+  };
+
+  const officeVerifiedIdentity = (req: express.Request):
+    | { ok: true; body: Record<string, any> }
+    | { ok: false; status: number; code: string; message: string } => {
+    const store = ensureStoreInitialized() as any;
+    const record = store?.officeDevice;
+    const presented = presentedOfficeSecret(req);
+    const fromThisDevice = isLoopbackRequest(req);
+    // الطلب مش بيدّعي إنه المكتب: مفيش سر ومش من الجهاز → مسار الجهاز العادي.
+    if (!presented && !fromThisDevice) return { ok: true, body: {} };
+    if (!record) {
+      auditOfficeIdentity('whoami_denied', 'office_not_initialized');
+      return { ok: false, status: 503, code: 'office_not_initialized', message: 'هوية جهاز المكتب لسه ما اتعملتش على الجهاز ده.' };
+    }
+    if (!presented) {
+      auditOfficeIdentity('whoami_denied', 'office_secret_missing');
+      return { ok: false, status: 401, code: 'office_secret_missing', message: 'الطلب مش حامل سر واجهة المكتب.' };
+    }
+    if (!fromThisDevice) {
+      auditOfficeIdentity('whoami_denied', 'office_identity_elsewhere');
+      return { ok: false, status: 409, code: 'office_identity_elsewhere', message: 'هوية المكتب مش من الجهاز ده.' };
+    }
+    if (officeSecretHash(presented) !== String(record.secretHash || '')) {
+      auditOfficeIdentity('whoami_denied', 'office_identity_mismatch');
+      return { ok: false, status: 401, code: 'office_identity_mismatch', message: 'السر مش مطابق لسجل هوية المكتب.' };
+    }
+    const fingerprint = officeKeyFingerprint(String(process.env.LEGALAI_STORE_KEY || ''));
+    if (fingerprint && record.keyFingerprint && fingerprint !== record.keyFingerprint) {
+      auditOfficeIdentity('whoami_denied', 'office_identity_elsewhere');
+      return { ok: false, status: 409, code: 'office_identity_elsewhere', message: 'مفتاح المخزن مش مفتاح المكتب اللي في السجل.' };
+    }
+    const ready = (() => {
+      try { return fs.existsSync(path.join(DATA_DIR, '.office_identity.ready')); } catch { return false; }
+    })();
+    if (!ready) {
+      auditOfficeIdentity('whoami_denied', 'office_not_initialized');
+      return { ok: false, status: 503, code: 'office_not_initialized', message: 'سجل هوية المكتب ناقص (علامة الاكتمال مش موجودة).' };
+    }
+    auditOfficeIdentity('whoami_ok', '');
+    return {
+      ok: true,
+      body: {
+        kind: 'office',
+        deviceId: String(record.id || OFFICE_DEVICE_ID),
+        displayName: String(record.officeName || ''),
+        // المكتب مش دور مستخدم: مفيش role.
+        role: null,
+        capabilities: ALL_MODULES,
+      },
+    };
+  };
+
   app.get('/api/access/whoami', (req, res) => {
     // Never blank, never cached: the first-run screen depends on this answer.
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -1180,6 +1262,20 @@ async function startServer() {
       const revoked = Boolean(deviceId) && hubDeviceRevoked(deviceId);
       // الحساب اتحذف من المكتب: الجهاز مطلوب منه يمسح كل حاجة، مش يقف على «مش مربوط» بس.
       const deleted = Boolean(deviceId) && Boolean(hubDeviceRecord(deviceId)?.wipeRequired);
+      // هوية جهاز المكتب أولاً: رد واحد معرّف (kind/deviceId/role:null/capabilities)
+      // أو كود فشل مسمّى — مش وصف حساب.
+      const officeIdentity = officeVerifiedIdentity(req);
+      if (officeIdentity.ok === false) {
+        return res.status(officeIdentity.status).json({
+          success: false,
+          error: officeIdentity.code,
+          message: officeIdentity.message,
+          kind: 'office',
+        });
+      }
+      if (officeIdentity.body && officeIdentity.body.kind === 'office') {
+        return res.json({ success: true, ...officeIdentity.body });
+      }
       const described = accessControl.describeActor(req);
       return res.json({
         success: true,
