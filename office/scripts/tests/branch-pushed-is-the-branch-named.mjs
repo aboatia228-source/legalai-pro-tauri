@@ -45,11 +45,15 @@ if (sameName) {
 }
 
 // الدرس ٦: مفيش تسليم ببناء فيه عيب معروف. القائمة لو فيها بند مفتوح، البوابة حمراء.
-const defects = ['../../docs/known-defects.md', '../../KNOWN-DEFECTS.md']
+// المسار الصح من scripts/tests/ لمجلد المستودع: ٣ مستويات فوق. المسار القديم
+// (مستويين) كان بيشاور على office/docs — مش موجود — فالبوابة كانت بتقول
+// «مفيش عيوب مفتوحة» وهي أصلاً ما قرأتش الملف. ده اللي خلّى ٩ بنود موثّقة
+// تعدّي. وملف العيوب المفقود بقى فشل صريح، مش نجاح.
+const defects = ['../../../docs/known-defects.md', '../../../KNOWN-DEFECTS.md']
   .map((p) => new URL(p, import.meta.url).pathname)
   .find((p) => fs.existsSync(p));
 if (!defects) {
-  console.log('PASS  ٣ مفيش ملف عيوب معروفة مفتوحة (docs/known-defects.md)');
+  check('٣ ملف العيوب المعروفة موجود ومقروء', false, 'مفيش docs/known-defects.md في المستودع');
 } else {
   const open = fs.readFileSync(defects, 'utf8').split('\n').filter((l) => /^\s*[-*]\s*\[ \]/.test(l));
   check('٣ مفيش عيب معروف مفتوح في قائمة العيوب', open.length === 0, `${open.length} بند مفتوح في ${defects}`);
