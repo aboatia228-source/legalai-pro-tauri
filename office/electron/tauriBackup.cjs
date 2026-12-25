@@ -62,7 +62,8 @@ function checkPassword(password) {
   }
 }
 
-const isSealedStoreText = (raw) => String(raw || '').trimStart().startsWith('{"sealed"');
+// التعريف في مكان واحد: server/sealedText.cjs (السيرفر بيقرا منه كمان).
+const { isSealedStoreText } = require('../server/sealedText.cjs');
 
 /** بيفك قفل المخزن بمفتاح الجهاز (نفس صيغة server.ts: sealStorePayload). */
 function openSealedStore(raw, storeKeyHex) {

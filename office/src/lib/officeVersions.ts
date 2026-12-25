@@ -18,7 +18,7 @@ export type OfficeVersions = Record<string, Record<string, OfficeVersionEntry>>;
 
 const STORAGE_KEY = 'legalai_office_versions';
 
-function readAll(): OfficeVersions {
+function readOfficeVersions(): OfficeVersions {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
@@ -29,7 +29,7 @@ function readAll(): OfficeVersions {
   }
 }
 
-function writeAll(versions: OfficeVersions): void {
+function writeOfficeVersions(versions: OfficeVersions): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(versions));
   } catch {
@@ -63,7 +63,7 @@ const COLLECTIONS = [
 /** بيتنادى بعد كل سحبة: بيسجّل نسخة المكتب لكل سجل وصل. */
 export function recordOfficeVersions(payload: any): void {
   if (!payload || typeof payload !== 'object') return;
-  const versions = readAll();
+  const versions = readOfficeVersions();
   for (const key of COLLECTIONS) {
     const list = Array.isArray(payload[key]) ? payload[key] : null;
     if (!list) continue;
@@ -75,7 +75,7 @@ export function recordOfficeVersions(payload: any): void {
     }
     versions[key] = bucket;
   }
-  writeAll(versions);
+  writeOfficeVersions(versions);
 }
 
 /**
@@ -84,7 +84,7 @@ export function recordOfficeVersions(payload: any): void {
  */
 export function filterPushable<T extends Record<string, any>>(collection: string, rows: T[]): T[] {
   if (!Array.isArray(rows)) return [];
-  const versions = readAll()[collection];
+  const versions = readOfficeVersions()[collection];
   if (!versions) return rows;
   return rows.filter((row) => {
     const id = String(row?.id || row?.uuid || '').trim();
@@ -103,7 +103,7 @@ export function filterPushable<T extends Record<string, any>>(collection: string
  */
 export function withBumpedVersion<T extends Record<string, any>>(collection: string, rows: T[]): T[] {
   const pushable = filterPushable(collection, rows);
-  const versions = readAll()[collection] || {};
+  const versions = readOfficeVersions()[collection] || {};
   return pushable.map((row) => {
     const id = String(row?.id || row?.uuid || '').trim();
     const officeVersion = id ? versions[id] : undefined;
@@ -114,7 +114,7 @@ export function withBumpedVersion<T extends Record<string, any>>(collection: str
 
 /** للاختبار والتشخيص: كام سجل متسجل لكل نوع. */
 export function officeVersionCounts(): Record<string, number> {
-  const versions = readAll();
+  const versions = readOfficeVersions();
   const out: Record<string, number> = {};
   for (const key of Object.keys(versions)) out[key] = Object.keys(versions[key] || {}).length;
   return out;

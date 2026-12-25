@@ -52,6 +52,10 @@ jobs:
       - name: الأرقام في الكود (عربي-هندي ممنوع)
         run: npm run verify:digits
 
+      # نفس الفحص اللي مسار الأندرويد بيشغّله — على مسار الكمبيوتر كمان.
+      - name: كل حاجة في مكان واحد (منع التكرار)
+        run: node scripts/verify-no-duplication.mjs
+
       - name: مصفوفة القبول — المكتب وثمانية أجهزة
         env:
           PRINT_PROOF_DIR: ${{ runner.temp }}/prints

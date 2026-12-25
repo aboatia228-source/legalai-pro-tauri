@@ -6,6 +6,8 @@
  * تالف» وهو سليم، أو أسوأ: تقرا حاجة غير اللي السيرفر بيقراه.
  */
 import crypto from 'crypto';
+// مكان واحد للتعريف: نفس الملف اللي الغلاف (electron/tauriBackup.cjs) بيقرا منه.
+import { isSealedStoreText } from '../../server/sealedText.cjs';
 
 export type StoreSealKey = Buffer | null;
 
@@ -14,7 +16,7 @@ export const storeSealKeyFromEnv = (raw?: string): StoreSealKey => {
   return /^[a-fA-F0-9]{64}$/.test(hex) ? Buffer.from(hex, 'hex') : null;
 };
 
-export const isSealedStoreText = (raw: string) => raw.trimStart().startsWith('{"sealed"');
+export { isSealedStoreText };
 
 export function sealStorePayload(plain: string, key: StoreSealKey): string {
   if (!key) return plain;
