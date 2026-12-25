@@ -118,9 +118,16 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
     () => filterTemplates(templates, query, category),
     [templates, query, category],
   );
+  // القالب من غير معرّف ما يترسمش: البطاقة بتاخد data-mr-template من المعرّف،
+  // وبوابتنا (وبوابة «طلباتي») بتقراه — قالب بلا معرّف كان بيطلّع عنصر
+  // data-mr-template="undefined" ومكانه في القايمة بيضيع.
+  const usableTemplates = useMemo(
+    () => matchedTemplates.filter((t) => String(t?.id || '').trim() !== ''),
+    [matchedTemplates],
+  );
   const visibleTemplates = useMemo(
-    () => matchedTemplates.slice(0, pageSize),
-    [matchedTemplates, pageSize],
+    () => usableTemplates.slice(0, pageSize),
+    [usableTemplates, pageSize],
   );
   const visibleDrafts = useMemo(() => {
     const q = query.trim();
@@ -367,19 +374,19 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
           {visibleTemplates.length === 0 && (
             <div className="col-span-full text-center text-sm text-slate-500 py-8">مفيش قالب مطابق للبحث</div>
           )}
-          {matchedTemplates.length > 0 && (
+          {usableTemplates.length > 0 && (
             <div className="col-span-full flex flex-col items-center gap-2 pt-1" data-mr-count="1">
               <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                بيبان {visibleTemplates.length} من {matchedTemplates.length}
+                بيبان {visibleTemplates.length} من {usableTemplates.length}
               </div>
-              {visibleTemplates.length < matchedTemplates.length && (
+              {visibleTemplates.length < usableTemplates.length && (
                 <button
                   type="button"
                   data-mr-more="1"
                   onClick={() => setPageSize((n) => n + PAGE_SIZE)}
                   className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:shadow-md transition"
                 >
-                  المزيد — {matchedTemplates.length - visibleTemplates.length} قالب كمان
+                  المزيد — {usableTemplates.length - visibleTemplates.length} قالب كمان
                 </button>
               )}
             </div>

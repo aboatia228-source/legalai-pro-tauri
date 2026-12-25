@@ -64,22 +64,39 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Start-Process -FilePath .\old-setup.exe -ArgumentList '/S' -PassThru -Wait | ForEach-Object { Write-Host "OLD_INSTALL_EXIT=$($_.ExitCode)" }
-          Start-Sleep -Seconds 5
-          # مسار التثبيت مش ثابت بين النسخ: بندوّر على البرنامج تحت مجلدات المستخدم.
-          $cands = @()
-          foreach ($root in @($env:LOCALAPPDATA, $env:APPDATA, (Join-Path $env:LOCALAPPDATA 'Programs'))) {
-            if (Test-Path $root) { $cands += Get-ChildItem $root -Recurse -Filter 'Legal AI Pro*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*setup*' } }
+          function Find-App {
+            $c = @()
+            foreach ($root in @($env:LOCALAPPDATA, $env:APPDATA, (Join-Path $env:LOCALAPPDATA 'Programs'))) {
+              if (Test-Path $root) { $c += Get-ChildItem $root -Recurse -Filter 'Legal AI Pro*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*setup*' } }
+            }
+            return $c
           }
-          $cands | ForEach-Object { Write-Host "CANDIDATE $($_.FullName)" }
-          $exe = ($cands | Where-Object { $_.Name -like '*Legal AI Pro*' } | Select-Object -First 1).FullName
-          if (-not $exe) { Write-Error 'النسخة القديمة ما اتثبتتش (مفيش exe)'; exit 1 }
+          # محاولة ١: /S مع -Wait -PassThru
+          $p1 = Start-Process -FilePath .\old-setup.exe -ArgumentList '/S' -Wait -PassThru
+          Write-Host "TRY1_EXIT=$($p1.ExitCode)"
+          Start-Sleep -Seconds 3
+          $app = Find-App
+          # محاولة ٢: --silent
+          if (-not $app) {
+            $p2 = Start-Process -FilePath .\old-setup.exe -ArgumentList '--silent' -Wait -PassThru
+            Write-Host "TRY2_EXIT=$($p2.ExitCode)"
+            Start-Sleep -Seconds 3
+            $app = Find-App
+          }
+          # محاولة ٣: تفاعلي + استنى ظهور الـexe لحد ١٢٠ ثانية
+          if (-not $app) {
+            Start-Process -FilePath .\old-setup.exe
+            for ($i = 0; $i -lt 40 -and -not $app; $i++) { Start-Sleep -Seconds 3; $app = Find-App }
+            Write-Host "TRY3_FOUND=$([bool]$app)"
+          }
+          $app | ForEach-Object { Write-Host "CANDIDATE $($_.FullName)" }
+          $exe = ($app | Select-Object -First 1).FullName
+          if (-not $exe) { Write-Error 'النسخة القديمة ما اتثبتتش بعد ٣ محاولات'; exit 1 }
           Write-Host "OLD_EXE=$exe"
           Start-Process -FilePath $exe
           Start-Sleep -Seconds 25
           $node = Get-Process node -ErrorAction SilentlyContinue
           Write-Host "NODE_OLD_RUNNING=$([bool]$node)"
-          if (-not $node) { Write-Host 'تنبيه: مفيش node.exe شغال بعد تشغيل النسخة القديمة — هنجرب برضه، بس ده مش السيناريو الأصلي.' }
 
       - name: تثبيت النسخة الجديدة فوق الشغالة
         shell: pwsh
