@@ -8,6 +8,10 @@ on:
     # فرع واحد بيتبني منه: final/m110
     branches:
       - final/m110
+  # الحماية على main بتحتاج فحص مطلوب، والفحص مش بيشتغل على PR من غير السطر ده.
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:

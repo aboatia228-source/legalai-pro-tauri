@@ -49,15 +49,21 @@ function buildPrintableHtml(template: RequestTemplate | null, title: string, bod
   <title>${title}</title>
   <style>
     @page { size: A4; margin: 18mm 16mm; }
-    body { font-family: "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 10.5pt; color: #111; line-height: 1.9; }
+    body { font-family: "Noto Naskh Arabic", "Traditional Arabic", serif; font-size: 10.5pt; color: ${PAPER_INK}; line-height: 1.9; }
     .head { text-align: center; margin-bottom: 6pt; }
     .office { font-size: 18pt; font-weight: 700; }
-    .cap, .addr, .tel { font-size: 9pt; color: #333; }
-    hr { border: 0; border-top: 1.2pt solid #111; margin: 6pt 0 12pt; }
+    .cap, .addr, .tel { font-size: 9pt; color: ${PAPER_INK_SOFT}; }
+    hr { border: 0; border-top: 1.2pt solid ${PAPER_INK}; margin: 6pt 0 12pt; }
     h1 { font-size: 13pt; text-align: center; margin: 0 0 10pt; }
     p { margin: 0 0 8pt; text-align: justify; }
   </style></head><body>${headerHtml}<h1>${title}</h1>${paragraphs}</body></html>`;
 }
+
+// ورقة A4 للطباعة والمعاينة: أسود على أبيض مهما كان الثيم، لأن الورق مش شاشة.
+const PAPER_INK = '#111111'; // color-gate-allow: ورق الطباعة أسود على أبيض مقصود، مش لون ثيم
+const PAPER_INK_SOFT = '#333333'; // color-gate-allow: ورق الطباعة رمادي مقصود، مش لون ثيم
+const PAPER_BG = '#ffffff'; // color-gate-allow: ورق الطباعة أبيض مقصود، مش لون ثيم
+const ACCENT_FALLBACK = '#8a6a2f'; // color-gate-allow: احتياطي لقيمة الأكسنت لو المتغير مش محمّل (نفس لون rgold)
 
 export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المستخدم الحالي' }) => {
   const [templates, setTemplates] = useState<RequestTemplate[]>([]);
@@ -267,7 +273,7 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
             data-mr-new="1"
             onClick={startBlank}
             className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white"
-            style={{ background: 'var(--app-accent, #8a6a2f)' }}
+            style={{ background: `var(--app-accent, ${ACCENT_FALLBACK})` }}
           >
             <Plus className="w-3.5 h-3.5" /> طلب جديد
           </button>
@@ -463,7 +469,7 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
                 data-mr-save="1"
                 onClick={() => handleSave()}
                 className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-white"
-                style={{ background: 'var(--app-accent, #8a6a2f)' }}
+                style={{ background: `var(--app-accent, ${ACCENT_FALLBACK})` }}
               >
                 <Save className="w-3.5 h-3.5" /> حفظ
               </button>
@@ -535,8 +541,8 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
               style={{
                 width: '100%',
                 maxWidth: '520px',
-                background: '#ffffff',
-                color: '#111111',
+                background: PAPER_BG,
+                color: PAPER_INK,
                 fontFamily: '"Noto Naskh Arabic", "Traditional Arabic", serif',
                 fontSize: '12px',
                 lineHeight: 1.9,
@@ -546,16 +552,16 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
             >
               {activeTemplate?.header && (
                 <div className="text-center mb-2">
-                  <div style={{ fontSize: '15px', fontWeight: 700, color: '#111' }}>{activeTemplate.header.officeName}</div>
-                  <div style={{ fontSize: '10px', color: '#333' }}>{activeTemplate.header.capacity}</div>
-                  <div style={{ fontSize: '10px', color: '#333' }}>{activeTemplate.header.address}</div>
-                  <div style={{ fontSize: '10px', color: '#333' }}>{activeTemplate.header.phones}</div>
-                  <hr style={{ border: 0, borderTop: '1.2pt solid #111', margin: '6px 0 10px' }} />
+                  <div style={{ fontSize: '15px', fontWeight: 700, color: PAPER_INK }}>{activeTemplate.header.officeName}</div>
+                  <div style={{ fontSize: '10px', color: PAPER_INK_SOFT }}>{activeTemplate.header.capacity}</div>
+                  <div style={{ fontSize: '10px', color: PAPER_INK_SOFT }}>{activeTemplate.header.address}</div>
+                  <div style={{ fontSize: '10px', color: PAPER_INK_SOFT }}>{activeTemplate.header.phones}</div>
+                  <hr style={{ border: 0, borderTop: `1.2pt solid ${PAPER_INK}`, margin: '6px 0 10px' }} />
                 </div>
               )}
-              <div style={{ textAlign: 'center', fontWeight: 700, marginBottom: '8px', color: '#111' }}>{title}</div>
+              <div style={{ textAlign: 'center', fontWeight: 700, marginBottom: '8px', color: PAPER_INK }}>{title}</div>
               {filledBody.split(/\n{2,}/).map((p, i) => (
-                <p key={i} style={{ margin: '0 0 8px', textAlign: 'justify', whiteSpace: 'pre-wrap', color: '#111' }}>
+                <p key={i} style={{ margin: '0 0 8px', textAlign: 'justify', whiteSpace: 'pre-wrap', color: PAPER_INK }}>
                   {p}
                 </p>
               ))}
