@@ -174,6 +174,114 @@ check(
 );
 await page.screenshot({ path: '/downloads/mr-editor-bottom.png' });
 
+// ── ١٠) عنصر الشريط «طلباتي» بيفتح الشاشة + المكتبة كلها (٤٨١) قابلة للوصول ──
+const TOTAL_EXPECTED = 481; // ٤٧١ مكتبة الصيغ + ١٠ قوالب بشكل المكتب
+const CIVIL_EXPECTED = 178; // تصنيف «مدني» في المكتبة (١٧٧) + قالب مكتب واحد
+
+async function clickNavRequests(p) {
+  const direct = await p.$('.app-bottombar button:has-text("طلباتي")');
+  if (direct) { await direct.click(); return 'bar'; }
+  const more = await p.$('.app-bottombar button:has-text("المزيد")');
+  if (more) {
+    await more.click();
+    await p.waitForTimeout(900);
+    const inSheet = p.locator('[role="dialog"] button', { hasText: 'طلباتي' }).first();
+    if (await inSheet.count()) {
+      await inSheet.click();
+      await p.waitForTimeout(1200);
+      return 'more-sheet';
+    }
+  }
+  return 'none';
+}
+
+const navPath = await clickNavRequests(page);
+await page.waitForTimeout(2000);
+const navOpened = await page.evaluate(() => Boolean(document.querySelector('[data-my-requests="1"]')));
+check('عنصر «طلباتي» في الشريط بيفتح الشاشة', navOpened, `via=${navPath}`);
+
+const counterText = async () =>
+  page.evaluate(() => (document.querySelector('[data-mr-count="1"]')?.textContent || '').replace(/\s+/g, ' ').trim());
+const firstCounter = await counterText();
+check(
+  'العدّاد بيقول ٦٠ من ٤٨١',
+  /بيبان\s*60\s*من\s*481/.test(firstCounter),
+  firstCounter || '(مفيش عدّاد)',
+);
+
+const idsOf = async () => page.$$eval('[data-mr-template]', (els) => els.map((e) => e.getAttribute('data-mr-template')));
+const pageOne = await idsOf();
+let clicks = 0;
+let allIds = new Set(pageOne);
+while (clicks < 20) {
+  const more = await page.$('[data-mr-more="1"]');
+  if (!more) break;
+  await more.click();
+  await page.waitForTimeout(700);
+  clicks += 1;
+  for (const id of await idsOf()) allIds.add(id);
+}
+const afterMore = await idsOf();
+const newOnMore = afterMore.filter((id) => !pageOne.includes(id));
+check('«المزيد» بيكشف عناصر مش في الصفحة الأولى', newOnMore.length > 0, `new=${newOnMore.length}`);
+check(
+  `كل المكتبة قابلة للوصول (${TOTAL_EXPECTED})`,
+  allIds.size === TOTAL_EXPECTED,
+  `reachable=${allIds.size} pages=${clicks + 1}`,
+);
+const lastCounter = await counterText();
+check('العدّاد بعد «المزيد» بيقول ٤٨١ من ٤٨١', /بيبان\s*481\s*من\s*481/.test(lastCounter), lastCounter);
+
+// البحث لازم يشتغل على المكتبة كلها، مش على أول ٦٠: ندوّر على عنوان آخر قالب
+const lastId = afterMore[afterMore.length - 1];
+const lastTitle = await page.$eval(`[data-mr-template="${lastId}"]`, (el) => {
+  const lines = el.innerText.split('\n').map((t) => t.trim()).filter(Boolean);
+  // السطر الأول شرِيحة التصنيف، والتاني عنوان القالب.
+  return lines.length > 1 ? lines[1] : lines[0] || '';
+});
+const probe = lastTitle.replace(/\s+/g, ' ').trim().slice(0, 18);
+await page.fill('[data-mr-search="1"]', probe);
+await page.waitForTimeout(1000);
+const foundLast = await idsOf();
+check(
+  'البحث بيوصل لقالب برّه أول ٦٠',
+  foundLast.includes(lastId),
+  `probe="${probe}" hits=${foundLast.length}`,
+);
+
+// تصنيف «مدني»: العدد الكلي صح، وكل نتايجه قابلة للوصول
+await page.fill('[data-mr-search="1"]', '');
+await page.waitForTimeout(700);
+const civilBtn = await page.$('[data-mr-cat="مدني"]');
+if (civilBtn) {
+  await civilBtn.click();
+  await page.waitForTimeout(1200);
+  const civilCounter = await counterText();
+  check(
+    `تصنيف «مدني» بيعدّ ${CIVIL_EXPECTED}`,
+    new RegExp(`بيبان\\s*60\\s*من\\s*${CIVIL_EXPECTED}`).test(civilCounter),
+    civilCounter,
+  );
+  const civilIds = new Set(await idsOf());
+  let civilClicks = 0;
+  while (civilClicks < 10) {
+    const more = await page.$('[data-mr-more="1"]');
+    if (!more) break;
+    await more.click();
+    await page.waitForTimeout(600);
+    civilClicks += 1;
+    for (const id of await idsOf()) civilIds.add(id);
+  }
+  check(
+    `كل نتايج «مدني» (${CIVIL_EXPECTED}) قابلة للوصول`,
+    civilIds.size === CIVIL_EXPECTED,
+    `reachable=${civilIds.size}`,
+  );
+  await civilBtn.click();
+  await page.waitForTimeout(600);
+}
+await page.screenshot({ path: '/downloads/mr-more.png' });
+
 // ── ٦) الدور الممنوع: branch_manager ───────────────────────────────────
 await browser.close();
 const dir2 = `${dir}-bm`;

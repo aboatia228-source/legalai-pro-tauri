@@ -57,7 +57,10 @@ function normalizeOfficeStyle(item: OfficeStyleTemplate, header?: RequestHeader)
   if (item.subject) parts.push(`الموضوع: ${item.subject}`);
   const body = [item.body_with_fields ?? '', ...parts].filter(Boolean).join('\n\n').trim();
   return {
-    id: item.id,
+    // بادئة للتمييز: قوالب المكتب بتعيد صياغة نفس صيغ المكتبة بنفس المعرّف،
+    // فبلا البادئة بيبقى في القايمة معرّفين متكررين (مفتاح React مكرر ومسودة
+    // بتفتح القالب الغلط).
+    id: `office-style:${item.id}`,
     title: item.title?.trim() || item.id,
     category: item.category?.trim() || OTHER_CATEGORY,
     header: item.header ?? header,
