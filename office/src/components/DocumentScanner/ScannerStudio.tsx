@@ -197,7 +197,7 @@ export function ScannerStudio({
     ) => {
       setProcessingPage(true);
 
-      const newId = `page_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const newId = `page_${crypto.randomUUID()}`;
       const initialCorners = { ...DEFAULT_CORNERS };
       const initialFilter: FilterPreset = 'magic';
       const initialAdj = { ...DEFAULT_ADJUSTMENTS };

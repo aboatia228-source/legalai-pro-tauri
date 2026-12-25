@@ -57,6 +57,7 @@ export type ModuleKey =
   | 'borrowing'
   | 'ai-assistant'
   | 'gov-browser'
+  | 'my-requests'
   | 'encyclopedia'
   | 'mesh-sync'
   | 'settings'
@@ -80,6 +81,7 @@ export const ALL_MODULES: ModuleKey[] = [
   'borrowing',
   'ai-assistant',
   'gov-browser',
+  'my-requests',
   'encyclopedia',
   'mesh-sync',
   'settings',
@@ -118,6 +120,8 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   borrowing: ['office', 'general_manager', 'assistant_lawyer'],
   'ai-assistant': ['office', 'general_manager', 'assistant_lawyer'],
   'gov-browser': ['office', 'general_manager', 'assistant_lawyer'],
+  // «طلباتي»: مدير عام ومحامي مساعد والمكتب. مدير الفرع ممنوع (مفيش branch scope).
+  'my-requests': ['office', 'general_manager', 'assistant_lawyer'],
   encyclopedia: ['office', 'general_manager', 'assistant_lawyer'],
   // الشاشة تظهر للجميع، لكن عمليات الإدارة داخلها للمدير العام فقط:
   // مدير الفرع يربط أجهزة فرعه، والمساعد يشوف الحالة ويختبر الاتصال.

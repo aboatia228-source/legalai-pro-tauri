@@ -5,6 +5,7 @@ import { getSecureStoreInitError } from './lib/secureStore';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CaseItem, TabId, DEFAULT_UI_ZOOM } from './types';
+import type { ExecutionItem, NoteItem, Session } from './types';
 import { TopNavbar } from './components/TopNavbar';
 import { StorageHealthBanner } from './components/StorageHealthBanner';
 import { AiRuntimeBanner } from './components/AiRuntimeBanner';
@@ -21,6 +22,7 @@ import { BorrowingTab } from './components/BorrowingTab';
 import { NotesTab } from './components/NotesTab';
 import { FinanceTab } from './components/FinanceTab';
 import { AIAssistantTab } from './components/AIAssistantTab';
+import { MyRequestsTab } from './components/MyRequestsTab';
 import { GovBrowserTab } from './components/GovBrowserTab';
 import { EncyclopediaTab } from './components/EncyclopediaTab';
 import { SettingsTab } from './components/SettingsTab';
@@ -610,6 +612,39 @@ export default function App() {
     };
   })();
 
+  // خصائص شاشة الذكاء القضائي: نفس الشاشة بتفتح من عنصرين في الشريط
+  // («الذكاء القضائي» بوضع الاستوديو، و«طلباتي» بوضع الطلبات).
+  const aiAssistantProps = {
+    onNavigateTab: setActiveTab,
+    initialCategory: modals.aiStudioInitialCategory,
+    initialType: modals.aiStudioInitialType,
+    draftSeed: aiDraftSeed,
+    profile: settings.profile,
+    onSaveProfile: settings.handleSaveProfile,
+    cases: visibleCases,
+    clients: visibleClients,
+    sessions: visibleSessions,
+    executions: visibleExecutions,
+    notes: visibleNotes,
+    documents: [...store.scannedCaseDocuments, ...store.phoneDocuments],
+    onAddCase: store.handleAddCaseFromAI,
+    onAddNotice: (newNotice: Partial<ExecutionItem>) => {
+      store.handleSaveExecution({
+        type: newNotice.type || 'إعلان قضائي',
+        caseNo: newNotice.caseNo || '',
+        client: newNotice.client || 'الموكل الطالب',
+        caseType: newNotice.caseType || 'صحيفة دعوى',
+        date: newNotice.date || new Date().toISOString().split('T')[0],
+        court: newNotice.court,
+        action: newNotice.action || 'إعلان على يد محضر',
+      });
+    },
+    onAddSession: (sessionData: Omit<Session, 'id'>) => store.handleSaveSession(sessionData),
+    onAddNote: (noteData: Omit<NoteItem, 'id'>) => store.handleSaveNote(noteData),
+    onNotify: showToast,
+    officeName: settings.profile?.name || SHARED.t01,
+  };
+
   return (
     <div
       /* ارتفاع الهيكل بيقصّر بارتفاع شريط التنقل وشريط التوقيع: الأرضية
@@ -1063,36 +1098,11 @@ export default function App() {
             )}
 
             {activeTab === 'ai-assistant' && canAccess('ai-assistant') && (
-              <AIAssistantTab
-                onNavigateTab={setActiveTab}
-                initialCategory={modals.aiStudioInitialCategory}
-                initialType={modals.aiStudioInitialType}
-                draftSeed={aiDraftSeed}
-                profile={settings.profile}
-                onSaveProfile={settings.handleSaveProfile}
-                cases={visibleCases}
-                clients={visibleClients}
-                sessions={visibleSessions}
-                executions={visibleExecutions}
-                notes={visibleNotes}
-                documents={[...store.scannedCaseDocuments, ...store.phoneDocuments]}
-                onAddCase={store.handleAddCaseFromAI}
-                onAddNotice={(newNotice) => {
-                  store.handleSaveExecution({
-                    type: newNotice.type || 'إعلان قضائي',
-                    caseNo: newNotice.caseNo || '',
-                    client: newNotice.client || 'الموكل الطالب',
-                    caseType: newNotice.caseType || 'صحيفة دعوى',
-                    date: newNotice.date || new Date().toISOString().split('T')[0],
-                    court: newNotice.court,
-                    action: newNotice.action || 'إعلان على يد محضر',
-                  });
-                }}
-                onAddSession={(sessionData) => store.handleSaveSession(sessionData)}
-                onAddNote={(noteData) => store.handleSaveNote(noteData)}
-                onNotify={showToast}
-                officeName={settings.profile?.name || SHARED.t01}
-              />
+              <AIAssistantTab {...aiAssistantProps} />
+            )}
+
+            {activeTab === 'my-requests' && canAccess('my-requests') && (
+              <MyRequestsTab onNotify={showToast} userName={settings.profile?.name || SHARED.t01} />
             )}
 
             {activeTab === 'gov-browser' && canAccess('gov-browser') && (

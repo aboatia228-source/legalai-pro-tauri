@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
 import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
-import { isNativeShell } from '../lib/hubEndpoint';
+import { isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
 // موديول افتراضي: في نسخة الإصدار بيرجع null، فالمسار بيتشال من الحزمة.
 import { roleEntry } from 'virtual:legalai-test-role-entry';
@@ -61,6 +61,31 @@ export interface SessionState {
 }
 
 const PROFILE_CACHE_KEY = 'app_role_profile_cache';
+
+/** نسخة المكتب جذر مش جهاز: مالهاش شاشة دخول ولا اقتران، وبيفتح بمصلحة المكتب مباشرة. */
+function officeHostProfile(): RoleProfile {
+  return {
+    uid: 'office_local',
+    email: '',
+    role: 'office',
+    branchId: DEFAULT_BRANCH_ID,
+    displayName: 'المكتب',
+  };
+}
+
+function officeHostReadyState(offline: boolean): SessionState {
+  const profile = officeHostProfile();
+  return {
+    ...EMPTY_STATE,
+    status: 'ready',
+    profile,
+    authUser: { uid: profile.uid, email: null, displayName: profile.displayName, photoURL: null },
+    hubAvailable: !offline,
+    hubClaimed: true,
+    offline,
+    error: null,
+  };
+}
 
 const EMPTY_STATE: SessionState = {
   status: 'loading',
@@ -180,6 +205,10 @@ export function useSession(): SessionController {
         offline: true,
       };
     }
+    if (isOfficeHostEdition()) {
+      // نسخة المكتب على مخزن فاضي: تفتح رئيسية على طول، بلا دخول ولا ربط.
+      return officeHostReadyState(true);
+    }
     if (isNativeShell()) {
       // تليفون لسه ما اتربطش: شاشة الربط. مفيش «مكتب محلي» بصلاحية مدير عام —
       // ده كان بيخلي التليفون مخزن تاني بيشبه البرنامج وبياخد بيانات ما توصلش المكتب.
@@ -255,6 +284,11 @@ export function useSession(): SessionController {
           error: null,
           offline: true,
         });
+        return;
+      }
+      if (isOfficeHostEdition()) {
+        // نسخة المكتب ما بتطلبش ربط ولا دخول حتى لو السيرفر لسه بيردّش.
+        setState(officeHostReadyState(!health.available));
         return;
       }
       if (isNativeShell()) {

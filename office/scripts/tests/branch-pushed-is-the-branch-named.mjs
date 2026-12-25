@@ -23,6 +23,13 @@ try { remote = run(['remote', 'get-url', 'origin']); } catch { remote = REPO_URL
 
 const head = run(['rev-parse', 'HEAD']);
 const branch = (() => { try { return run(['rev-parse', '--abbrev-ref', 'HEAD']); } catch { return 'HEAD'; } })();
+// على pull_request الـcheckout بيبقى detached HEAD، فمفيش فرع محلي يقارن بالريموت.
+// القاعدة دي لسطور الدفع، والـPR بيفحص الكود نفسه.
+if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
+  console.log('PASS  فحص الفرع المدفوع متخطى على pull_request (detached HEAD من GitHub)');
+  console.log('BRANCH_PUSHED_OK');
+  process.exit(0);
+}
 const remoteHeads = run(['ls-remote', remote, 'refs/heads/*'])
   .split('\n')
   .map((line) => line.split('\t'))

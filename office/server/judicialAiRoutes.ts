@@ -90,23 +90,39 @@ function clampText(value: unknown, maxLength = 12000): string {
   return value.trim().slice(0, maxLength);
 }
 
-function parseJsonOutput<T>(rawText: string | undefined, fallback: T): T {
+/** تحقق شكل أولي: كائن مش مصفوفة/قيمة بسيطة، وفيه مفتاح واحد على الأقل من الشكل المتوقع. */
+function isCompatibleJsonShape(value: unknown, fallback: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  if (!fallback || typeof fallback !== 'object' || Array.isArray(fallback)) return true;
+  const expectedKeys = Object.keys(fallback as Record<string, unknown>);
+  if (expectedKeys.length === 0) return true;
+  const candidate = value as Record<string, unknown>;
+  return expectedKeys.some((key) => key in candidate);
+}
+
+function parseJsonOutput<T>(
+  rawText: string | undefined,
+  fallback: T,
+  validate?: (value: unknown) => value is T,
+): T {
   const raw = (rawText || '').trim();
   if (!raw) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    const cleaned = raw
-      .replace(/^```json\s*/i, '')
-      .replace(/^```\s*/i, '')
-      .replace(/```$/i, '')
-      .trim();
+  const cleaned = raw
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```$/i, '')
+    .trim();
+  for (const candidate of [raw, cleaned]) {
     try {
-      return JSON.parse(cleaned) as T;
+      const parsed: unknown = JSON.parse(candidate);
+      if (validate ? validate(parsed) : isCompatibleJsonShape(parsed, fallback)) {
+        return parsed as T;
+      }
     } catch {
-      return fallback;
+      // جرّب الصيغة التانية، أو ارجع للبديل لو مفيش JSON صالح.
     }
   }
+  return fallback;
 }
 
 async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
