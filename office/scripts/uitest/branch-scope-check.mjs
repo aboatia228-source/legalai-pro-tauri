@@ -4,12 +4,13 @@ import { execFileSync } from 'node:child_process';
 
 const run = (args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const head = run(['rev-parse', 'HEAD']);
-// على pull_request GitHub بيعمل checkout بـdetached HEAD، فـ`rev-parse
-// --abbrev-ref` بترجع HEAD ومش بتقول اسم الفرع. الفرع اللي بيتحاسب هو فرع
-// الـPR نفسه، وبنقراه من GITHUB_HEAD_REF — مفيش تخطي للفحص على الـPR.
+// على pull_request اللي بيهم إن الهدف فرع تسليم (main) — مش إن المصدر فرع
+// تسليم، وإلا مفيش إصلاح يقدر يدخل أبدًا. بنقراه من GITHUB_BASE_REF.
+// على push اللي بيهم إن الفرع المدفوع عليه فرع تسليم.
 const event = process.env.GITHUB_EVENT_NAME || '';
-const headRef = process.env.GITHUB_HEAD_REF || '';
-const branch = event === 'pull_request' && headRef ? headRef : run(['rev-parse', '--abbrev-ref', 'HEAD']);
+const baseRef = process.env.GITHUB_BASE_REF || '';
+const checkedRef = event === 'pull_request' ? 'GITHUB_BASE_REF' : 'current-branch';
+const branch = event === 'pull_request' ? baseRef : run(['rev-parse', '--abbrev-ref', 'HEAD']);
 // فروع التسليم بس: main و final/m110 و release/*.
 // feat/ و fix/ و test/ ممنوعة تمامًا كفرع تسليم — الفرع اللي بيتشاف في الـPR
 // هو اللي بيتحاسب، مش اسمه.
@@ -23,13 +24,13 @@ const acceptedBy = (b) => {
 };
 const why = acceptedBy(branch);
 const problems = [];
-if (!branch || branch === 'HEAD') problems.push('detached HEAD — مفيش فرع');
+if (!branch || branch === 'HEAD') problems.push('مفيش فرع للفحص (detached HEAD أو GITHUB_BASE_REF فاضي)');
 else if (!why) {
   problems.push(
     `فرع غير متوقع: ${branch} — المسموح كفرع تسليم: ${DELIVERY_BRANCHES.join(' / ')} أو ${DELIVERY_PREFIXES.join(' / ')}*`,
   );
 }
-console.log(`BRANCH_SCOPE branch=${branch} head=${head.slice(0, 7)} delivery=${why || 'مرفوض'}`);
+console.log(`BRANCH_SCOPE event=${event || 'local'} ref=${checkedRef} branch=${branch || '(فاضي)'} head=${head.slice(0, 7)} delivery=${why || 'مرفوض'}`);
 if (problems.length) {
   console.log('BRANCH_SCOPE_FAILED ' + problems.join(' | '));
   process.exit(1);
