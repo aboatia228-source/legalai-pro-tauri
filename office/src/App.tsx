@@ -1180,9 +1180,10 @@ export default function App() {
               </div>
             )}
 
-            {/* حالة سيرفر المكتب: بتتعرض في شاشة «الربط والمزامنة» على أي
-                إصدار — جهاز المكتب (اللي شايل السيرفر) كان مستثنى من اللوحة
-                اللي فيها الكارت، فحالته ما كانتش بتبان خالص. */}
+            {/* حالة سيرفر المكتب: مكان واحد بس — أول شاشة «المستخدمون والمزامنة»
+                على أي إصدار. كان فيه تركيبين تانيين (واحد لجهاز المكتب هنا
+                وواحد جوّه P2pSettingsPanel)، فالكارت كان بيطلع مرتين على نفس
+                الشاشة. */}
             {activeTab === 'users-sync' && (
               <div className="mx-1 mb-2">
                 <OfficeServerStatus />
@@ -1302,15 +1303,6 @@ export default function App() {
                 borrowings={visibleBorrowings}
                 notes={visibleNotes}
               />
-            )}
-
-            {/* جهاز المكتب كمان لازم يشوف حالة سيرفره: هو اللي شايل السيرفر،
-                وأول واحد محتاج يعرف لو فيه مشكلة. الكارت كان جوّه P2pSettingsPanel
-                اللي مش بيرندر على جهاز المكتب خالص، فالحالة كانت مستحيلة تبان. */}
-            {activeTab === 'users-sync' && usersSyncTab === 'sync' && isOfficeHostEdition() && (
-              <div className="p-2">
-                <OfficeServerStatus />
-              </div>
             )}
 
             {activeTab === 'users-sync' && usersSyncTab === 'sync' && canAccess('mesh-sync') && !isOfficeHostEdition() && (
