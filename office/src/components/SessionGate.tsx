@@ -2,7 +2,7 @@ import React from 'react';
 import { Scale, ShieldCheck, AlertTriangle, Loader2, Copy, Check, RefreshCw, RotateCcw } from 'lucide-react';
 import type { SessionController } from '../auth/session';
 import { ensureDeviceId } from '../auth/hubClient';
-import { getHubBaseUrl, isNativeShell } from '../lib/hubEndpoint';
+import { getHubBaseUrl, isExplicitDeviceRuntime, isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
 import { APP_VERSION } from '../lib/appVersion';
 import { DevicePairingScreen } from './DevicePairingScreen';
 import { PairingForm } from './PairingForm';
@@ -36,8 +36,8 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   // إعادة تحميل واحدة، وبعدها سبب مكتوب بدل حلقة صامتة.
   const [pairStuck, setPairStuck] = React.useState<string>('');
   // شجرة المكتب: مفيش نسخة تانية ومفيش ربط بجهاز مكتب — الجهاز ده هو المكتب.
-  // المكتب هو نفسه السلطة، فمافيش «دخول جهاز» ولا «أول مرة» بحساب.
-  const isOfficePc = !isNativeShell() && !getHubBaseUrl();
+  // الهوية الصريحة (appRuntime.kind) لها الأولوية: 'office' مكتب، و'device' ليس مكتباً أبداً.
+  const isOfficePc = isOfficeHostEdition() || (!isExplicitDeviceRuntime() && !isNativeShell() && !getHubBaseUrl());
 
   /** Clears a stale service worker + caches, then reloads: the usual fix for a
    *  browser that is still showing an older shell than the hub it talks to. */
@@ -174,11 +174,14 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
 
   // Office PC: no scanning needed, the machine itself is the authority.
   if (isOfficePc) {
+    const isExplicitOfficeAuthError =
+      state.detail === 'OFFICE_UI_AUTH_REQUIRED' || state.detail === 'OFFICE_WHOAMI_UNAVAILABLE';
     return card(
       <div className="space-y-4">
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-100 leading-relaxed">
-          جهاز المكتب هو الأساس، وبيشتغل من غير أي حساب. الشاشة دي معناها إن البرنامج مش قادر
-          يقرا نفسه من المكتب — جرّب «إعادة المحاولة»، ولو فضلت، شغّل نسخة المكتب من جديد.
+          {isExplicitOfficeAuthError && state.error
+            ? state.error
+            : 'جهاز المكتب هو الأساس، وبيشتغل من غير أي حساب. الشاشة دي معناها إن البرنامج مش قادر يقرا نفسه من المكتب — جرّب «إعادة المحاولة»، ولو فضلت، شغّل نسخة المكتب من جديد.'}
         </div>
         <button
           onClick={() => run(session.refresh)}
