@@ -5490,9 +5490,13 @@ async function startServer() {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    /* الخلفية على html كمان: الصفحة بتتعرض جوّه iframe، ولما html يفضل
+       شفاف المتصفح بيرسم أبيض، والنص الفاتح يبقى مش مقروء (شاشة بيضا). */
+    html { background: #020617; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Cairo', Tahoma, sans-serif;
-      background: radial-gradient(circle at 50% 20%, #0f172a 0%, #020617 100%);
+      background-color: #020617;
+      background-image: radial-gradient(circle at 50% 20%, #0f172a 0%, #020617 100%);
       color: #f1f5f9;
       min-height: 100vh;
       display: flex;

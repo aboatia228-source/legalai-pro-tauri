@@ -1191,7 +1191,7 @@ export const GovBrowserTab: React.FC<{
                 {nativeOpenMessage && <p role="status" className="text-xs text-rose-700 dark:text-rose-300">{nativeOpenMessage}</p>}
               </div>
             ) : (
-            <div className="w-full h-full relative overflow-auto bg-white">
+            <div className="w-full h-full relative overflow-auto bg-slate-950">
               <iframe
                 key={`${iframeKey}-${useProxy ? 'proxied' : 'direct'}`}
                 ref={iframeRef}
@@ -1209,7 +1209,7 @@ export const GovBrowserTab: React.FC<{
                 }}
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"
                 referrerPolicy="no-referrer"
-                className="w-full h-full border-0 bg-white"
+                className="w-full h-full border-0 bg-slate-950"
                 style={(() => {
                   const parentScale = Math.max(0.5, Number(appUiZoom) || DEFAULT_UI_ZOOM);
                   const relativeScale = (zoomFactor / 100) / parentScale;
