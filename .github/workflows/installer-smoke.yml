@@ -53,7 +53,11 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Invoke-WebRequest -Uri '${{ inputs.old_url }}' -OutFile old-setup.exe
+          # push trigger مبيمررش inputs، فالقيمة الافتراضية لازم تتحدد هنا كمان.
+          $url = '${{ inputs.old_url }}'
+          if (-not $url) { $url = 'https://github.com/aboatia228-source/legalai-downloads/releases/download/v1.1.9/Legal.AI.Pro.M-1.1.9.x64-setup.exe' }
+          Write-Host "OLD_URL=$url"
+          Invoke-WebRequest -Uri $url -OutFile old-setup.exe
           Write-Host "OLD: $((Get-Item old-setup.exe).Length) بايت"
 
       - name: تثبيت النسخة القديمة وتشغيلها
