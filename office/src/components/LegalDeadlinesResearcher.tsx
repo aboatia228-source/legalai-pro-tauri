@@ -110,7 +110,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
       {/* Header */}
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-[color:var(--app-accent)] text-white dark:text-[var(--accent-contrast)] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-[color:var(--app-accent)] text-[color:var(--app-accent-contrast)] dark:text-[var(--accent-contrast)] flex items-center justify-center shrink-0">
             <CalendarClock className="w-5 h-5" />
           </div>
           <div>
@@ -243,7 +243,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-[color:var(--app-accent)] hover:bg-slate-800 dark:hover:bg-[color:var(--app-accent-strong)] text-white dark:text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-[color:var(--app-accent)] hover:bg-slate-800 dark:hover:bg-[color:var(--app-accent-strong)] text-[color:var(--app-accent-contrast)] dark:text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
             <span>{loading ? 'جاري البحث وحساب المواعيد...' : 'حساب الميعاد والبحث في المبادئ'}</span>

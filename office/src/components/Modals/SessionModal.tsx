@@ -720,7 +720,7 @@ export const SessionModal: React.FC<Props> = ({
                   onClick={() => applyCaseWithDegree(activeMatchedCase, 'appeal')}
                   className={`px-3 py-2 rounded-xl border text-right transition-all cursor-pointer ${
                     litigationDegree === 'appeal'
-                      ? 'bg-indigo-600 text-white border-indigo-400 font-bold shadow-xs'
+                      ? 'bg-indigo-600 text-[color:var(--app-accent-contrast)] border-indigo-400 font-bold shadow-xs'
                       : 'bg-white/70 dark:bg-white/[0.04] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:border-indigo-400/50'
                   }`}
                 >

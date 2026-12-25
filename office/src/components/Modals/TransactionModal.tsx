@@ -242,7 +242,7 @@ export const TransactionModal: React.FC<Props> = ({
                 }}
                 className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                   type === 'income'
-                    ? 'bg-emerald-500 text-white border-emerald-600 shadow-md scale-[1.01]'
+                    ? 'bg-emerald-500 text-[color:var(--app-accent-contrast)] border-emerald-600 shadow-md scale-[1.01]'
                     : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-200/60 dark:hover:bg-white/10'
                 }`}
               >
@@ -258,7 +258,7 @@ export const TransactionModal: React.FC<Props> = ({
                 }}
                 className={`py-2.5 px-3 rounded-xl font-bold flex items-center justify-center gap-2 border transition-all cursor-pointer ${
                   type === 'expense'
-                    ? 'bg-rose-500 text-white border-rose-600 shadow-md scale-[1.01]'
+                    ? 'bg-rose-500 text-[color:var(--app-accent-contrast)] border-rose-600 shadow-md scale-[1.01]'
                     : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-white/10 hover:bg-slate-200/60 dark:hover:bg-white/10'
                 }`}
               >

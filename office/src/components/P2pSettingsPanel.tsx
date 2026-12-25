@@ -249,11 +249,11 @@ const MeshLimitedView: React.FC<{
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-3">
             <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-1">عنوان المكتب</p>
-            <p className="text-sm font-mono font-bold text-white" dir="ltr">{hub || 'غير معروف بعد'}</p>
+            <p className="text-sm font-mono font-bold text-[color:var(--app-accent-contrast)]" dir="ltr">{hub || 'غير معروف بعد'}</p>
           </div>
           <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-3">
             <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-1">المنفذ</p>
-            <p className="text-sm font-mono font-bold text-white" dir="ltr">{port}</p>
+            <p className="text-sm font-mono font-bold text-[color:var(--app-accent-contrast)]" dir="ltr">{port}</p>
           </div>
           <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-3">
             <p className="text-[10px] text-slate-500 dark:text-slate-400 mb-1">حالة الاتصال</p>
@@ -377,7 +377,7 @@ const PhonePairingView: React.FC<{
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isOfficeHostEdition() ? 'السجل محفوظ على الجهاز ده باسم' : 'مربوط بالمكتب باسم'}
               </p>
-              <p className="text-sm font-bold text-white">{deviceLabel || 'مستخدم'}</p>
+              <p className="text-sm font-bold text-[color:var(--app-accent-contrast)]">{deviceLabel || 'مستخدم'}</p>
               {roleLabel && (
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   الدور: {ROLE_LABELS[roleLabel as UserRole] || roleLabel}

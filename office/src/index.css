@@ -146,6 +146,9 @@ html.theme-light body {
   --app-accent-soft: rgba(245, 158, 11, 0.12);
   --app-accent-text: #fcd34d;
   --app-accent-border: rgba(251, 191, 36, 0.40);
+  /* لون النص على أي سطح مليان بالتمييز: داكن عشان التباين يعدّي
+     (أبيض على #f59e0b كان 2.15:1). */
+  --app-accent-contrast: #1a1206;
 }
 .palette-lgreen {
   --app-accent: #10b981;
@@ -153,6 +156,7 @@ html.theme-light body {
   --app-accent-soft: rgba(16, 185, 129, 0.12);
   --app-accent-text: #6ee7b7;
   --app-accent-border: rgba(52, 211, 153, 0.40);
+  --app-accent-contrast: #06231a;
 }
 .palette-cblue {
   --app-accent: #0ea5e9;
@@ -160,6 +164,7 @@ html.theme-light body {
   --app-accent-soft: rgba(14, 165, 233, 0.12);
   --app-accent-text: #7dd3fc;
   --app-accent-border: rgba(56, 189, 248, 0.40);
+  --app-accent-contrast: #04202f;
 }
 .palette-rburgundy {
   --app-accent: #be123c;
@@ -167,12 +172,29 @@ html.theme-light body {
   --app-accent-soft: rgba(190, 18, 60, 0.12);
   --app-accent-text: #fda4af;
   --app-accent-border: rgba(251, 113, 133, 0.40);
+  /* العنابي غامق: النص الأبيض بيعدّي عليه. */
+  --app-accent-contrast: #ffffff;
 }
 .theme-light.palette-rgold { --app-accent-text: #b45309; --app-accent-soft: rgba(245, 158, 11, 0.14); }
 .theme-light.palette-lgreen { --app-accent-text: #047857; }
 .theme-light.palette-cblue { --app-accent-text: #0369a1; }
 .theme-light.palette-rburgundy { --app-accent-text: #9f1239; }
 
+
+/* أي سطح مليان بالتمييز نصّه داكن: الأبيض على الذهبي كان 2.15:1 (غير مقروء).
+   الاستثناء: زر الذكاء القضائي في الشريط العلوي — خلفيته تمييز بشفافية 15%
+   على أرضية الشريط، فنصه لازم يفضل فاتح. */
+[class*="from-[color:var(--app-accent)]"]:not(.topbar-ai),
+[class*="to-[color:var(--app-accent-strong)]"]:not(.topbar-ai) {
+  color: var(--app-accent-contrast) !important;
+}
+[class*="from-[color:var(--app-accent)]"] .text-white,
+[class*="from-[color:var(--app-accent)]"] span,
+[class*="from-[color:var(--app-accent)]"] svg,
+[class*="from-[color:var(--app-accent)]"] * {
+  color: inherit !important;
+}
+.topbar-ai { color: var(--app-accent-text) !important; }
 /* Palette Specific Overrides */
 .palette-gold {
   --accent-primary: #D4A017;

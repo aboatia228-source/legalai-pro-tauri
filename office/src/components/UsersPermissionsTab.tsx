@@ -413,7 +413,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
               <button
                 type="button"
                 onClick={() => void copyValue(splitHubUrl(offer.pairing.hubUrl).ip, 'عنوان IP')}
-                className="p-1 rounded border border-white/15 text-slate-500 dark:text-slate-300 hover:text-white hover:bg-white/10"
+                className="p-1 rounded border border-white/15 text-slate-500 dark:text-slate-300 hover:text-[color:var(--app-accent-contrast)] hover:bg-white/10"
                 title="نسخ عنوان IP"
               >
                 <Copy className="w-3 h-3" />
@@ -423,7 +423,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
               <button
                 type="button"
                 onClick={() => void copyValue(splitHubUrl(offer.pairing.hubUrl).port, 'المنفذ')}
-                className="p-1 rounded border border-white/15 text-slate-500 dark:text-slate-300 hover:text-white hover:bg-white/10"
+                className="p-1 rounded border border-white/15 text-slate-500 dark:text-slate-300 hover:text-[color:var(--app-accent-contrast)] hover:bg-white/10"
                 title="نسخ المنفذ"
               >
                 <Copy className="w-3 h-3" />
@@ -744,7 +744,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                 type="button"
                 onClick={() => void handleDeleteUser(confirmDelete)}
                 disabled={busyKey === `del-${confirmDelete.uid}`}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-500 disabled:opacity-60"
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-rose-600 text-[color:var(--app-accent-contrast)] text-xs font-bold hover:bg-rose-500 disabled:opacity-60"
               >
                 {busyKey === `del-${confirmDelete.uid}` ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

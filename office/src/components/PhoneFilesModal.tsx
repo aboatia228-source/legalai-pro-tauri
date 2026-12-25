@@ -92,7 +92,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">المحررات الممسوحة من الهاتف والمكتب</h3>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-[color:var(--app-accent-contrast)]">المحررات الممسوحة من الهاتف والمكتب</h3>
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] dark:text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
                   {documents.length} ملف
                 </span>
@@ -151,7 +151,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="بحث باسم المستند، القضية، أو الموكل..."
-                className="w-full pl-3 pr-9 py-2 rounded-xl bg-white/[0.05] border border-slate-200/70 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-500 dark:text-slate-400 focus:outline-none focus:border-[color:var(--app-accent-border)]"
+                className="w-full pl-3 pr-9 py-2 rounded-xl bg-white/[0.05] border border-slate-200/70 dark:border-white/10 text-xs text-slate-900 dark:text-[color:var(--app-accent-contrast)] placeholder:text-slate-500 dark:placeholder:text-slate-500 dark:text-slate-400 focus:outline-none focus:border-[color:var(--app-accent-border)]"
               />
             </div>
 
@@ -173,7 +173,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                 onClick={() => setActiveTab('audio')}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
                   activeTab === 'audio'
-                    ? 'bg-rose-500 text-white border-rose-400'
+                    ? 'bg-rose-500 text-[color:var(--app-accent-contrast)] border-rose-400'
                     : 'bg-white/[0.04] border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300'
                 }`}
               >
@@ -224,7 +224,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                             <FileText className="w-5 h-5" />
                           </div>
                           <div className="space-y-0.5 min-w-0">
-                            <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate max-w-[200px]" title={doc.title}>
+                            <h4 className="text-xs font-bold text-slate-900 dark:text-[color:var(--app-accent-contrast)] truncate max-w-[200px]" title={doc.title}>
                               {doc.title}
                             </h4>
                             {doc.case_no && (
@@ -325,7 +325,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <Mic className="w-4 h-4 text-rose-400 shrink-0" />
-                        <span className="text-xs font-bold text-slate-900 dark:text-white truncate">{audio.title}</span>
+                        <span className="text-xs font-bold text-slate-900 dark:text-[color:var(--app-accent-contrast)] truncate">{audio.title}</span>
                         <span className="px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/25 text-[10px] font-bold">
                           {audio.noteType || audio.note_type || 'تسجيل صوتي'}
                         </span>
@@ -373,7 +373,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
 
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-bold text-slate-900 dark:text-white transition-colors"
+            className="px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-bold text-slate-900 dark:text-[color:var(--app-accent-contrast)] transition-colors"
           >
             إغلاق النافذة
           </button>

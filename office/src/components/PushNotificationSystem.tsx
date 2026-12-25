@@ -507,7 +507,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
                   <button
                     onClick={() => setIsApprovalBannerVisible(false)}
-                    className="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer"
+                    className="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-[color:var(--app-accent-contrast)] hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer"
                     title="إغلاق التنبيه"
                   >
                     <X className="w-4 h-4" />
@@ -555,7 +555,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={handleGoToApprovals}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-black rounded-xl text-xs transition shadow-[0_0_15px_rgba(16,185,129,0.25)] cursor-pointer"
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-[color:var(--app-accent-contrast)] font-black rounded-xl text-xs transition shadow-[0_0_15px_rgba(16,185,129,0.25)] cursor-pointer"
                   >
                     <ClipboardCheck className="w-3.5 h-3.5" />
                     <span>مراجعة واعتماد الآن</span>
@@ -653,7 +653,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
               <button
                 onClick={() => setActiveAlert(null)}
-                className="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-white/10 transition cursor-pointer"
+                className="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-[color:var(--app-accent-contrast)] hover:bg-white/10 transition cursor-pointer"
                 title="إغلاق التنبيه"
               >
                 <X className="w-4 h-4" />

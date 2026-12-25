@@ -369,7 +369,7 @@ export const PleadingDesignPanel: React.FC<PleadingDesignPanelProps> = ({
             <button
               type="button"
               onClick={onSave}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-[color:var(--app-accent)] text-white dark:text-[var(--accent-contrast)] text-xs font-bold hover:bg-slate-800 dark:hover:bg-[color:var(--app-accent-strong)] cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-[color:var(--app-accent)] text-[color:var(--app-accent-contrast)] dark:text-[var(--accent-contrast)] text-xs font-bold hover:bg-slate-800 dark:hover:bg-[color:var(--app-accent-strong)] cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span>حفظ التصميم</span>

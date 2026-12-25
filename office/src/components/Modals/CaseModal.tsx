@@ -468,7 +468,7 @@ export const CaseModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={() => setShowAppealFields((prev) => !prev)}
-                className="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500 text-indigo-700 dark:text-indigo-300 hover:text-white font-bold text-[11px] border border-indigo-500/30 transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500 text-indigo-700 dark:text-indigo-300 hover:text-[color:var(--app-accent-contrast)] font-bold text-[11px] border border-indigo-500/30 transition-colors cursor-pointer"
               >
                 {showAppealFields ? 'إخفاء الحقول' : appealNo ? 'عرض / تعديل الاستئناف' : '+ ربط رقم استئناف'}
               </button>
@@ -882,7 +882,7 @@ export const CaseModal: React.FC<Props> = ({
               <button
                 type="button"
                 onClick={addOpponentParty}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-700 dark:text-rose-300 hover:text-white font-bold text-[11px] border border-rose-500/30 transition-all cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-700 dark:text-rose-300 hover:text-[color:var(--app-accent-contrast)] font-bold text-[11px] border border-rose-500/30 transition-all cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>إضافة خصم آخر</span>

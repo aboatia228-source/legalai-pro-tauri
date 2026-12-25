@@ -839,7 +839,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                 onClick={() => setDatePreset('past')}
                 className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                   datePreset === 'past'
-                    ? 'bg-emerald-600 text-white shadow-xs'
+                    ? 'bg-emerald-600 text-[color:var(--app-accent-contrast)] shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-emerald-400'
                 }`}
                 title="عرض الجلسات المنتهية المحفوظة في التقويم والأرشيف التلقائي"
@@ -1065,7 +1065,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                 <span>المحكمة: {courtFilter}</span>
                 <button
                   onClick={() => setCourtFilter('')}
-                  className="hover:text-slate-950 dark:hover:text-white p-0.5 rounded cursor-pointer"
+                  className="hover:text-slate-950 dark:hover:text-[color:var(--app-accent-contrast)] p-0.5 rounded cursor-pointer"
                   title="إزالة فلتر المحكمة"
                 >
                   <X className="w-3 h-3" />
@@ -1098,7 +1098,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                     setCustomDateFrom('');
                     setCustomDateTo('');
                   }}
-                  className="hover:text-slate-950 dark:hover:text-white p-0.5 rounded cursor-pointer"
+                  className="hover:text-slate-950 dark:hover:text-[color:var(--app-accent-contrast)] p-0.5 rounded cursor-pointer"
                   title="العودة لعرض الرول القادم"
                 >
                   <X className="w-3 h-3" />
@@ -1112,7 +1112,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                 <span>الحالة: {statusFilter}</span>
                 <button
                   onClick={() => setStatusFilter('')}
-                  className="hover:text-slate-950 dark:hover:text-white p-0.5 rounded cursor-pointer"
+                  className="hover:text-slate-950 dark:hover:text-[color:var(--app-accent-contrast)] p-0.5 rounded cursor-pointer"
                   title="إزالة فلتر الحالة"
                 >
                   <X className="w-3 h-3" />
@@ -1350,7 +1350,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                                   onDeleteSession(s.id);
                                   setConfirmDeleteSessionId(null);
                                 }}
-                                className="px-1.5 py-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded text-[10px] font-bold transition cursor-pointer"
+                                className="px-1.5 py-0.5 bg-rose-600 hover:bg-rose-700 text-[color:var(--app-accent-contrast)] rounded text-[10px] font-bold transition cursor-pointer"
                                 title="تأكيد حذف الجلسة نهائياً"
                               >
                                 نعم

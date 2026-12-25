@@ -364,7 +364,7 @@ export const TopNavbar: React.FC<Props> = ({
         {onOpenAIAssistant && (
           <button
             onClick={onOpenAIAssistant}
-            className="topbar-ai hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-gradient-to-r from-[color:var(--app-accent)]/15 to-[color:var(--app-accent-strong)]/15 border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] hover:text-white hover:bg-[color:var(--app-accent-soft)] transition cursor-pointer shadow-sm"
+            className="topbar-ai hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-gradient-to-r from-[color:var(--app-accent)]/15 to-[color:var(--app-accent-strong)]/15 border-[color:var(--app-accent-border)] text-[color:var(--app-accent-text)] hover:text-[color:var(--app-accent-text)] hover:bg-[color:var(--app-accent-soft)] transition cursor-pointer shadow-sm"
             title="فتح نظام الذكاء الاصطناعي القضائي المتطور لصياغة العرائض والدعاوى"
           >
             <BrainCircuit className="w-3.5 h-3.5 text-[color:var(--app-accent-text)]" />
@@ -469,7 +469,7 @@ export const TopNavbar: React.FC<Props> = ({
                           setIsNotificationOpen(false);
                           onNavigateToApprovals();
                         }}
-                        className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-white cursor-pointer transition"
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[color:var(--app-accent-contrast)] cursor-pointer transition"
                       >
                         مراجعة الكل ←
                       </button>
@@ -570,7 +570,7 @@ export const TopNavbar: React.FC<Props> = ({
         {/* WhatsApp Tomorrow Roll Button */}
         <button
           onClick={onSendWhatsAppSummary}
-          className="flex items-center gap-1.5 px-3 py-1.5 liquid-glass-btn bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold cursor-pointer transition-all border-emerald-400/30 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
+          className="flex items-center gap-1.5 px-3 py-1.5 liquid-glass-btn bg-emerald-600/90 hover:bg-emerald-500 text-[color:var(--app-accent-contrast)] rounded-xl text-xs font-semibold cursor-pointer transition-all border-emerald-400/30 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
           title="إرسال جدول ورول مواعيد الغد على الواتساب"
         >
           <MessageSquare className="w-3.5 h-3.5" />

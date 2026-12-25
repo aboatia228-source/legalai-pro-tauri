@@ -377,7 +377,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-[color:var(--app-accent-contrast)]">
                   مركز إجراءات الإعلانات والإنذارات القانونية
                 </h3>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
@@ -402,7 +402,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-900 dark:hover:text-[color:var(--app-accent-contrast)] transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -451,7 +451,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
                 activeSubTab === 'templates'
                   ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] shadow-sm'
-                  : 'text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-300 hover:text-slate-900 dark:hover:text-[color:var(--app-accent-contrast)]'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -463,7 +463,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
                 activeSubTab === 'calculator'
                   ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] shadow-sm'
-                  : 'text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-300 hover:text-slate-900 dark:hover:text-[color:var(--app-accent-contrast)]'
               }`}
             >
               <Calculator className="w-3.5 h-3.5" />
@@ -475,7 +475,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-bold transition cursor-pointer ${
                 activeSubTab === 'rules'
                   ? 'bg-[color:var(--app-accent)] text-[var(--accent-contrast)] shadow-sm'
-                  : 'text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-300 hover:text-slate-900 dark:hover:text-[color:var(--app-accent-contrast)]'
               }`}
             >
               <Scale className="w-3.5 h-3.5" />
@@ -507,7 +507,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
                         onClick={() => setSelectedTemplateId(tpl.id)}
                         className={`w-full text-right p-3 rounded-xl border transition-all cursor-pointer flex flex-col gap-1 ${
                           isSelected
-                            ? 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)] shadow-md text-white'
+                            ? 'bg-[color:var(--app-accent-soft)] border-[color:var(--app-accent-border)] shadow-md text-[color:var(--app-accent-contrast)]'
                             : 'bg-white/[0.03] hover:bg-white/[0.06] border-white/5 text-slate-300'
                         }`}
                       >
@@ -595,7 +595,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               <div className="p-4 rounded-xl bg-gradient-to-br from-[color:var(--app-accent)]/10 via-slate-950 to-slate-950 border border-[color:var(--app-accent-border)] space-y-3">
                 <div className="flex items-center gap-2">
                   <Calculator className="w-5 h-5 text-[color:var(--app-accent-text)]" />
-                  <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+                  <h4 className="font-bold text-sm text-slate-900 dark:text-[color:var(--app-accent-contrast)]">
                     حاسبة المواعيد القانونية لمأموريات المحضرين والإعلانات
                   </h4>
                 </div>
@@ -751,7 +751,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
 
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-900 dark:text-white font-semibold transition cursor-pointer"
+            className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-900 dark:text-[color:var(--app-accent-contrast)] font-semibold transition cursor-pointer"
           >
             إغلاق
           </button>

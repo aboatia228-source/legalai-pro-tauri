@@ -535,10 +535,10 @@ export const SettingsTab: React.FC<Props> = ({
 
         <button
           onClick={() => onSaveWelcome(wUser.trim() || 'المستشار المحامي', wRole.trim())}
-          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-[color:var(--app-accent-contrast)] font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
         >
           <Save className="w-3.5 h-3.5" />
-          <span className="dark:text-white">حفظ لوحة الترحيب</span>
+          <span className="dark:text-[color:var(--app-accent-contrast)]">حفظ لوحة الترحيب</span>
         </button>
       </div>
 
@@ -688,10 +688,10 @@ export const SettingsTab: React.FC<Props> = ({
         {!phoneNoPaths && (
         <button
           onClick={handleSaveAllPaths}
-          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-[color:var(--app-accent-contrast)] font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
         >
           <Save className="w-3.5 h-3.5" />
-          <span className="dark:text-white">حفظ مسارات النظام والملفات</span>
+          <span className="dark:text-[color:var(--app-accent-contrast)]">حفظ مسارات النظام والملفات</span>
         </button>
         )}
       </div>
@@ -813,10 +813,10 @@ export const SettingsTab: React.FC<Props> = ({
             </button>
             <button
             onClick={() => onSaveProfile(prof)}
-            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-[color:var(--app-accent)] to-[color:var(--app-accent-strong)] hover:from-[color:var(--app-accent)] hover:to-[color:var(--app-accent-strong)] text-slate-950 dark:text-[color:var(--app-accent-contrast)] font-bold rounded-xl text-xs transition-all border-[color:var(--app-accent-border)] shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
           >
             <Save className="w-3.5 h-3.5" />
-            <span className="dark:text-white">حفظ بيانات بطاقة المحامي</span>
+            <span className="dark:text-[color:var(--app-accent-contrast)]">حفظ بيانات بطاقة المحامي</span>
           </button>
           <button
             type="button"
@@ -889,7 +889,7 @@ export const SettingsTab: React.FC<Props> = ({
                     onResetAllData?.();
                     setConfirmReset(false);
                   }}
-                  className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold cursor-pointer transition whitespace-nowrap"
+                  className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-[color:var(--app-accent-contrast)] font-bold cursor-pointer transition whitespace-nowrap"
                 >
                   نعم، تفريغ الكل
                 </button>
