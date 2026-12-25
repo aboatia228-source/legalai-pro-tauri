@@ -1419,6 +1419,10 @@ async function startServer() {
         ok: officeIdentityBoot.ok && Boolean(officeIdentityUidOf()),
         error: officeIdentityBoot.error,
         deviceId: officeIdentityBoot.deviceId,
+        // معرّف نسخة المخزن: الاستعادة بتقارن بيه، والأداة بتطبع بيه النسخة
+        // اللي المستخدم لازم يأكدها. من غير ما يبقى في رد مقروء، مفيش طريقة
+        // رسمية إن حد يشوفه.
+        storeInstanceId: String((ensureStoreInitialized() as any)?.officeDevice?.storeInstanceId || ''),
         authoritySet: Boolean(officeIdentityUidOf()),
         at: officeIdentityBoot.at,
       },
@@ -8923,12 +8927,55 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       if (!targetPath) return res.status(404).json({ success: false, error: 'BACKUP_FILE_NOT_FOUND' });
       const parsed = readQuickBackup(targetPath);
       if (!parsed || !parsed.data) return res.status(400).json({ success: false, error: 'INVALID_BACKUP_FORMAT' });
+
+      // هوية النسخة مقابل هوية المكتب الحالي — قبل أي كتابة، ولا حتى نسخة
+      // «ما قبل الاستعادة». المستخدم عنده نسخ قديمة كتير، فالمسار لازم يبقى
+      // واضح: رفض مسمّى + طريقة صريحة لو هو متأكد إن النسخة بتاعته.
+      const incomingIdentity: any = (parsed.data as any)?.officeDevice || null;
+      const currentIdentity: any = (officeDbStore as any)?.officeDevice || null;
+      const incomingInstance = String(incomingIdentity?.storeInstanceId || '');
+      const currentInstance = String(currentIdentity?.storeInstanceId || '');
+      const restoreBody: any = req.body || {};
+      const adoptIdentity = restoreBody.adoptIdentity === true;
+      const confirmText = String(restoreBody.confirm || '').trim();
+      const otherOffice = Boolean(incomingIdentity && currentIdentity && incomingInstance && currentInstance && incomingInstance !== currentInstance);
+      if (otherOffice && !adoptIdentity) {
+        appendAuditEntry('backup', 'restore_refused_other_identity', cleanName, 'web');
+        return res.status(409).json({
+          success: false,
+          error: 'BACKUP_FROM_ANOTHER_OFFICE',
+          message: 'النسخة دي من مكتب تاني: معرّف المكتب اللي اتعملت عليه مش معرّف مكتبك الحالي.',
+          backupInstanceId: incomingInstance,
+          currentInstanceId: currentInstance,
+          hint: `لو النسخة دي بتاعتك (مكتبك القديم) ومتأكد، أعد الطلب بـadoptIdentity=true وconfirm="${incomingInstance}". البيانات هترجع، وهوية الجهاز الحالية هي اللي تفضل.`,
+        });
+      }
+      if (otherOffice && adoptIdentity && confirmText !== incomingInstance) {
+        return res.status(400).json({
+          success: false,
+          error: 'RESTORE_CONFIRM_MISMATCH',
+          message: `التأكيد لازم يبقى معرّف النسخة بالحرف: ${incomingInstance}`,
+          backupInstanceId: incomingInstance,
+        });
+      }
+
       createWebLocalBackup('pre_restore', { skipPrune: true });
-      officeDbStore = parsed.data;
-      appendAuditEntry('backup', 'restore', cleanName, 'web');
+      // البيانات بترجع من النسخة، والهوية تفضل هوية الجهاز: مكتب حقيقي ما
+      // بيغيّرش معرّفه لأن حد استرجع نسخة قديمة. لو مفيش هوية محلية (جهاز
+      // جديد)، بناخد هوية النسخة زي الأول.
+      officeDbStore = currentIdentity
+        ? { ...parsed.data, officeDevice: currentIdentity, officeId: (officeDbStore as any)?.officeId || currentIdentity.storeInstanceId }
+        : parsed.data;
+      appendAuditEntry('backup', otherOffice ? 'restore_other_identity_confirmed' : 'restore', cleanName, 'web');
       persistOfficeDbStoreSync();
       pruneWebBackups(2);
-      return res.json({ success: true, restoredFrom: cleanName });
+      return res.json({
+        success: true,
+        restoredFrom: cleanName,
+        identityKept: Boolean(currentIdentity),
+        backupInstanceId: incomingInstance || null,
+        currentInstanceId: currentInstance || null,
+      });
     } catch (err: any) {
       return sendServerError(res, err);
     }
