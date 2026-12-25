@@ -30,7 +30,7 @@ async function openSyncTab(page) {
       const btn = loc.nth(i);
       if (await btn.isVisible().catch(() => false)) {
         await btn.click();
-        await page.waitForTimeout(800);
+        await page.waitForTimeout(150);
         if (await page.locator('[role="tab"]').filter({ hasText: 'الربط والمزامنة', exact: true }).count().catch(() => 0)) {
           return true;
         }
@@ -40,11 +40,11 @@ async function openSyncTab(page) {
   const more = page.locator('.app-bottombar button').filter({ hasText: /^المزيد$/, exact: true });
   if (await more.count().catch(() => 0)) {
     await more.first().click();
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(250);
     const inSheet = page.locator('[role="dialog"] button').filter({ hasText: 'المستخدمون والمزامنة', exact: true }).first();
     if (await inSheet.isVisible().catch(() => false)) {
       await inSheet.click();
-      await page.waitForTimeout(800);
+      await page.waitForTimeout(300);
       return Boolean(await page.locator('[role="tab"]').filter({ hasText: 'الربط والمزامنة', exact: true }).count().catch(() => 0));
     }
   }
@@ -107,24 +107,27 @@ try {
       const txt = (document.body.innerText || '').replace(/\s+/g, ' ');
       return (txt.includes('الرئيسية') || txt.includes('الرول')) && !txt.includes('جارٍ التحقق من صلاحيات هذا الجهاز');
     },
-    { timeout: 15000 },
+    { timeout: 5000 },
   ).catch(() => {});
   const officeText = await screenText(officePage);
+  // العقد الحالي: المكتب هوية من سجل officeDevice، مش دور مستخدم.
+  // (كان الاختبار بيطلب role/uid = 'office' — الدور ده اتشال من النظام.)
   check(
     '1.1 مصادقة whoami تنجح وتعيد هوية المكتب الصحيحة',
     Boolean(
       officeWhoami &&
-      officeWhoami.authenticated === true &&
-      officeWhoami.source === 'office' &&
-      officeWhoami.role === 'office' &&
-      officeWhoami.uid === 'office',
+      officeWhoami.success === true &&
+      officeWhoami.kind === 'office' &&
+      officeWhoami.deviceId === 'office_main' &&
+      officeWhoami.role === null &&
+      Array.isArray(officeWhoami.capabilities) &&
+      officeWhoami.capabilities.length > 0,
     ),
     JSON.stringify({
-      authenticated: officeWhoami?.authenticated,
-      source: officeWhoami?.source,
+      kind: officeWhoami?.kind,
+      deviceId: officeWhoami?.deviceId,
       role: officeWhoami?.role,
-      uid: officeWhoami?.uid,
-      branchId: officeWhoami?.branchId,
+      capabilities: Array.isArray(officeWhoami?.capabilities) ? officeWhoami.capabilities.length : null,
     }),
   );
   check('1.2 الواجهة الرئيسية مفتوحة بلا شاشة دخول الأجهزة', !officeText.includes('دخول الأجهزة') && (officeText.includes('الرئيسية') || officeText.includes('الرول')), officeText.slice(0, 120));
@@ -162,19 +165,22 @@ try {
   await unauthPage.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
   await unauthPage.waitForFunction(
     () => (document.body.innerText || '').includes('x-legalai-office-ui'),
-    { timeout: 15000 },
+    { timeout: 5000 },
   ).catch(() => {});
   const unauthText = await screenText(unauthPage);
   const cachedAfterRefusal = await unauthPage.evaluate(() => localStorage.getItem('app_role_profile_cache'));
   const syncNoSecret = await fetch(`${office.base}/api/sync`);
+  // القياس من المتصفح نفسه (مش من اعتراض الشبكة): whoami بلا سر لازم يرفض
+  // بكود مسمّى، مش يرجّع هوية ناقصة.
+  const unauthProbe = await unauthPage.evaluate(async () => {
+    const res = await fetch('/api/access/whoami', { headers: { 'Cache-Control': 'no-store' } });
+    const body = await res.json().catch(() => ({}));
+    return { status: res.status, error: String(body.error || ''), kind: String(body.kind || '') };
+  }).catch(() => ({ status: 0, error: '', kind: '' }));
   check(
     '2.1 whoami يرفض منح هوية المكتب بلا سر',
-    Boolean(unauthWhoami && unauthWhoami.authenticated === false && unauthWhoami.source === 'none' && unauthWhoami.role === 'none'),
-    JSON.stringify({
-      authenticated: unauthWhoami?.authenticated,
-      source: unauthWhoami?.source,
-      role: unauthWhoami?.role,
-    }),
+    unauthProbe.status === 401 && ['office_secret_missing', 'office_identity_mismatch', 'office_not_initialized'].includes(unauthProbe.error),
+    JSON.stringify({ ...unauthProbe, network: unauthWhoami ? 'whoami رجع' : 'whoami ما جاش' }),
   );
   check('2.2 الخادم يرفض قراءة /api/sync بلا سر (401/403)', syncNoSecret.status === 401 || syncNoSecret.status === 403, `status=${syncNoSecret.status}`);
   check('2.3 الواجهة الرئيسية لا تفتح وتظهر بوابة الحجب', unauthText.includes('دخول الأجهزة') && !unauthText.includes('الرول'), unauthText.slice(0, 140));
@@ -198,7 +204,7 @@ try {
   deviceWhoami = await deviceWhoamiPromise;
   await devicePage.waitForFunction(
     () => (document.body.innerText || '').includes('اربط الجهاز بالمكتب'),
-    { timeout: 15000 },
+    { timeout: 5000 },
   ).catch(() => {});
   const deviceText = await screenText(devicePage);
   check(
