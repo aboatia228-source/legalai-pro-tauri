@@ -6,6 +6,7 @@
 import { makeSeed, openApp, startSeededOffice } from './harness.mjs';
 import fs from 'node:fs';
 
+const SHOTS = process.env.MR_SHOTS_DIR || process.cwd();
 const dir = `/tmp/mr-${Date.now()}`;
 fs.mkdirSync(dir, { recursive: true });
 const office = await startSeededOffice({ seed: makeSeed({ role: 'general_manager' }), port: 4700 + Math.floor(Math.random() * 90), dataDir: dir });
@@ -92,13 +93,13 @@ if (drafts.length === 1) {
 
 await page.evaluate(() => { document.getElementById('app-main')?.scrollTo({ top: 0 }); window.scrollTo(0, 0); });
 await page.waitForTimeout(600);
-await page.screenshot({ path: '/downloads/mr-editor.png' });
+await page.screenshot({ path: `${SHOTS}/mr-editor.png` });
 await page.click('[data-mr-tab="templates"]');
 await page.waitForTimeout(900);
-await page.screenshot({ path: '/downloads/mr-templates.png' });
+await page.screenshot({ path: `${SHOTS}/mr-templates.png` });
 await page.click('[data-mr-tab="drafts"]');
 await page.waitForTimeout(700);
-await page.screenshot({ path: '/downloads/mr-drafts.png' });
+await page.screenshot({ path: `${SHOTS}/mr-drafts.png` });
 
 
 // ── ٧) آخر كارت بيعلى الشريط السفلي (نفس قياس bar-clear) ────────────────
@@ -121,7 +122,7 @@ check(
   clearance.lastBottom !== null && clearance.barTop !== null && clearance.lastBottom <= clearance.barTop,
   JSON.stringify(clearance),
 );
-await page.screenshot({ path: '/downloads/mr-templates-bottom.png' });
+await page.screenshot({ path: `${SHOTS}/mr-templates-bottom.png` });
 
 // ── ٨) المعاينة: الصفحة كاملة بسكرول داخلي ──────────────────────────────
 const firstCard = await page.$('[data-mr-template]');
@@ -147,10 +148,10 @@ if (firstCard) {
   );
   await page.evaluate(() => { const s = document.querySelector('[data-mr-preview-scroll="1"]'); if (s) s.scrollTop = 0; });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: '/downloads/mr-preview-top.png' });
+  await page.screenshot({ path: `${SHOTS}/mr-preview-top.png` });
   await page.evaluate(() => { const s = document.querySelector('[data-mr-preview-scroll="1"]'); if (s) s.scrollTop = s.scrollHeight; });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: '/downloads/mr-preview-bottom.png' });
+  await page.screenshot({ path: `${SHOTS}/mr-preview-bottom.png` });
 }
 
 // ── ٩) المحرر: شريط الأدوات والحقول فوق الشريط السفلي بعد السكرول لآخر الشاشة ──
@@ -172,7 +173,7 @@ check(
   editorClear.toolbarBottom !== null && editorClear.barTop !== null && editorClear.toolbarBottom <= editorClear.barTop,
   JSON.stringify(editorClear),
 );
-await page.screenshot({ path: '/downloads/mr-editor-bottom.png' });
+await page.screenshot({ path: `${SHOTS}/mr-editor-bottom.png` });
 
 // ── ١٠) عنصر الشريط «طلباتي» بيفتح الشاشة + المكتبة كلها (٤٨١) قابلة للوصول ──
 const TOTAL_EXPECTED = 481; // ٤٧١ مكتبة الصيغ + ١٠ قوالب بشكل المكتب
@@ -280,7 +281,7 @@ if (civilBtn) {
   await civilBtn.click();
   await page.waitForTimeout(600);
 }
-await page.screenshot({ path: '/downloads/mr-more.png' });
+await page.screenshot({ path: `${SHOTS}/mr-more.png` });
 
 // ── ٦) الدور الممنوع: branch_manager ───────────────────────────────────
 await browser.close();

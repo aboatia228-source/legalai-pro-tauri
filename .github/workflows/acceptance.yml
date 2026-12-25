@@ -83,9 +83,9 @@ jobs:
 
       # بوابة «طلباتي» (١٥ فحص): مكتبة ٤٨١ قالب، بحث، تصفية، تعبئة، حفظ، ومنع الدور الممنوع
       - name: بوابة «طلباتي» — ١٥ فحص
-        run: |
-          mkdir -p /downloads
-          node scripts/uitest/my-requests.mjs
+        env:
+          MR_SHOTS_DIR: ${{ runner.temp }}
+        run: node scripts/uitest/my-requests.mjs
 
       # مصفوفة القواعد (٤٩ قاعدة): اتنقلت من ويندوز للينكس بقرار ٢٤ ديسمبر.
       # ١١ خلية كانت بتحمر على runner ويندوز وبتعدّي على نفس الكوميت على لينكس،
