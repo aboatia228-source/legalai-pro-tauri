@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
 import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
-import { isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
+import { isExplicitDeviceRuntime, isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
 // موديول افتراضي: في نسخة الإصدار بيرجع null، فالمسار بيتشال من الحزمة.
 import { roleEntry } from 'virtual:legalai-test-role-entry';
@@ -61,31 +61,6 @@ export interface SessionState {
 }
 
 const PROFILE_CACHE_KEY = 'app_role_profile_cache';
-
-/** نسخة المكتب جذر مش جهاز: مالهاش شاشة دخول ولا اقتران، وبيفتح بمصلحة المكتب مباشرة. */
-function officeHostProfile(): RoleProfile {
-  return {
-    uid: 'office_local',
-    email: '',
-    role: 'office',
-    branchId: DEFAULT_BRANCH_ID,
-    displayName: 'المكتب',
-  };
-}
-
-function officeHostReadyState(offline: boolean): SessionState {
-  const profile = officeHostProfile();
-  return {
-    ...EMPTY_STATE,
-    status: 'ready',
-    profile,
-    authUser: { uid: profile.uid, email: null, displayName: profile.displayName, photoURL: null },
-    hubAvailable: !offline,
-    hubClaimed: true,
-    offline,
-    error: null,
-  };
-}
 
 const EMPTY_STATE: SessionState = {
   status: 'loading',
@@ -189,7 +164,8 @@ export function useSession(): SessionController {
       };
     }
     const cached = readCachedProfile();
-    if (cached && !cached.disabled) {
+    // نسخة المكتب لا تفتح من كاش قديم قبل تحقق الخادم من سر واجهة المكتب.
+    if (cached && !cached.disabled && !isOfficeHostEdition()) {
       return {
         ...EMPTY_STATE,
         status: 'ready',
@@ -206,12 +182,11 @@ export function useSession(): SessionController {
       };
     }
     if (isOfficeHostEdition()) {
-      // نسخة المكتب على مخزن فاضي: تفتح رئيسية على طول، بلا دخول ولا ربط.
-      return officeHostReadyState(true);
+      // نسخة المكتب تنتظر تحقق /api/access/whoami ولا تنشئ جلسة وهمية قبل مصادقة الخادم.
+      return EMPTY_STATE;
     }
-    if (isNativeShell()) {
-      // تليفون لسه ما اتربطش: شاشة الربط. مفيش «مكتب محلي» بصلاحية مدير عام —
-      // ده كان بيخلي التليفون مخزن تاني بيشبه البرنامج وبياخد بيانات ما توصلش المكتب.
+    if (isNativeShell() || isExplicitDeviceRuntime()) {
+      // جهاز لسه ما اتربطش: شاشة الربط. مفيش «مكتب محلي» بصلاحية مدير عام.
       return {
         ...EMPTY_STATE,
         status: 'signed_out',
@@ -247,7 +222,7 @@ export function useSession(): SessionController {
     const who = capped?.who || { available: false, claimed: false, profile: null, capabilities: [] } as any;
 
     // Hub unreachable but this device was paired before: stay in the app.
-    if (!health.available && !who.available && cachedBefore && !cachedBefore.disabled) {
+    if (!isOfficeHostEdition() && !health.available && !who.available && cachedBefore && !cachedBefore.disabled) {
       setState({
         status: 'ready',
         profile: cachedBefore,
@@ -272,7 +247,7 @@ export function useSession(): SessionController {
 
     if (!who.available) {
       const cached = readCachedProfile();
-      if (cached && !cached.disabled) {
+      if (!isOfficeHostEdition() && cached && !cached.disabled) {
         setState({
           status: 'ready',
           profile: cached,
@@ -287,11 +262,20 @@ export function useSession(): SessionController {
         return;
       }
       if (isOfficeHostEdition()) {
-        // نسخة المكتب ما بتطلبش ربط ولا دخول حتى لو السيرفر لسه بيردّش.
-        setState(officeHostReadyState(!health.available));
+        // نسخة المكتب لا تنشئ جلسة وهمية عند تعذّر التحقق من هوية المكتب أمام الخادم المحلي.
+        writeCachedProfile(null);
+        setState({
+          ...EMPTY_STATE,
+          status: 'error',
+          profile: null,
+          hubAvailable: health.available,
+          offline: !health.available,
+          detail: 'OFFICE_WHOAMI_UNAVAILABLE',
+          error: 'تعذّر التحقق من هوية واجهة المكتب أمام الخادم المحلي. لن يُفتح البرنامج بلا مصادقة صالحة.',
+        });
         return;
       }
-      if (isNativeShell()) {
+      if (isNativeShell() || isExplicitDeviceRuntime()) {
         // غير مربوط: شاشة الربط، مش «مكتب محلي» بصلاحية مدير عام.
         setState({
           ...EMPTY_STATE,
@@ -319,7 +303,7 @@ export function useSession(): SessionController {
       health.capabilities.includes('bind-local-owner') || health.capabilities.includes('pair-device');
     const hubTooOld = hubReachable && !hubSupportsBinding;
     if (hubTooOld && !(who.profile && !who.profile.disabled)) {
-      if (isNativeShell()) {
+      if (isNativeShell() || isExplicitDeviceRuntime()) {
         // غير مربوط: شاشة الربط، مش «مكتب محلي» بصلاحية مدير عام.
         setState({
           ...EMPTY_STATE,
@@ -404,7 +388,24 @@ export function useSession(): SessionController {
       return;
     }
 
-    if (isNativeShell()) {
+    if (isOfficeHostEdition()) {
+      // الخادم رد ورفض منح هوية المكتب (غالبًا سر x-legalai-office-ui مفقود أو غير مطابق).
+      // ممنوع فتح الواجهة الرئيسية أو الإبقاء على كاش قديم بلا مصادقة صالحة.
+      writeCachedProfile(null);
+      setState({
+        ...EMPTY_STATE,
+        status: 'signed_out',
+        profile: null,
+        hubAvailable: true,
+        hubClaimed: who.claimed,
+        offline: false,
+        detail: 'OFFICE_UI_AUTH_REQUIRED',
+        error: 'رفض الخادم توثيق واجهة المكتب: سر واجهة المكتب (x-legalai-office-ui) مفقود أو غير مطابق. لن يُفتح البرنامج بلا مصادقة صالحة.',
+      });
+      return;
+    }
+
+    if (isNativeShell() || isExplicitDeviceRuntime()) {
       // المكتب متاح والجهاز مش مربوط: شاشة الربط، مش مكتب محلي بصلاحية مدير عام.
       setState({
         ...EMPTY_STATE,

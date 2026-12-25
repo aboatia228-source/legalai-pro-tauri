@@ -52,6 +52,17 @@ export function setOfficeHostEditionForTests(value: boolean | null): void {
   officeHostEditionFact = value;
 }
 
+/**
+ * الهوية الصريحة إن كان التشغيل جهاز مستخدم (وليس جهاز المكتب).
+ * تعتمد على window.appRuntime.kind فقط حتى لا يُصنَّف متصفح جهاز غير مربوط
+ * على أنه جهاز المكتب لمجرد غياب legalai_hub_url أو isNativeShell().
+ */
+export function isExplicitDeviceRuntime(): boolean {
+  if (typeof window === 'undefined') return false;
+  const runtime = (window as any).appRuntime;
+  return Boolean(runtime && runtime.kind === 'device');
+}
+
 export function getHubBaseUrl(): string {
   return getHubBaseUrlResult().base;
 }
