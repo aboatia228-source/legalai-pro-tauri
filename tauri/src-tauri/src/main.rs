@@ -1991,8 +1991,47 @@ fn proof_browser_args() -> Option<String> {
     Some(format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={}", port))
 }
 
+/// ترميز بسيط للاستعلام: أي حرف غير آمن بيتحوّل لـ%XX. من غير مكتبات زيادة.
+fn pct_encode(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for byte in input.as_bytes() {
+        match *byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(*byte as char),
+            _ => out.push_str(&format!("%{:02X}", byte)),
+        }
+    }
+    out
+}
+
+/// آخر سطور سجل التشغيل — الشاشة بتعرضها بنفسها، فالمستخدم مش بيدور على ملف.
+fn startup_log_tail(dir: &Path, lines: usize) -> String {
+    let text = std::fs::read_to_string(dir.join("hub.log")).unwrap_or_default();
+    let mut tail: Vec<&str> = text.lines().rev().take(lines).collect();
+    tail.reverse();
+    tail.join("\n")
+}
+
 fn open_startup_problem(app: &tauri::AppHandle, reason: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let mut builder = WebviewWindowBuilder::new(app, "startup-problem", WebviewUrl::App(format!("index.html?reason={}", reason).into()))
+    // كود مسمّى لكل سبب + آخر ٣٠ سطر من السجل + مساره، كلهم في الشاشة نفسها.
+    let root = offices_root();
+    let code = match reason {
+        "port" => "HUB_PORT_BUSY",
+        "legacy" => "LEGACY_STORE_FOUND",
+        "foreign-store" => "FOREIGN_STORE_FOUND",
+        "many-offices" => "MULTIPLE_OFFICES",
+        "store" => "STORE_NOT_READY",
+        _ => "HUB_START_FAILED",
+    };
+    let log_path = root.join("hub.log");
+    let tail = startup_log_tail(&root, 30);
+    let query = format!(
+        "index.html?reason={}&code={}&path={}&log={}",
+        pct_encode(reason),
+        pct_encode(code),
+        pct_encode(&log_path.display().to_string()),
+        pct_encode(&tail)
+    );
+    let mut builder = WebviewWindowBuilder::new(app, "startup-problem", WebviewUrl::App(query.into()))
         .title("تعذّر فتح المكتب")
         .inner_size(660.0, 380.0);
     if let Some(args) = proof_browser_args() {

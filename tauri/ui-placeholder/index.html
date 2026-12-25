@@ -1,16 +1,51 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><meta charset="utf-8"><title>تعذّر فتح المكتب</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{margin:0;background:#f8fafc;color:#172843;font:17px 'Segoe UI',sans-serif;line-height:1.7}main{margin:8vh auto;padding:1.6rem;max-width:600px;background:#fff;border:1px solid #dce5ef;border-radius:16px}h1{margin-top:0;font-size:23px}</style>
-<main><h1>تعذّر فتح المكتب</h1><p id="reason"></p><p>البرنامج ما استبدلش ملفات المكتب. اقفل النافذة لحد ما السبب يتراجع.</p></main>
+<style>
+body{margin:0;background:#0b1220;color:#e2e8f0;font:16px 'Segoe UI',sans-serif;line-height:1.7}
+main{margin:4vh auto;padding:1.4rem;max-width:760px;background:#111a2c;border:1px solid #1f2a44;border-radius:16px}
+h1{margin:0 0 6px;font-size:22px}
+.code{display:inline-block;margin:6px 0 12px;padding:4px 10px;border-radius:999px;background:#1e293b;border:1px solid #334155;font-family:ui-monospace,monospace;font-size:13px;direction:ltr}
+p{margin:8px 0}
+pre{margin:10px 0 0;padding:10px;max-height:220px;overflow:auto;background:#020617;border:1px solid #1e293b;border-radius:10px;font-family:ui-monospace,monospace;font-size:12px;direction:ltr;text-align:left;white-space:pre-wrap}
+.path{font-family:ui-monospace,monospace;font-size:12px;direction:ltr;word-break:break-all;color:#93c5fd}
+button{margin-top:10px;padding:7px 14px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font:inherit;font-size:14px;cursor:pointer}
+</style>
+<main>
+  <h1>تعذّر فتح المكتب</h1>
+  <div class="code" id="code">HUB_START_FAILED</div>
+  <p id="reason"></p>
+  <p>البرنامج ما استبدلش ملفات المكتب. اقفل النافذة لحد ما السبب يتراجع.</p>
+  <p>ملف السجل: <span class="path" id="path"></span></p>
+  <button id="copy" type="button">انسخ السجل</button>
+  <pre id="log"></pre>
+</main>
 <script>
+const q = new URLSearchParams(location.search);
 const messages = {
   port: 'منفذ المكتب مشغول. لو النسخة القديمة مفتوحة، اقفلها من «خروج نهائي» قبل تشغيل النسخة الجديدة.',
   legacy: 'النسخة الجديدة لقت قاعدة بيانات قديمة جنب مخزن المزامنة. محتاجين نراجع الاتنين قبل نقل المكتب، عشان ما يختفيش أي سجل.',
   'foreign-store': 'فيه ملفات مكتب على الجهاز من غير إعداد للتنصيب ده. البرنامج ما فتحهاش وما غيّرش فيها، عشان ما يفتحش مكتب مش بتاعه.',
   'many-offices': 'فيه أكتر من مكتب مسجّل على الجهاز ده. البرنامج مش هيختار بالنيابة عنك — اقفل النسخ التانية وافتح المكتب اللي انت عايزه.',
-  hub: 'خدمة المكتب ما بدأت. راجع سجل التشغيل قبل ما تفتح المكتب تاني.',
-  store: 'خدمة المكتب اشتغلت، لكن المخزن ما جاهزش في الوقت المتوقع. اقفل البرنامج وافتحه تاني — ولو اتكرر، ابعت سجل التشغيل من مجلد المكتب.'
+  hub: 'خدمة المكتب ما بدأت. آخر سطور السجل تحت — ابعتهم للدعم أو صوّر الشاشة دي.',
+  store: 'خدمة المكتب اشتغلت، لكن المخزن ما جاهزش في الوقت المتوقع. اقفل البرنامج وافتحه تاني — ولو اتكرر، ابعت السجل اللي تحت.'
 };
-document.getElementById('reason').textContent = messages[new URLSearchParams(location.search).get('reason')] || messages.hub;
+const reason = q.get('reason') || 'hub';
+document.getElementById('reason').textContent = messages[reason] || messages.hub;
+document.getElementById('code').textContent = q.get('code') || 'HUB_START_FAILED';
+document.getElementById('path').textContent = q.get('path') || '';
+const log = q.get('log') || '(السجل فاضي)';
+document.getElementById('log').textContent = log;
+document.getElementById('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(log + '\n' + (q.get('path') || ''));
+    document.getElementById('copy').textContent = 'اتنسخ ✓';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById('log'));
+    const sel = window.getSelection();
+    sel.removeAllRanges(); sel.addRange(range);
+    document.getElementById('copy').textContent = 'اتحدد — Ctrl+C';
+  }
+});
 </script></html>
