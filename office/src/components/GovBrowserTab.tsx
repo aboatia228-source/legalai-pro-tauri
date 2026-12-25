@@ -52,6 +52,20 @@ interface QuickService {
   portalName: string;
 }
 
+// روابط الوجهات في مكان واحد: القايمة والخدمات السريعة بيقروا من نفس الثابت،
+// فمفيش رابط مكتوب مرتين يقدر يتصلح في مكان وينسى في التاني.
+// `ppo` على الجذر: المسار العميق القديم (/ppo/r/ppoportal/ppoportal/home)
+// بيرجّع نفس المحتوى بالحرف، فمفيش سبب لطول المسار ده.
+export const GOV_URLS = {
+  ppo: 'https://ppo.gov.eg',
+  moj: 'https://moj.gov.eg',
+  digital: 'https://digital.gov.eg',
+  cc: 'https://cc.gov.eg',
+  econ: 'https://elec.eecourts.gov.eg',
+  dstate: 'https://esc.gov.eg',
+  lawyers: 'https://egyls.com',
+} as const;
+
 export const GovBrowserTab: React.FC<{
   appUiZoom?: number;
   onNotify?: (msg: string) => void;
@@ -61,7 +75,7 @@ export const GovBrowserTab: React.FC<{
       id: 'ppo',
       title: 'بوابة النيابة العامة المصرية',
       shortTitle: 'النيابة العامة',
-      url: 'https://ppo.gov.eg/ppo/r/ppoportal/ppoportal/home',
+      url: GOV_URLS.ppo,
       icon: Landmark,
       badge: 'عرائض ونيابات الأسرة',
       category: 'قضائي',
@@ -71,7 +85,7 @@ export const GovBrowserTab: React.FC<{
       id: 'moj',
       title: 'بوابة وزارة العدل المصرية',
       shortTitle: 'وزارة العدل',
-      url: 'https://moj.gov.eg',
+      url: GOV_URLS.moj,
       icon: Gavel,
       badge: 'رول الجلسات والدعاوى',
       category: 'قضائي',
@@ -81,7 +95,7 @@ export const GovBrowserTab: React.FC<{
       id: 'digital',
       title: 'بوابة مصر الرقمية (التوثيق والمحاكم)',
       shortTitle: 'مصر الرقمية',
-      url: 'https://digital.gov.eg',
+      url: GOV_URLS.digital,
       icon: Globe,
       badge: 'توثيق وشهر عقاري',
       category: 'خدمات حكومية',
@@ -91,7 +105,7 @@ export const GovBrowserTab: React.FC<{
       id: 'cc',
       title: 'بوابة محكمة النقض المصرية',
       shortTitle: 'محكمة النقض',
-      url: 'https://cc.gov.eg',
+      url: GOV_URLS.cc,
       icon: Scale,
       badge: 'أحكام ومبادئ النقض',
       category: 'قضائي عليا',
@@ -101,7 +115,7 @@ export const GovBrowserTab: React.FC<{
       id: 'econ',
       title: 'بوابة المحاكم الاقتصادية المصرية',
       shortTitle: 'المحاكم الاقتصادية',
-      url: 'https://elec.eecourts.gov.eg',
+      url: GOV_URLS.econ,
       icon: Building2,
       badge: 'دعاوى تجارية وإفلاس',
       category: 'قضائي تخصصي',
@@ -111,7 +125,7 @@ export const GovBrowserTab: React.FC<{
       id: 'dstate',
       title: 'مركز معلومات مجلس الدولة',
       shortTitle: 'مجلس الدولة',
-      url: 'https://esc.gov.eg',
+      url: GOV_URLS.dstate,
       icon: Landmark,
       badge: 'المحاكم الإدارية والتأديبية',
       category: 'قضاء إداري',
@@ -121,7 +135,7 @@ export const GovBrowserTab: React.FC<{
       id: 'lawyers',
       title: 'بوابة نقابة المحامين المصرية',
       shortTitle: 'نقابة المحامين',
-      url: 'https://egyls.com',
+      url: GOV_URLS.lawyers,
       icon: Users,
       badge: 'خدمات المحامين والعلاج',
       category: 'نقابي مهني',
@@ -132,25 +146,25 @@ export const GovBrowserTab: React.FC<{
   const quickServices: QuickService[] = [
     {
       title: 'استعلام رول جلسات المحاكم بالرقم',
-      url: 'https://moj.gov.eg',
+      url: GOV_URLS.moj,
       icon: Gavel,
       portalName: 'وزارة العدل',
     },
     {
       title: 'تقديم عريضة إلكترونية للنائب العام',
-      url: 'https://ppo.gov.eg/ppo/r/ppoportal/ppoportal/home',
+      url: GOV_URLS.ppo,
       icon: Landmark,
       portalName: 'النيابة العامة',
     },
     {
       title: 'استعلام طعون وأحكام النقض',
-      url: 'https://cc.gov.eg',
+      url: GOV_URLS.cc,
       icon: Scale,
       portalName: 'محكمة النقض',
     },
     {
       title: 'توثيق وتوكيلات الشهر العقاري',
-      url: 'https://digital.gov.eg',
+      url: GOV_URLS.digital,
       icon: Globe,
       portalName: 'مصر الرقمية',
     },
