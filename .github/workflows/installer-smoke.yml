@@ -95,9 +95,17 @@ jobs:
           }
           Write-Host 'INSTALLER_SMOKE_OK'
 
-      - name: التأكد إن بيانات المكتب ما اتمسحتش
+      - name: التأكد إن التثبيت النضيف عمل اللي المفروض
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
           $root = Join-Path $env:APPDATA 'LegalAIPro-Offices'
-          if (-not (Test-Path $root)) { Write-Error 'مجلد بيانات المكتب مش موجود بعد التثبيت'; exit 1 }
-          Get-ChildItem $root -Recurse -Filter 'hub.log' | ForEach-Object { Write-Host "DATA_OK $($_.FullName)" }
+          if (-not (Test-Path $root)) { Write-Error 'مجلد بيانات المكتب الجديد مش موجود بعد التثبيت'; exit 1 }
+          $backups = Get-ChildItem $env:APPDATA -Directory -Filter 'LegalAIPro-Offices-backup-*' -ErrorAction SilentlyContinue
+          if (-not $backups) { Write-Error 'مفيش مجلد احتياطي للبيانات القديمة — التثبيت مسحها'; exit 1 }
+          foreach ($b in $backups) {
+            $n = (Get-ChildItem $b.FullName -Recurse -File -ErrorAction SilentlyContinue | Measure-Object).Count
+            Write-Host "BACKUP_OK $($b.FullName) files=$n"
+          }
+          Write-Host 'CLEAN_INSTALL_OK'
+
