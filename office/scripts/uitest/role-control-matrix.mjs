@@ -14,15 +14,17 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import crypto from 'node:crypto';
 import { chromium } from 'playwright';
+
+const SHOT_DIR = process.env.ROLE_MATRIX_SHOTS || '/downloads/role-matrix';
+fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 const TEST_ROLE_MODE = process.argv.includes('--test-role');
 const ALL_ROLES = [
   { role: 'general_manager', uid: 'u_gm', name: 'المدير العام', deviceId: 'pc_gm' },
-  { role: 'branch_manager', uid: 'u_bm', name: 'مدير الفرع', deviceId: 'pc_bm' },
+  { role: 'office', uid: 'u_bm', name: 'المكتب', deviceId: 'pc_bm' },
   { role: 'assistant_lawyer', uid: 'u_law', name: 'محامي مساعد', deviceId: 'pc_law' },
 ];
 const onlyRole = process.argv.includes('--role') ? process.argv[process.argv.indexOf('--role') + 1] : '';
@@ -44,13 +46,11 @@ const seed = makeSeed({
 // توكن لكل دور، وإلا البرنامج بيفتح شاشة «دخول الأجهزة».
 if (!TEST_ROLE_MODE) seed.deviceTokenKey = crypto.randomBytes(32).toString('hex');
 
-const dir = `/tmp/matrix-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+const dir = `/tmp/matrix-${Date.now()}`;
 const PORT = 4703;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: ['ignore','pipe','pipe'] });
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) { try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ } await sleep(250); }
-let secret = ''; for (let i = 0; i < 40; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 
 const SCREENS = [
   'الرئيسية وبطاقة المحامي', 'الموكلون والملفات الشاملة', 'التقويم الرقمي ورول الجلسات',
@@ -85,7 +85,7 @@ const collectControls = (page) => page.evaluate(() => {
 // توكن موقّع لكل دور: من غير توكن البرنامج بيفتح شاشة «دخول الأجهزة».
 const storeNow = JSON.parse(fs.readFileSync(path.join(dir, '.office_sync_db.json'), 'utf8'));
 const tokenKey = String(storeNow.deviceTokenKey || '');
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 const mintToken = (r) => {
   const payload = { v: 1, d: r.deviceId, u: r.uid, r: r.role, b: 'main', c: channelOfRole[r.role] || 3, iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -124,6 +124,10 @@ for (const r of roles) {
     const opened = await clickText(page, screen);
     await page.waitForTimeout(900);
     const controls = opened ? await collectControls(page) : [];
+    // صورة لكل شاشة لكل دور: الدليل البصري اللي بيتقرأ في مراجعة التسليم.
+    if (opened) {
+      await page.screenshot({ path: `${SHOT_DIR}/${r.role}-${String(screen).replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40)}.png` }).catch(() => {});
+    }
     // النوافذ: الأزرار المهمة للصلاحيات (إضافة/تعديل/حذف) جوه الديالوج، مش في الشريط.
     let modalControls = [];
     let modalOpened = false;
@@ -167,7 +171,7 @@ for (const r of roles) {
   }
   await ctx.close();
 }
-await browser.close(); child.kill('SIGKILL');
+await browser.close(); office.stop();
 
 // جدول Markdown
 const lines = ['# جدول الأدوار × الشاشات × الأزرار', '', `وقت التشغيل: ${new Date().toLocaleString('ar-EG')}`, ''];

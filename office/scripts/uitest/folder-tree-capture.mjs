@@ -8,9 +8,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 
 const seed = makeSeed({
   role: 'general_manager',
@@ -28,8 +37,6 @@ const seed = makeSeed({
   ],
 });
 const dir = `/tmp/foldertreecap-${Date.now()}`;
-fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 
 const baseRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'clientsroot-'));
 const mk = (p, name, bytes) => {
@@ -57,22 +64,9 @@ mk(path.join(baseRoot, 'شركة النيل للتجارة', 'محمد فتحي'
 mk(path.join(baseRoot, 'شركة النيل للتجارة', 'ورثة علي حسين', 'دعوى_1600'), 'توكيل.pdf', 18000);
 
 const PORT = 4761;
-const child = spawn('node', ['dist/server.cjs'], {
-  cwd: officeRoot,
-  env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
-  stdio: 'ignore',
-});
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) {
-  try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ }
-  await sleep(250);
-}
-let secret = '';
-for (let i = 0; i < 40; i += 1) {
-  const f = path.join(dir, '.office_ui_secret');
-  if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; }
-  await sleep(250);
-}
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 
 // مزامنة واحدة عشان سجلات الخصوم تتكوّن (اسمين متشابهين لمحمد فتحي/فتحى)
 await fetch(`${base}/api/sync`, {
@@ -119,7 +113,7 @@ console.log('HEADING=' + heading);
 const body = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
 console.log('HAS_NILE=' + body.includes('شركة النيل للتجارة'));
 console.log('HAS_SHARED=' + body.includes('قضايا الخصوم المشتركة'));
-await page.screenshot({ path: '/downloads/folder-tree-screen.png' });
+await page.screenshot({ path: `${SHOTS}/folder-tree-screen.png` });
 
 // افتح الموكل عشان يبان الخصوم والقضايا
 const clientBtn = page.getByRole('button', { name: 'شركة النيل للتجارة', exact: false }).first();
@@ -129,7 +123,7 @@ if (await clientBtn.count().catch(() => 0)) {
   const oppBtn = page.getByRole('button', { name: 'محمد فتحي', exact: false }).first();
   if (await oppBtn.count().catch(() => 0)) { await oppBtn.click({ timeout: 4000 }).catch(() => {}); await page.waitForTimeout(1200); }
 }
-await page.screenshot({ path: '/downloads/folder-tree-expanded.png' });
+await page.screenshot({ path: `${SHOTS}/folder-tree-expanded.png` });
 
 // تقرير الانحراف
 const dr = page.getByRole('button', { name: 'تقرير الانحراف', exact: false }).first();
@@ -137,10 +131,10 @@ if (await dr.count().catch(() => 0)) { await dr.click({ timeout: 4000 }).catch((
 const driftText = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
 console.log('DRIFT_SHOWS_DROPPED=' + driftText.includes('محضر_جلسة_يدوي.pdf'));
 console.log('DRIFT_HAS_REGISTER_BTN=' + driftText.includes('سجّل الملف'));
-await page.screenshot({ path: '/downloads/folder-tree-drift.png' });
+await page.screenshot({ path: `${SHOTS}/folder-tree-drift.png` });
 
 console.log('FOLDER_TREE_CAPTURE_OK');
 await browser.close();
-try { child.kill('SIGKILL'); } catch { /* ignore */ }
+try { office.stop(); } catch { /* ignore */ }
 try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 try { fs.rmSync(baseRoot, { recursive: true, force: true }); } catch { /* ignore */ }

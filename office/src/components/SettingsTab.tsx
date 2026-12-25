@@ -1,7 +1,9 @@
 import { downloadOfficeDiagnostics } from '../lib/officeDiagnosticExport';
 import type { OfficeSyncReport } from '../hooks/useOfficeSyncEngine';
 import { formatSyncTime } from '../lib/format';
+import { Printer } from 'lucide-react';
 import { UI } from '../lib/uiText';
+import { printLawyerProfilePdf } from '../lib/printPdfUtils';
 import React, { useState, useRef, useEffect } from 'react';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { readReminderSettings, writeReminderSettings, DEFAULT_REMINDER_SETTINGS } from '../lib/sessionReminders';
@@ -251,7 +253,7 @@ export const SettingsTab: React.FC<Props> = ({
       />
 
       {/* 1. Appearance & Customization */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <PaletteIcon className="w-4 h-4 text-amber-400" />
           <span>تخصيص نمط الواجهة الزجاجية السائلة (Liquid Glass) والألوان ودرجة الشفافية</span>
@@ -259,7 +261,7 @@ export const SettingsTab: React.FC<Props> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Opacity slider */}
-          <div className="p-4 liquid-glass rounded-xl border border-[#f1fcfc]/80 space-y-2.5">
+          <div className="p-4 liquid-glass rounded-xl border border-[color:var(--app-border)] space-y-2.5">
             <div className="flex justify-between text-xs font-semibold">
               <span className="text-slate-500 dark:text-slate-300">درجة شفافية الزجاج السائل:</span>
               <span className="text-amber-400 font-bold">{Math.round(opacity * 100)}%</span>
@@ -386,7 +388,7 @@ export const SettingsTab: React.FC<Props> = ({
                   onClick={() => onUpdateUiZoom?.(preset.value)}
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-bold tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                     isActive
-                      ? 'bg-amber-400 text-slate-950 shadow-[0_0_12px_var(--accent-glow)] scale-105'
+                      ? 'bg-amber-400 text-[var(--accent-contrast)] shadow-[0_0_12px_var(--accent-glow)] scale-105'
                       : 'liquid-glass-btn bg-white/[0.05] text-slate-500 dark:text-slate-300 hover:bg-white/[0.1] border border-slate-200/70 dark:border-white/10'
                   }`}
                 >
@@ -420,7 +422,7 @@ export const SettingsTab: React.FC<Props> = ({
       </div>
 
       {/* تنبيهات الجلسات — قابلة للتعديل */}
-      <div className="p-4 liquid-glass liquid-glass-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-4 liquid-glass liquid-glass-card app-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <Bell className="w-4 h-4 text-amber-400" />
           <span>تنبيهات الجلسات (تشتغل والتطبيق مقفول)</span>
@@ -502,7 +504,7 @@ export const SettingsTab: React.FC<Props> = ({
       </div>
 
       {/* 2. Welcome Banner Customization */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amber-400" />
           <span>تخصيص لوحة الترحيب بالشاشة الرئيسية (قابلة للتغيير بالكامل)</span>
@@ -542,7 +544,7 @@ export const SettingsTab: React.FC<Props> = ({
 
       {/* 3. System Paths & Folders Configuration — على الهاتف القسم كله مخفي */}
       {!phoneNoPaths && (
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <FolderGit2 className="w-4 h-4 text-amber-400" />
@@ -696,7 +698,7 @@ export const SettingsTab: React.FC<Props> = ({
       )}
 
       {/* 4. Lawyer Profile ID Card Details */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-slate-200/70 dark:border-white/10 shadow-xl">
         <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
           <UserCheck className="w-4 h-4 text-amber-400" />
           <span>بيانات بطاقة هوية المحامي الرسمية</span>
@@ -799,6 +801,17 @@ export const SettingsTab: React.FC<Props> = ({
 
         <div className="flex items-center gap-2 pt-2">
           <button
+              type="button"
+              data-print-trigger="settings:lawyer-card"
+              onClick={() => { void printLawyerProfilePdf({ profile: prof, onNotify }); }}
+              title="طباعة بطاقة بيانات المحامي PDF"
+              aria-label="طباعة بطاقة بيانات المحامي"
+              className="px-3 py-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-500 hover:bg-amber-500 hover:text-slate-950 text-xs font-bold transition-all flex items-center gap-1.5"
+            >
+              <Printer className="w-4 h-4" />
+              <span>طباعة البطاقة</span>
+            </button>
+            <button
             onClick={() => onSaveProfile(prof)}
             className="flex items-center gap-1.5 px-3.5 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 dark:text-white font-bold rounded-xl text-xs transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
           >
@@ -831,7 +844,7 @@ export const SettingsTab: React.FC<Props> = ({
 
 
       {/* إشعارات المكتبات مفتوحة المصدر — لازم تتشحن جوه التطبيق */}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10">
         <h3 className="text-sm font-bold text-slate-100">إشعارات المكتبات مفتوحة المصدر</h3>
         <ul className="space-y-2 text-[11px] text-slate-500 dark:text-slate-300">
           {THIRD_PARTY_NOTICES.map((item) => (
@@ -848,7 +861,7 @@ export const SettingsTab: React.FC<Props> = ({
       {/* 5. Database Reset & Blank Slate Initiation — على التليفون القسم كله مخفي:
           تفريغ سجل المكتب عمل مكتبي، والتليفون ما بيمسحش سجل المكتب. */}
       {!phoneNoPaths && (
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl space-y-4 fast-gpu border border-rose-500/20 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-4 fast-gpu border border-rose-500/20 shadow-xl">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-rose-400" />

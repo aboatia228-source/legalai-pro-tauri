@@ -6,9 +6,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import os from 'node:os';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
 const devices = [
@@ -26,7 +25,7 @@ seed.reviewCases = [
   { id: 'rev_guard', caseId: 'k_guard', caseNo: '3001', clientName: 'موكل', requiredAction: 'مذكرة', decision: '', assigned_to: [{ uid: 'u_law', name: 'محامي', assignedAt: nowIso }], updated_at: nowIso, updatedAt: Date.now(), version: 1 },
 ];
 
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 const mintToken = (device) => {
   const payload = { v: 1, d: device.deviceId, u: device.uid, r: device.role, b: device.branchId, c: channelOfRole[device.role] || 3, iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -37,15 +36,13 @@ const tokens = Object.fromEntries(devices.map((d) => [d.role, mintToken(d)]));
 // التوكن الموقّع لازم يتحفظ على الجهاز في المخزن، زي ما الربط بيكتبه.
 seed.lawyerDevices = seed.lawyerDevices.map((d) => ({ ...d, authToken: tokens[d.role] || d.authToken }));
 
-const dir = `/tmp/asgguard-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+const dir = `/tmp/asgguard-${Date.now()}`;
 const PORT = 4711;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
 // الطلب لازم ييجي من عنوان الشبكة مش loopback، وإلا المكتب بيعتبره جهاز المكتب نفسه.
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address || '';
-const base = lanIp ? `http://${lanIp}:${PORT}` : `http://127.0.0.1:${PORT}`;
+const base = lanIp ? `http://${lanIp}:${PORT}` : office.base;
 console.log('BASE=' + base);
-for (let i = 0; i < 120; i += 1) { try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ } await sleep(250); }
 const readStore = () => JSON.parse(fs.readFileSync(path.join(dir, '.office_sync_db.json'), 'utf8'));
 const stamp = (row) => ({ ...row, updatedAt: new Date().toISOString(), updated_at: new Date().toISOString(), version: Number(row?.version || 0) + 1 });
 
@@ -106,5 +103,5 @@ const check = (name, ok, detail = '') => { if (ok) console.log(`PASS  ${name}${d
 }
 
 console.log(failures === 0 ? 'ASSIGNMENT_ROLE_GUARD_OK' : `ASSIGNMENT_ROLE_GUARD_FAILED ${failures}`);
-child.kill('SIGKILL');
+office.stop();
 process.exit(failures === 0 ? 0 : 1);

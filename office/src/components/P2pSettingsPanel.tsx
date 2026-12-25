@@ -1,8 +1,11 @@
+import { TailscalePeersCard } from './TailscalePeersCard';
+import { isFullAccessRole } from '../auth/roles';
+import { ENTITY_LABELS } from '../lib/entityLabels';
 import SHARED from '../../shared/ui-strings.json';
 import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useCallback } from 'react';
-import { formatBytes, formatDateTime, formatTime } from '../lib/format';
-import { formatNumber } from '../lib/format';
+import { formatDateTime, formatTime } from '../lib/format';
+
 import { safeJsonStringify } from '../lib/safeJson';
 import {
   ShieldCheck,
@@ -19,27 +22,16 @@ import {
   Terminal,
   Activity,
   QrCode,
-  UserPlus,
   Users,
-  HardDriveDownload,
   RotateCcw,
-  Clock,
-  Unlock,
-  Power,
   Trash2,
   Maximize2,
   Minimize2,
   Play,
   Radar,
-  Key,
-  Lock,
-  LockOpen,
   Eye,
   ChevronUp,
-  Download,
-  Upload,
   CheckCheck,
-  X,
   FileJson,
 } from 'lucide-react';
 import type {
@@ -56,40 +48,24 @@ import type {
 import { syncChannelLabel } from '../config/syncChannels';
 import { PhoneApprovalsCard } from './PhoneApprovalsCard';
 import { PairingForm } from './PairingForm';
+import { OfficeServerStatus } from './OfficeServerStatus';
 import {
   fetchMeshConfig,
   saveMeshConfig,
   testMeshConnection,
   listLawyerDevices,
-  issueLawyerDevice,
-  revokeLawyerDevice,
-  activateLawyerDevice,
-  blockLawyerDevice,
-  unblockLawyerDevice,
-  deleteLawyerDevice,
   listPendingApprovals,
   approvePendingSubmission,
   rejectPendingSubmission,
   listLocalBackups,
-  createLocalBackup,
-  restoreLocalBackup,
-  deleteLocalBackup,
-  deleteAllLocalBackups,
-  chooseBackupDirectory,
-  chooseBackupFile,
-  inspectBackupFile,
-  openBackupDirectory,
-  restoreLocalBackupFromPath,
   getP2pStatus,
   startMeshListener,
   restartMeshListener,
   detectMeshInterfaces,
   setAllowNewPairing,
-  generateDeviceProvisionQr,
-  regenerateP2pKeys,
   fetchMeshAuditLog,
 } from '../lib/meshLinkClient';
-import { hubCreatePairingToken, describePairingTokenFailure, hubOfficeIdentityState, hubMintOfficeIdentity, hubListUsers, hubListBranches, hubUnbindDevice, hubUnbindDeviceResult } from '../auth/hubClient';
+import { hubCreatePairingToken, describePairingTokenFailure, hubOfficeIdentityState, hubMintOfficeIdentity, hubListUsers, hubListBranches, hubUnbindDeviceResult } from '../auth/hubClient';
 import { ROLE_LABELS, type UserRole } from '../auth/roles';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { SyncDiagnosticCard } from './SyncDiagnosticCard';
@@ -115,12 +91,9 @@ interface Props {
   }) => void;
   onApprovalsCountChange?: (count: number) => void;
   onApprovalsListChange?: (items: PendingApprovalItem[]) => void;
-  onBeforeCreateBackup?: () => Promise<void>;
   onTriggerSync?: () => Promise<void> | void;
   syncStatus?: 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
   lastSyncTime?: string | null;
-  onExportJsonBackup?: () => void;
-  onImportJsonBackup?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onOpenUsersPermissions?: () => void;
   onOpenBackupScreen?: () => void;
   /** الدور الحالي: عمليات الإدارة تظهر للمدير العام فقط. */
@@ -143,25 +116,6 @@ interface Props {
   };
 }
 
-const ENTITY_LABELS: Record<string, string> = {
-  client: 'موكل',
-  case: 'قضية',
-  session: 'جلسة',
-  document: 'مستند',
-  archive: 'أرشيف',
-  execution: UI.t05,
-  borrow: 'إعارة مستند',
-  note: 'ملاحظة',
-  audio_note: 'تسجيل صوتي',
-  field_expense: 'مصروف ميداني',
-};
-
-const BLOCK_DURATION_PRESETS = [
-  { label: '15 دقيقة', minutes: 15 },
-  { label: 'ساعة واحدة', minutes: 60 },
-  { label: '6 ساعات', minutes: 360 },
-  { label: '24 ساعة', minutes: 1440 },
-];
 
 /**
  * شاشة الربط لغير المدير العام: قراءة حالة الاتصال واختبارها، ومدير الفرع
@@ -181,7 +135,7 @@ const MeshLimitedView: React.FC<{
   const [pairing, setPairing] = React.useState<{ code: string; qrDataUrl: string; expiresAt: string } | null>(null);
   const [note, setNote] = React.useState<string>('');
 
-  const canPair = role === 'branch_manager';
+  const canPair = false; // مدير الفرع اتشال؛ إصدار الرموز للمكتب والمدير العام.
 
   const loadState = React.useCallback(async () => {
     try {
@@ -260,7 +214,7 @@ const MeshLimitedView: React.FC<{
 
   return (
     <div className="space-y-4 p-4" dir="rtl">
-      <div className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         {identityMissing && (
           <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[12px] text-amber-200 space-y-2">
             <div className="font-bold">هوية المكتب مش موجودة في مخزن المكتب، فمفيش رمز ربط يتصدر.</div>
@@ -366,7 +320,7 @@ const MeshLimitedView: React.FC<{
 
         {!canPair && (
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            ربط الأجهزة يتم من مدير الفرع أو المدير العام. لو محتاج جهازك يزامن، اطلب منهم كود ربط.
+            ربط الأجهزة يتم من المدير العام. لو محتاج جهازك يزامن، اطلب منه كود ربط.
           </p>
         )}
       </div>
@@ -400,7 +354,7 @@ const PhonePairingView: React.FC<{
 
   return (
     <div className="space-y-4 p-4" dir="rtl">
-      <div className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-100 flex items-center gap-2">
             <QrCode className="w-4 h-4 text-amber-400" />
@@ -485,7 +439,7 @@ const PhonePairingView: React.FC<{
                       setConfirmUnpair(false);
                       onUnpair();
                     }}
-                    className="px-3.5 py-2 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer"
+                    className="px-3.5 py-2 rounded-lg bg-amber-500 text-[var(--accent-contrast)] text-[11px] font-bold cursor-pointer"
                   >
                     نعم، افصل الربط
                   </button>
@@ -518,6 +472,7 @@ const PhonePairingView: React.FC<{
           <p className="text-[11px] font-bold text-slate-500 dark:text-slate-300 pt-3">
             {paired ? 'ربط بكود جديد (بيستبدل الربط الحالي)' : 'ربط هذا الهاتف بكود من المكتب'}
           </p>
+          <OfficeServerStatus />
           <PairingForm
             onPaired={onPaired}
             intro={
@@ -533,34 +488,6 @@ const PhonePairingView: React.FC<{
   );
 };
 
-/**
- * رسالة عربية واضحة لفشل الاستعادة: بتقول السبب الحقيقي بدل كود إنجليزي جاف
- * زي DATABASE_WRITE_FAILED، وبتطمّن المستخدم إن بياناته الحالية ما اتغيرتش.
- */
-function describeRestoreFailure(res: { error?: string; details?: string; rollbackPersisted?: boolean }): string {
-  const details = res?.details ? ` (${res.details})` : '';
-  const safeNote = res?.rollbackPersisted === false
-    ? ' تنبيه: تعذر إرجاع قاعدة البيانات لحالتها السابقة؛ راجع مجلد البيانات.'
-    : ' بياناتك الحالية لم تتغير.';
-  switch (res?.error) {
-    case 'INVALID_BACKUP_INTEGRITY':
-      return 'فشل التحقق من سلامة النسخة؛ لم يتم تغيير البيانات.';
-    case 'INVALID_BACKUP_FORMAT':
-      return 'صيغة الملف لا تطابق نسخة LegalAI Pro الاحتياطية.';
-    case 'INVALID_BACKUP_JSON':
-      return 'تعذر قراءة ملف النسخة الاحتياطية.';
-    case 'BACKUP_FILE_NOT_FOUND':
-      return 'تعذر العثور على ملف النسخة المحدد.';
-    case 'SAFETY_BACKUP_FAILED':
-      return `تعذر إنشاء نسخة الأمان قبل الاستعادة، فتم إلغاء العملية.${details}`;
-    case 'DATABASE_LOCKED':
-      return `قاعدة البيانات الحالية مشفّرة بمفتاح ويندوز وتعذر فتحها على هذا الجهاز، فلم تُستبدل.${details}${safeNote}`;
-    case 'DATABASE_WRITE_FAILED':
-      return `تعذر حفظ قاعدة البيانات على القرص بعد الاستعادة.${details}${safeNote}`;
-    default:
-      return res?.error ? `فشلت الاستعادة: ${res.error}${details}` : 'فشلت استعادة النسخة الاحتياطية.';
-  }
-}
 
 export const P2pSettingsPanel: React.FC<Props> = ({
   onNotify,
@@ -568,12 +495,9 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   onIngestMeshRecords,
   onApprovalsCountChange,
   onApprovalsListChange,
-  onBeforeCreateBackup,
   onTriggerSync,
   syncStatus = 'idle',
   lastSyncTime,
-  onExportJsonBackup,
-  onImportJsonBackup,
   onOpenUsersPermissions,
   onOpenBackupScreen,
   viewerRole = 'general_manager',
@@ -617,6 +541,11 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
   const [backups, setBackups] = useState<LocalBackupInfo[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
+  // سبب فشل قراءة سجل المزامنة — السجل الفاضي من غير سبب كان بيخلي الشاشة
+  // تبان «مفيهاش حاجة» وهي أصلاً فشلت في القراءة.
+  const [auditError, setAuditError] = useState('');
+  // حالة شبكة Tailscale كما هي على الجهاز ده (عنوان + هل الواجهة موجودة).
+  const [meshNet, setMeshNet] = useState<{ dedicatedMeshIp?: string | null; hasDedicatedMesh?: boolean; localIp?: string; error?: string }>({});
 
   const [loading, setLoading] = useState(true);
   const [savingConfig, setSavingConfig] = useState(false);
@@ -624,9 +553,6 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   const [listenerBusy, setListenerBusy] = useState(false);
   const [scanningInterfaces, setScanningInterfaces] = useState(false);
   const [togglingPairing, setTogglingPairing] = useState(false);
-  const [confirmRegenKeys, setConfirmRegenKeys] = useState(false);
-  const [regeneratingKeys, setRegeneratingKeys] = useState(false);
-  const [qrBusyDeviceId, setQrBusyDeviceId] = useState<string | null>(null);
   const [refreshingAudit, setRefreshingAudit] = useState(false);
 
   const [testResult, setTestResult] = useState<MeshTestResult | null>(null);
@@ -634,41 +560,16 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Issue New Lawyer Credential Form
-  const [lawyerNameInput, setLawyerNameInput] = useState('');
-  const [lawyerIdInput, setLawyerIdInput] = useState('');
-  const [deviceNameInput, setDeviceNameInput] = useState('');
-  const [spokeMeshIpInput, setSpokeMeshIpInput] = useState('');
-  const [issuingDevice, setIssuingDevice] = useState(false);
   const [deviceOwners, setDeviceOwners] = useState<
     Record<string, { uid: string; displayName: string; email: string; roleLabel: string; branchLabel: string }>
   >({});
 
-  const [issuedProvision, setIssuedProvision] = useState<{
-    device: LawyerDeviceCredential;
-    qrDataUrl?: string;
-    payload?: any;
-  } | null>(null);
 
-  const [creatingBackup, setCreatingBackup] = useState(false);
-  const [choosingBackupDir, setChoosingBackupDir] = useState(false);
-  const [inspectingBackup, setInspectingBackup] = useState(false);
-  const [restoringId, setRestoringId] = useState<string | null>(null);
-  const [confirmRestoreBackupName, setConfirmRestoreBackupName] = useState<string | null>(null);
   const [isBackupsExpanded, setIsBackupsExpanded] = useState(true);
-  const [isAuditLogExpanded, setIsAuditLogExpanded] = useState(false);
-  const [deletingBackupId, setDeletingBackupId] = useState<string | null>(null);
-  const [confirmDeleteBackupId, setConfirmDeleteBackupId] = useState<string | null>(null);
-  const [confirmDeleteAllBackups, setConfirmDeleteAllBackups] = useState(false);
-  const [deletingAllBackups, setDeletingAllBackups] = useState(false);
+  const [isAuditLogExpanded, setIsAuditLogExpanded] = useState(true);
 
-  // Temporary Block Inline State
-  const [blockingDeviceId, setBlockingDeviceId] = useState<string | null>(null);
-  const [blockMinutes, setBlockMinutes] = useState<number>(60);
-  const [blockReasonInput, setBlockReasonInput] = useState<string>('');
   const [deviceActionBusyId, setDeviceActionBusyId] = useState<string | null>(null);
-  const [confirmDeleteDeviceId, setConfirmDeleteDeviceId] = useState<string | null>(null);
 
-  const importJsonInputRef = React.useRef<HTMLInputElement>(null);
 
   const loadApprovalsByFilter = useCallback(
     async (filter: 'pending_review' | 'approved' | 'rejected' | 'all' = approvalFilter) => {
@@ -690,14 +591,24 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     // الهاتف لا يقرأ إعدادات الشبكة ولا إدارتها: شاشته مسح كود وحالة فقط.
     if (isPhone) return;
     setLoading(true);
+    let auditReadError = '';
     try {
+      // سجل المزامنة وحالة الشبكة بيتقروا لوحدهم عشان لو فشلوا نعرض السبب
+      // العربي على الشاشة بدل قائمة فاضية من غير تفسير.
+      const auditPromise = fetchMeshAuditLog(60).catch((e: any) => {
+        auditReadError = String(e?.message || e || 'فشل غير معروف');
+        return [] as AuditLogEntry[];
+      });
+      const netPromise = fetch('/api/p2p/network-info', { headers: { Accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .catch((e: any) => ({ error: String(e?.message || e || 'فشل غير معروف') }));
       const [cfgRes, devList, pendingListRaw, shownListRaw, bkpList, auditList, statusRes] = await Promise.all([
         fetchMeshConfig(),
         listLawyerDevices(),
         listPendingApprovals('pending_review'),
         approvalFilter === 'pending_review' ? Promise.resolve(null) : listPendingApprovals(approvalFilter),
         listLocalBackups(),
-        fetchMeshAuditLog(60).catch(() => []),
+        auditPromise,
         getP2pStatus().catch(() => null),
       ]);
       const pendingList = (pendingListRaw || []).filter(Boolean);
@@ -713,6 +624,8 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       onApprovalsListChange?.(pendingList);
       setBackups(bkpList);
       setAuditEntries(auditList);
+      setAuditError(auditReadError);
+      setMeshNet((await netPromise) || {});
     } catch (err: any) {
       onNotify?.(`تعذر تحميل إعدادات شبكة Mesh: ${err?.message || ''}`);
     } finally {
@@ -722,7 +635,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
   useEffect(() => {
     loadAll();
-    const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+    const api = typeof window !== 'undefined' ? window.hostApi : undefined;
     const unsubs: Array<() => void> = [];
     const syncApprovalsOnly = () => {
       loadApprovalsByFilter(approvalFilter).catch(() => {});
@@ -757,7 +670,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     };
   }, [loadAll, loadApprovalsByFilter, approvalFilter]);
 
-  const handleCopy = (text: string, id: string) => {
+  const handleCopyP2pValue = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 1600);
@@ -867,28 +780,6 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     }
   };
 
-  const handleRegenerateKeys = async () => {
-    setRegeneratingKeys(true);
-    try {
-      const res = await regenerateP2pKeys();
-      if (res.success) {
-        setConfirmRegenKeys(false);
-        const [freshDevices, freshStatus] = await Promise.all([
-          listLawyerDevices(),
-          getP2pStatus().catch(() => null),
-        ]);
-        setDevices(freshDevices);
-        if (freshStatus) setP2pStatus(freshStatus);
-        onNotify?.('تم تجديد مفاتيح تشفير عقدة المكتب بنجاح — يجب إعادة مسح QR للهواتف المربوطة');
-      } else {
-        onNotify?.(res.error || 'تعذر تجديد مفاتيح التشفير');
-      }
-    } catch (err: any) {
-      onNotify?.(err?.message || 'تعذر تجديد مفاتيح التشفير');
-    } finally {
-      setRegeneratingKeys(false);
-    }
-  };
 
   useEffect(() => {
     let cancelled = false;
@@ -930,153 +821,12 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     }
   };
 
-  const handleShowDeviceQr = async (dev: LawyerDeviceCredential) => {
-    setQrBusyDeviceId(dev.deviceId);
-    try {
-      const res = await generateDeviceProvisionQr({
-        deviceId: dev.deviceId,
-        lawyerId: dev.lawyerId,
-        lawyerName: dev.lawyerName,
-        meshIp: config.meshIp,
-        port: config.port,
-        authToken: dev.authToken || undefined,
-      });
-      if (res.success) {
-        setIssuedProvision({
-          device: res.device || dev,
-          qrDataUrl: res.qrDataUrl,
-          payload: res.payload,
-        });
-        onNotify?.(`تم توليد رمز QR الخاص بالمحامي: ${dev.lawyerName}`);
-      } else {
-        onNotify?.(res.error || 'تعذر توليد رمز QR للجهاز');
-      }
-    } catch (err: any) {
-      onNotify?.(err?.message || 'تعذر توليد رمز QR للجهاز');
-    } finally {
-      setQrBusyDeviceId(null);
-    }
-  };
 
-  const handleIssueDevice = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!lawyerNameInput.trim()) {
-      onNotify?.('يرجى إدخال اسم المحامي أولاً');
-      return;
-    }
-    setIssuingDevice(true);
-    try {
-      const res = await issueLawyerDevice({
-        lawyerName: lawyerNameInput.trim(),
-        lawyerId: lawyerIdInput.trim() || undefined,
-        deviceName: deviceNameInput.trim() || `هاتف ${lawyerNameInput.trim()}`,
-        meshIp: spokeMeshIpInput.trim() || undefined,
-        serverMeshIp: config.meshIp,
-      });
-      if (res.success && res.device) {
-        setIssuedProvision({
-          device: res.device,
-          qrDataUrl: res.qrDataUrl,
-          payload: res.payload,
-        });
-        setLawyerNameInput('');
-        setLawyerIdInput('');
-        setDeviceNameInput('');
-        setSpokeMeshIpInput('');
-        const updated = await listLawyerDevices();
-        setDevices(updated);
-        onNotify?.(`تم إصدار هوية ورمز تحقق للمحامي ${res.device.lawyerName}`);
-      } else {
-        onNotify?.(res.error || 'فشل إصدار هوية المحامي');
-      }
-    } finally {
-      setIssuingDevice(false);
-    }
-  };
 
-  const handleRevoke = async (deviceId: string) => {
-    setDeviceActionBusyId(deviceId);
-    try {
-      const res = await revokeLawyerDevice(deviceId);
-      if (res.success) {
-        if (blockingDeviceId === deviceId) setBlockingDeviceId(null);
-        setDevices(await listLawyerDevices());
-        onNotify?.('تم إيقاف صلاحية الجهاز وإبقاء سجله بالحالة "موقوف" مع قطع الاتصال عنه فوراً');
-      } else {
-        onNotify?.(res.error || 'تعذر إيقاف صلاحية الجهاز');
-      }
-    } finally {
-      setDeviceActionBusyId(null);
-    }
-  };
 
-  const handleActivate = async (deviceId: string) => {
-    setDeviceActionBusyId(deviceId);
-    try {
-      const res = await activateLawyerDevice(deviceId);
-      if (res.success) {
-        if (confirmDeleteDeviceId === deviceId) setConfirmDeleteDeviceId(null);
-        setDevices(await listLawyerDevices());
-        onNotify?.('تمت إعادة تفعيل الجهاز واستعادة صلاحية المزامنة');
-      } else {
-        onNotify?.(res.error || 'تعذر إعادة تفعيل الجهاز');
-      }
-    } finally {
-      setDeviceActionBusyId(null);
-    }
-  };
 
-  const handleDeleteDevice = async (deviceId: string) => {
-    setDeviceActionBusyId(deviceId);
-    try {
-      const res = await deleteLawyerDevice(deviceId);
-      if (res.success) {
-        setConfirmDeleteDeviceId(null);
-        if (issuedProvision?.device?.deviceId === deviceId) {
-          setIssuedProvision(null);
-        }
-        setDevices(await listLawyerDevices());
-        onNotify?.('تم حذف الجهاز الموقوف من لائحة المحامين نهائياً');
-      } else {
-        onNotify?.(res.message || res.error || 'تعذر حذف الجهاز من اللائحة');
-      }
-    } finally {
-      setDeviceActionBusyId(null);
-    }
-  };
 
-  const handleConfirmBlock = async (deviceId: string) => {
-    setDeviceActionBusyId(deviceId);
-    try {
-      const mins = Number.isFinite(blockMinutes) && blockMinutes > 0 ? blockMinutes : 60;
-      const res = await blockLawyerDevice(deviceId, mins, blockReasonInput.trim());
-      if (res.success) {
-        setBlockingDeviceId(null);
-        setBlockReasonInput('');
-        setDevices(await listLawyerDevices());
-        onNotify?.(`تم حظر الجهاز مؤقتاً لمدة ${mins} دقيقة وقطع المزامنة عنه`);
-      } else {
-        onNotify?.(res.error || 'تعذر حظر الجهاز مؤقتاً');
-      }
-    } finally {
-      setDeviceActionBusyId(null);
-    }
-  };
 
-  const handleUnblock = async (deviceId: string) => {
-    setDeviceActionBusyId(deviceId);
-    try {
-      const res = await unblockLawyerDevice(deviceId);
-      if (res.success) {
-        setDevices(await listLawyerDevices());
-        onNotify?.('تم فك الحظر المؤقت عن الجهاز واستعادة اتصاله');
-      } else {
-        onNotify?.(res.error || 'تعذر فك الحظر عن الجهاز');
-      }
-    } finally {
-      setDeviceActionBusyId(null);
-    }
-  };
 
   const handleApprove = async (item: PendingApprovalItem) => {
     const res = await approvePendingSubmission(item.id);
@@ -1210,173 +960,11 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     onNotify?.('تم تصدير سجل تغييرات البيانات بصيغة JSON');
   };
 
-  const handleCreateBackup = async () => {
-    setCreatingBackup(true);
-    try {
-      await onBeforeCreateBackup?.();
-      const res = await createLocalBackup('manual');
-      if (res.success) {
-        setBackups(await listLocalBackups());
-        const latestConfig = await fetchMeshConfig();
-        if (latestConfig.config) setConfig(latestConfig.config);
-        const prunedText = res.prunedCount ? ` (تم حذف ${res.prunedCount} نسخة أقدم تلقائياً)` : '';
-        onNotify?.(`تم إنشاء نسخة احتياطية كاملة: ${res.fileName}${prunedText}`);
-      } else {
-        onNotify?.(res.error || 'تعذر إنشاء النسخة الاحتياطية');
-      }
-    } catch (err: any) {
-      onNotify?.(err?.message === 'BACKUP_DIRECTORY_MUST_BE_SEPARATE' ? 'اختر مجلداً منفصلاً عن مجلد بيانات التطبيق' : (err?.message || 'تعذر إنشاء النسخة الاحتياطية'));
-    } finally {
-      setCreatingBackup(false);
-    }
-  };
 
-  const handleChooseBackupDirectory = async () => {
-    const directory = await chooseBackupDirectory();
-    if (!directory) return;
-    setChoosingBackupDir(true);
-    const previousExternalAt = config.lastExternalBackupAt;
-    try {
-      await onBeforeCreateBackup?.();
-      const res = await saveMeshConfig({ backupDirectory: directory });
-      if (!res.success) throw new Error(res.error || 'تعذر حفظ المجلد');
-      setConfig(res.config);
-      let prunedCount = 0;
-      if (res.config.lastExternalBackupAt === previousExternalAt) {
-        const initialExternalBackup = await createLocalBackup('auto');
-        if (!initialExternalBackup.success) throw new Error(initialExternalBackup.error || 'تعذر إنشاء النسخة الأولى في المجلد المحدد');
-        prunedCount = initialExternalBackup.prunedCount || 0;
-        const latestConfig = await fetchMeshConfig();
-        if (latestConfig.config) setConfig(latestConfig.config);
-      }
-      setBackups(await listLocalBackups());
-      const prunedSuffix = prunedCount > 0 ? ` مع حذف ${prunedCount} نسخة أقدم` : '';
-      onNotify?.(`تم اعتماد مسار الحفظ وإنشاء نسخة احتياطية كاملة بنجاح${prunedSuffix}`);
-    } catch (err: any) {
-      onNotify?.(err?.message === 'BACKUP_DIRECTORY_MUST_BE_SEPARATE' ? 'يجب اختيار مجلد منفصل عن مجلد بيانات التطبيق' : (err?.message || 'تعذر حفظ المجلد'));
-    } finally {
-      setChoosingBackupDir(false);
-    }
-  };
 
-  const handleRestoreExternalBackup = async () => {
-    const backupPath = await chooseBackupFile(config.backupDirectory || undefined);
-    if (!backupPath) return;
-    setInspectingBackup(true);
-    let inspection;
-    try {
-      inspection = await inspectBackupFile(backupPath);
-      if (!inspection.success) {
-        const errors: Record<string, string> = {
-          BACKUP_FILE_NOT_FOUND: 'تعذر العثور على ملف النسخة المحدد.',
-          INVALID_BACKUP_JSON: 'الملف ليس نسخة احتياطية سليمة أو تعذر قراءته.',
-          INVALID_BACKUP_FORMAT: 'صيغة الملف لا تطابق نسخة LegalAI Pro الاحتياطية.',
-          INVALID_BACKUP_INTEGRITY: 'فشل فحص بصمة النسخة؛ قد يكون الملف تالفاً أو عُدّل بعد إنشائه.',
-          INVALID_BACKUP_COLLECTION: `تحتوي النسخة على بيانات غير سليمة (${inspection.collection || 'غير محدد'}).`,
-        };
-        throw new Error(errors[inspection.error || ''] || inspection.error || 'تعذر فحص النسخة');
-      }
-    } catch (err: any) {
-      onNotify?.(err?.message || 'تعذر فحص النسخة الاحتياطية');
-      return;
-    } finally {
-      setInspectingBackup(false);
-    }
-    const counts = inspection.counts || { cases: 0, clients: 0, sessions: 0, documents: 0, financeTransactions: 0 };
-    const integrityText = inspection.integrityStatus === 'verified' ? 'تم التحقق من بصمة SHA-256' : 'نسخة قديمة بلا بصمة تحقق';
-    const summary = [
-      `الملف: ${inspection.fileName}`,
-      `النوع: نسخة احتياطية كاملة${inspection.hasUiSettings ? ' (شاملة لإعدادات المكتب والواجهة)' : ''}`,
-      `التاريخ: ${inspection.createdAt ? formatDateTime(new Date(inspection.createdAt)) : 'غير متاح'}`,
-      `الحجم: ${formatBytes(inspection.sizeBytes || 0)}`,
-      `الحالة: ${integrityText}`,
-      `المحتوى: ${counts.clients} موكل • ${counts.cases} قضية • ${counts.sessions} جلسة • ${counts.documents} مستند • ${counts.financeTransactions} حركة مالية`,
-      'سيتم استبدال بيانات التطبيق وإعدادات الواجهة بهذه النسخة كاملةً مع حفظ نسخة أمان تلقائية قبل الاستعادة. هل تريد الاستمرار؟',
-    ].join('\n');
-    if (!window.confirm(summary)) return;
-    setRestoringId('external');
-    try {
-      const res = await restoreLocalBackupFromPath(backupPath);
-      if (!res.success) {
-        throw new Error(describeRestoreFailure(res));
-      }
-      await loadAll();
-      const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
-      const all = api?.getAllData ? await api.getAllData() : null;
-      if (all?.success && all.data && onIngestMeshRecords) {
-        onIngestMeshRecords({ ...all.data, restored: true });
-      }
-      onNotify?.(
-        res.recoveredFromLocked
-          ? `تمت استعادة النسخة (${inspection.fileName || res.restoredFrom || ''}). قاعدة البيانات القديمة التي تعذر فتحها محفوظة بجانبها باسم ${res.lockedFilePreservedAs || '‎.locked'} ولم تُمسح.`
-          : `تمت استعادة النسخة (${inspection.fileName || res.restoredFrom || ''})`
-      );
-    } catch (err: any) {
-      onNotify?.(err?.message || 'تعذرت استعادة الملف');
-    } finally {
-      setRestoringId(null);
-    }
-  };
 
-  const handleRestoreBackup = async (fileName: string) => {
-    setRestoringId(fileName);
-    try {
-      const res = await restoreLocalBackup(fileName);
-      if (res.success) {
-        setConfirmRestoreBackupName(null);
-        await loadAll();
-        const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
-        if (api?.getAllData && onIngestMeshRecords) {
-          const all = await api.getAllData();
-          if (all?.success && all.data) {
-            onIngestMeshRecords({ ...all.data, restored: true });
-          }
-        }
-        onNotify?.(
-          res.recoveredFromLocked
-            ? `تمت استعادة البيانات من النسخة (${fileName}). قاعدة البيانات القديمة التي تعذر فتحها محفوظة بجانبها باسم ${res.lockedFilePreservedAs || '‎.locked'} ولم تُمسح.`
-            : `تمت استعادة البيانات من النسخة (${fileName})`
-        );
-      } else {
-        onNotify?.(describeRestoreFailure(res));
-      }
-    } finally {
-      setRestoringId(null);
-    }
-  };
 
-  const handleDeleteBackup = async (fileName: string) => {
-    setDeletingBackupId(fileName);
-    try {
-      const res = await deleteLocalBackup(fileName);
-      if (res.success) {
-        setConfirmDeleteBackupId(null);
-        setBackups(await listLocalBackups());
-        onNotify?.(`تم حذف النسخة الاحتياطية المحلية: ${fileName}`);
-      } else {
-        onNotify?.(res.error || 'تعذر حذف النسخة الاحتياطية');
-      }
-    } finally {
-      setDeletingBackupId(null);
-    }
-  };
 
-  const handleDeleteAllBackups = async () => {
-    setDeletingAllBackups(true);
-    try {
-      const res = await deleteAllLocalBackups();
-      if (res.success) {
-        setConfirmDeleteAllBackups(false);
-        setConfirmDeleteBackupId(null);
-        setBackups(await listLocalBackups());
-        onNotify?.(`تم حذف جميع النسخ الاحتياطية المحلية (${res.deletedCount ?? 0})`);
-      } else {
-        onNotify?.(res.error || 'تعذر حذف النسخ الاحتياطية');
-      }
-    } finally {
-      setDeletingAllBackups(false);
-    }
-  };
 
   const firewallCommand = `netsh advfirewall firewall add rule name="LegalAI Pro Mesh Hub (${config.port})" dir=in action=allow protocol=TCP localport=${config.port}`;
 
@@ -1396,7 +984,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         />
         <PhoneApprovalsCard
           items={phoneApprovals || []}
-          canDecide={viewerRole === 'general_manager' || viewerRole === 'branch_manager'}
+          canDecide={isFullAccessRole(viewerRole)}
           onApprove={(item) => onQuickApprove?.(item)}
           onReject={(item) => onQuickReject?.(item)}
         />
@@ -1407,7 +995,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
     );
   }
 
-  if (viewerRole !== 'general_manager') {
+  if (!isFullAccessRole(viewerRole)) {
     return (
       <MeshLimitedView
         role={viewerRole}
@@ -1423,8 +1011,46 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       {/* حالة الأجهزة والمزامنة: آخر فحص، آخر مزامنة، والزمن المقاس — فوق كل حاجة. */}
       <SyncHealthPanel onNotify={onNotify} />
 
+      {/* حالة Tailscale على الجهاز ده: العنوان والحالة وزر إعادة الاتصال.
+          «غير متصل» الغامضة مش كفاية — لازم يبان هل الواجهة موجودة أصلاً. */}
+      <div className="shrink-0 liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2 min-w-0">
+          <Activity className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-100">حالة Tailscale على الجهاز ده</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-300 leading-relaxed">
+              {meshNet.error
+                ? `مقدرناش نقرأ حالة الشبكة: ${meshNet.error}`
+                : meshNet.dedicatedMeshIp
+                ? `متصل — عنوان Tailscale: ${meshNet.dedicatedMeshIp}`
+                : `مش متصل — مفيش واجهة Tailscale على الجهاز (العنوان المحلي: ${meshNet.localIp || 'غير معروف'}). لو الخدمة مش متسطبة، سطّبها من tailscale.com/download وسجّل الدخول، وبعدها اضغط «إعادة الاتصال».`}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+              meshNet.dedicatedMeshIp
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                : 'bg-rose-500/15 border-rose-500/30 text-rose-300'
+            }`}
+          >
+            {meshNet.dedicatedMeshIp ? 'متصل' : 'غير متصل'}
+          </span>
+          <button
+            type="button"
+            onClick={handleListenerControl}
+            disabled={listenerBusy}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 text-[11px] font-semibold cursor-pointer transition disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${listenerBusy ? 'animate-spin' : ''}`} />
+            <span>إعادة الاتصال</span>
+          </button>
+        </div>
+      </div>
+
       {/* Top Status Strip */}
-      <div className="shrink-0 liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="shrink-0 liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-4 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
             <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
@@ -1473,7 +1099,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               type="button"
               onClick={() => onTriggerSync()}
               disabled={syncStatus === 'syncing'}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-60"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] text-xs font-bold cursor-pointer transition whitespace-nowrap shrink-0 disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
               <span>{syncStatus === 'syncing' ? 'جارِ المزامنة...' : 'مزامنة المكتب الآن'}</span>
@@ -1512,9 +1138,9 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         </div>
       </div>
 
-      <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 sm:p-4 space-y-4">
+      <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 sm:p-4 space-y-4">
       {/* Section 1: Mesh VPN Endpoint & Port Configuration */}
-      <form onSubmit={handleSaveConfig} className="liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <form onSubmit={handleSaveConfig} className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
             <Server className="w-4 h-4 text-amber-400" />
@@ -1639,7 +1265,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             <button
               type="submit"
               disabled={savingConfig}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] text-xs font-bold cursor-pointer transition"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{savingConfig ? 'جارِ الحفظ...' : 'حفظ وإعادة ربط المنفذ'}</span>
@@ -1689,7 +1315,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
               </code>
               <button
                 type="button"
-                onClick={() => handleCopy(firewallCommand, 'fw')}
+                onClick={() => handleCopyP2pValue(firewallCommand, 'fw')}
                 className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-slate-200 text-[11px] shrink-0 cursor-pointer flex items-center gap-1"
               >
                 {copiedId === 'fw' ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
@@ -1700,8 +1326,10 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         </div>
       </form>
 
+      <TailscalePeersCard />
+
       {/* Section 2: bound devices (pairing itself happens in the users screen) */}
-      <div className="liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <div className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-amber-400" />
@@ -1714,6 +1342,15 @@ export const P2pSettingsPanel: React.FC<Props> = ({
             <span className="text-rose-300 font-semibold">
               ملغاة: {devices.filter((d) => d.status === 'revoked' || d.isActive === false).length}
             </span>
+            <button
+              type="button"
+              onClick={() => onOpenUsersPermissions?.()}
+              className="px-3 py-1.5 rounded-lg bg-amber-500 text-[var(--accent-contrast)] hover:bg-amber-400 text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition"
+              title="افتح شاشة الإقران وأضف جهاز جديد بكود أو QR"
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>أضف جهاز</span>
+            </button>
             <button
               type="button"
               onClick={() => onOpenUsersPermissions?.()}
@@ -1816,7 +1453,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </div>
 
       {/* Section 3: Pending Approval Queue */}
-      <div id="pending-approvals-section" className="liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
+      <div id="pending-approvals-section" className="liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/70 dark:border-white/10">
           <div className="flex items-center gap-2">
             <ClipboardCheck className="w-4 h-4 text-amber-400" />
@@ -1841,7 +1478,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                   onClick={() => setApprovalFilter(tab.id)}
                   className={`px-2.5 py-1 rounded-md font-bold cursor-pointer transition whitespace-nowrap ${
                     approvalFilter === tab.id
-                      ? 'bg-amber-500 text-slate-950'
+                      ? 'bg-amber-500 text-[var(--accent-contrast)]'
                       : 'text-slate-500 dark:text-slate-300 hover:text-amber-300'
                   }`}
                 >
@@ -1997,7 +1634,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       </div>
 
       {/* Section 4: Local Backups & Recovery (Collapsible - collapsed by default) */}
-      <div className={`liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isBackupsExpanded ? 'space-y-4' : ''}`}>
+      <div className={`liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isBackupsExpanded ? 'space-y-4' : ''}`}>
         <div
           className={`flex flex-wrap items-center justify-between gap-3 ${
             isBackupsExpanded ? 'pb-3 border-b border-slate-200/70 dark:border-white/10' : ''
@@ -2037,14 +1674,14 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         {isBackupsExpanded && (
           <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/[0.03] p-4 text-xs text-slate-500 dark:text-slate-300">
             <p className="font-semibold text-slate-200">النسخ الاحتياطي بقى في مكان واحد</p>
-            <p className="mt-1">النسخة السريعة (JSON) والنسخة الكاملة المشفرة اللي فيها مستندات السكانر، مع آخر نسخة وامتى وحجمها والاستعادة، كلهم في تبويب الإعدادات ← النسخ الاحتياطي.</p>
+            <p className="mt-1">النسخة السريعة (JSON) والنسخة الكاملة المشفرة اللي فيها مستندات السكانر، مع آخر نسخة وامتى وحجمها والاستعادة، كلهم في شاشة «النسخ الاحتياطي» اللي في القائمة الجانبية.</p>
             <button type="button" onClick={() => onOpenBackupScreen?.()} className="mt-2 rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 font-semibold text-slate-200 cursor-pointer">افتح شاشة النسخ الاحتياطي</button>
           </div>
         )}
       </div>
 
       {/* Section 5: Data Changes Audit Log (Collapsed by default, expands only on click) */}
-      <section className={`liquid-glass liquid-glass-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isAuditLogExpanded ? 'space-y-3' : ''}`}>
+      <section className={`liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isAuditLogExpanded ? 'space-y-3' : ''}`}>
         <div
           role="button"
           tabIndex={0}
@@ -2062,8 +1699,8 @@ export const P2pSettingsPanel: React.FC<Props> = ({
           title={isAuditLogExpanded ? 'اضغط لضم السجل' : 'اضغط لعرض سجل تغييرات البيانات'}
         >
           <div>
-            <h3 className="text-sm font-bold text-slate-100">5. سجل تغييرات البيانات (Audit Log)</h3>
-            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">يسجل نوع العملية ووقتها ومعرّف السجل فقط، دون حفظ محتوى ملفات الموكلين.</p>
+            <h3 className="text-sm font-bold text-slate-100">5. سجل المزامنة (مين / إمتى / إيه)</h3>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">كل عملية مزامنة أو تغيير في البيانات: نوعها، وقتها، ومعرّف السجل — دون حفظ محتوى ملفات الموكلين.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md border border-slate-200/70 dark:border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] text-slate-500 dark:text-slate-300 tabular-nums">
@@ -2163,7 +1800,13 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                 </div>
               ))}
             </div>
-          ) : <p className="text-xs text-slate-600 dark:text-slate-400">لا توجد تغييرات مسجلة بعد.</p>
+          ) : auditError ? (
+            <p className="text-xs text-rose-300 leading-relaxed">
+              مقدرناش نقرأ سجل المزامنة: {auditError} — جرّب «تحديث السجل»، ولو الفشل مستمر راجع اتصال المكتب.
+            </p>
+          ) : (
+            <p className="text-xs text-slate-600 dark:text-slate-400">مفيش عمليات مزامنة لسه — أول عملية مزامنة أو تعديل هتظهر هنا بوقتها.</p>
+          )
         )}
       </section>
       </div>

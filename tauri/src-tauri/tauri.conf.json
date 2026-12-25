@@ -3,16 +3,34 @@
   "productName": "Legal AI Pro T",
   "version": "../../office/package.json",
   "identifier": "com.legalai.lawyerpro.tauri",
-  "build": { "frontendDist": "../ui-placeholder" },
+  "build": {
+    "frontendDist": "../ui-placeholder"
+  },
   "app": {
     "windows": [],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.ico"],
-    "externalBin": ["binaries/node"],
-    "resources": ["resources/**/*"]
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/node"
+    ],
+    "resources": [
+      "resources/**/*"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
   }
 }

@@ -249,12 +249,24 @@ for (let i = 0; i < 300 && !browser; i += 1) {
     const pages = (list || []).filter((t) => t.type === 'page' && t.webSocketDebuggerUrl);
     if (pages.length) {
       browser = await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
-      const ctx = browser.contexts()[0];
-      page = ctx.pages().find((p) => !p.url().startsWith('devtools://')) || ctx.pages()[0] || null;
     }
   } catch {}
   if (!browser) await sleep(120);
 }
+// الغلاف بيفتح نافذة «جاري تشغيل سيرفر المكتب» الأول، ونافذة المكتب بتيجي بعدها.
+// لازم نستنى صفحة المكتب نفسها (اللي الهب بيخدمها على localhost:PORT) بدل ما
+// نقيس أول صفحة ظهرت — وإلا أول رسم وصفوف الشاشة يطلعوا NOT_SEEN و0.
+let officePage = null;
+for (let i = 0; i < 480 && browser && !officePage; i += 1) {
+  try {
+    const ctx = browser.contexts()[0];
+    officePage = ctx.pages().find((p) => !p.url().startsWith('devtools://') && /^https?:\/\/localhost:\d+/.test(p.url())) || null;
+  } catch {}
+  if (!officePage) await sleep(250);
+}
+// البديل الأخير بس بعد ما نستنفد الانتظار — مش أول لفّة، وإلا بنرجع لنفس الغلط.
+page = officePage || (browser ? (browser.contexts()[0].pages()[0] || null) : null);
+log('CDP_PAGE', page ? page.url() : 'none');
 log('CDP_CONNECTED', browser ? 'yes' : 'no');
 
 // صور متتابعة في أول لحظات الإقلاع: شاشة التحضير بتعيش نص ثانية،

@@ -1,4 +1,7 @@
+import { DATA_COLORS } from '../config/dataColors';
 import { UI } from '../lib/uiText';
+import type { JudicialSourcesProps } from '../types';
+import { useJudicialCaseContext } from '../hooks/useJudicialCaseContext';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
@@ -71,19 +74,13 @@ export type JudicialCategory =
   | 'order'
   | 'contract';
 
-export interface JudicialAIStudioProps {
+export interface JudicialAIStudioProps extends JudicialSourcesProps {
   mode?: 'tab' | 'modal';
   onClose?: () => void;
   initialCategory?: JudicialCategory;
   initialType?: string;
   profile?: LawyerProfile;
   onSaveProfile?: (profile: LawyerProfile) => void;
-  cases?: CaseItem[];
-  clients?: Client[];
-  sessions?: Session[];
-  executions?: ExecutionItem[];
-  notes?: NoteItem[];
-  documents?: DocumentItem[];
   draftSeed?: JudicialDraftSeed | null;
   onAddCase?: (newCase: Partial<CaseItem>) => void;
   onAddNotice?: (newNotice: Partial<ExecutionItem>) => void;
@@ -303,17 +300,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     [cases, selectedCaseId]
   );
 
-  const selectedCaseContext = useMemo(() => {
-    if (!selectedCaseObj) return null;
-    return buildJudicialCaseContext({
-      caseItem: selectedCaseObj,
-      clients,
-      sessions,
-      executions,
-      notes,
-      documents,
-    });
-  }, [selectedCaseObj, clients, sessions, executions, notes, documents]);
+  const selectedCaseContext = useJudicialCaseContext(selectedCaseObj, { clients, sessions, executions, notes, documents });
 
   const paperDeskRef = useRef<HTMLDivElement>(null);
   const paperSheetRef = useRef<HTMLDivElement>(null);
@@ -1240,7 +1227,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     });
   };
 
-  const handleCopy = () => {
+  const handleCopyPrompt = () => {
     if (!generatedDoc) return;
     navigator.clipboard.writeText(buildCourtDocumentPlainText(generatedDoc));
     setCopied(true);
@@ -1383,7 +1370,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
       className={
         mode === 'modal'
           ? 'relative w-full max-w-[1400px] h-[94vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden text-slate-900 dark:text-slate-100'
-          : 'w-full shrink-0 flex flex-col bg-white/95 dark:bg-slate-900/95 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100'
+          : 'w-full shrink-0 flex flex-col liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100'
       }
       dir="rtl"
       onClick={(e) => e.stopPropagation()}
@@ -1391,7 +1378,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
       {/* Top Studio Header */}
       <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] flex items-center justify-center shrink-0">
             <Scale className="w-5 h-5" />
           </div>
           <div>
@@ -1410,7 +1397,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
             onClick={() => setShowAiDraftPanel((v) => !v)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
               showAiDraftPanel
-                ? 'bg-amber-500 text-slate-950 border-amber-500 font-bold'
+                ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-500 font-bold'
                 : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
             }`}
           >
@@ -1433,7 +1420,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
             onClick={() => setShowLetterheadDrawer((v) => !v)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
               showLetterheadDrawer
-                ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400'
+                ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] border-slate-900 dark:border-amber-400'
                 : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
             }`}
           >
@@ -1580,7 +1567,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
               <button
                 type="button"
                 onClick={handleSaveLetterheadPrefs}
-                className="w-full px-3 py-2 rounded-lg bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 font-bold text-xs hover:bg-slate-800 dark:hover:bg-amber-400 transition cursor-pointer whitespace-nowrap"
+                className="w-full px-3 py-2 rounded-lg bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] font-bold text-xs hover:bg-slate-800 dark:hover:bg-amber-400 transition cursor-pointer whitespace-nowrap"
               >
                 تطبيق وحفظ الترويسة على A4
               </button>
@@ -1601,7 +1588,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
             onClick={() => handleSelectPreset(p)}
             className={`text-[11px] font-semibold px-2.5 py-1 rounded-md border transition cursor-pointer whitespace-nowrap shrink-0 ${
               activePresetId === p.id
-                ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400'
+                ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] border-slate-900 dark:border-amber-400'
                 : 'bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
             }`}
           >
@@ -1634,7 +1621,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
               }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer border ${
                 isSelected
-                  ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400 font-bold'
+                  ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] border-slate-900 dark:border-amber-400 font-bold'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
               }`}
             >
@@ -1685,7 +1672,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                   onClick={() => handleSelectPreset(p)}
                   className={`text-[11px] px-2.5 py-1 rounded-md transition font-medium cursor-pointer border ${
                     activePresetId === p.id
-                      ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400 font-bold'
+                      ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] border-slate-900 dark:border-amber-400 font-bold'
                       : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -1814,7 +1801,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                 type="button"
                 onClick={handleRunAiJudicialDraft}
                 disabled={aiDraftLoading}
-                className="w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
                 {aiDraftLoading ? (
                   <RefreshCw className="w-4 h-4 animate-spin" />
@@ -2018,6 +2005,19 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
               </div>
             </div>
 
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                المركز / القسم:
+              </label>
+              <input
+                type="text"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+                placeholder="مثال: بلقاس"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
             {/* Plaintiff & Gender Toggle */}
             <div className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -2192,7 +2192,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
               id="generate-lawsuit-submit-btn"
               onClick={handleGenerateLawsuit}
               disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+              className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
             >
               {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
               <span>تحديث وإعادة توليد ورقة A4 من الحقول</span>
@@ -2244,7 +2244,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                   onClick={() => setIsAutoFitZoom(true)}
                   className={`px-1.5 py-0.5 rounded font-semibold transition cursor-pointer whitespace-nowrap ${
                     isAutoFitZoom
-                      ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950'
+                      ? 'bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)]'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                   }`}
                   title="ملاءمة عرض الورقة تلقائياً مع مساحة العرض"
@@ -2261,7 +2261,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                   onClick={() => setIsDirectSheetEdit((v) => !v)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
                     isDirectSheetEdit
-                      ? 'bg-amber-500 text-slate-950 border-amber-500'
+                      ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-500'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-700'
                   }`}
                 >
@@ -2274,7 +2274,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                   onClick={handleToggleWordMode}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
                     isWordMode
-                      ? 'bg-amber-500 text-slate-950 border-amber-500'
+                      ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-500'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-700'
                   }`}
                   title="تنسيق المتن كأنك في الوورد: خط وحجم ولون ومحاذاة وقوائم وجداول وتباعد"
@@ -2285,7 +2285,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
                 <button
                   type="button"
-                  onClick={handleCopy}
+                  onClick={handleCopyPrompt}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -2296,7 +2296,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                 data-print-trigger="judicial-studio"
                   type="button"
                   onClick={handlePrint}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-[var(--accent-contrast)] text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>طباعة / PDF</span>
@@ -2470,7 +2470,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                           borderLeft: '0.5pt solid #000',
                           borderRight: '0.5pt solid #000',
                           borderBottom: design.letterhead.showRule
-                            ? `1pt solid ${design.letterhead.ruleColor || '#4472C4'}`
+                            ? `1pt solid ${design.letterhead.ruleColor || DATA_COLORS.letterheadRule}`
                             : '0.5pt solid #000',
                           paddingTop: ptToPx(6),
                           paddingBottom: ptToPx(5),

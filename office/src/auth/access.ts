@@ -12,6 +12,7 @@
  * rewriting the rules. To move enforcement to another backend, implement the
  * two adapters described in PERMISSIONS.md and keep calling `decideAccess`.
  */
+import { isFullAccessRole } from './roles';
 import {
   ALL_MODULES,
   canAccessModule,
@@ -206,7 +207,7 @@ export function filterPayloadForProfile<T extends OfficePayload>(
   if (!isActiveProfile(profile)) {
     return { ...payload } as T;
   }
-  if (profile.role === 'general_manager') {
+  if (isFullAccessRole(profile.role)) {
     return payload;
   }
 
@@ -232,11 +233,18 @@ export function filterPayloadForProfile<T extends OfficePayload>(
     }
     const list = (payload as any)[key];
     if (Array.isArray(list)) {
-      // مدير الفرع: الموكلين والقضايا كلها بتوصله، مش فرعه بس.
-      const wholeOffice = profile.role === 'branch_manager' && (key === 'clients' || key === 'cases');
-      scoped[key] = wholeOffice
-        ? list
-        : list.filter((row: any) => (row?.branchId || 'main') === (profile.branchId || 'main'));
+      // الموكلين والقضايا مفتوحين لكل الأدوار.
+      // الموكلين والقضايا مفتوحين لكل الأدوار — القراءة مفتوحة، والقيد على
+      // الكتابة (قاعدة صاحب المكتب، 20 ديسمبر: «بيشوف كل القضايا»). القيد
+      // الوحيد على القراءة هو قائمة قيد الاطلاع (assigned_to) وهي مش هنا.
+      if (key === 'clients' || key === 'cases') {
+        scoped[key] = list;
+        return;
+      }
+      // مفيش فلتر فروع (قرار المستخدم ٢٤ ديسمبر: «شيله خالص»). القراءة
+      // مفتوحة على كل الفروع، والقيد الحقيقي هو الصلاحيات: الوحدة المقفولة
+      // بتتشال فوق، والمالية بتتفلتر تحت، والملكية بتتحقق في الكتابة.
+      scoped[key] = list;
     }
   });
 
@@ -244,13 +252,11 @@ export function filterPayloadForProfile<T extends OfficePayload>(
     const list = (payload as any)[key];
     if (!Array.isArray(list)) return;
     if (isManager(profile)) {
-      scoped[key] = list.filter((row: any) => (row?.branchId || 'main') === (profile.branchId || 'main'));
+      scoped[key] = list;
     } else {
+      // المصروف الميداني بيفضل مقفول على صاحبه — قاعدة مستقلة عن الفروع.
       scoped[key] = list.filter(
-        (row: any) =>
-          row?.scope === 'field' &&
-          row?.created_by_uid === profile.uid &&
-          (row?.branchId || 'main') === (profile.branchId || 'main')
+        (row: any) => row?.scope === 'field' && row?.created_by_uid === profile.uid
       );
     }
   });

@@ -73,21 +73,21 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
       const result = await scanPairingCode();
       if (!result.ok) {
         const rawText = 'raw' in result ? result.raw : undefined;
-        if (rawText) setScanned(`اتقرا: ${rawText}`);
+        // النص الخام بيحتوي التوكن — بيتكتب في الكونسول للتشخيص بس، مش على الشاشة.
+        if (rawText) console.warn('[pairing] raw scan rejected:', rawText);
         setError(result.message);
         return;
       }
       const raw = result.text;
-      // السطر الخام الأول: قبل أي تفسير.
-      setScanned(`اتقرا: ${raw}`);
+      console.warn('[pairing] raw scan:', raw);
       const parsed = pairingFieldsFromScan(raw);
       if (!parsed.ok) {
-        setError(`${parsed.message} (اللي اتقرا: ${raw.length > 120 ? `${raw.slice(0, 120)}…` : raw})`);
+        setError(parsed.message);
         return;
       }
       setAddress(parsed.fields.address);
       setCode(parsed.fields.code);
-      setScanned(`اتقرا: ${raw} — المكتب ${parsed.fields.address} — الكود ${parsed.fields.code}`);
+      setScanned(`اتقرأ كود المكتب — ${parsed.fields.address} — الكود ${parsed.fields.code}`);
       await pairWithCandidates(parsed.fields.candidates, parsed.fields.code);
     } catch (err) {
       setError(`المسح اتوقف بخطأ: ${String((err as Error)?.message || err)}`);
@@ -164,7 +164,11 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
         اربط الجهاز بالمكتب
       </button>
 
-      {scanned ? <p className="text-[11px] text-emerald-400" dir="ltr">{scanned}</p> : null}
+      {scanned ? (
+        <p className="text-[11px] text-emerald-400" dir="ltr">
+          {String(scanned).replace(/("?token"?\s*[:=]\s*"?)[^",}\s]+/gi, '$1•••').slice(0, 160)}
+        </p>
+      ) : null}
       {attempts.length ? (
         <ul className="space-y-1 rounded-lg border border-slate-200/70 dark:border-white/10 p-2">
           {attempts.map((a, i) => (

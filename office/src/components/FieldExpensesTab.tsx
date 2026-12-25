@@ -108,7 +108,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
 
   return (
     <div className="space-y-5 animate-fadeIn flex-1 flex flex-col min-h-0" dir="rtl">
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-1">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-1">
         <div className="flex items-center gap-2 text-amber-400">
           <Wallet className="w-5 h-5" />
           <span className="text-xs font-bold tracking-wide uppercase">المصروفات الميدانية</span>
@@ -121,7 +121,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
 
       <div className={viewOnly ? 'space-y-4' : 'grid grid-cols-1 lg:grid-cols-3 gap-4'}>
         {!viewOnly && (
-        <form onSubmit={handleSubmit} className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+        <form onSubmit={handleSubmit} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
           <fieldset disabled={viewOnly} className="space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
             <Plus className="w-4 h-4 text-emerald-400" />
@@ -210,7 +210,7 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
         </form>
         )}
 
-        <div className={`${viewOnly ? '' : 'lg:col-span-2'} liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3`}>
+        <div className={`${viewOnly ? '' : 'lg:col-span-2'} liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
               <Receipt className="w-4 h-4 text-amber-400" />

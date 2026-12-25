@@ -317,9 +317,9 @@ export async function ensureClientCaseFolderOnDisk(options: {
   };
 
   // 1. In Desktop Electron mode, create real OS folders directly via IPC
-  if (typeof window !== 'undefined' && window.electronAPI?.ensureCaseFolders) {
+  if (typeof window !== 'undefined' && window.hostApi?.ensureCaseFolders) {
     try {
-      const ipcRes = await window.electronAPI.ensureCaseFolders(ipcPayload);
+      const ipcRes = await window.hostApi.ensureCaseFolders(ipcPayload);
       if (ipcRes?.success) {
         return {
           success: true,
@@ -377,14 +377,14 @@ export async function organizeClientCasesOnDisk(options: {
   message?: string;
 }> {
   // 1. Electron desktop direct disk creation for every case
-  if (typeof window !== 'undefined' && window.electronAPI?.ensureCaseFolders) {
+  if (typeof window !== 'undefined' && window.hostApi?.ensureCaseFolders) {
     const createdOpps = new Set<string>();
     for (const cs of options.cases || []) {
       const opps = getCaseOpponentsList(cs);
       const primaryOpp = opps[0]?.name || cs.opp || 'خصم غير محدد';
       createdOpps.add(sanitizeFolderName(primaryOpp) || 'خصم_غير_محدد');
       try {
-        await window.electronAPI.ensureCaseFolders({
+        await window.hostApi.ensureCaseFolders({
           clientsBasePath: options.clientsBasePath,
           clientName: options.clientName,
           clients: getCaseClientsList(cs),
@@ -437,4 +437,20 @@ export async function organizeClientCasesOnDisk(options: {
     totalFolders: opps.length,
     message: 'تم تجهيز المسارات ومحاكاة الترتيب التلقائي',
   };
+}
+
+/**
+ * عدد القضايا اللي بيظهر فيها كل اسم موكل.
+ * نفس الحساب كان مكتوب في تبويب الموكلين وتبويب المالية، والمفتاح هو اسم
+ * الطرف بعد التطبيع عشان «محمد فتحي» و«محمد فتحى» يتحسبوا واحد.
+ */
+export function countCasesPerClientName(cases: Array<Partial<CaseItem> | null | undefined>): Map<string, number> {
+  const counts = new Map<string, number>();
+  (cases || [])
+    .filter((item) => item && !item.isDeleted)
+    .forEach((caseItem) => {
+      const names = new Set(getCaseClientsList(caseItem).map((party) => normalizePartyName(party.name)).filter(Boolean));
+      names.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
+    });
+  return counts;
 }

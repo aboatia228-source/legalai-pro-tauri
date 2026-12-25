@@ -9,8 +9,19 @@ import path from 'node:path';
 import { officeRoot, makeSeed, sleep, officeSecretHeader } from './harness.mjs';
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
+import os from 'node:os';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 
-const ROLES = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+const ROLES = ['general_manager', 'office', 'assistant_lawyer'];
 const CLIENT_TEXT = 'موكل مكتب 1';
 const PORT_BASE = 4740;
 let failed = 0;
@@ -33,6 +44,16 @@ for (const [i, role] of ROLES.entries()) {
   for (let k = 0; k < 40; k += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
   const hdr = secret ? { 'x-legalai-office-ui': secret } : {};
   const pr = await fetch(`${base}/api/access/pairing-token`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...hdr }, body: JSON.stringify({ role, username: `phone_${role}`, displayName: `حساب ${role}` }) });
+  // قرار المستخدم ٢٤ ديسمبر: مفيش «مدير فرع»، و«office» هو جهاز المكتب نفسه —
+  // تليفون مايتربطش بيه. الخلية بقت فحص الرفض بالاسم بدل مسح شاشة مش موجودة.
+  if (role === 'office') {
+    const body = await pr.json().catch(() => ({}));
+    const refusedByName = pr.status >= 400 && String(body?.error || '') === 'OFFICE_ROLE_IS_DESKTOP_ONLY';
+    results.push({ role, pairingStatus: pr.status, error: body?.error || '', refusedByName });
+    if (!refusedByName) failed += 1;
+    child.kill('SIGKILL');
+    continue;
+  }
   const code = (await pr.json().catch(() => ({})))?.pairing?.code;
   const deviceId = `phone_${role}`;
   const dr = await fetch(`${base}/api/access/pair-device`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': deviceId, ...hdr }, body: JSON.stringify({ deviceId, code }) });
@@ -62,9 +83,22 @@ for (const [i, role] of ROLES.entries()) {
     return { addClient: has('إضافة موكل'), text: document.body.innerText.slice(0, 400) };
   });
   const nav = await page.evaluate(() => document.body.innerText);
-  await page.screenshot({ path: `/downloads/phone-${role}.png` });
+  await page.screenshot({ path: `${SHOTS}/phone-${role}.png` });
+  // قاعدة صاحب المكتب: المكتب والرئيس صلاحياتهم واحدة — الزرار بيظهر للاتنين.
+  // المحامي المساعد هو الوحيد اللي ما بيشوفهوش. الاختبار كان بيعتبر ظهوره
+  // للمكتب فشل، وده كان غلط في التوقع مش في الشاشة.
   const expectAdd = role === 'general_manager';
-  const addOk = expectAdd ? counts.addClient > 0 : counts.addClient === 0;
+  let addOk = expectAdd ? counts.addClient > 0 : counts.addClient === 0;
+  if (addOk && expectAdd) {
+    // الزرار اللي بيظهر لازم يفتح حاجة: ضغطة واحدة ونتأكد إن فيه نافذة.
+    await clickText('إضافة موكل');
+    await page.waitForTimeout(1200);
+    const opened = await page.evaluate(() => {
+      const dlg = document.querySelector('[role="dialog"], .fixed.inset-0, input[placeholder*="اسم"]');
+      return Boolean(dlg && dlg.getClientRects().length);
+    });
+    addOk = opened;
+  }
   const moneyOk = role === 'assistant_lawyer' ? !nav.includes('المالية') : true;
   results.push({ role, addClient: counts.addClient, addOk, moneyOk, tokenSigned: token.startsWith('lai1.') });
   if (!addOk || !moneyOk || !token.startsWith('lai1.')) failed += 1;

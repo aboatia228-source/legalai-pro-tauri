@@ -29,4 +29,5 @@ void Promise.all([initSecureStore(), loadOfficeUiSecret()]).catch((err) => {
     </StrictMode>,
   );
   bootLog('render');
+
 });

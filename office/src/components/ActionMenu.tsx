@@ -28,6 +28,9 @@ interface Props {
   // Quick convenient props
   onEdit?: () => void;
   onOpenFolder?: () => void;
+  /** الموكل المربوط بالسجل: لو اتبعت مع onOpenClientFolder، الزر بيفتح مجلده. */
+  linkedClient?: { folder_path?: string | null; name?: string | null } | null;
+  onOpenClientFolder?: (folderPath: string, clientName: string) => void;
   folderLabel?: string;
   onOpenDossier?: () => void;
   onWhatsApp?: () => void;
@@ -46,6 +49,8 @@ export const ActionMenu: React.FC<Props> = ({
   items,
   onEdit,
   onOpenFolder,
+  linkedClient,
+  onOpenClientFolder,
   folderLabel = UI.t21,
   onOpenDossier,
   onWhatsApp,
@@ -63,7 +68,12 @@ export const ActionMenu: React.FC<Props> = ({
   const phoneMode = isNativeShell();
   const DESKTOP_ONLY_LABELS = /مجلد|طباعة|تصدير إلى الجهاز|نسخ المسار|ملء الشاشة|فتح على الجهاز/;
   const visibleItems = (items || []).filter((it) => !(phoneMode && DESKTOP_ONLY_LABELS.test(it.label || '')));
-  const showOpenFolder = Boolean(onOpenFolder) && !phoneMode;
+  // نفس الحساب كان مكتوب في كل تبويب: مجلد الموكل المربوط، أو مفيش زر.
+  const openFolder = onOpenFolder
+    || (linkedClient && onOpenClientFolder
+      ? () => onOpenClientFolder(linkedClient.folder_path || '', linkedClient.name || '')
+      : undefined);
+  const showOpenFolder = Boolean(openFolder) && !phoneMode;
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -92,7 +102,7 @@ export const ActionMenu: React.FC<Props> = ({
     };
   }, [isOpen]);
 
-  const handleCopy = (text: string, keyName: string) => {
+  const handleCopyActionText = (text: string, keyName: string) => {
     navigator.clipboard.writeText(text).catch(() => {});
     try {
       (window as any).__appClipboard = text;
@@ -115,7 +125,7 @@ export const ActionMenu: React.FC<Props> = ({
         }}
         className={`flex items-center justify-center gap-1 px-2 py-1 liquid-glass-btn rounded-lg text-xs font-semibold transition-all border cursor-pointer ${
           isOpen
-            ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
+            ? 'bg-amber-400 text-[var(--accent-contrast)] border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
             : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-slate-100 border-slate-200/70 dark:border-white/10'
         }`}
         title={title}
@@ -179,7 +189,7 @@ export const ActionMenu: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => {
-                onOpenFolder();
+                openFolder?.();
                 setIsOpen(false);
               }}
               className="w-full flex items-center gap-2.5 px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
@@ -221,7 +231,7 @@ export const ActionMenu: React.FC<Props> = ({
           {onCopyText && (
             <button
               type="button"
-              onClick={() => handleCopy(onCopyText.text, 'text')}
+              onClick={() => handleCopyActionText(onCopyText.text, 'text')}
               className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5 truncate">
@@ -235,7 +245,7 @@ export const ActionMenu: React.FC<Props> = ({
           {onCopyFull && (
             <button
               type="button"
-              onClick={() => handleCopy(onCopyFull.text, 'full')}
+              onClick={() => handleCopyActionText(onCopyFull.text, 'full')}
               className="w-full flex items-center justify-between px-3 py-1.5 text-right text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2.5 truncate">

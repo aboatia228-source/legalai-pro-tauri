@@ -9,8 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, makeChecker, startSeededOffice } from './harness.mjs';
 
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
@@ -22,27 +21,14 @@ seed.clients = [
 ];
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fileno-'));
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4741;
-const child = spawn('node', ['dist/server.cjs'], {
-  cwd: officeRoot,
-  env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
-  stdio: 'ignore',
-});
-const LOCAL = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) {
-  try { const r = await fetch(`${LOCAL}/api/health`); if (r.ok) break; } catch { /* لسه */ }
-  await sleep(250);
-}
-const secret = (() => { try { return fs.readFileSync(path.join(dir, '.office_ui_secret'), 'utf8').trim(); } catch { return ''; } })();
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const LOCAL = office.base;
+const secret = office.officeUiSecret;
 const readStore = () => JSON.parse(fs.readFileSync(path.join(dir, '.office_sync_db.json'), 'utf8'));
 const numbers = () => Object.fromEntries((readStore().clients || []).map((c) => [c.id, c.fileNo]));
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 
 const sync = () => fetch(`${LOCAL}/api/sync`, {
   method: 'POST',
@@ -73,9 +59,9 @@ try {
   const third = numbers();
   check('٥ الرقم ما بيتعادش استخدامه بعد الحذف', Number(third.c_later) > first.c_mid, `c_later=${third.c_later} removed_was=${first.c_mid}`);
 } finally {
-  try { child.kill('SIGKILL'); } catch { /* ignore */ }
+  office.stop();
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'CLIENT_FILE_NO_OK assigned=yes stable=yes never_reused=yes' : `CLIENT_FILE_NO_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'CLIENT_FILE_NO_OK assigned=yes stable=yes never_reused=yes' : `CLIENT_FILE_NO_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

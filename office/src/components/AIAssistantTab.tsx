@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import type { JudicialSourcesProps } from '../types';
 import { BookOpen, CalendarClock, FileSearch, FolderTree, Scale, Stamp } from 'lucide-react';
 import {
   CaseItem,
@@ -12,12 +13,13 @@ import {
 } from '../types';
 import { JudicialDraftSeed } from '../lib/judicialAiClient';
 import { JudicialAIStudio, JudicialCategory } from './JudicialAIStudio';
+import { AiModelPanel } from './AiModelPanel';
 import { CaseIntelligenceAnalyzer } from './CaseIntelligenceAnalyzer';
 import { LegalDeadlinesResearcher } from './LegalDeadlinesResearcher';
 
 type JudicialWorkspaceMode = 'studio' | 'analyzer' | 'deadlines';
 
-interface Props {
+interface Props extends JudicialSourcesProps {
   onNavigateTab?: (tab: TabId) => void;
   onOpenCaseModal?: () => void;
   onOpenClientModal?: () => void;
@@ -33,12 +35,6 @@ interface Props {
   draftSeed?: JudicialDraftSeed | null;
   profile?: LawyerProfile;
   onSaveProfile?: (profile: LawyerProfile) => void;
-  cases?: CaseItem[];
-  clients?: Client[];
-  sessions?: Session[];
-  executions?: ExecutionItem[];
-  notes?: NoteItem[];
-  documents?: DocumentItem[];
   clientsCount?: number;
   casesCount?: number;
   todaySessionsCount?: number;
@@ -83,10 +79,13 @@ export const AIAssistantTab: React.FC<Props> = ({
 
   return (
     <div className="flex flex-col gap-3 animate-fadeIn" dir="rtl">
+      {/* حالة موديل الذكاء المحلي: التنزيل والتحقق والتحميل — مكانها الطبيعي
+          عند شاشة الذكاء القضائي عشان المستخدم يشوف اللي بيحصل. */}
+      <AiModelPanel />
       {/* Top Bar & Workspace Mode Switcher */}
       <div
-        style={{ borderColor: '#f1fcfc' }}
-        className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 liquid-glass liquid-glass-card rounded-2xl border shadow-[0_8px_28px_rgba(15,23,42,0.06)] shrink-0"
+        style={{ borderColor: 'var(--app-border)' }}
+        className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 liquid-glass liquid-glass-card app-card rounded-2xl border shadow-[0_8px_28px_rgba(15,23,42,0.06)] shrink-0"
       >
         <div className="flex flex-wrap items-center gap-3 min-w-0">
           <div className="text-xs text-slate-800 dark:text-slate-100 font-bold whitespace-nowrap">
@@ -138,7 +137,7 @@ export const AIAssistantTab: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('cases')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[#f1fcfc] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[color:var(--app-border)] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <FolderTree className="w-3.5 h-3.5 text-slate-700" />
               <span>قضايا المكتب</span>
@@ -146,7 +145,7 @@ export const AIAssistantTab: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('execution-notices')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[#f1fcfc] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[color:var(--app-border)] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <Stamp className="w-3.5 h-3.5 text-slate-700" />
               <span>جدول الإعلانات</span>
@@ -154,7 +153,7 @@ export const AIAssistantTab: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => onNavigateTab('encyclopedia')}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[#f1fcfc] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-100/90 hover:from-white hover:to-slate-200/80 text-slate-800 border border-[color:var(--app-border)] shadow-xs text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <BookOpen className="w-3.5 h-3.5 text-slate-700" />
               <span>الموسوعة القضائية</span>

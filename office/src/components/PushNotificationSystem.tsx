@@ -1,7 +1,8 @@
 import { UI } from '../lib/uiText';
+import { ENTITY_LABELS } from '../lib/entityLabels';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { formatTime } from '../lib/format';
-import { readOfficeCache, readPreference, writePreference, removePreference, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
+import { readPreference } from '../renderer/core/officeCache';
 import {
   BellRing,
   Clock,
@@ -15,18 +16,6 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import { Session, PendingApprovalItem } from '../types';
-
-const ENTITY_LABELS: Record<string, string> = {
-  client: 'موكل',
-  case: 'قضية',
-  session: 'جلسة',
-  document: 'مستند',
-  archive: 'أرشيف',
-  execution: UI.t05,
-  borrow: 'إعارة مستند',
-  note: 'ملاحظة',
-  audio_note: 'تسجيل صوتي',
-};
 
 export interface ApproachingSessionInfo {
   session: Session;
@@ -211,6 +200,14 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
       }
     }
   };
+
+  // أول مرة الإشعارات تبقى محتاجة فعلاً (فيه جلسة قريبة) ولسه الإذن مش متحدد:
+  // بنطلبه. الإذن المتحدد (مقبول/مرفوض) مش بنسأل عليه تاني.
+  useEffect(() => {
+    if (browserPermission !== 'default') return;
+    if (approachingList.length === 0) return;
+    void requestBrowserPermission();
+  }, [browserPermission, approachingList.length]);
 
   // Helper to trigger the actual notification (sound + toast + OS notification + floating banner)
   const firePushNotification = useCallback((info: ApproachingSessionInfo, isManualSim: boolean = false) => {
@@ -465,6 +462,16 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
   return (
     <>
+      {/* إشعارات سطح المكتب مقفولة من المتصفح: بنقولها بالنص بدل ما تفشل بصمت. */}
+      {browserPermission === 'denied' && (
+        <div
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-[10000] w-[calc(100%-2rem)] max-w-md rounded-xl border border-amber-500/40 bg-amber-50 px-4 py-2.5 text-center text-xs font-bold text-amber-900 shadow-xl"
+          dir="rtl"
+          role="status"
+        >
+          إشعارات سطح المكتب مقفولة من إعدادات المتصفح — إشعارات البرنامج الداخلية شغالة زي ما هي.
+        </div>
+      )}
       {/* Global Floating Push Notification Stack (Top-Right / Top-Center) */}
       {(activeAlert || (isApprovalBannerVisible && pendingApprovals.length > 0)) && (
         <div
@@ -473,7 +480,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
         >
           {/* Pending Approvals Auto-Notification Card */}
           {isApprovalBannerVisible && pendingApprovals.length > 0 && (
-            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.35)] rounded-2xl overflow-hidden border border-emerald-500/45 bg-white/95 dark:bg-slate-950/95 backdrop-blur-2xl text-slate-900 dark:text-slate-100">
+            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.35)] rounded-2xl overflow-hidden border border-emerald-500/45 bg-white/95 dark:bg-slate-950/95 text-slate-900 dark:text-slate-100">
               <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-amber-400 to-emerald-500 animate-pulse" />
 
               <div className="p-4 sm:p-5">
@@ -567,7 +574,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
                           setBusyApprovalId(null);
                         }
                       }}
-                      className="flex items-center gap-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                      className="flex items-center gap-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs transition cursor-pointer disabled:opacity-50"
                       title="اعتماد السجل مباشرة"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -616,7 +623,7 @@ export const PushNotificationSystem: React.FC<PushNotificationSystemProps> = ({
 
           {/* Floating Push Notification Banner for Approaching Session */}
           {activeAlert && (
-            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.5)] rounded-2xl overflow-hidden border border-amber-400/40 bg-slate-950/95 dark:bg-slate-950/95 backdrop-blur-2xl text-slate-100">
+            <div className="animate-fade-in transition-all duration-300 pointer-events-auto shadow-[0_20px_50px_rgba(0,0,0,0.5)] rounded-2xl overflow-hidden border border-amber-400/40 bg-slate-950/95 dark:bg-slate-950/95 text-slate-100">
           {/* Top urgency strip */}
           <div className="h-1.5 w-full bg-gradient-to-r from-amber-500 via-rose-500 to-amber-400 animate-pulse" />
 

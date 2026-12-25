@@ -1,5 +1,5 @@
 import React from 'react';
-import { Scale, ShieldCheck, LogOut, AlertTriangle, Loader2, Copy, Check, Monitor, RefreshCw, RotateCcw } from 'lucide-react';
+import { Scale, ShieldCheck, AlertTriangle, Loader2, Copy, Check, RefreshCw, RotateCcw } from 'lucide-react';
 import type { SessionController } from '../auth/session';
 import { ensureDeviceId } from '../auth/hubClient';
 import { getHubBaseUrl, isNativeShell } from '../lib/hubEndpoint';
@@ -32,6 +32,9 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   };
 
   const deviceId = ensureDeviceId();
+  // الربط بينجح والتوكن بيتحفظ، ولو التحقق بعده فشل المستخدم لازم يعرف ليه —
+  // إعادة تحميل واحدة، وبعدها سبب مكتوب بدل حلقة صامتة.
+  const [pairStuck, setPairStuck] = React.useState<string>('');
   // شجرة المكتب: مفيش نسخة تانية ومفيش ربط بجهاز مكتب — الجهاز ده هو المكتب.
   // المكتب هو نفسه السلطة، فمافيش «دخول جهاز» ولا «أول مرة» بحساب.
   const isOfficePc = !isNativeShell() && !getHubBaseUrl();
@@ -70,8 +73,8 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   // قاعدة صلبة: نسخة المكتب ما بتعرضش شاشة ربط عميل أبداً — مهما كانت حالة
   // الجلسة. هي المكتب، فبتجهّز نفسها مديراً عاماً.
   const card = (children: React.ReactNode) => (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#030712] text-slate-100" dir="rtl">
-      <div className="w-full max-w-lg liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-2xl p-6 space-y-5">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[color:var(--app-bg)] text-slate-100" dir="rtl">
+      <div className="w-full max-w-lg liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-2xl p-6 space-y-5">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-amber-500/15 border border-amber-400/30 text-amber-400">
             <Scale className="w-6 h-6" />
@@ -121,7 +124,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
         )}
         <button
           onClick={() => void repairAndReload()}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold hover:bg-amber-400"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-[var(--accent-contrast)] text-xs font-bold hover:bg-amber-400"
         >
           <RotateCcw className="w-4 h-4" />
           <span>مسح الكاش وتحديث الصفحة</span>
@@ -217,7 +220,39 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   return card(
     <div className="space-y-4">
       {state.error && <p className="text-[11px] text-amber-200 leading-relaxed">{state.error}</p>}
-      <PairingForm onPaired={() => void run(session.refresh)} />
+      {pairStuck && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-100">
+          <b>الربط تم، بس الدخول ما كملش.</b> السبب: {pairStuck}. جرّب «إعادة المحاولة»، ولو اتكرر اتأكد إن التليفون على نفس شبكة المكتب.
+        </div>
+      )}
+      <PairingForm
+        onPaired={() => {
+          setPairStuck('');
+          void run(session.refresh);
+          window.setTimeout(() => {
+            if (!document.body.innerText.includes('دخول الأجهزة')) {
+              try { sessionStorage.removeItem('legalai_pair_reloaded'); } catch { /* ignore */ }
+              return;
+            }
+            let reloaded = false;
+            try { reloaded = sessionStorage.getItem('legalai_pair_reloaded') === '1'; } catch { /* ignore */ }
+            if (!reloaded) {
+              try { sessionStorage.setItem('legalai_pair_reloaded', '1'); } catch { /* ignore */ }
+              window.location.reload();
+              return;
+            }
+            const st = state.status;
+            const reason = st === 'revoked' || state.revoked
+              ? 'المكتب رفض الجهاز ده (الربط اتلغى من عنده)'
+              : st === 'hub_outdated'
+                ? 'نسخة المكتب أقدم من نسخة التطبيق، فمش بتعرف تتحقق من الجهاز'
+                : state.error
+                  ? state.error
+                  : 'المكتب مش راد على التحقق بعد الربط';
+            setPairStuck(reason);
+          }, 2200);
+        }}
+      />
       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
         لو المكتب شغّال والاتصال سليم، الربط بيفتح البرنامج على طول. لو لسه مش واصل، جرّب «إعادة المحاولة» بعد ما تتأكد من العنوان.
       </p>

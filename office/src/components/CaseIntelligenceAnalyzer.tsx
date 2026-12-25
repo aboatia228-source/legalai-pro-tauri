@@ -1,4 +1,6 @@
 import { UI } from '../lib/uiText';
+import type { JudicialSourcesProps } from '../types';
+import { useJudicialCaseContext } from '../hooks/useJudicialCaseContext';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -28,18 +30,8 @@ import {
   requestCaseDossierAnalysis,
 } from '../lib/judicialAiClient';
 
-interface CaseIntelligenceAnalyzerProps {
-  cases: CaseItem[];
-  clients: Client[];
-  sessions: Session[];
-  executions: ExecutionItem[];
-  notes: NoteItem[];
-  documents: DocumentItem[];
+interface CaseIntelligenceAnalyzerProps extends JudicialSourcesProps {
   onExportToDraftStudio: (seed: Omit<JudicialDraftSeed, 'id'>) => void;
-  onAddNotice?: (notice: Partial<ExecutionItem>) => void;
-  onAddSession?: (session: Omit<Session, 'id'>) => void;
-  onAddNote?: (note: Omit<NoteItem, 'id'>) => void;
-  onNotify?: (msg: string) => void;
 }
 
 const ANALYSIS_CACHE_KEY = 'legalai_case_analysis_cache_v1';
@@ -96,17 +88,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
     setSelectedDocIds(caseDocuments.slice(0, 3).map((d) => d.id));
   }, [selectedCaseId]);
 
-  const caseContext = useMemo(() => {
-    if (!selectedCase) return null;
-    return buildJudicialCaseContext({
-      caseItem: selectedCase,
-      clients,
-      sessions,
-      executions,
-      notes,
-      documents,
-    });
-  }, [selectedCase, clients, sessions, executions, notes, documents]);
+  const caseContext = useJudicialCaseContext(selectedCase, { clients, sessions, executions, notes, documents });
 
   const cacheKey = selectedCase ? selectedCase.id : '__manual__';
   const currentReport = reportByKey[cacheKey] || null;
@@ -273,13 +255,13 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
 
   return (
     <div
-      className="sheet-surface bg-white/95 dark:bg-slate-900/95 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100 overflow-hidden"
+      className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-slate-900 dark:text-slate-100 overflow-hidden"
       dir="rtl"
     >
       {/* Top Header */}
       <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] flex items-center justify-center shrink-0">
             <FileSearch className="w-5 h-5" />
           </div>
           <div>
@@ -296,7 +278,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
             <button
               type="button"
               onClick={() => handleExportDefensesToStudio()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <Wand2 className="w-3.5 h-3.5" />
               <span>صياغة مذكرة دفاع في A4</span>
@@ -464,7 +446,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
             type="button"
             onClick={handleRunAnalysis}
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 whitespace-nowrap"
           >
             {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Scale className="w-4 h-4" />}
             <span>{loading ? 'جاري فحص الملفات واستخلاص الدفوع...' : 'بدء التحليل القضائي الشامل'}</span>
@@ -494,7 +476,7 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
               <button
                 type="button"
                 onClick={handleRunAnalysis}
-                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer transition whitespace-nowrap"
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs cursor-pointer transition whitespace-nowrap"
               >
                 تحليل الملف المختار الآن
               </button>

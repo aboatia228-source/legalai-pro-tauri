@@ -157,7 +157,7 @@ export const GovBrowserTab: React.FC<{
   ];
 
   // Environment check
-  const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron || (window as any).nativeAPI?.isElectron);
+  const isElectron = typeof window !== 'undefined' && Boolean(window.hostApi?.isElectron || (window as any).nativeAPI?.isElectron);
   // على التليفون مفيش iframe: بنفتح الموقع في نافذة تصفح حقيقية جوه التطبيق
   // (GovBrowserPlugin). مواقع الحكومة بترفض الإطارات، لكن بيفتحوا عادي كصفحة كاملة.
   const isNativeShell =
@@ -172,6 +172,12 @@ export const GovBrowserTab: React.FC<{
     catch { setNativeOpenMessage('نافذة التصفح الداخلية ما اتفتحتش. جرّب «متصفح الجهاز» لفتح الرابط مباشرة.'); }
     finally { setNativeStarting(false); }
   };
+  // في نسخة Tauri: المتصفح بيتفتح كـchild webview جوه اللوحة نفسها (مش نافذة
+  // منفصلة ومش iframe — مواقع الحكومة بترفض الإطارات).
+  const govEmbedApi = typeof window !== 'undefined' ? (window as any).hostApi?.govEmbed : null;
+  const isTauriShell = Boolean(govEmbedApi);
+  const govEmbedRef = useRef<HTMLDivElement | null>(null);
+  const windowOpenedRef = useRef(false);
   const isLocalHost =
     typeof window !== 'undefined' &&
     ['localhost', '127.0.0.1'].includes(window.location.hostname);
@@ -193,6 +199,8 @@ export const GovBrowserTab: React.FC<{
   const [hasIframeError, setHasIframeError] = useState<boolean>(false);
   const [iframeErrorReason, setIframeErrorReason] = useState<string>('');
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState<boolean>(false);
+  // فشل فتح الـchild webview: بيتقال بالاسم على الشاشة بدل مساحة بيضا ساكتة.
+  const [embedError, setEmbedError] = useState<string>('');
 
   // على التليفون: الموقع يتفتح لوحده في نافذة التصفح الداخلية بدل ما المستخدم
   // يدوس زرار. مرة واحدة لكل رابط، واللوحة بتفضل كاحتياطي لو ما اتفتحتش.
@@ -203,6 +211,68 @@ export const GovBrowserTab: React.FC<{
     autoOpenedNativeRef.current = currentUrl;
     void openNativeWebView(currentUrl);
   }, [isNativeShell, isElectron, currentUrl]);
+
+  // فتح الـchild webview أول ما اللوحة تترسم، ومزامنة حدوده مع الـDOM
+  // (resize/scroll/zoom/fullscreen) — الغلاف بيرسمه فوق الـplaceholder.
+  useEffect(() => {
+    try { fetch('/__bridge_ping?gov=effect&shell=' + (isTauriShell ? '1' : '0') + '&el=' + (govEmbedRef.current ? '1' : '0') + '&api=' + (govEmbedApi ? '1' : '0')); } catch (e) {}
+    if (!isTauriShell) return;
+    const el = govEmbedRef.current;
+    const api = govEmbedApi;
+    if (!el || !api) return;
+    let opened = false;
+    const bounds = () => {
+      const r = el.getBoundingClientRect();
+      return { x: Math.round(r.left), y: Math.round(r.top), width: Math.max(1, Math.round(r.width)), height: Math.max(1, Math.round(r.height)) };
+    };
+    const sync = () => {
+      const b = bounds();
+      if (!opened) {
+        opened = true;
+        try { fetch('/__bridge_ping?gov=call&url=' + encodeURIComponent(String(currentUrl).slice(0, 60))); } catch (e) {}
+        void Promise.resolve(api.open({ url: currentUrl, ...b }))
+          .then(() => { setEmbedError(''); try { fetch('/__bridge_ping?gov=open_ok&b=' + encodeURIComponent(JSON.stringify(b))); } catch (e) {} })
+          .catch((e: unknown) => {
+            opened = false;
+            const msg = e instanceof Error ? e.message : String(e);
+            setEmbedError(msg);
+            try { fetch('/__bridge_ping?gov=open_fail&msg=' + encodeURIComponent(msg)); } catch (e) {}
+            console.error('[gov-embed] open failed:', msg);
+            // الغلاف بيرفض أوامر التطبيق على أصل localhost (ACL)، فبنفتح
+            // البوابة في نافذة جديدة من الـwebview نفسه — مسار مسموح دايمًا.
+            if (/ACL|not allowed/i.test(msg) && !windowOpenedRef.current) {
+              windowOpenedRef.current = true;
+              window.open(currentUrl, '_blank');
+            }
+          });
+      } else {
+        void Promise.resolve(api.bounds(b)).catch(() => {});
+      }
+    };
+    sync();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener('resize', sync);
+    window.addEventListener('scroll', sync, true);
+    const timer = window.setInterval(sync, 1500);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', sync);
+      window.removeEventListener('scroll', sync, true);
+      window.clearInterval(timer);
+      void Promise.resolve(api.close()).catch(() => {});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTauriShell]);
+
+  useEffect(() => {
+    if (!isTauriShell || !govEmbedApi) return;
+    void Promise.resolve(govEmbedApi.navigate({ url: currentUrl })).catch((e: unknown) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      setEmbedError(msg);
+      console.error('[gov-embed] navigate failed:', msg);
+    });
+  }, [currentUrl, isTauriShell, govEmbedApi]);
 
   const webHistoryRef = useRef<{ stack: string[]; index: number }>({
     stack: [initialPortal.url],
@@ -410,6 +480,7 @@ export const GovBrowserTab: React.FC<{
   };
 
   const handleGoBack = () => {
+    if (isTauriShell && govEmbedApi) { void Promise.resolve(govEmbedApi.action({ action: 'back' })).catch(() => {}); }
     if (isElectron && webviewRef.current) {
       try {
         if (webviewRef.current.canGoBack()) {
@@ -542,8 +613,8 @@ export const GovBrowserTab: React.FC<{
   };
 
   const handleOpenElectronWindow = (targetUrl = currentUrl) => {
-    if (window.electronAPI?.openGovWindow) {
-      window.electronAPI.openGovWindow(targetUrl);
+    if (window.hostApi?.openGovWindow) {
+      window.hostApi.openGovWindow(targetUrl);
       if (onNotify) {
         onNotify('تم فتح البوابة في نافذة رسمية مستقلة مع بقاء جلسة تسجيل الدخول وكلمات المرور محفوظة');
       }
@@ -577,7 +648,7 @@ export const GovBrowserTab: React.FC<{
     >
       {/* Top Header & Compact Action Keys (CSS Selector 1 — shrinks & auto-collapses after destination pick) */}
       <div
-        className={`shrink-0 liquid-glass liquid-glass-card rounded-2xl border border-[#f1fcfc] shadow-[0_8px_24px_rgba(15,23,42,0.05)] transition-all ${
+        className={`shrink-0 liquid-glass liquid-glass-card app-card rounded-2xl border border-[color:var(--app-border)] shadow-[0_8px_24px_rgba(15,23,42,0.05)] transition-all ${
           isHeaderCollapsed ? 'px-3 py-2' : 'p-2.5 sm:p-3 space-y-2'
         }`}
       >
@@ -585,7 +656,7 @@ export const GovBrowserTab: React.FC<{
           /* Auto-Collapsed Slim Single-Row Bar */
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-white to-slate-200/80 border border-[#f1fcfc] flex items-center justify-center text-slate-800 shadow-2xs shrink-0">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-white to-slate-200/80 border border-[color:var(--app-border)] flex items-center justify-center text-slate-800 shadow-2xs shrink-0">
                 <ActivePortalIcon className="w-4 h-4 text-amber-600" />
               </div>
               <div className="flex items-center gap-2 min-w-0 text-xs">
@@ -631,7 +702,7 @@ export const GovBrowserTab: React.FC<{
                   id="gov-open-detached-btn"
                   type="button"
                   onClick={() => handleOpenElectronWindow()}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
                   title="فتح البوابة في نافذة رسمية مستقلة كاملة الصلاحيات"
                 >
                   <span>نافذة مستقلة</span>
@@ -643,7 +714,7 @@ export const GovBrowserTab: React.FC<{
                   href={currentUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0"
                   title="فتح البوابة مباشرة في تبويب متصفح خارجي"
                 >
                   <span>فتح خارجياً</span>
@@ -658,7 +729,7 @@ export const GovBrowserTab: React.FC<{
             {/* Compact Header Title Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-white to-slate-200/80 border border-[#f1fcfc] flex items-center justify-center text-slate-800 shadow-2xs shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-white to-slate-200/80 border border-[color:var(--app-border)] flex items-center justify-center text-slate-800 shadow-2xs shrink-0">
                   <Landmark className="w-4 h-4 text-slate-700" />
                 </div>
                 <div className="min-w-0">
@@ -703,7 +774,7 @@ export const GovBrowserTab: React.FC<{
                     id="gov-open-detached-btn"
                     type="button"
                     onClick={() => handleOpenElectronWindow()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
                     title="فتح البوابة في نافذة رسمية مستقلة كاملة الصلاحيات"
                   >
                     <span>نافذة مستقلة</span>
@@ -715,7 +786,7 @@ export const GovBrowserTab: React.FC<{
                     href={currentUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-b from-white to-slate-200/85 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] text-xs font-bold transition shadow-2xs whitespace-nowrap shrink-0"
                     title="فتح البوابة مباشرة في تبويب متصفح خارجي"
                   >
                     <span>فتح مباشرة</span>
@@ -726,7 +797,7 @@ export const GovBrowserTab: React.FC<{
             </div>
 
             {/* Compact Security & Session Metadata Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-lg liquid-glass-strip border border-[#f1fcfc] text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 rounded-lg liquid-glass-strip border border-[color:var(--app-border)] text-[11px]">
               <div className="flex items-center gap-1.5 text-slate-700">
                 <KeyRound className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <span className="font-semibold text-emerald-700">الجلسات محفوظة تلقائياً</span>
@@ -766,11 +837,12 @@ export const GovBrowserTab: React.FC<{
                       onClick={() => handleSelectPortal(portal)}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                         isActive
-                          ? 'bg-gradient-to-b from-slate-200/95 via-slate-100 to-white text-slate-900 shadow-2xs border border-slate-400/70 ring-1 ring-[#f1fcfc]'
-                          : 'bg-white/85 hover:bg-white text-slate-700 border border-slate-200/90 hover:border-slate-300'
+                          ? 'bg-gradient-to-b from-slate-200/95 via-slate-100 to-white text-slate-900 shadow-2xs border border-slate-400/70 ring-1 ring-[color:var(--app-border)] dark:from-white/20 dark:via-white/10 dark:to-white/5 dark:text-slate-100 dark:border-white/25'
+                          : 'bg-white/85 hover:bg-white text-slate-700 border border-slate-200/90 hover:border-slate-300 dark:bg-white/10 dark:hover:bg-white/15 dark:text-slate-200 dark:border-white/15'
                       }`}
                     >
                       <IconComp className={`w-3.5 h-3.5 ${isActive ? 'text-amber-600' : 'text-slate-600'}`} />
+                      {/* الشريحة خلفيتها فاتحة في الوضعين — النص غامق صريح عشان ما يورثش أبيض من الأب */}
                       <span>{portal.shortTitle}</span>
                     </button>
                   );
@@ -803,7 +875,7 @@ export const GovBrowserTab: React.FC<{
 
       {/* Embedded Integrated Web Browser Window (Prioritized Viewport Height) */}
       <div
-        className={`liquid-glass rounded-2xl border border-[#f1fcfc] shadow-[0_14px_40px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col transition-all ${
+        className={`liquid-glass liquid-glass-card app-card rounded-2xl border border-[color:var(--app-border)] shadow-[0_14px_40px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col transition-all ${
           isFullscreen
             ? 'flex-1 min-h-0'
             : isHeaderCollapsed
@@ -1003,7 +1075,7 @@ export const GovBrowserTab: React.FC<{
                   }}
                   className={`px-2 py-0.5 rounded text-[10px] font-bold border transition cursor-pointer ${
                     useProxy
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/40'
                       : 'bg-white text-slate-700 border-slate-200'
                   }`}
                   title="التبديل بين وسيط التخطي الداخلي للروابط والاتصال المباشر"
@@ -1026,7 +1098,7 @@ export const GovBrowserTab: React.FC<{
 
         {/* Browser Screen Viewport */}
         <div className="relative w-full bg-white/95 overflow-hidden flex-1 min-h-0">
-          {isElectron ? (
+          {isElectron && !isTauriShell ? (
             /* Official Native Chromium Embedded Browser in Desktop Electron EXE */
             React.createElement('webview', {
               ref: webviewRef,
@@ -1038,6 +1110,33 @@ export const GovBrowserTab: React.FC<{
               className: 'w-full h-full border-0 bg-white',
               style: { display: 'inline-flex', width: '100%', height: '100%' },
             })
+          ) : isTauriShell ? (
+            /* نسخة Tauri: child webview من الغلاف بيترسم فوق المكان ده. لو فشل،
+               الرسالة بتظهر بالحرف وزرار النافذة المنفصلة بيبقى شغال. */
+            <div className="w-full h-full flex flex-col">
+              {embedError && (
+                <div className="shrink-0 m-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11.5px] leading-5 text-rose-800 dark:border-rose-400/40 dark:bg-rose-500/10 dark:text-rose-200" role="alert">
+                  <b>المتصفح الداخلي ما فتحش.</b> السبب: <span dir="ltr" className="font-mono">{embedError}</span>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { void (window as any).hostApi?.openGovWindow?.(currentUrl); }}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-[11px] cursor-pointer"
+                    >
+                      افتح في نافذة منفصلة
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setEmbedError(''); setIframeKey((k) => k + 1); }}
+                      className="px-3 py-1.5 rounded-lg bg-white text-rose-700 border border-rose-300 font-bold text-[11px] cursor-pointer"
+                    >
+                      حاول تاني
+                    </button>
+                  </div>
+                </div>
+              )}
+              <div ref={govEmbedRef} className="w-full flex-1 min-h-0 bg-white" data-gov-embed="1" />
+            </div>
           ) : (
             /* على التليفون: نافذة تصفح حقيقية بدل الإطار */
             isNativeShell ? (
@@ -1063,7 +1162,7 @@ export const GovBrowserTab: React.FC<{
                     type="button"
                     disabled={nativeStarting}
                     onClick={() => void openNativeWebView(currentUrl)}
-                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs cursor-pointer"
                   >
                     {nativeStarting ? 'جاري فتح النافذة…' : 'فتح الموقع في المتصفح الداخلي'}
                   </button>
@@ -1117,7 +1216,7 @@ export const GovBrowserTab: React.FC<{
           )}
 
           {hasIframeError && (
-            <div className="absolute inset-0 bg-gradient-to-br from-white/95 via-slate-50/95 to-slate-200/90 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center z-30 space-y-4">
+            <div className="absolute inset-0 bg-gradient-to-br from-white/95 via-slate-50/95 to-slate-200/90 flex flex-col items-center justify-center p-6 text-center z-30 space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200 shadow-xs">
                 <AlertCircle className="w-8 h-8" />
               </div>
@@ -1137,7 +1236,7 @@ export const GovBrowserTab: React.FC<{
                 {isElectron ? (
                   <button
                     onClick={() => handleOpenElectronWindow()}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] font-bold text-xs shadow-sm transition cursor-pointer flex items-center gap-2"
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] font-bold text-xs shadow-sm transition cursor-pointer flex items-center gap-2"
                   >
                     <ExternalLink className="w-4 h-4 text-slate-700" />
                     <span>فتح في نافذة مستقلة (حفظ الجلسة)</span>
@@ -1146,7 +1245,7 @@ export const GovBrowserTab: React.FC<{
                   <button
                     type="button"
                     onClick={() => openExternally(currentUrl)}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[#f1fcfc] font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-white to-slate-200 hover:from-white hover:to-slate-200 text-slate-900 border border-[color:var(--app-border)] font-bold text-xs shadow-sm transition flex items-center gap-2 cursor-pointer"
                   >
                     <ExternalLink className="w-4 h-4 text-slate-700" />
                     <span>فتح البوابة في متصفح الجهاز</span>

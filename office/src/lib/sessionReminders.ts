@@ -26,7 +26,6 @@ export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
 
 const SETTINGS_KEY = 'legalai_reminder_settings';
 const DISMISS_KEY = 'legalai_dismissed_reminders';
-const CHANNEL_ID = 'sessions';
 
 export type ReminderKind = 'night_before' | 'same_day';
 
@@ -197,7 +196,7 @@ function currentPlatform(): Platform {
   if (typeof window === 'undefined') return 'web';
   const cap = (window as any).Capacitor;
   if (cap?.isNativePlatform?.()) return 'android';
-  if ((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData) return 'desktop';
+  if ((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData) return 'desktop';
   return 'web';
 }
 
@@ -308,7 +307,7 @@ export async function syncSessionReminders(
         /* ignore */
       }
     }
-    const electronApi = (window as any).electronAPI;
+    const electronApi = (window as any).hostApi;
     // على الكمبيوتر: تنبيه نظام من العملية الرئيسية (بيظهر حتى لو النافذة في الـTray).
     if (electronApi?.notify && !(window as any).__legalaiElectronDismissHook) {
       (window as any).__legalaiElectronDismissHook = true;

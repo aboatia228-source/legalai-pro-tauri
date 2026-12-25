@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, ChevronRight, Library, Search, Sparkles, AlertTriangle, ExternalLink } from 'lucide-react';
+import { BookOpen, ChevronRight, Library, Search, Sparkles, AlertTriangle } from 'lucide-react';
 import { CaseItem, ExecutionItem, LawyerProfile } from '../types';
 import { JudicialCategory } from './JudicialAIStudio';
 import { getDocument, listDocuments, searchInLibrary, libraryCounts } from '../lib/judicial/libraryCorpus';
@@ -179,7 +179,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
   // ---------- reader ----------
   if (doc) {
     return (
-      <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <button onClick={() => setDoc(null)} className="self-start flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-300 cursor-pointer">
           <ChevronRight className="w-4 h-4" /> رجوع
         </button>
@@ -196,7 +196,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
   // ---------- branch view ----------
   if (library) {
     return (
-      <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="flex items-center justify-between gap-2">
           <button onClick={() => { setLibraryId(null); setResults([]); setQuery(''); setError(null); }}
                   className="flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-300 cursor-pointer">
@@ -217,14 +217,14 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
                        placeholder={`ابحث داخل ${library.title}…`}
                        className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 pr-9 pl-3 py-2 text-xs text-slate-800 dark:text-slate-100" />
               </div>
-              <button onClick={() => void runSearch(library)} className="px-3 rounded-xl bg-amber-500 text-slate-950 text-xs font-black cursor-pointer">بحث</button>
+              <button onClick={() => void runSearch(library)} className="px-3 rounded-xl bg-amber-500 text-[var(--accent-contrast)] text-xs font-black cursor-pointer">بحث</button>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
               {KIND_FILTERS.map((filter) => (
                 <button key={filter.id || 'all'} onClick={() => void applyKind(library, filter.id)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                          kind === filter.id ? 'bg-amber-500 text-slate-950 border-amber-400' : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
+                          kind === filter.id ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-400' : 'border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
                         }`}>{filter.label}</button>
               ))}
             </div>
@@ -255,7 +255,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
   // ---------- libraries + global search ----------
   return (
     <div className="min-h-full flex flex-col">
-      <div className="p-4 sm:p-5 liquid-glass liquid-glass-card rounded-2xl gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl min-h-full flex flex-col">
+      <div className="p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl min-h-full flex flex-col">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
@@ -280,7 +280,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
                    placeholder="ابحث في كل المكتبة…"
                    className="w-full rounded-xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 pr-9 pl-3 py-2 text-xs text-slate-800 dark:text-slate-100" />
           </div>
-          <button onClick={() => void runSearch(undefined)} className="px-3 rounded-xl bg-amber-500 text-slate-950 text-xs font-black cursor-pointer">بحث</button>
+          <button onClick={() => void runSearch(undefined)} className="px-3 rounded-xl bg-amber-500 text-[var(--accent-contrast)] text-xs font-black cursor-pointer">بحث</button>
         </div>
 
         {error && (

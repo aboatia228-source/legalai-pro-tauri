@@ -8,7 +8,7 @@
 import { hubCreateBranch, hubListBranches, hubListUsers, hubUpsertUser, hubUpsertUserResult } from './hubClient';
 import {
   DEFAULT_BRANCH_ID,
-  isGeneralManager,
+  isFullAccessRole,
   isUserRole,
   normalizeRole,
   type RoleProfile,
@@ -43,10 +43,9 @@ export interface InviteRecord {
   deviceId?: string;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function assertCanManage(actor: RoleProfile | null | undefined): void {
-  if (!isGeneralManager(actor)) {
+  if (!isFullAccessRole(actor?.role)) {
     throw new Error('إدارة المستخدمين والصلاحيات من اختصاص المدير العام فقط.');
   }
 }

@@ -6,20 +6,16 @@ import dns from 'dns';
 import net from 'net';
 import path from 'path';
 import os from 'os';
-import { spawnSync } from 'node:child_process';
 import fs from 'fs';
 import crypto from 'crypto';
 import dgram from 'dgram';
 import dotenv from 'dotenv';
-import { exec } from 'child_process';
+import { exec, spawn } from 'child_process';
 import { createClient } from '@supabase/supabase-js';
 import QRCode from 'qrcode';
 import {
   toEpochMs,
   toIsoTimestamp,
-  recordFingerprint,
-  firstNonEmpty,
-  expandSyncExtraFields,
   normalizeClientRecord,
   normalizeCaseRecord,
   normalizeSessionRecord,
@@ -34,8 +30,8 @@ import {
   toAndroidWire,
   sortByUpdatedDesc,
   sortSessionsByDateDesc,
-  mergeSortedLists,
 } from './src/utils/syncNormalizer';
+import { entityAliasesOf } from './src/utils/syncEntityAliases';
 import {
   createAccessController,
   createStoreRoleDirectory,
@@ -44,7 +40,6 @@ import {
 import {
   applyVersionGuard,
   appendAuditLog,
-  appendConflicts,
   recordTime,
   recordVersion,
   resolveConflict,
@@ -60,7 +55,11 @@ import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { scanClientRoot, scanClientDir, buildDriftReport } from './server/folderTree';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
-import { canAccessModule, isActiveProfile, roleDefaultModules } from './src/auth/roles';
+import {
+  isActiveProfile,
+  isFullAccessRole,
+  roleDefaultModules,
+} from './src/auth/roles';
 import { canReadOfficeFinance } from './src/lib/financeVisibility';
 import { makeNoticeFeed } from './src/server/noticeFeed';
 
@@ -143,20 +142,61 @@ function isUsableHubIPv4(ip: string): boolean {
  * adapter that actually reaches the network, so a link-local 169.254 fallback
  * never gets picked as the hub address.
  */
-function detectDefaultRouteIp(): string | null {
-  const probes = ['8.8.8.8', '1.1.1.1'];
-  for (const host of probes) {
+// نتيجة كشف واجهة المسار الافتراضي محفوظة، والسوكت بيتقفل جوّه الـconnect
+// callback. قبل كده كانت الدالة بتعمل سوكتين UDP في كل نداء من ٧ مسارات،
+// و`connect` غير متزامن فـ`close` كان بيسبقها، ومفيش `error` handler —
+// أي ENOBUFS كان بيطلع «Emitted 'error' event on Socket instance» ويوقّع
+// السيرفر كله (لوج المستخدم ٢٥ ديسمبر).
+let routeIpCache: { ip: string; at: number } = { ip: '', at: 0 };
+let routeProbeInFlight = false;
+const ROUTE_CACHE_MS = 60_000;
+
+function probeDefaultRouteIp(): void {
+  if (routeProbeInFlight) return;
+  routeProbeInFlight = true;
+  const hosts = ['8.8.8.8', '1.1.1.1'];
+  let index = 0;
+  const next = (): void => {
+    if (index >= hosts.length) { routeProbeInFlight = false; return; }
+    const host = hosts[index++];
+    let socket: any;
     try {
-      const socket = dgram.createSocket('udp4');
-      socket.connect(53, host);
-      const address = socket.address();
-      socket.close();
-      const ip = address && typeof address === 'object' ? String((address as any).address || '') : '';
-      if (isUsableHubIPv4(ip)) return ip;
+      socket = dgram.createSocket('udp4');
     } catch {
-      /* try the next probe */
+      next();
+      return;
     }
-  }
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
+      try { socket.close(); } catch { /* already closed */ }
+      next();
+    };
+    // خطأ على سوكت UDP مابيوقعش العملية: بيتسجّل وبيتجاهل، والكشف بيرجع
+    // للواجهة المحلية العادية في detectServerNetworkInterfaces.
+    socket.on('error', () => { finish(); });
+    socket.once('connect', () => {
+      try {
+        const address = socket.address();
+        const ip = address && typeof address === 'object' ? String((address as any).address || '') : '';
+        if (isUsableHubIPv4(ip)) routeIpCache = { ip, at: Date.now() };
+      } catch { /* socket closed under us */ }
+      finish();
+    });
+    try {
+      socket.connect(53, host);
+    } catch {
+      finish();
+    }
+  };
+  next();
+}
+
+function detectDefaultRouteIp(): string | null {
+  const fresh = routeIpCache.ip && Date.now() - routeIpCache.at < ROUTE_CACHE_MS;
+  if (!fresh) probeDefaultRouteIp();
+  if (routeIpCache.ip && isUsableHubIPv4(routeIpCache.ip)) return routeIpCache.ip;
   return null;
 }
 
@@ -311,6 +351,120 @@ async function startServer() {
     return express.json({ limit: '50mb' })(req, res, next);
   });
 
+  // مسار واحد للمقارنة: resolve، وبعدين realpath لو المسار موجود، وبعدين توحيد
+  // حالة الأحرف على ويندوز (NTFS مش حساس لحالة الأحرف، فالمقارنة النصية لازم
+  // تبقى زيها).
+  function normalizeForCompare(value: string): string {
+    let out = '';
+    try { out = path.resolve(String(value || '')); } catch { return ''; }
+    try { out = fs.realpathSync(out); } catch { /* لسه مش موجود */ }
+    return process.platform === 'win32' ? out.toLowerCase() : out;
+  }
+
+  // المسار لازم يكون جوّه الجذر: path.relative مش مقارنة بادئة نصية، عشان
+  // «مستندات-قديمة» ما تتحسبش جوّه «مستندات».
+  function isPathInsideRealRoot(target: string, root: string): boolean {
+    const t = normalizeForCompare(target);
+    const r = normalizeForCompare(root);
+    if (!t || !r) return false;
+    const rel = path.relative(r, t);
+    if (!rel) return true;
+    if (path.isAbsolute(rel)) return false;
+    return rel !== '..' && !rel.startsWith(`..${path.sep}`);
+  }
+
+  // المسار المسجّل مش أي مسار موجود على القرص: لازم يطابق صف قضية أو صف موكل
+  // في مخزن المكتب نفسه.
+  function registeredFolderRow(rows: any[], readers: ((row: any) => any)[], dirRaw: string): any | null {
+    const target = normalizeForCompare(dirRaw);
+    if (!target) return null;
+    for (const row of (Array.isArray(rows) ? rows : [])) {
+      for (const read of readers) {
+        const raw = String(read(row) || '').trim();
+        if (!raw) continue;
+        if (normalizeForCompare(raw) === target) return row;
+      }
+    }
+    return null;
+  }
+
+  function registeredCaseFolder(dirRaw: string): { folder: string; row: any } | null {
+    try {
+      const store = ensureStoreInitialized();
+      const row = registeredFolderRow(
+        store.cases as any[],
+        [(r) => r?.dir, (r) => r?.folderPath, (r) => r?.folder_path],
+        dirRaw
+      );
+      const folder = row ? String(row.dir || row.folderPath || row.folder_path || '').trim() : '';
+      return row && folder ? { folder: path.resolve(folder), row } : null;
+    } catch { return null; }
+  }
+
+  function registeredClientFolder(dirRaw: string): { folder: string; row: any } | null {
+    try {
+      const store = ensureStoreInitialized();
+      const row = registeredFolderRow(
+        store.clients as any[],
+        [(r) => r?.folder_path, (r) => r?.folderPath, (r) => r?.dir],
+        dirRaw
+      );
+      const folder = row ? String(row.folder_path || row.folderPath || row.dir || '').trim() : '';
+      return row && row && folder ? { folder: path.resolve(folder), row } : null;
+    } catch { return null; }
+  }
+
+  // مجلد المستندات العامة: الجذر الوحيد اللي بيتفتح للحفظ من غير قضية أو موكل.
+  // مش جذر البيت ولا مجلد البيانات، عشان ما تتفتحش الكتابة في أي مسار عشوائي.
+  function generalDocumentsRoot(): string {
+    const configured = String(process.env.LEGALAI_GENERAL_DOCS_DIR || '').trim();
+    const root = configured ? path.resolve(configured) : path.join(os.homedir(), '.legalai-pro', 'documents', 'General');
+    fs.mkdirSync(root, { recursive: true });
+    return root;
+  }
+
+  // الجذور المعتمدة: مجلدات القضايا والموكلين المسجّلة + مجلد المستندات العامة.
+  function documentSaveAllowedRoots(): string[] {
+    const roots = new Set<string>();
+    const push = (value: any) => {
+      const raw = String(value || '').trim();
+      if (!raw) return;
+      const normalized = normalizeForCompare(raw);
+      if (normalized) roots.add(normalized);
+    };
+    try {
+      const store = ensureStoreInitialized();
+      for (const row of (Array.isArray(store.cases) ? store.cases : [])) { push(row?.dir); push(row?.folderPath); push(row?.folder_path); }
+      for (const row of (Array.isArray(store.clients) ? store.clients : [])) { push(row?.folder_path); push(row?.folderPath); push(row?.dir); }
+    } catch { /* المخزن لسه بيقوم */ }
+    try { push(generalDocumentsRoot()); } catch { /* مجلد المستندات العامة مش قابل للإنشاء */ }
+    return Array.from(roots);
+  }
+
+  // أقرب مجلد موجود فعلاً على المسار، بعد realpath: ده اللي بيمنع اللينك الرمزي
+  // اللي بيشاور برّه الجذور قبل ما mkdir يتنفذ ويصنع مجلد برّه.
+  function nearestExistingRealPath(target: string): string {
+    let current = '';
+    try { current = path.resolve(String(target || '')); } catch { return ''; }
+    for (let i = 0; i < 64; i += 1) {
+      try { return fs.realpathSync(current); } catch { /* لسه مش موجود */ }
+      const parent = path.dirname(current);
+      if (!parent || parent === current) return '';
+      current = parent;
+    }
+    return '';
+  }
+
+  function isPathInsideRoots(target: string, roots: string[]): boolean {
+    const raw = String(target || '');
+    if (!raw) return false;
+    // الصعود بـ«..» مرفوض قبل أي resolve، لأن resolve بيشيله وبيخفي المحاولة.
+    if (raw.split(/[\\/]+/).includes('..')) return false;
+    const resolved = normalizeForCompare(raw);
+    if (!resolved) return false;
+    return roots.some((root) => Boolean(root) && (resolved === root || resolved.startsWith(root + path.sep)));
+  }
+
   // حفظ مستند الماسح في مجلد القضية على جهاز المكتب.
   //
   // نفس شجرة التصنيفات اللي بيستخدمها غلاف إلكترون (documents:save-file)، لكن
@@ -332,32 +486,89 @@ async function startServer() {
 
   app.post('/api/documents/save-file', async (req, res) => {
     try {
-      const saveRole = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && saveRole !== 'general_manager') {
+      // الهوية أولًا: المسار ده مسجّل قبل attachActor (سطر 492)، فبنحل الهوية
+      // بنفسه بدل ما نقرا req.legalaiActor اللي لسه مش موجود.
+      const saveActor: any = await accessControl.resolveActor(req);
+      const saveIsOfficeUi = String(saveActor?.source || '') === 'office';
+      const saveIsActiveFullAccess = String(saveActor?.source || '') === 'device'
+        && isActiveProfile(saveActor?.profile)
+        && isFullAccessRole(saveActor?.profile?.role);
+      if (!saveIsOfficeUi && !saveIsActiveFullAccess) {
         return res.status(403).json({
           success: false,
           error: 'DOCUMENT_SAVE_OFFICE_ONLY',
-          message: 'حفظ المستند في مجلد القضية بيتم على جهاز المكتب أو من المدير العام.',
+          message: 'حفظ المستند في مجلد القضية بيتم من واجهة المكتب الموثقة أو من حساب كامل الصلاحية موثّق.',
         });
       }
       const body = (req.body || {}) as any;
-      const caseDir = String(body.caseDir || '').trim();
-      const clientDir = String(body.clientDir || '').trim();
+      const caseDirRaw = String(body.caseDir || '').trim();
+      const clientDirRaw = String(body.clientDir || '').trim();
+      if (caseDirRaw && clientDirRaw) {
+        return res.status(400).json({ success: false, error: 'DOCUMENT_TARGET_AMBIGUOUS', message: 'المستند بيتحفظ في مجلد قضية أو مجلد موكل، مش الاتنين مع بعض.' });
+      }
+      // «..» مرفوضة قبل أي resolve، لأن resolve بيشيلها وبيخفي المحاولة.
+      for (const raw of [caseDirRaw, clientDirRaw]) {
+        if (raw && raw.split(/[\\/]+/).includes('..')) {
+          return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مسار المستند فيه «..» ومرفوض.' });
+        }
+      }
       const category = String(body.categoryId || 'general');
       const categoryFolder = DOCUMENT_CATEGORY_FOLDERS[category] || DOCUMENT_CATEGORY_FOLDERS.general;
-      const docsDir = caseDir
-        ? path.join(path.resolve(caseDir), categoryFolder)
-        : clientDir
-          ? path.join(path.resolve(clientDir), 'مستندات خاصة بالموكل')
-          : path.join(os.homedir(), '.legalai-pro', 'documents');
+
+      // القضية/الموكل لازم يكونوا مسجلين في المخزن. مجلد موجود على القرص مش دليل
+      // إنه مجلد قضية، وكان أي مسار تحت البيت بيتقبل قبل كده.
+      const caseMatch = caseDirRaw ? registeredCaseFolder(caseDirRaw) : null;
+      if (caseDirRaw && !caseMatch) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_REGISTERED', message: 'مجلد القضية مش مسجل في مخزن المكتب. سجّل القضية الأول، أو احفظ في مجلد المستندات العامة.' });
+      }
+      const clientMatch = clientDirRaw ? registeredClientFolder(clientDirRaw) : null;
+      if (clientDirRaw && !clientMatch) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_REGISTERED', message: 'مجلد الموكل مش مسجل في مخزن المكتب. سجّل الموكل الأول، أو احفظ في مجلد المستندات العامة.' });
+      }
+
+      let docsDir = '';
+      let targetRoot = '';
+      let targetKind: 'case' | 'client' | 'general' = 'general';
+      try {
+        if (caseMatch) { targetKind = 'case'; targetRoot = caseMatch.folder; docsDir = path.join(caseMatch.folder, categoryFolder); }
+        else if (clientMatch) { targetKind = 'client'; targetRoot = clientMatch.folder; docsDir = path.join(clientMatch.folder, 'مستندات خاصة بالموكل'); }
+        else { targetKind = 'general'; targetRoot = generalDocumentsRoot(); docsDir = targetRoot; }
+      } catch (err: any) {
+        return res.status(500).json({ success: false, error: 'DOCUMENT_GENERAL_ROOT_FAILED', message: `مجلد المستندات العامة ما اتعملش: ${String(err?.message || err)}` });
+      }
       if (!path.isAbsolute(docsDir)) {
         return res.status(400).json({ success: false, error: 'DOCUMENT_PATH_NOT_ABSOLUTE', message: 'مسار مجلد المستند لازم يكون مسار كامل على جهاز المكتب.' });
       }
+      if (!isPathInsideRealRoot(docsDir, targetRoot)) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مجلد المستند لازم يكون جوّه مجلد القضية أو الموكل أو مجلد المستندات العامة.' });
+      }
+      // الفحص قبل mkdir: أقرب مجلد موجود على المسار لازم يكون هو نفسه جوّه الجذر
+      // بعد realpath، وإلا كان mkdir هيصنع مجلد برّه من خلال لينك رمزي.
+      const nearestReal = normalizeForCompare(nearestExistingRealPath(docsDir));
+      const rootReal = normalizeForCompare(nearestExistingRealPath(targetRoot));
+      if (!nearestReal || !rootReal || !isPathInsideRealRoot(nearestReal, rootReal)) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_SYMLINK_ESCAPE', message: 'مسار المستند بيعدّي على لينك رمزي بيشاور برّه الجذر المسموح.' });
+      }
       fs.mkdirSync(docsDir, { recursive: true });
+      // الفحص التاني بعد mkdir: اللينك الرمزي مابيبانش قبل ما المجلد يتعمل.
+      if (!isPathInsideRealRoot(docsDir, targetRoot)) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_SYMLINK_ESCAPE', message: 'مجلد المستند بيشاور على مكان تاني برّه الجذر المسموح.' });
+      }
+      // فحص أخير: المجلد النهائي لازم يقع جوّه جذر واحد معتمد على الأقل
+      // (مجلدات القضايا والموكلين المسجّلة + مجلد المستندات العامة).
+      if (!documentSaveAllowedRoots().some((root) => isPathInsideRealRoot(docsDir, root))) {
+        return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_NOT_ALLOWED', message: 'مجلد المستند برّه الجذور المعتمدة للحفظ.' });
+      }
       const rawName = path.basename(String(body.fileName || `doc_${Date.now()}.pdf`));
       const stableId = String(body.id || `doc_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48);
       const safeName = `${stableId}_${rawName.replace(/[<>:"/\\|?*]/g, '_').slice(0, 120)}`;
       const filePath = path.join(docsDir, safeName);
+      // ملف موجود بنفس الاسم كلينك رمزي: مرفوض قبل أي كتابة.
+      try {
+        if (fs.lstatSync(filePath).isSymbolicLink()) {
+          return res.status(403).json({ success: false, error: 'DOCUMENT_PATH_SYMLINK_ESCAPE', message: 'ملف المستند نفسه لينك رمزي ومرفوض.' });
+        }
+      } catch { /* مش موجود، وده الطبيعي */ }
       let fileSize = Number(body.sizeBytes || 0);
       const base64 = String(body.contentBase64 || '');
       if (base64) {
@@ -373,7 +584,49 @@ async function startServer() {
       } else if (!fs.existsSync(filePath)) {
         return res.status(400).json({ success: false, error: 'DOCUMENT_BYTES_MISSING', message: 'مفيش بايتات للمستند تحفظ.' });
       }
-      return res.json({ success: true, filePath, fileName: safeName, fileSize, folder: docsDir });
+      // تسجيل بيانات الملف ومساره في مخزن المكتب، مش على القرص بس.
+      const realFilePath = normalizeForCompare(filePath);
+      let documentId = '';
+      try {
+        if (!officeDbStore) officeDbStore = {} as any;
+        if (!Array.isArray(officeDbStore.documents)) officeDbStore.documents = [];
+        const existingDoc = officeDbStore.documents.find((d: any) => normalizeForCompare(String(d?.file_path || '')) === realFilePath);
+        const stat = fs.statSync(filePath);
+        const sha256 = crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+        const doc = {
+          id: existingDoc?.id || `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          title: safeName.replace(/\.[^.]+$/, ''),
+          file_name: safeName,
+          file_path: filePath,
+          file_url: '',
+          size_bytes: stat.size,
+          file_size_bytes: stat.size,
+          client_name: String(clientMatch?.row?.name || clientMatch?.row?.displayName || ''),
+          opponent_name: String(caseMatch?.row?.opponentName || ''),
+          case_no: String(caseMatch?.row?.caseNumber || caseMatch?.row?.case_no || ''),
+          doc_type: 'مستند محفوظ من واجهة المكتب',
+          document_category: category,
+          document_target: targetKind,
+          source: 'save_file',
+          saved_by_uid: String(saveActor?.uid || ''),
+          saved_by_role: String(saveActor?.profile?.role || (saveIsOfficeUi ? 'office' : '')),
+          saved_by_source: String(saveActor?.source || ''),
+          sha256,
+          created_at: existingDoc?.created_at || new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        if (existingDoc) Object.assign(existingDoc, doc);
+        else officeDbStore.documents.push(doc);
+        officeDbStore.updated_at = new Date().toISOString();
+        documentId = doc.id;
+        const persisted = persistOfficeDbStoreSync();
+        if (!persisted) {
+          return res.status(500).json({ success: false, error: 'DOCUMENT_RECORD_FAILED', message: 'الملف اتكتب على القرص بس سجله ما اتحفظش في المخزن.', filePath, documentId });
+        }
+      } catch (err: any) {
+        return res.status(500).json({ success: false, error: 'DOCUMENT_RECORD_FAILED', message: `الملف اتكتب على القرص بس سجله ما اتحفظش: ${String(err?.message || err)}`, filePath, documentId });
+      }
+      return res.json({ success: true, filePath, fileName: safeName, fileSize, folder: docsDir, target: targetKind, documentId, recorded: true });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: 'DOCUMENT_SAVE_FAILED', message: String(err?.message || err) });
     }
@@ -436,9 +689,33 @@ async function startServer() {
       return value;
     } catch {
       officeUiSecretCache = null;
+      console.warn('[office] office UI secret unavailable: the data directory is not writable, so no request can prove it is the office UI. Office authority is NOT granted to local requests without it.');
       return null;
     }
   };
+
+  /**
+   * «الطلب ده جهاز المكتب»: محلي (loopback أو عنوان الجهاز نفسه) ومن غير توكن
+   * جهاز، ولو فيه سر واجهة مكتب لازم يطابقه (هيدر أو كوكي الجلسة). مكان واحد
+   * للقاعدة، بيستخدمه attachActor وبوابة /api/mesh مع بعض.
+   */
+  function isOfficeUiRequest(req: express.Request): boolean {
+    // قاعدة واحدة، مش اتنين: سلطة المكتب = اتصال محلي (loopback أو عنوان الجهاز
+    // نفسه) من غير توكن جهاز، ومعه سر واجهة المكتب. معرّف الجهاز أو التوكن
+    // ما بيثبتوش المكتب أبدًا، وما بيلغوش إثباته كمان: الطلب اللي معاه توكن
+    // جهاز بيتحاسب كجهاز حتى لو جاي من نفس الجهاز.
+    const local = !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req));
+    if (!local) return false;
+    const secret = officeUiSecret();
+    // السر إلزامي: لو اتولد واتخزن، فغيابه معناه إن الطلب مش من واجهة المكتب.
+    // الحالة الوحيدة اللي السر فيها مش موجود هي إن مجلد البيانات مش قابل للكتابة،
+    // وساعتها منمنحش سلطة المكتب بالشك — بنرفض، والتشغيل بيسجّل تنبيه واضح.
+    if (!secret) return false;
+    if (String(req.headers['x-legalai-office-ui'] || '') === secret) return true;
+    const cookie = String(req.headers.cookie || '');
+    const match = /(?:^|;\s*)legalai_office_ui=([a-f0-9]{48})/.exec(cookie);
+    return Boolean(match && match[1] === secret);
+  }
 
   const accessControl = createAccessController({
     directory: createStoreRoleDirectory(() => officeDbStore),
@@ -448,16 +725,17 @@ async function startServer() {
     // سر محلي اختياري (LEGALAI_OFFICE_UI_SECRET=1): هوية المكتب تحتاج هيدر
     // x-legalai-office-ui مطابق للسر، فمفيش برنامج تاني على الجهاز ياخد سلطة المكتب.
     // مقفول افتراضيًا لحد ما المستخدم يقرر.
-    isOfficeRequest: (req) => {
-      const local = !extractBearerTokenFromReq(req) && (isLoopbackRequest(req) || isOwnMachineAddress(req));
-      if (!local) return false;
-      const secret = officeUiSecret();
-      if (!secret) return true;
-      if (String(req.headers['x-legalai-office-ui'] || '') === secret) return true;
-      // كوكي الجلسة المحلي: بيتحط مرة واحدة من لينك بيصدره تطبيق المكتب
-      const cookie = String(req.headers.cookie || '');
-      const match = /(?:^|;\s*)legalai_office_ui=([a-f0-9]{48})/.exec(cookie);
-      return Boolean(match && match[1] === secret);
+    isOfficeRequest: isOfficeUiRequest,
+    // Device ids are public identifiers. Resolve a device actor only after its
+    // bearer/session token has been validated against the active hub record.
+    verifyDeviceRequest: (req, deviceId) => {
+      const token = extractBearerTokenFromReq(req);
+      if (!token) return false;
+      const auth = authenticateMeshReq(req, { requireToken: true });
+      if (!auth?.valid || !auth.device || String(auth.device.deviceId || '') !== deviceId) return false;
+      // الهوية كلها من الستور: authenticateMeshReq ضامن إن الجهاز مربوط بحساب
+      // نشط، وdeviceTokenCheck بيضمن التوقيع والجهاز. مفيش دور ولا قناة في التوكن.
+      return !deviceTokenCheck(req, auth.device, token);
     },
     trustUidHeader: String(process.env.LEGALAI_TRUST_UID_HEADER || '') === '1',
     logger: (message, detail) => console.warn(message, detail || ''),
@@ -482,16 +760,16 @@ async function startServer() {
     // الاعتمادات: المدير العام ومدير الفرع (الموديل: المدير أو المكتب يعتمد).
     const approvalPath = String(req.originalUrl || req.url || req.path || '');
     if (/\/api\/mesh\/approvals\b/.test(approvalPath) || /^\/mesh\/approvals\b/.test(approvalPath)) {
-      if (profile.role === 'general_manager' || profile.role === 'branch_manager') return next();
+      if (isFullAccessRole(profile.role)) return next();
       return res.status(403).json({
         success: false,
         error: 'APPROVAL_REQUIRES_MANAGER',
-        message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.',
+        message: 'الاعتماد للمكتب الرئيسي أو المدير العام فقط.',
       });
     }
     // عمليات الإدارة (المفاتيح، النسخ الاحتياطية، السجل، المستمع، كتابة
     // الإعدادات) للمدير العام فقط. مدير الفرع له مسار الربط وحده أدناه.
-    if (profile.role === 'general_manager') return next();
+    if (isFullAccessRole(profile.role)) return next();
     return res.status(403).json({
       success: false,
       error: 'FORBIDDEN',
@@ -590,6 +868,9 @@ async function startServer() {
 
   app.post('/api/ai', async (req, res) => {
     try {
+      if (!hubActorOf(req).profile) {
+        return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'مساعد الذكاء بيتطلب هوية موثقة: اربط الجهاز أو افتح من واجهة المكتب.' });
+      }
       const { system, prompt, messages, temperature, maxTokens, model } = req.body || {};
       const result = await generateAiText(
         { system, prompt, messages, temperature, maxTokens, model },
@@ -600,22 +881,55 @@ async function startServer() {
       return res.status(502).json({
         success: false,
         error: err?.message || 'تعذر توليد الرد من النموذج المحلي',
-        hint: 'الموديل المدمج qwen3-4b لسه بيجهز أو وقف — بص على حالة الذكاء الصناعي في البرنامج.',
+        hint: 'موديل الذكاء المدمج لسه بينزّل أو بيجهز أو وقف — الحالة ظاهرة في شريط الذكاء المحلي فوق.',
       });
     }
   });
 
-  app.get('/api/ai/status', async (_req, res) => {
+  app.get('/api/ai/status', async (req, res) => {
+    // الحالة بتكشف إعدادات الذكاء وبتفتح اتصال بالمزوّد، فبتتطلب هوية موثقة.
+    if (!hubActorOf(req).profile) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'حالة الذكاء متاحة للجهاز الموثق أو واجهة المكتب.' });
+    }
     const config = currentAiConfig();
     const health = await checkAiHealth(config);
     return res.json({ success: true, config: aiConfigSummary(config), health, runtime: readAiRuntimeState() });
   });
 
-  app.post('/api/ai/config', (req, res) => {
-    const actor: any = (req as any).legalaiActor?.profile;
-    if (actor && actor.role !== 'general_manager') {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+  // زرار «حاول تاني» في شريط الذكاء: بيسيب طلب في مجلد البيانات، ومحرك النسخة
+  // بيشوفه ويحاول فورًا بدل ما يستنى المهلة. مفيش IPC، الملف هو القناة.
+  app.post('/api/ai/retry', async (req, res) => {
+    try {
+      if (!hubActorOf(req).profile) {
+        return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'إعادة تشغيل الذكاء متاحة للجهاز الموثق أو واجهة المكتب.' });
+      }
+      const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
+      fs.writeFileSync(path.join(dir, 'ai-retry-request'), new Date().toISOString(), 'utf-8');
+      return res.json({ success: true });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'RETRY_REQUEST_FAILED' });
     }
+  });
+
+  // «تحقق من الملف»: بيمسح بصمة الموديل فيعيد المحرك حساب الـSHA256 ويعرض
+  // النتيجة، بدل ما المستخدم يمسح الملف بنفسه أو يعيد تنزيل ٣ جيجا.
+  app.post('/api/ai/verify', async (req, res) => {
+    try {
+      if (!hubActorOf(req).profile) {
+        return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'التحقق من ملف الموديل متاح للجهاز الموثق أو واجهة المكتب.' });
+      }
+      const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
+      fs.writeFileSync(path.join(dir, 'ai-verify-request'), new Date().toISOString(), 'utf-8');
+      return res.json({ success: true });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err?.message || 'VERIFY_REQUEST_FAILED' });
+    }
+  });
+
+  app.post('/api/ai/config', (req, res) => {
+    // غياب الهوية مش صلاحية كاملة: requireFullAccess بيرفض الغياب والدور الناقص.
+    const configProfile = requireFullAccess(req, res, 'إعدادات الذكاء للمدير العام أو المكتب الرئيسي فقط.');
+    if (!configProfile) return;
     const body = (req.body || {}) as any;
     const store = ensureStoreInitialized();
     const next = { ...(store.aiConfig || {}) };
@@ -631,7 +945,7 @@ async function startServer() {
   });
 
   // ---------- المستخدمون: يُعرَّفون هنا فقط، وتُدفع أدوارهم للأجهزة ----------
-  const HUB_ROLES = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+  const HUB_ROLES = ['office', 'general_manager', 'assistant_lawyer'];
   const HUB_MODULES = [
     'dashboard',
     'clients',
@@ -675,6 +989,63 @@ async function startServer() {
     };
   }
 
+  /**
+   * بوابة الصلاحية الكاملة: بترجع البروفايل لو الدور مسموح، أو null بعد ما ترد
+   * 403 بنفس شكل الرفض اللي كان مكتوب في كل مسار على حدة. الرسالة اختيارية،
+   * والمسارات اللي ما كانتش بتبعت رسالة بتفضل من غيرها.
+   */
+  function requireFullAccess(req: express.Request, res: express.Response, message?: string): any | null {
+    const { profile } = hubActorOf(req);
+    if (isFullAccessRole(profile?.role)) return profile;
+    if (message) res.status(403).json({ success: false, error: 'FORBIDDEN', message });
+    else res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    return null;
+  }
+
+  /**
+   * رد الخطأ الموحّد للمسارات: نفس الحالة (500) ونفس الشكل اللي كان مكتوب
+   * في كل مسار على حدة، وبنفس قراءة err.message — مش بنبلع رسالة ولا بنغيّرها.
+   */
+  /**
+   * الجهاز بيتحذف نهائي بس بعد ما تتوقف صلاحيته. النسختين اللي كانوا في
+   * المسارين كانوا متطابقين حرف بحرف قبل التوحيد.
+   */
+  /**
+   * كود QR للربط بنفس الإعدادات اللي كانت مكتوبة في كل مسار. المسار اللي بيوري
+   * الكود على شاشة المكتب بيرسمه أكبر (margin 3 / scale 14)، والباقي 2 / 8 —
+   * الفرق محفوظ زي ما هو مش متوحّد.
+   */
+  async function buildDeviceQr(payload: any, opts: { margin?: number; scale?: number } = {}): Promise<string> {
+    return QRCode.toDataURL(JSON.stringify(payload), {
+      errorCorrectionLevel: 'M',
+      margin: opts.margin ?? 2,
+      scale: opts.scale ?? 8,
+      color: { dark: '#0f172a', light: '#ffffff' },
+    });
+  }
+
+  /**
+   * طمبستون الحذف: ترتيب واحد في كل المسارات —
+   * deletedAt → deleted_at → updatedAt → updated_at. الترتيب ده هو اللي
+   * التطبيق بيكتبه (camelCase)، والمسار اللي كان بيقرا updated_at بس كان
+   * بيحط وقت المزامنة بدل وقت السجل نفسه.
+   */
+  function deletionStamp(row: any): any {
+    if (row == null) return undefined;
+    if (typeof row === 'string') return row;
+    return row.deletedAt || row.deleted_at || row.updatedAt || row.updated_at;
+  }
+
+  function isRevokedDevice(device: any): boolean {
+    return device.status === 'revoked' ||
+      device.isActive === false ||
+      (!device.authToken && !device.sessionToken);
+  }
+
+  function sendServerError(res: express.Response, err: any): void {
+    res.status(500).json({ success: false, error: err.message });
+  }
+
   function hubActorOf(req: express.Request): { profile: any; deviceId: string } {
     const actor: any = (req as any).legalaiActor || {};
     return { profile: actor.profile || null, deviceId: actor.deviceId || '' };
@@ -695,50 +1066,30 @@ async function startServer() {
       !(isFieldFinanceRow(row.baseRow) || row.candidates?.some((c: any) => isFieldFinanceRow(c?.row)))));
   }
 
-  // دور اللي بيطلب: من الحساب لو معروف، وإلا من سجل الجهاز نفسه.
+  // الدور ومعرّف المستخدم لا يُستنتجان من device id وحده؛ هذا المعرّف
+  // ظاهر في الطلبات والسجلات. لا نرجع بيانات الجهاز إلا بعد أن يثبت
+  // accessControl.attachActor ملكية توكنه ويربطه بالحساب.
   function callerRoleOf(req: express.Request): string {
-    const fromActor = String(hubActorOf(req).profile?.role || '');
-    if (fromActor) return fromActor;
-    const deviceId = reqDeviceId(req);
-    if (!deviceId) return '';
-    try {
-      const store = ensureStoreInitialized();
-      const row = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find((d: any) => d && String(d.deviceId || '') === deviceId);
-      return String(row?.role || '');
-    } catch {
-      return '';
-    }
+    return String(hubActorOf(req).profile?.role || '');
   }
 
-  // مين اللي بيطلب: معرّف المستخدم من الحساب، وإلا من سجل الجهاز.
   function callerUidOf(req: express.Request): string {
-    const fromActor = String(hubActorOf(req).profile?.uid || hubActorOf(req).profile?.userId || '');
-    if (fromActor) return fromActor;
-    const deviceId = reqDeviceId(req);
-    if (!deviceId) return '';
-    try {
-      const store = ensureStoreInitialized();
-      const row = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).find((d: any) => d && String(d.deviceId || '') === deviceId);
-      return String(row?.uid || row?.lawyerId || '');
-    } catch {
-      return '';
-    }
+    return String(hubActorOf(req).profile?.uid || hubActorOf(req).profile?.userId || '');
   }
 
-  // ── قنوات الفرز الثلاث على المكتب ────────────────────────────────────────
-  // قناة المحامي المساعد، وقناة المدير العام، وقناة مدير الفرع. كل جهاز بيبعت
-  // على قناة دوره، والمكتب بيلاقي كل حاجة متفرزة. القناة بتتحدد من الدور اللي
+  // ── قناتين فرز على المكتب ────────────────────────────────────────────────
+  // قناة المحامي المساعد وقناة المدير العام. كل جهاز بيبعت على قناة دوره،
+  // والمكتب بيلاقي كل حاجة متفرزة. المكتب نفسه مالوش قناة. القناة بتتحدد من الدور اللي
   // المكتب نفسه مسجّله للجهاز وقت الربط (سجل الجهاز/التوكن)، مش من اللي الجهاز
   // بيقوله في الطلب: جهاز متسجّل مساعد ما ينفعش يبعت على قناة المدير.
+  // المكتب الرئيسي مالوش قناة: هو الهب اللي بيستقبل، مش جهاز بيبعت.
   const SYNC_CHANNEL_BY_ROLE: Record<string, string> = {
     assistant_lawyer: 'assistant',
     general_manager: 'general_manager',
-    branch_manager: 'branch_manager',
   };
   const SYNC_CHANNEL_NAMES: Record<string, string> = {
-    assistant: 'المحامي المساعد',
-    general_manager: 'المدير العام',
-    branch_manager: 'مدير الفرع',
+    assistant: 'المحامي',
+    general_manager: 'الرئيس',
   };
 
   function syncChannelOfRole(role: string): string {
@@ -761,7 +1112,9 @@ async function startServer() {
     body: any,
     role: string
   ): { error: string; message: string; expected: string; declared: string; expectedChannel: number; expectedChannelName: string } | null {
-    if (isLoopbackRequest(req)) return null;
+    // واجهة المكتب الموثقة هي اللي مالهاش قناة، مش أي اتصال محلي: الاتصال المحلي
+    // اللي معاه توكن جهاز بيتحاسب على قناته زي أي جهاز على الشبكة.
+    if (isOfficeUiRequest(req)) return null;
     const expected = syncChannelOfRole(role) || 'assistant';
     const declared = declaredSyncChannel(req, body);
     if (!declared || declared === expected) return null;
@@ -876,6 +1229,11 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       success: true,
+      // هوية الخدمة: الغلاف بيسأل قبل ما يشغّل سيرفر جديد — لو البورت بيرد
+      // بالهوية دي يبقى سيرفرنا (نسخة قديمة مثلًا) ويستخدمه، ولو بيرد بحاجة
+      // تانية يبقى البورت لواحد تاني (port_in_use). «200 OK» لوحدها مش كفاية.
+      service: 'office-sync',
+      version: String(HUB_VERSION_INFO?.version || ''),
       app: 'legalai-hub',
       apiVersion: HUB_API_VERSION,
       hub: HUB_VERSION_INFO,
@@ -924,8 +1282,9 @@ async function startServer() {
 
   app.get('/api/access/users', (req, res) => {
     const { profile } = hubActorOf(req);
+    if (!profile) return res.status(401).json({ success: false, error: 'UNAUTHENTICATED' });
     const users = hubUsersStore().map(publicUser).filter(Boolean);
-    if (profile?.role === 'general_manager') return res.json({ success: true, users, mode: accessControl.mode });
+    if (isFullAccessRole(profile?.role)) return res.json({ success: true, users, mode: accessControl.mode });
     const deviceId = reqDeviceId(req);
     const own = users.filter(
       (u: any) => u.uid === profile?.uid || (deviceId && Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId))
@@ -954,10 +1313,8 @@ async function startServer() {
   });
 
   app.post('/api/access/users', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'إدارة المستخدمين للمدير العام فقط' });
-    }
+    const profile = requireFullAccess(req, res, 'إدارة المستخدمين للمدير العام فقط');
+    if (!profile) return;
     const body = (req.body || {}) as any;
     const users = hubUsersStore();
     const uid = String(body.uid || '').trim();
@@ -1019,6 +1376,22 @@ async function startServer() {
       if (typeof body.email === 'string') target.email = body.email.trim().toLowerCase();
       if (username) target.username = username;
       if (body.role) target.role = body.role;
+      // دور الجهاز تابع لدور الحساب في سجل المكتب — مش لادعاء الجهاز.
+      // (الجهاز يفضل ممنوع يعلن دوره؛ ده اشتقاق من سجل المكتب بعد تغييره.)
+      if (body.role) {
+        const store = ensureStoreInitialized();
+        const devices = Array.isArray(store.lawyerDevices) ? store.lawyerDevices : [];
+        let touched = false;
+        store.lawyerDevices = devices.map((d: any) => {
+          if (!d || typeof d !== 'object') return d;
+          const linked = String(d.uid || '') === String(target.uid)
+            || (Array.isArray(target.deviceIds) && target.deviceIds.includes(String(d.deviceId || '')));
+          if (!linked || String(d.role || '') === String(target.role)) return d;
+          touched = true;
+          return { ...d, role: String(target.role) };
+        });
+        if (touched) persistOfficeDbStoreSync();
+      }
       if (body.branchId) target.branchId = String(body.branchId);
       if (typeof body.disabled === 'boolean') target.disabled = body.disabled;
       if (body.deviceId) {
@@ -1063,15 +1436,13 @@ async function startServer() {
   // ---------- صلاحيات لكل حساب فوق الدور (المدير العام فقط) ----------
   // body: { modules: string[] | null }  — null يعني الرجوع لافتراضيات الدور.
   app.patch('/api/access/users/:uid/modules', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'تعديل الصلاحيات للمدير العام فقط' });
-    }
+    const profile = requireFullAccess(req, res, 'تعديل الصلاحيات للمدير العام فقط');
+    if (!profile) return;
     const uid = String(req.params.uid || '').trim();
     const users = hubUsersStore();
     const target = users.find((u: any) => u.uid === uid);
     if (!target) return res.status(404).json({ success: false, error: 'USER_NOT_FOUND', message: 'الحساب غير موجود.' });
-    if (target.role === 'general_manager') {
+    if (isFullAccessRole(target.role)) {
       return res.status(409).json({
         success: false,
         error: 'GENERAL_MANAGER_UNRESTRICTED',
@@ -1138,10 +1509,8 @@ async function startServer() {
   // ---------- حذف حساب مستخدم (المدير العام فقط) ----------
   // الحذف يفكّ أجهزة المستخدم ويوقف توكناتها فوراً، ويسجّل في سجل التدقيق من حذف من ومتى.
   app.delete('/api/access/users/:uid', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'حذف الحسابات للمدير العام فقط' });
-    }
+    const profile = requireFullAccess(req, res, 'حذف الحسابات للمدير العام فقط');
+    if (!profile) return;
     const uid = String(req.params.uid || '').trim();
     if (!uid) return res.status(400).json({ success: false, error: 'UID_REQUIRED' });
     if (uid === profile.uid) {
@@ -1206,15 +1575,17 @@ async function startServer() {
     });
   });
 
-  app.get('/api/access/branches', (_req, res) => {
+  app.get('/api/access/branches', (req, res) => {
+    if (!hubActorOf(req).profile) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'قائمة الفروع متاحة للجهاز الموثق أو واجهة المكتب.' });
+    }
     const store = ensureStoreInitialized();
     if (!Array.isArray(store.branches)) store.branches = [{ id: 'main', name: 'الفرع الرئيسي' }];
     res.json({ success: true, branches: store.branches });
   });
 
   app.post('/api/access/branches', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    if (!requireFullAccess(req, res)) return;
     const name = String((req.body && req.body.name) || '').trim();
     if (name.length < 2) return res.status(400).json({ success: false, error: 'BAD_NAME' });
     const store = ensureStoreInitialized();
@@ -1483,7 +1854,7 @@ async function startServer() {
     if (!deviceId) return res.status(400).json({ success: false, error: 'DEVICE_ID_REQUIRED' });
     const users = hubUsersStore();
     const nowIso = new Date().toISOString();
-    let gm = users.find((u: any) => u.role === 'general_manager');
+    let gm = users.find((u: any) => isFullAccessRole(u.role));
     if (!gm) {
       gm = {
         uid: `user_${crypto.randomBytes(4).toString('hex')}`,
@@ -1514,8 +1885,8 @@ async function startServer() {
   app.post('/api/access/bind-device', (req, res) => {
     try {
       const { profile } = hubActorOf(req);
-      if (!profile || !['general_manager', 'branch_manager'].includes(String(profile.role || ''))) {
-        return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'ربط الأجهزة بالحسابات من المدير العام أو مدير الفرع.' });
+      if (!profile || !isFullAccessRole(profile.role)) {
+        return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'ربط الأجهزة بالحسابات من المكتب الرئيسي أو المدير العام.' });
       }
       const uid = String(req.body?.uid || '').trim();
       const deviceId = String(req.body?.deviceId || '').trim();
@@ -1597,15 +1968,24 @@ async function startServer() {
       const { profile } = hubActorOf(req);
       // ترتيب السلطة: رموز الربط للمكتب الرئيسي أو جهاز المدير العام بس.
       // مدير الفرع والمحامي المساعد مالهمش رموز ربط خالص.
-      const isPairingIssuer = Boolean(profile && profile.role === 'general_manager');
-      if (!isPairingIssuer && !isLoopbackRequest(req)) {
+      const isPairingIssuer = Boolean(profile && isFullAccessRole(profile.role));
+      // الاستثناء هو هوية واجهة المكتب، مش أي اتصال محلي.
+      if (!isPairingIssuer && !isOfficeUiRequest(req)) {
         return res.status(403).json({
           success: false,
           error: 'PAIRING_REQUIRES_GENERAL_MANAGER',
           message: 'إصدار رموز الربط للمدير العام أو المكتب الرئيسي فقط.',
         });
       }
-      const isBranchScoped = profile?.role === 'branch_manager';
+      // أثناء تعطيل الربط مفيش أكواد جديدة: صدور كود بيوعد بربط مش مسموح.
+      // الأكواد اللي اتولدت قبل التعطيل ما بتتلغيش، وصلاحيتها زي ما هي.
+      if (ensureStoreInitialized().meshConfig?.allowNewPairing === false) {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_DISABLED',
+          message: 'إصدار رموز ربط جديدة متوقف من إعدادات المكتب. الأكواد القديمة لسه صالحة.',
+        });
+      }
       const body = (req.body || {}) as any;
       const store = ensureStoreInitialized();
       const users = hubUsersStore();
@@ -1629,22 +2009,15 @@ async function startServer() {
       // الرمز يتصدر دائماً بدور وفرع الحساب نفسه، فالربط لا يغيّر صلاحيات الحساب.
       const role = String((account && account.role) || body.role || 'assistant_lawyer');
       if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
-      // مدير الفرع يربط أجهزة فرعه فقط، ولا يصدر رموزاً لمدير عام.
-      if (isBranchScoped) {
-        if (account && String(account.branchId || 'main') !== String(profile?.branchId || 'main')) {
-          return res.status(403).json({
-            success: false,
-            error: 'FOREIGN_BRANCH',
-            message: 'هذا الحساب في فرع آخر. تربط أجهزة فرعك فقط.',
-          });
-        }
-        if (!account && !['assistant_lawyer', 'branch_manager'].includes(role)) {
-          return res.status(403).json({
-            success: false,
-            error: 'ROLE_NOT_ALLOWED',
-            message: 'مدير الفرع يصدر رموزاً للمحامين المساعدين أو مديري الفروع فقط.',
-          });
-        }
+      // «المكتب» مش دور تليفون: المكتب هو الكمبيوتر نفسه. قبل كده كان الربط
+      // بدور office بينجح ويقعد يترفض بعدين بـ403 على /api/sync — رفض متأخر
+      // من غير سبب مسمّى. دلوقتي بيترفض عند الباب بكوده.
+      if (role === 'office') {
+        return res.status(403).json({
+          success: false,
+          error: 'OFFICE_ROLE_IS_DESKTOP_ONLY',
+          message: 'دور «المكتب» لجهاز المكتب الرئيسي نفسه. للتليفون: الرئيس أو المحامي.',
+        });
       }
       const list = hubPairingTokens();
       // المنفذ الحقيقي اللي الطلب وصل عليه — مش ثابت مكتوب. لو المكتب اشتغل
@@ -1655,14 +2028,14 @@ async function startServer() {
         token: crypto.randomBytes(24).toString('hex'),
         code: makePairCode(list),
         role,
-        branchId: String((account && account.branchId) || (isBranchScoped ? profile?.branchId : body.branchId) || 'main'),
+        branchId: String((account && account.branchId) || body.branchId || 'main'),
         displayName: String((account && account.displayName) || body.displayName || '').trim(),
         username: String((account && account.username) || wantedUsername || '').trim().toLowerCase(),
         email: String((account && account.email) || wantedEmail || '').trim().toLowerCase(),
         uid: (account && account.uid) || '',
         hubUrl,
         createdAt: new Date().toISOString(),
-        createdBy: profile.uid,
+        createdBy: String(profile?.uid || ''),
         expiresAt: new Date(Date.now() + PAIRING_TTL_MS).toISOString(),
         usedAt: null,
         deviceId: null,
@@ -1707,12 +2080,7 @@ async function startServer() {
         // (profile.displayName)، والـQR بيفضل ASCII خالص عشان أي قارئ يفكه.
         expiresAt: entry.expiresAt,
       };
-      const qrDataUrl = await QRCode.toDataURL(JSON.stringify(payload), {
-        errorCorrectionLevel: 'M',
-        margin: 3,
-        scale: 14,
-        color: { dark: '#0f172a', light: '#ffffff' },
-      });
+      const qrDataUrl = await buildDeviceQr(payload, { margin: 3, scale: 14 });
       return res.json({
         success: true,
         pairing: {
@@ -1730,20 +2098,20 @@ async function startServer() {
         payload,
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
   app.get('/api/access/pairing-tokens', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && profile.role === 'general_manager') || isLoopbackRequest(req);
+    // أكواد الربط سلطة إصدار: واجهة المكتب الموثقة أو حساب كامل الصلاحية.
+    // اللوب-باك لوحده مبقاش دليل — أي عملية محلية كانت بتقرا الأكواد الحية.
+    const canPair = Boolean(profile && isFullAccessRole(profile.role)) || isOfficeUiRequest(req);
     if (!canPair) {
       return res.status(403).json({ success: false, error: 'PAIRING_REQUIRES_GENERAL_MANAGER', message: 'رموز الربط للمدير العام أو المكتب الرئيسي فقط.' });
     }
-    const branchFilter = profile?.role === 'branch_manager' ? String(profile.branchId || 'main') : '';
     const active = hubPairingTokens()
       .filter((t: any) => t && !t.usedAt && Date.parse(t.expiresAt) > Date.now())
-      .filter((t: any) => !branchFilter || String(t.branchId || 'main') === branchFilter)
       .map((t: any) => ({
         code: t.code,
         role: t.role,
@@ -1759,18 +2127,12 @@ async function startServer() {
 
   app.delete('/api/access/pairing-tokens/:code', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
+    const canPair = Boolean(profile && isFullAccessRole(profile.role));
     if (!canPair) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'رموز الربط للمدير العام أو مدير الفرع.' });
+      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'رموز الربط للمدير العام أو المكتب الرئيسي.' });
     }
     const store = ensureStoreInitialized();
     const code = String(req.params.code || '').toUpperCase();
-    if (profile?.role === 'branch_manager') {
-      const own = hubPairingTokens().find((t: any) => String(t.code || '').toUpperCase() === code);
-      if (own && String(own.branchId || 'main') !== String(profile.branchId || 'main')) {
-        return res.status(403).json({ success: false, error: 'FOREIGN_BRANCH', message: 'هذا الرمز لفرع آخر.' });
-      }
-    }
     const before = hubPairingTokens().length;
     store.pairingTokens = hubPairingTokens().filter((t: any) => String(t.code || '').toUpperCase() !== code);
     persistOfficeDbStoreSync();
@@ -1783,6 +2145,16 @@ async function startServer() {
       const body = (req.body || {}) as any;
       const deviceId = String(body.deviceId || reqDeviceId(req) || '').trim();
       if (!deviceId) return res.status(400).json({ success: false, error: 'DEVICE_ID_REQUIRED', message: 'معرّف الجهاز مفقود.' });
+      // مفتاح الربط بيقفل المسارين مع بعض: مفيش اقتران جديد ولو الجهاز معاه كود
+      // صالح. الفحص قبل أي استهلاك للكود وقبل إنشاء الجهاز وقبل إصدار التوكن،
+      // والأكواد الصادرة قبل التعطيل ما بتتلغيش وبتفضل بصلاحيتها.
+      if (ensureStoreInitialized().meshConfig?.allowNewPairing === false) {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_DISABLED',
+          message: 'إقران أجهزة جديدة متوقف من إعدادات المكتب. الأكواد الصادرة قبل التعطيل لسه صالحة وبتشتغل لما الربط يرجع.',
+        });
+      }
       const token = String(body.token || '').trim();
       const code = String(body.code || '').trim().toUpperCase();
       if (!token && !code) {
@@ -1941,32 +2313,24 @@ async function startServer() {
         profile: publicUser(user),
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
   // إلغاء ربط جهاز: يفكّ الارتباط بالحساب ويوقف توكنه.
   app.delete('/api/access/devices/:deviceId', (req, res) => {
     const { profile } = hubActorOf(req);
-    const canPair = Boolean(profile && (profile.role === 'general_manager' || profile.role === 'branch_manager'));
+    const canPair = Boolean(profile && isFullAccessRole(profile.role));
     // الجهاز نفسه يقدر يفصل ربطه (المستخدم بيضغط «فصل الربط» على التليفون)،
     // مش بس المدير العام ومدير الفرع.
     const isSelfUnpair =
       Boolean(profile) && reqDeviceId(req) === String(req.params.deviceId || '').trim();
     if (!canPair && !isSelfUnpair) {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'إلغاء ربط الأجهزة للمدير العام أو مدير الفرع.' });
+      return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'إلغاء ربط الأجهزة للمدير العام أو المكتب الرئيسي.' });
     }
     const store = ensureStoreInitialized();
     const deviceId = String(req.params.deviceId || '').trim();
     if (!deviceId) return res.status(400).json({ success: false, error: 'DEVICE_ID_REQUIRED' });
-    if (profile?.role === 'branch_manager') {
-      const owner = hubUsersStore().find(
-        (u: any) => Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId)
-      );
-      if (owner && String(owner.branchId || 'main') !== String(profile.branchId || 'main')) {
-        return res.status(403).json({ success: false, error: 'FOREIGN_BRANCH', message: 'هذا الجهاز في فرع آخر.' });
-      }
-    }
     const users = hubUsersStore();
     users.forEach((u: any) => {
       if (Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId)) {
@@ -2000,16 +2364,16 @@ async function startServer() {
   // بالعدد لكل مجموعة. يعمل تلقائياً عند أول تشغيل، ويمكن إعادته من الشاشة.
   // ---------- قائمة التعارضات: المدير العام هو من يحسم ----------
   app.get('/api/access/conflicts', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    if (!requireFullAccess(req, res)) return;
     const store = ensureStoreInitialized();
     const conflicts = Array.isArray(store.pendingConflicts) ? store.pendingConflicts : [];
     return res.json({ success: true, conflicts });
   });
 
   app.post('/api/access/conflicts/resolve', (req, res) => {
-    const { profile, deviceId } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') return res.status(403).json({ success: false, error: 'FORBIDDEN' });
+    const profile = requireFullAccess(req, res);
+    if (!profile) return;
+    const { deviceId } = hubActorOf(req);
     const body = (req.body || {}) as any;
     const id = String(body.id || '').trim();
     const decision = body.decision === 'incoming' ? 'incoming' : body.decision === 'existing' ? 'existing' : null;
@@ -2146,7 +2510,12 @@ async function startServer() {
       return raw;
     }
     if (!STORE_SEAL_KEY) throw new Error('المخزن مقفول ومفتاحه مش موجود على الجهاز.');
-    const box = JSON.parse(raw);
+    let box: any;
+    try {
+      box = JSON.parse(raw);
+    } catch {
+      throw new Error('المخزن المقفول تالف: مش قادر أقرا محتواه.');
+    }
     const decipher = crypto.createDecipheriv('aes-256-gcm', STORE_SEAL_KEY, Buffer.from(String(box.iv), 'base64'));
     decipher.setAuthTag(Buffer.from(String(box.tag), 'base64'));
     return Buffer.concat([
@@ -2324,10 +2693,9 @@ async function startServer() {
   function deviceMaySeeDocument(profile: any, deviceRow: any, docRow: any): boolean {
     if (!docRow) return false;
     const role = String(profile?.role || deviceRow?.role || '');
-    if (role === 'general_manager') return true;
+    if (isFullAccessRole(role)) return true;
     const docBranch = String(docRow.branchId || 'main');
     const myBranch = String(profile?.branchId || deviceRow?.branchId || 'main');
-    if (role === 'branch_manager') return docBranch === myBranch;
     if (role === 'assistant_lawyer') {
       if (docBranch !== myBranch) return false;
       const uid = String(profile?.uid || deviceRow?.uid || '');
@@ -2653,7 +3021,7 @@ async function startServer() {
           {
             id: targetId,
             type: typeMap[rawEntity] || fallbackType || 'record',
-            deletedAt: item.deleted_at || item.deletedAt || item.updated_at || now,
+            deletedAt: deletionStamp(item) || now,
             updatedAt: item.updatedAt ?? item.updated_at ?? item.deleted_at ?? now,
           },
         ]);
@@ -2722,7 +3090,19 @@ async function startServer() {
     const scopedTombstones: Record<string, any> = {};
     const deletions = Object.entries(deletedMap).flatMap(([id, ts]) => {
       const tomb = tombstones[id];
-      const desktopType = tomb && typeof tomb === 'object' ? tomb.type : '';
+      let desktopType = tomb && typeof tomb === 'object' ? String(tomb.type || '') : '';
+      // طمبستون قديم بلا نوع (أو نوعه 'record'): بنعرف نوعه من مكانه في المخزن،
+      // وإلا الحذف بيتشال قبل ما يوصل الجهاز — والتليفون يفضل معاه السجل.
+      if (!desktopType || desktopType === 'record') {
+        const where = ([
+          ['clients', 'client'], ['cases', 'case'], ['sessions', 'session'], ['hearings', 'session'],
+          ['documents', 'document'], ['notes', 'note'], ['archive', 'archive'],
+          ['executions', 'execution'], ['borrowings', 'borrow'],
+        ] as Array<[string, string]>).find(
+          ([collection]) => Array.isArray(store?.[collection]) && store[collection].some((r: any) => String(r?.id) === String(id))
+        );
+        if (where) desktopType = where[1];
+      }
       const androidType = TOMBSTONE_TYPE_TO_ANDROID[desktopType];
       // Financial records are one-way Android -> office; unknown tombstones
       // must not be treated as broad delete commands on the receiving device.
@@ -2769,7 +3149,7 @@ async function startServer() {
         const ts =
           typeof rawVal === 'string'
             ? rawVal
-            : ((rawVal as any).deletedAt || (rawVal as any).deleted_at || (rawVal as any).updatedAt || (rawVal as any).updated_at);
+            : deletionStamp(rawVal);
         recordTs(id, ts);
       }
     }
@@ -2781,7 +3161,7 @@ async function startServer() {
         const ts =
           typeof rawVal === 'string'
             ? rawVal
-            : ((rawVal as any).deletedAt || (rawVal as any).deleted_at || (rawVal as any).updatedAt || (rawVal as any).updated_at);
+            : deletionStamp(rawVal);
         recordTs(id, ts);
       }
     }
@@ -2791,7 +3171,7 @@ async function startServer() {
       if (!Array.isArray(list)) continue;
       for (const rec of list) {
         if (rec && rec.id && (rec.isDeleted === true || rec.is_deleted === true)) {
-          recordTs(String(rec.id), rec.deletedAt || rec.deleted_at || rec.updatedAt || rec.updated_at || Date.now());
+          recordTs(String(rec.id), deletionStamp(rec) || Date.now());
         }
       }
     }
@@ -2835,7 +3215,7 @@ async function startServer() {
       if (!id) continue;
       const rawTs =
         typeof rawVal === 'object' && rawVal !== null
-          ? (rawVal.deletedAt || rawVal.deleted_at || rawVal.updatedAt || rawVal.updated_at)
+          ? deletionStamp(rawVal)
           : rawVal;
       let inferredType = typeof rawVal === 'object' && rawVal !== null ? String(rawVal.type || rawVal.entityType || '') : '';
       const delMs = toEpochMs(rawTs, Date.now());
@@ -2848,7 +3228,12 @@ async function startServer() {
         : STORE_COLLECTION_KEYS.filter((key) =>
             Array.isArray(store[key]) && store[key].some((rec: any) => rec && String(rec.id) === id && !rec.isDeleted && !rec.is_deleted)
           );
-      if (!hintedKeys && targetKeys.length !== 1) continue;
+      // سجل المكتب ما شافهوش خالص، والحذف جاي بنوعه الصريح (من دفتر الحذف
+      // المطبوع): بنسجّل الطمبستون على طول — قرار صاحب المكتب (20 ديسمبر).
+      // الحذف اللي مش حامل نوعه ما بيسجّلش طمبستون لسجل مش موجود، عشان جهاز
+      // ما يقدرش يزوّر حذف على سجل مش بتاعه.
+      const typedHint = inferredType && String(inferredType).toLowerCase() !== 'record';
+      if (!hintedKeys && targetKeys.length !== 1 && !typedHint) continue;
       if (!inferredType || normalizedHint === 'record') inferredType = keyToType[targetKeys[0]] || 'record';
 
       const existingTomb = store.tombstones[id];
@@ -2954,98 +3339,6 @@ async function startServer() {
     return out;
   }
 
-  function ingestWebDirectAudioAndExpenses(store: any, incomingData: any, lawyerName = 'تطبيق الأندرويد', lawyerId = '', deviceId = '') {
-    const now = new Date().toISOString();
-    const audioRecords: any[] = [];
-    const expenseRecords: any[] = [];
-    const acceptedIds: string[] = [];
-    const deletedMap: Record<string, string> = {};
-
-    const rawAudio = Array.isArray(incomingData?.audio_notes)
-      ? incomingData.audio_notes
-      : Array.isArray(incomingData?.audioNotes)
-      ? incomingData.audioNotes
-      : [];
-    if (!Array.isArray(store.audio_notes)) store.audio_notes = [];
-    for (const raw of rawAudio) {
-      const norm = normalizeAudioNoteRecord(
-        {
-          ...raw,
-          device_name: raw?.device_name || lawyerName,
-          lawyer_id: raw?.lawyer_id || lawyerId,
-          submitted_device_id: raw?.submitted_device_id || deviceId,
-          approval_status: 'approved',
-        },
-        'mobile'
-      );
-      if (!norm || !norm.id) continue;
-      if (!acceptedIds.includes(norm.id)) acceptedIds.push(norm.id);
-      if (norm.isDeleted) {
-        const resDel = applyDeletedIdsToStore(store, { [norm.id]: { id: norm.id, type: 'audio_note', deletedAt: norm.updated_at || now } });
-        Object.assign(deletedMap, resDel.deletedMap);
-        continue;
-      }
-      const existing = store.audio_notes.find((x: any) => x && x.id === norm.id);
-      if (existing && toEpochMs(existing.updatedAt ?? existing.updated_at, 0) > toEpochMs(norm.updatedAt ?? norm.updated_at, 0)) continue;
-      store.audio_notes = [norm, ...store.audio_notes.filter((x: any) => x && x.id !== norm.id)];
-      audioRecords.push(norm);
-    }
-
-    const delAudio = Array.isArray(incomingData?.deleted_audio_notes) ? incomingData.deleted_audio_notes : [];
-    for (const d of delAudio) {
-      const delId = typeof d === 'string' ? d.trim() : String((d && (d.uuid || d.id)) || '').trim();
-      if (!delId) continue;
-      if (!acceptedIds.includes(delId)) acceptedIds.push(delId);
-      const resDel = applyDeletedIdsToStore(store, { [delId]: { id: delId, type: 'audio_note', deletedAt: d?.deleted_at || now } });
-      Object.assign(deletedMap, resDel.deletedMap);
-    }
-
-    // Field Expenses: always ingested directly into Desktop Finance Treasury (type forced to 'expense')
-    const rawExpenses = Array.isArray(incomingData?.field_expenses)
-      ? incomingData.field_expenses
-      : Array.isArray(incomingData?.fieldExpenses)
-      ? incomingData.fieldExpenses
-      : [];
-    if (!Array.isArray(store.financeTransactions)) store.financeTransactions = [];
-    for (const raw of rawExpenses) {
-      const norm = normalizeFieldExpenseRecord(
-        {
-          ...raw,
-          device_name: raw?.device_name || lawyerName,
-          created_by: raw?.created_by || lawyerName,
-          lawyer_id: raw?.lawyer_id || lawyerId,
-          device_id: raw?.device_id || deviceId,
-          approval_status: 'approved',
-        },
-        'mobile'
-      );
-      if (!norm || !norm.id) continue;
-      if (!acceptedIds.includes(norm.id)) acceptedIds.push(norm.id);
-      if (norm.isDeleted) {
-        const resDel = applyDeletedIdsToStore(store, { [norm.id]: { id: norm.id, type: 'expense', deletedAt: norm.updated_at || now } });
-        Object.assign(deletedMap, resDel.deletedMap);
-        continue;
-      }
-      const existing = store.financeTransactions.find((x: any) => x && x.id === norm.id);
-      if (existing && toEpochMs(existing.updatedAt ?? existing.updated_at, 0) > toEpochMs(norm.updatedAt ?? norm.updated_at, 0)) continue;
-      store.financeTransactions = [norm, ...store.financeTransactions.filter((x: any) => x && x.id !== norm.id)];
-      expenseRecords.push(norm);
-    }
-
-    const delExp = [
-      ...(Array.isArray(incomingData?.deleted_field_expenses) ? incomingData.deleted_field_expenses : []),
-      ...(Array.isArray(incomingData?.deletedFieldExpenses) ? incomingData.deletedFieldExpenses : []),
-    ];
-    for (const d of delExp) {
-      const delId = typeof d === 'string' ? d.trim() : String((d && (d.uuid || d.id)) || '').trim();
-      if (!delId) continue;
-      if (!acceptedIds.includes(delId)) acceptedIds.push(delId);
-      const resDel = applyDeletedIdsToStore(store, { [delId]: { id: delId, type: 'expense', deletedAt: d?.deleted_at || now } });
-      Object.assign(deletedMap, resDel.deletedMap);
-    }
-
-    return { acceptedIds, audioRecords, expenseRecords, deletedMap };
-  }
 
   // API Route: Get / Pull Synced Office Data (for Mobile & Desktop)
   app.get('/api/sync', async (req, res) => {
@@ -3070,6 +3363,27 @@ async function startServer() {
         access_status: callerAuth.accessStatus || undefined,
         blocked_until: callerAuth.blockedUntil || undefined,
         block_reason: callerAuth.blockReason || undefined,
+      });
+    }
+    // نفس بوابة الرفع: هوية الجهاز لازم تكون صالحة قبل أي قراءة.
+    // المكتب الموثق مصدره إثبات واجهته، والجهاز الصالح بلا بيانات في نطاقه
+    // بيفضل 200 مع snapshot فاضي — ده مش رفض هوية.
+    const readActor = (req as any).legalaiActor;
+    // المصادر المقبولة للمزامنة: إثبات واجهة المكتب أو جهاز مربوط. هيدر UID موثوق
+    // مش هوية جهاز، فمش بيعبر البوابة حتى لو حسابه موجود ونشط.
+    const readSource = String(readActor?.source || 'none');
+    if (readSource !== 'office' && readSource !== 'device') {
+      return res.status(403).json({
+        success: false,
+        error: 'SYNC_ACTOR_UNAUTHORIZED',
+        message: 'هوية المزامنة لازم تكون جهازًا مربوطًا أو واجهة المكتب.',
+      });
+    }
+    if (readActor?.source !== 'office' && !isActiveProfile(readActor?.profile)) {
+      return res.status(403).json({
+        success: false,
+        error: 'SYNC_ACTOR_UNAUTHORIZED',
+        message: 'هوية الجهاز أو حساب المكتب غير صالحة للمزامنة. أعد الربط أو راجع صلاحيات الحساب.',
       });
     }
     // المخزن اللي على القرص ما اتحمّلش: مفيش خدمة «مكتب فاضي» كأنه الحقيقة.
@@ -3117,17 +3431,7 @@ async function startServer() {
       const tomb = store.tombstones?.[r.id];
       if (!tomb || typeof tomb !== 'object' || !tomb.type || tomb.type === 'record') return Boolean(allDeletedIds[r.id]);
       const actual = String(tomb.type).toLowerCase();
-      const aliases: Record<string, string[]> = {
-        session: ['session', 'hearing'], hearing: ['session', 'hearing'],
-        execution: ['execution', 'legal_action'], legal_action: ['execution', 'legal_action'],
-        borrow: ['borrow', 'document_loan'], document_loan: ['borrow', 'document_loan'],
-        note: ['note', 'notebook_note'], notebook_note: ['note', 'notebook_note'],
-        expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        finance: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        field_expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-        field_expenses: ['expense', 'finance', 'field_expense', 'field_expenses'],
-      };
-      return (aliases[expectedType] || [expectedType]).includes(actual);
+      return entityAliasesOf(expectedType).includes(actual);
     };
     const isAllowed = (r: any, expectedType: string) => {
       if (!r || r.isDeleted === true || r.is_deleted === true) return false;
@@ -3153,10 +3457,15 @@ async function startServer() {
     const archiveList = filterSince(
       sortByUpdatedDesc((Array.isArray(store.archive) ? store.archive : []).filter((r: any) => isAllowed(r, 'archive')).map((a: any) => normalizeArchiveRecord(a)).filter(Boolean) as any[])
     );
+    // المستندات: ملكية المستند بتتحسب على السيرفر قبل الإرسال.
+    const documentReaderProfile: any = (req as any).legalaiActor?.profile || null;
+    const documentReaderDevice: any = (req as any).legalaiActor?.device || null;
+    const documentReaderSeesAll = !documentReaderProfile || isFullAccessRole(documentReaderProfile.role);
     const documentsList = filterSince(
       sortByUpdatedDesc(
         (Array.isArray(store.documents) ? store.documents : [])
           .filter((d: any) => isAllowed(d, 'document') && d.syncWithMobile !== false)
+          .filter((d: any) => documentReaderSeesAll || deviceMaySeeDocument(documentReaderProfile, documentReaderDevice, d))
           .map((d: any) => normalizeDocumentRecord(d))
           .filter(Boolean) as any[]
       )
@@ -3176,16 +3485,18 @@ async function startServer() {
     );
     // The office UI may fetch Android-originated field expenses from its local
     // office store. Paired mobile callers never receive this collection.
-    const fieldExpensesForOffice = isMobileCaller
-      ? []
-      : filterSince(
-          sortByUpdatedDesc(
-            (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
-              .filter((r: any) => isAllowed(r, 'expense'))
-              .map((x: any) => normalizeFieldExpenseRecord(x))
-              .filter((x: any) => x && x.device_type === 'mobile')
-          )
-        );
+    // المصروف الميداني مش مالية مكتب: صاحبه بياخده حتى لو المالية مقفولة عليه.
+    const fieldExpenseReaderUid = isMobileCaller && !isFullAccessRole(callerRoleOf(req)) ? callerUidOf(req) : '';
+    const fieldExpensesForOffice = filterSince(
+      sortByUpdatedDesc(
+        (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
+          .filter((r: any) => isAllowed(r, 'expense') ||
+            (fieldExpenseReaderUid && isFieldFinanceRow(r) &&
+              String(r.created_by_uid || r.created_by || '') === fieldExpenseReaderUid))
+          .map((x: any) => normalizeFieldExpenseRecord(x))
+          .filter((x: any) => x && x.device_type === 'mobile')
+      )
+    );
     const deletedFieldExpensesForOffice = isMobileCaller
       ? []
       : Object.entries(deltaDeletedIds).flatMap(([id, ts]) => {
@@ -3204,7 +3515,7 @@ async function startServer() {
     // (مدير الفرع جوه نطاق فرعه زي باقي السجلات).
     const reviewCaseReaderRole = String((hubActorOf(req).profile as any)?.role || callerRoleOf(req) || '');
     const reviewCaseReaderUid = callerUidOf(req);
-    const reviewCaseSeesAll = ['general_manager', 'branch_manager'].includes(reviewCaseReaderRole) || isLoopbackRequest(req);
+    const reviewCaseSeesAll = isFullAccessRole(reviewCaseReaderRole) || isLoopbackRequest(req);
     const reviewCasesForReader = reviewCaseSeesAll
       ? reviewCasesList
       : reviewCasesList.filter((row: any) => {
@@ -3275,12 +3586,12 @@ async function startServer() {
       document_loans: outLoans,
       notebook_notes: outNotes,
       audio_notes: outAudio,
-      ...(!isMobileCaller
+      ...(fieldExpensesForOffice.length > 0 || !isMobileCaller
         ? {
             fieldExpenses: wire('field_expense', fieldExpensesForOffice),
             deleted_field_expenses: deletedFieldExpensesForOffice,
           }
-        : {}),
+        : { fieldExpenses: [], deleted_field_expenses: deletedFieldExpensesForOffice }),
       reviewCases: reviewCasesForReader,
       ...(readerSeesFinance ? { financeTransactions: officeFinanceForReader } : {}),
       ...deletedBuckets,
@@ -3292,32 +3603,22 @@ async function startServer() {
     // السحب مقيّد بالفرع على السيرفر نفسه: مدير الفرع والمساعد بياخدوا سجلات
     // فرعهم بس. المدير العام والمكتب بياخدوا كل حاجة. (قبل كده الفلترة كانت في
     // الواجهة بس، فسجلات الفروع التانية كانت بتوصل الجهاز مخفية.)
-    const officeReader = isLoopbackRequest(req);
-    const readerRole = String(readerProfile?.role || (officeReader ? 'general_manager' : ''));
-    const readerBranch = String(callerAuth?.device?.branchId || readerProfile?.branchId || 'main');
-    if (!officeReader && readerRole !== 'general_manager') {
-      const scopedKeys = ['cases', 'clients', 'sessions', 'hearings', 'archive', 'documents', 'executions', 'borrowings', 'notes', 'legal_actions', 'document_loans', 'notebook_notes', 'audio_notes', 'fieldExpenses', 'financeTransactions'];
-      // مدير الفرع بيشوف كل موكلين وقضايا المكتب — مش فرعه بس. الفلترة بالفرع
-      // باقية على الجلسات والمستندات والمالية والمصاريف زي ما هي.
-      const keysToScope = readerRole === 'branch_manager'
-        ? scopedKeys.filter((key) => key !== 'cases' && key !== 'clients')
-        : scopedKeys;
-      for (const key of keysToScope) {
-        const list = deltaPayload[key];
-        if (!Array.isArray(list)) continue;
-        deltaPayload[key] = list.filter((row: any) => String(row?.branchId || 'main') === readerBranch);
-      }
-    }
+    // سلطة المكتب من هوية المكتب، مش من إن الاتصال محلي.
+    const officeReader = isLoopbackRequest(req) && !callerAuth;
+    const readerRole = String(readerProfile?.role || (officeReader ? 'office' : ''));
+    // مفيش فلتر فروع خالص (قرار المستخدم ٢٤ ديسمبر: «شيله خالص»). القراءة
+    // مفتوحة لكل الأجهزة على كل الجلسات والمستندات والمالية والقضايا، والقيد
+    // الحقيقي هو الصلاحيات في الكتابة (CLIENT_MANAGER_ONLY / CASE_CORE_OFFICE_ONLY /
+    // SESSION_OWNER_ONLY / DELETE_REQUIRES_MANAGER) والمالية المقفولة على
+    // المحامي. المصروف الميداني بيتفلتر على صاحبه فوق (fieldExpenseReaderUid)
+    // قبل ما يوصل هنا، فمش متأثر بشيل الفلتر ده.
     // المصروفات الميدانية: المحامي بيبعت ومابيستقبلش. قرار المكتب — قائمة
     // المصروفات على تليفون المحامي بتفضل زي ما هي محليًا، والمكتب الرئيسي هو
     // المكان الوحيد اللي بيقرا كل المصروفات. (اتعكس بعد ما كان بينزل له صفّه.)
-    if (isMobileCaller) {
-      delete (deltaPayload as any).fieldExpenses;
-      delete (deltaPayload as any).field_expenses;
-    }
+    // القائمة اتبنت فوق مفلترة على صاحب الحساب. المفتاح بيتبعت في الحالتين.
 
     // المراجعات المفتوحة فيها قيم أجهزة تانية: بتتبعت لمن يقدر يعتمد بس.
-    const readerCanApprove = officeReader || readerRole === 'general_manager' || readerRole === 'branch_manager';
+    const readerCanApprove = officeReader || isFullAccessRole(readerRole);
     if (readerCanApprove) {
       deltaPayload.reviews = visibleSyncReviews(req, store.reviews || []);
     }
@@ -3380,6 +3681,129 @@ async function startServer() {
   // LEGALAI_CORE=new: كل كتابة على المكتب بتمر من mergeStore في src/core/authority/merge.ts
   // — مكان واحد يقرر مين بيكسب، وإيه اتجاه السجل، وإيه معنى الحذف، وإيه معنى التكرار.
   // القديم بيفضل متاح لحد ما الاختبار المزدوج (القديم مقابل الجديد على نفس المدخلات) يخلص.
+  /**
+   * سياسة كتابة المحامي المساعد: القراءة مفتوحة لكل الأدوار، والقيد على الكتابة.
+   * صاحب المكتب (20 ديسمبر): المحامي بيضيف جلسات وقرارات، وبيعدّل اللي هو دخلّه
+   * بس، وما بيحذفش، وما بيلمسش بيانات الموكلين ولا بيانات القضية الأساسية.
+   * كل رفض بيتعدّ باسمه وبيرجع للجهاز في نفس الرد.
+   */
+  function enforceLawyerWriteRules(
+    req: express.Request,
+    callerAuth: any,
+    pushed: { data: any; dropped: number; refused?: any; namedRejections?: any[] },
+    store: any
+  ): { clientData: number; caseCore: number; notOwner: number; delete: number } {
+    const counts = { clientData: 0, caseCore: 0, notOwner: 0, delete: 0 };
+    const role = String(callerAuth?.device?.role || '');
+    if (role !== 'assistant_lawyer') return counts;
+    const uid = String(callerAuth?.device?.uid || callerUidOf(req) || '');
+    const data = pushed.data || {};
+
+    // 1) بيانات الموكلين: ممنوعة على المحامي بالكامل.
+    // الرفض بيتسجّل بالاسم لكل صف، مش بالعدد بس: الحذف الصامت كان بيخلي
+    // الجهاز يقول «آخر مزامنة غير مكتملة» من غير سبب. الحقل refusedClients
+    // كان موجود، لكن rejectedReasons — اللي الجهاز بيقراه — كان فاضي.
+    if (Array.isArray(data.clients) && data.clients.length > 0) {
+      counts.clientData += data.clients.length;
+      pushed.namedRejections = [
+        ...(Array.isArray((pushed as any).namedRejections) ? (pushed as any).namedRejections : []),
+        ...data.clients.map((row: any) => ({
+          collection: 'clients',
+          id: String(row?.id || ''),
+          error: 'CLIENT_MANAGER_ONLY',
+          role,
+        })),
+      ];
+      delete data.clients;
+    }
+
+    // 2) السجلات: لا حذف، ولا تعديل على سجل مش بتاعه، ولا لمس لبيانات القضية.
+    const CORE_FIELDS = ['no', 'court', 'caseType', 'type', 'opponent', 'clientId', 'client', 'year'];
+    const listKeys = ['cases', 'sessions', 'hearings', 'documents', 'notes', 'archive', 'reviewCases', 'executions', 'borrowings', 'notebook_notes', 'legal_actions', 'document_loans'];
+    for (const key of listKeys) {
+      if (!Array.isArray(data[key])) continue;
+      data[key] = data[key].filter((row: any) => {
+        if (row && (row.isDeleted === true || row.is_deleted === true)) {
+          counts.delete += 1;
+          return false;
+        }
+        const id = String(row?.id || '');
+        if (!id) return true;
+        const prevList = key === 'hearings' ? (store.sessions || []) : (store[key] || []);
+        const prev = Array.isArray(prevList) ? prevList.find((r: any) => String(r?.id || '') === id) : null;
+        if (!prev) return true; // سجل جديد: الإضافة مسموحة
+        // الملكية من اللي المكتب ختمه وقت الإنشاء (created_by_uid)، مش من اسم
+        // مكتوب في السجل — الاسم مش معرّف.
+        const owner = String(prev.created_by_uid || prev.createdByUid || prev.uploaded_by_uid || prev.ownerUid || '');
+        if (owner && uid && owner !== uid) {
+          counts.notOwner += 1;
+          // الرفض بيتسجّل بالاسم لكل صف كمان، مش بالعدد بس: rejectedReasons هو
+          // اللي الجهاز بيقراه ويعرضه، وrefusedNotOwnerCode كان لوحده فالسجل
+          // بيختفي من غير سبب ظاهر على الجهاز.
+          (pushed as any).namedRejections = [
+            ...(Array.isArray((pushed as any).namedRejections) ? (pushed as any).namedRejections : []),
+            { collection: key, id, error: 'SESSION_OWNER_ONLY', role },
+          ];
+          return false;
+        }
+        // بنقارن الحقول اللي التعديل بيبعتها فعلاً، مش الصف كله: الصف الجاي من
+        // التليفون ناقص حقول بيضيفها المكتب (رقم القضية، السنة)، وكانت المقارنة
+        // بترفض تعديل عنوان شرعي كأنه تعديل في بيانات القضية الأساسية.
+        const touchesCore = key === 'cases' && CORE_FIELDS.some((f) => {
+          if (!Object.prototype.hasOwnProperty.call(row, f)) return false;
+          return String(row[f] ?? '').trim() !== String(prev[f] ?? '').trim();
+        });
+        if (touchesCore) {
+          counts.caseCore += 1;
+          (pushed as any).namedRejections = [
+            ...(Array.isArray((pushed as any).namedRejections) ? (pushed as any).namedRejections : []),
+            { collection: key, id, error: 'CASE_CORE_OFFICE_ONLY', role },
+          ];
+          return false;
+        }
+        return true;
+      });
+    }
+
+    // 3) الحذف ممكن يوصل كخريطة معرّفات لوحده.
+    //
+    // المحذوفات اللي المكتب أصدرها بترجع من الجهاز في كل دفع — دي صدى، مش طلب
+    // حذف، وبتتشال من غير ما تتحسب. أما حذف جديد من المحامي فبيتساب في الدفعة
+    // عشان بوابة «الحذف للمدير بس» (٤٠٣ DELETE_REQUIRES_MANAGER) تشوفه وترفض
+    // الطلب كله قبل أي كتابة. قبل كده كان بيتشال هنا الأول، فالبوابة ما كانتش
+    // بتشتغل خالص للمحامي والرفض كان بيعدّي من غير كود.
+    const knownDeletions = new Set<string>([
+      ...Object.keys((store?.deletedIds || {}) as Record<string, unknown>),
+      ...Object.keys((store?.tombstones || {}) as Record<string, unknown>),
+    ]);
+    for (const key of ['deletedIds', 'deleted_ids', 'tombstones']) {
+      const map = (data as any)[key];
+      if (!map || typeof map !== 'object') continue;
+      const echoed: Record<string, unknown> = {};
+      const fresh: Record<string, unknown> = {};
+      for (const [id, stamp] of Object.entries(map as Record<string, unknown>)) {
+        (knownDeletions.has(String(id)) ? echoed : fresh)[String(id)] = stamp;
+      }
+      const echoedCount = Object.keys(echoed).length;
+      if (echoedCount > 0) counts.delete += echoedCount;
+      if (Object.keys(fresh).length > 0) (data as any)[key] = fresh;
+      else delete (data as any)[key];
+    }
+
+    const total = counts.clientData + counts.caseCore + counts.notOwner + counts.delete;
+    if (total > 0) {
+      pushed.dropped = (pushed.dropped || 0) + total;
+      pushed.refused = {
+        ...(pushed.refused || { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [], identity: 0 }),
+        ...counts,
+        // السبب بالاسم للجهاز: بيانات الموكلين للمدير العام بس.
+        ...(counts.clientData > 0 ? { clientCode: 'CLIENT_MANAGER_ONLY' } : {}),
+      };
+      console.warn('[sync] lawyer-write-refused', JSON.stringify(counts));
+    }
+    return counts;
+  }
+
   const handleSyncViaAuthorityCore = (req: express.Request, res: express.Response) => {
     try {
       let rawBody = req.body;
@@ -3409,13 +3833,36 @@ async function startServer() {
           access_status: callerAuth.accessStatus || undefined,
         });
       }
-      const isOffice = isLoopbackRequest(req);
+      const syncActor = (req as any).legalaiActor;
+      // نفس قاعدة القراءة: المكتب أو جهاز مربوط بس. UID من هيدر مرفوض صريحًا.
+      const syncSource = String(syncActor?.source || 'none');
+      if (syncSource !== 'office' && syncSource !== 'device') {
+        return res.status(403).json({
+          success: false,
+          error: 'SYNC_ACTOR_UNAUTHORIZED',
+          message: 'هوية المزامنة لازم تكون جهازًا مربوطًا أو واجهة المكتب.',
+        });
+      }
+      if (
+        syncActor?.source !== 'office' &&
+        !isActiveProfile(syncActor?.profile)
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: 'SYNC_ACTOR_UNAUTHORIZED',
+          message: 'هوية الجهاز أو حساب المكتب غير صالحة للمزامنة. أعد الربط أو راجع صلاحيات الحساب.',
+        });
+      }
+      // سلطة المكتب مصدرها إثبات واجهته، لا عنوان الاتصال أو loopback.
+      const isOffice = syncActor?.source === 'office';
       const deviceId = reqDeviceId(req)
         || String(callerAuth?.device?.deviceId || '')
         || String((rawBody as any).deviceId || (rawBody as any).device_id || '')
         || String(req.headers['x-legalai-device-id'] || req.headers['x-device-id'] || '');
       let data = unpackAndroidQueuePayload(rawBody.payload || rawBody.data || rawBody.delta || rawBody);
       const pushed = accessControl.sanitizePush(req, data);
+      // القراءة مفتوحة للكل؛ القيد على الكتابة — سياسة المحامي المساعد.
+      enforceLawyerWriteRules(req, callerAuth, pushed, ensureStoreInitialized());
       if (pushed.dropped > 0) {
         // كل سبب باسمه: الفرع، الوحدة المقفولة، سجلات المدير، والمالية.
         console.warn('[core] dropped', JSON.stringify({ dropped: pushed.dropped, ...(pushed.refused || {}) }));
@@ -3429,6 +3876,16 @@ async function startServer() {
         }));
       }
       data = stampBranchOnPush(req, pushed.data);
+      // الملفات اللي بتوصل من الجهاز بمرجع نقل: بنحلّ المرجع لمسار الملف
+      // المكتمل قبل الدمج، والسجل ما بيتقبلش قبل ما النقل يخلص ويتحقق.
+      try {
+        data = resolveIncomingWebFileTransfers(data, deviceId);
+      } catch (err: any) {
+        if (err && err.status === 409) {
+          return res.status(409).json({ success: false, error: err.error, message: err.message });
+        }
+        throw err;
+      }
 
       // سجل بلا معرّف بيترفض هنا باسمه، وبيرجع في الرد — مش بيتخزن ويختفي.
       const rejectedRecords: any[] = [];
@@ -3446,11 +3903,18 @@ async function startServer() {
         if (!Array.isArray(list)) continue;
         for (const row of list) {
           if (row && row.id && (row.isDeleted === true || row.is_deleted === true)) {
-            deleteMap[String(row.id)] = String(row.deletedAt || row.deleted_at || row.updated_at || row.updatedAt || new Date().toISOString());
+            deleteMap[String(row.id)] = String(deletionStamp(row) || new Date().toISOString());
           }
         }
       }
       const incomingDeletedIds = { ...((data as any)?.deletedIds || (data as any)?.tombstones || {}), ...deleteMap };
+      // الحذف المطبوع (بنوعه) بيدخل بنوعه، مش كوقت فاضي: من غير النوع السيرفر
+      // كان بيرمي حذف أي سجل المكتب ما استلمهوش.
+      for (const [delId, delEntry] of extractTypedDeletionsFromPayload(data)) {
+        const existing = (incomingDeletedIds as any)[delId];
+        const existingHasType = existing && typeof existing === 'object' && (existing as any).type;
+        if (!existingHasType) (incomingDeletedIds as any)[delId] = delEntry;
+      }
 
       // ترتيب السلطة: المكتب الرئيسي أولاً، وبعده المدير العام. السجل اللي
       // المكتب حذفه ما بيرجعش بتعديل من أي جهاز — حتى لو الجهاز مدير عام.
@@ -3544,14 +4008,14 @@ async function startServer() {
         return String(owner?.role || '');
       })();
       // الحساب هو الأصل: الدور من صف المستخدم عند المكتب، وبعده صف الجهاز.
-      const deviceRole = String(officeUserRole || deviceRow?.role || callerAuth?.device?.role || 'assistant_lawyer');
-      const deviceIsManager = deviceRole === 'general_manager' || deviceRole === 'branch_manager';
+      const deviceRole = String(officeUserRole || accountRoleForDevice(deviceRow) || 'assistant_lawyer');
+      const deviceIsManager = isFullAccessRole(deviceRole);
 
       // ── قاعدة الصلاحيات على الخادم، مش إخفاء زرار في الشاشة ──
       // العملاء: إضافة وتعديل وحذف للمدير العام بس.
       // القضايا: بيانات القضية الأساسية مش من جهاز محامي (الجلسات والقرارات مفتوحة له).
       // أي صف بيتشال من الدفعة قبل الدمج، وبيرجع في الرد باسمه.
-      if (!isOffice && deviceRole !== 'general_manager') {
+      if (!isOffice && !isFullAccessRole(deviceRole)) {
         const beforeClients = new Map<string, any>(
           (Array.isArray(store.clients) ? store.clients : []).map((row: any) => [String(row?.id || ''), row])
         );
@@ -3661,22 +4125,10 @@ async function startServer() {
           /* اللوج مايكسرش الرد */
         }
       };
-      const tokenRefusal = tokenChannelRefusal(req, deviceRow, bearerToken);
+      const tokenRefusal = deviceTokenCheck(req, deviceRow, bearerToken);
       if (tokenRefusal) {
         logRefusal(String((tokenRefusal as any).error || 'TOKEN_REFUSED'), tokenRefusal as any);
         return res.status(403).json({ success: false, ...tokenRefusal });
-      }
-      const tokenClaims = parseDeviceToken(bearerToken);
-      const tokenChannel = CHANNEL_NAME_BY_NUMBER[Number(tokenClaims?.c || 0)] || '';
-      if (tokenChannel && deviceRole && tokenChannel !== syncChannelOfRole(deviceRole)) {
-        logRefusal('TOKEN_CHANNEL_MISMATCH', { tokenChannelName: tokenChannel });
-        return res.status(403).json({
-          success: false,
-          error: 'TOKEN_CHANNEL_MISMATCH',
-          message: 'قناة التوكن مش قناة دور الجهاز عند المكتب. الطلب ما اتنفذش.',
-          expectedChannel: channelNumberForRole(deviceRole),
-          expectedChannelName: tokenChannel,
-        });
       }
       const wrongChannel = channelRefusal(req, rawBody, deviceRole);
       if (wrongChannel) {
@@ -3713,7 +4165,7 @@ async function startServer() {
       // باسمها قبل أي كتابة، والطلب كله ما بيتنفذش.
       const rawPairingCodes = (rawBody as any).pairingCodes || (rawBody as any).pairing_codes || (data as any)?.pairingCodes;
       const hasPairingCodes = Array.isArray(rawPairingCodes) && rawPairingCodes.length > 0;
-      if (hasPairingCodes && !isOffice && deviceRole !== 'general_manager') {
+      if (hasPairingCodes && !isOffice && !isFullAccessRole(deviceRole)) {
         return res.status(403).json({
           success: false,
           error: 'PAIRING_REQUIRES_GENERAL_MANAGER',
@@ -3779,7 +4231,7 @@ async function startServer() {
         const nextAssign = JSON.stringify(row?.assigned_to ?? null);
         const prevAssign = JSON.stringify(previous?.assigned_to ?? null);
         if (nextAssign === prevAssign) return true;
-        return ['general_manager', 'branch_manager'].includes(String(deviceRole || ''));
+        return isFullAccessRole(deviceRole);
       };
       if (process.env.LEGALAI_SYNC_DEBUG === '1') {
         console.log('[sync-debug]', JSON.stringify({
@@ -3795,7 +4247,9 @@ async function startServer() {
       );
       // المكتب هو الأساس: أي تعارض بين تعديل جهاز ونسخة المكتب بيترفض بالاسم،
       // وبيرجع للجهاز في نفس الرد عشان يعرف ليه تعديله ما اتنفذش.
-      if (!isOffice && Array.isArray(report?.conflicts)) {
+      // الهوية هي اللي بتحدد: جهاز مربوط بيدفع، حتى لو الطلب جاي من نفس جهاز
+      // المكتب (لوب‑باك). isOffice لوحده كان بيخلط الاتنين.
+      if (callerAuth?.device && Array.isArray(report?.conflicts)) {
         for (const conflict of report.conflicts) {
           rejectedRecords.push({
             collection: String((conflict as any)?.collection || ''),
@@ -3803,6 +4257,45 @@ async function startServer() {
             error: 'OFFICE_IS_MASTER',
             role: deviceRole,
           });
+        }
+      }
+      // تعارض جهاز مع نسخة المكتب بيتسجل كاقتراح معلّق، وبعدها بيترفع لقائمة
+      // المراجعة. فشل التسجيل مايوقفش الدفع: التعديل اتحفظ فوق، والخطأ بيتسجل.
+      // ونفس الجهاز ما بيفتحش مراجعة تانية بنفس التعديل — مفتاح واحد لكل
+      // (جهاز، سجل) — فإعادة الإرسال مش بتعمل ضجيج.
+      if (callerAuth?.device && Array.isArray(report?.conflicts) && report.conflicts.length > 0) {
+        try {
+          if (!Array.isArray(nextStore.pendingApprovals)) nextStore.pendingApprovals = [];
+          const entityTypeByCollection: Record<string, string> = {
+            clients: 'client', cases: 'case', sessions: 'session', hearings: 'session',
+            documents: 'document', notes: 'note', executions: 'execution',
+            borrowings: 'borrow', archive: 'archive', reviewCases: 'review_case',
+            audio_notes: 'audio_note', financeTransactions: 'expense',
+          };
+          for (const conflict of report.conflicts) {
+            const collection = String((conflict as any)?.collection || '');
+            const recordId = String((conflict as any)?.id || '');
+            const entityType = entityTypeByCollection[collection] || '';
+            if (!entityType || !recordId || !deviceId) continue;
+            const already = nextStore.pendingApprovals.some(
+              (p: any) => p && p.status === 'pending_review' && p.entityType === entityType &&
+                String(p.recordId) === recordId && String(p.deviceId) === String(deviceId)
+            );
+            if (already) continue;
+            nextStore.pendingApprovals.push({
+              entityType,
+              recordId,
+              deviceId: String(deviceId),
+              channel: String(SYNC_CHANNEL_BY_ROLE[deviceRole] || ''),
+              operation: 'upsert',
+              record: (conflict as any)?.rejected,
+              status: 'pending_review',
+              at: new Date().toISOString(),
+            });
+          }
+          promoteCompetingProposalsToReview(nextStore);
+        } catch (err) {
+          console.warn('[approvals] conflict record failed', String(err));
         }
       }
       // الجهاز مابيغيّرش حسابات المكتب ولا أجهزته؛ ده قرار المكتب لوحده.
@@ -3848,15 +4341,31 @@ async function startServer() {
         // الحفظ على القرص: لو فشل، ده بيقول للجهاز إن الكتابة مش مضمونة.
         persisted,
         ...(persisted ? {} : { persistError: lastPersistError, persistPath: DB_STORAGE_PATH }),
-        rejected: rejectedRecords.length,
-        rejectedReasons: rejectedRecords.slice(0, 10),
+        rejected: rejectedRecords.length + ((pushed as any).namedRejections?.length || 0),
+        rejectedReasons: [
+          ...(((pushed as any).namedRejections || []) as any[]),
+          ...rejectedRecords,
+        ].slice(0, 10),
         // سجلات اتجاهلت لأنها مش من فرع الجهاز: بتتقال بالعدد بدل ما تختفي.
         ...(pushed.dropped > 0 ? { droppedByScope: pushed.dropped } : {}),
         // وأسباب الرفض بالاسم: مالية، فرع، وحدة مقفولة، سجلات مدير.
         ...(pushed.dropped > 0 && pushed.refused ? { refused: pushed.refused } : {}),
+        // كود مسمّى لرفض بيانات الموكلين: الجهاز يقول السبب بدل ما السجل يختفي.
+        ...(pushed.refused && pushed.refused.clientData > 0
+          ? { refusedClients: pushed.refused.clientData, refusedClientCode: 'CLIENT_MANAGER_ONLY' }
+          : {}),
         // كود مسمّى للرفض الميداني: الواجهة تقول السبب بدل ما السجل يختفي.
         ...(pushed.refused && pushed.refused.fieldFromOffice
           ? { refusedFieldExpenses: pushed.refused.fieldFromOffice, refusedFieldExpenseCode: 'FIELD_EXPENSE_PHONE_ONLY' }
+          : {}),
+        // كود مسمّى لرفض تعديل سجل محامي تاني: القاعدة بتشتغل وبتسقط الصف،
+        // لكن من غير كود الجهاز بيقول «آخر مزامنة غير مكتملة» من غير سبب.
+        ...(pushed.refused && pushed.refused.notOwner > 0
+          ? { refusedNotOwner: pushed.refused.notOwner, refusedNotOwnerCode: 'SESSION_OWNER_ONLY' }
+          : {}),
+        // وكود للحذف: المحامي ما بيمسحش، والقاعدة بترفض قبل أي كتابة.
+        ...(pushed.refused && pushed.refused.delete > 0
+          ? { refusedDelete: pushed.refused.delete, refusedDeleteCode: 'DELETE_REQUIRES_MANAGER' }
           : {}),
         // محذوفات المكتب اللي الجهاز رجّعها: مفيش حذف جديد، مش خطأ.
         echoedDeletions,
@@ -3886,19 +4395,18 @@ async function startServer() {
     try {
       const officeCaller = isLoopbackRequest(req);
       const role = callerRoleOf(req);
-      if (!officeCaller && role !== 'general_manager' && role !== 'branch_manager') {
+      if (!officeCaller && !isFullAccessRole(role)) {
         return res.status(403).json({
           success: false,
           error: 'CHANNELS_REQUIRE_MANAGER',
-          message: 'قنوات الفرز للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.',
+          message: 'قنوات الفرز للمدير العام أو المكتب الرئيسي فقط.',
         });
       }
       const store = ensureStoreInitialized();
       const channels: Record<string, { pending: number; devices: string[]; lawyerNames: string[] }> = {
         assistant: { pending: 0, devices: [], lawyerNames: [] },
         general_manager: { pending: 0, devices: [], lawyerNames: [] },
-        branch_manager: { pending: 0, devices: [], lawyerNames: [] },
-      };
+        };
       for (const item of Array.isArray(store.pendingApprovals) ? store.pendingApprovals : []) {
         if (!item || item.status !== 'pending_review') continue;
         const key = String(item.channel || 'assistant');
@@ -3923,8 +4431,9 @@ async function startServer() {
   app.get('/api/sync/reviews', (req, res) => {
     try {
       // القائمة للمكتب وللمدير العام بس. مدير الفرع طرف في الخلاف، مش الحكم.
+      const actor = hubActorOf(req);
       const readerRole = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && readerRole !== 'general_manager') {
+      if (!actor.profile || (actor.profile && !isMainOfficeActor(req) && !isFullAccessRole(readerRole))) {
         return res.status(403).json({
           success: false,
           error: 'APPROVALS_OFFICE_ONLY',
@@ -3974,7 +4483,7 @@ async function startServer() {
       // الاعتماد للمدير العام أو للمكتب نفسه بس. مدير الفرع ما بيعتمدش.
       const deciderRole = callerRoleOf(req);
       const deciderIsOffice = isLoopbackRequest(req);
-      if (!deciderIsOffice && deciderRole !== 'general_manager') {
+      if (!deciderIsOffice && !isFullAccessRole(deciderRole)) {
         return res.status(403).json({
           success: false,
           error: 'APPROVAL_REQUIRES_GENERAL_MANAGER',
@@ -4845,7 +5354,9 @@ async function startServer() {
         ? `explorer "${folderPath.replace(/\//g, '\\')}"` 
         : (isMac ? `open "${folderPath}"` : `xdg-open "${folderPath}"`);
 
-      exec(cmd, (err) => {
+      // windowsHide: من غيرها ويندوز بيفتح نافذة كونسول سوداء مع كل نداء.
+      console.log(`[spawn] open-folder: ${cmd}`);
+      exec(cmd, { windowsHide: true }, (err) => {
         if (err) {
           return res.json({ success: false, error: err.message });
         }
@@ -4944,36 +5455,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * «ملفات القضية — افتح من هنا»، بيفتح مجلد الخصم الأساسي. ملف صغير واحد،
    * مش نسخة من المستندات، وبيتنقل مع النسخ الاحتياطي من غير ما يتكسر.
    */
-  function writeOpponentShortcut(baseRoot: string, clientItem: any, opponentItem: any, primaryItem: any) {
-    try {
-      const sCli = sanitizeName(clientItem?.name) || 'موكل_بدون_اسم';
-      const sOpp = sanitizeName(opponentItem?.name) || 'خصم_غير_محدد';
-      const sPrimary = sanitizeName(primaryItem?.name) || 'خصم_غير_محدد';
-      const targetDir = path.join(baseRoot, sCli, sPrimary);
-      const linkDir = path.join(baseRoot, sCli, sOpp);
-      fs.mkdirSync(linkDir, { recursive: true });
-      const linkPath = path.join(linkDir, 'ملفات القضية — افتح من هنا.lnk');
-      if (process.platform !== 'win32') {
-        // على غير ويندوز: ملف نصي صغير بنفس المعنى بدل ما نسيبه فاضي.
-        fs.writeFileSync(path.join(linkDir, 'ملفات القضية — افتح من هنا.txt'), `ملفات القضية في مجلد الخصم الأساسي:\n${targetDir}\n`, 'utf-8');
-        return;
-      }
-      const script = [
-        '$ws = New-Object -ComObject WScript.Shell',
-        `$s = $ws.CreateShortcut('${linkPath.replace(/'/g, "''")}')`,
-        `$s.TargetPath = '${targetDir.replace(/'/g, "''")}'`,
-        "$s.Description = 'ملفات القضية في مجلد الخصم الأساسي'",
-        '$s.Save()',
-      ].join('; ');
-      const result = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { timeout: 15000 });
-      if (result.status !== 0) {
-        fs.writeFileSync(path.join(linkDir, 'ملفات القضية — افتح من هنا.txt'), `ملفات القضية في مجلد الخصم الأساسي:\n${targetDir}\n`, 'utf-8');
-      }
-    } catch (err) {
-      console.warn('Opponent shortcut notice:', err);
-    }
-  }
-
   app.post('/api/ensure-client-case-folder', (req, res) => {
     try {
       const {
@@ -5237,7 +5718,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // المجلدات دي على جهاز المكتب، فمفيش قراءة من برّه إلا للمدير العام.
   const foldersGuard = (req: any, res: any) => {
     const role = callerRoleOf(req);
-    if (!isLoopbackRequest(req) && role !== 'general_manager') {
+    if (!isLoopbackRequest(req) && !isFullAccessRole(role)) {
       res.status(403).json({
         success: false,
         error: 'FOLDERS_OFFICE_ONLY',
@@ -5876,10 +6357,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // بيفضل زي ما هو، فأول سحب من المكتب كان بيرجّع كل حاجة ويقول «تمت المزامنة».
   const OFFICE_RESET_SNAPSHOT_DIR = path.join(path.dirname(DATA_DIR), 'LegalAIPro-reset-snapshots');
   app.post('/api/office/reset-all', (req, res) => {
-    const { profile } = hubActorOf(req);
-    if (profile?.role !== 'general_manager') {
-      return res.status(403).json({ success: false, error: 'FORBIDDEN' });
-    }
+    const profile = requireFullAccess(req, res);
+    if (!profile) return;
     const body = (req.body || {}) as any;
     if (String(body.confirm || '') !== 'RESET_ALL_OFFICE_DATA') {
       return res.status(400).json({ success: false, error: 'CONFIRM_REQUIRED' });
@@ -6086,39 +6565,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     if (!Array.isArray(officeDbStore.lawyerDevices)) {
       officeDbStore.lawyerDevices = [];
     }
-    // صف جهاز مربوط من غير حساب: الربط القديم كان بيكتب صف الجهاز بلا uid،
-    // فيفضل التوكن صالح والجهاز «مربوط» في نظر الهاتف، لكن /whoami بيرجع
-    // غير مربوط والمزامنة تمر كأن الجهاز مجهول. بنربط الصفوف دي بحساب
-    // المدير العام مرة واحدة (من غير ما نرجّع جهازاً ملغى أو محظوراً).
-    try {
-      if (Array.isArray(officeDbStore.users) && officeDbStore.users.length > 0) {
-        const owner =
-          officeDbStore.users.find((u: any) => u && u.role === 'general_manager' && !u.disabled) ||
-          officeDbStore.users.find((u: any) => u && !u.disabled);
-        if (owner) {
-          officeDbStore.lawyerDevices = officeDbStore.lawyerDevices.map((d: any) => {
-            if (!d || typeof d !== 'object') return d;
-            if (d.revokedAt || d.status === 'revoked' || d.status === 'blocked') return d;
-            const linked = officeDbStore.users.some(
-              (u: any) => u && (u.uid === d.uid || (Array.isArray(u.deviceIds) && u.deviceIds.includes(d.deviceId)))
-            );
-            if (linked) return d;
-            return {
-              ...d,
-              uid: owner.uid,
-              lawyerId: owner.uid,
-              role: d.role || owner.role,
-              branchId: d.branchId || owner.branchId || 'main',
-              isActive: true,
-              status: 'active',
-              linkedAt: d.linkedAt || new Date().toISOString(),
-            };
-          });
-        }
-      }
-    } catch (err) {
-      console.warn('[store] device account link migration skipped:', String(err));
-    }
+    // غياب ربط الجهاز لا يعني حذفه ولا يجيز إسناده لحساب آخر.
+    // تظل صفوف الأجهزة كما هي إلى أن تتم إعادة ربطها بإجراء صريح موثّق.
     if (!Array.isArray(officeDbStore.pendingApprovals)) {
       officeDbStore.pendingApprovals = [];
     }
@@ -6151,19 +6599,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * التختيم مرة واحدة عند التحميل، والأجهزة اللي بتبعت نسخة من غير رقم
    * بتتحفظ للمراجعة بدل ما تتطبق.
    */
-  const VERSIONED_COLLECTIONS = [
-    'clients',
-    'cases',
-    'sessions',
-    'hearings',
-    'documents',
-    'notes',
-    'executions',
-    'borrowings',
-    'archive',
-    'financeTransactions',
-    'reviewCases',
-  ];
 
 
   function appendAuditEntry(entityType: string, action: string, recordId: string, source = 'web') {
@@ -6674,27 +7109,31 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   }
 
   // ── التوكن بيحمل الدور والفرع والقناة ────────────────────────────────────
-  // أرقام القنوات: 1 المدير العام، 2 مدير الفرع، 3 المحامي المساعد.
-  // التوكن هو المصدر الوحيد للتلاتة: المكتب بيصدره مرة واحدة عند الربط،
-  // والجهاز ما بيختارش وما بيعلنش حاجة — المكتب بيقرا من التوكن وبيصنّف.
+  // قناتين بس: 1 المدير العام، 2 المحامي المساعد. المكتب الرئيسي هو الهب
+  // نفسه، فمالهوش قناة إرسال ولا رقم.
+  // التوكن هو المصدر الوحيد: المكتب بيصدره مرة واحدة عند الربط، والجهاز ما
+  // بيختارش وما بيعلنش حاجة — المكتب بيقرا من التوكن وبيصنّف.
   const CHANNEL_NUMBER_BY_ROLE: Record<string, number> = {
     general_manager: 1,
-    branch_manager: 2,
-    assistant_lawyer: 3,
-  };
-  const ROLE_BY_CHANNEL_NUMBER: Record<number, string> = {
-    1: 'general_manager',
-    2: 'branch_manager',
-    3: 'assistant_lawyer',
+    assistant_lawyer: 2,
   };
   const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
     1: 'general_manager',
-    2: 'branch_manager',
-    3: 'assistant',
+    2: 'assistant',
   };
+
+  // أرقام اتلغت: 3 كان المحامي و4 كان المكتب. التوكنات اللي اتصدرت قبل
+  // الترقيم الجديد لسه في إيد أجهزة مربوطة، فبنقراها بالرقم الجديد بدل ما
+  // نقفل الجهاز على صاحبه.
+  const LEGACY_CHANNEL_NUMBERS: Record<number, number> = { 3: 2, 4: 0 };
 
   function channelNumberForRole(role: string): number {
     return CHANNEL_NUMBER_BY_ROLE[String(role || '').trim()] || 0;
+  }
+
+  function normalizeChannelNumber(number: number): number {
+    const mapped = LEGACY_CHANNEL_NUMBERS[number];
+    return mapped === undefined ? number : mapped;
   }
 
   function deviceTokenSigningKey(): string {
@@ -6745,68 +7184,36 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * فحص التوكن مقابل سجل الجهاز: القناة لازم تكون جواه ومطابقة لدور الجهاز،
    * والدور والفرع كمان. أي اختلاف بيترفض باسمه قبل أي كتابة.
    */
-  function tokenChannelRefusal(
-    req: express.Request,
+  // دور صاحب الجهاز من سجلات المكتب نفسه. مكان واحد، عشان حارس القناة وحارس
+  // الدور يقرأوا نفس الحقيقة بدل ما كل واحد يعمل بحثه.
+  function accountRoleForDevice(deviceRow: any): string {
+    try {
+      const users: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
+      const owner = users.find((u: any) => u && (String(u.uid || '') === String(deviceRow?.uid || '')
+        || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceRow?.deviceId || '')))));
+      return String(owner?.role || '');
+    } catch { return ''; }
+  }
+
+  /**
+   * فحص التوكن مقابل صف الجهاز: التوقيع والجهاز وبس.
+   * الدور والقناة مش من التوكن — بيتقروا من مخزن المكتب في كل طلب، فتغيير
+   * الدور أو تعطيل الحساب أو إلغاء الجهاز بيسري على الطلب اللي بعده.
+   * ومفيش أي كتابة على الستور جوه فحص: طلب مرفوض ما بيغيّرش صف.
+   */
+  function deviceTokenCheck(
+    _req: express.Request,
     deviceRow: any,
     token: string
-  ): { error: string; message: string; expected?: number; declared?: number; expectedChannel?: number; expectedChannelName?: string } | null {
-    if (isLoopbackRequest(req) && !token) return null;
+  ): { error: string; message: string } | null {
+    // مفيش توكن: مفيش حاجة نفحصها. هوية الطلب جاية من إثبات واجهة المكتب،
+    // ومسار الجهاز ما بيوصلش هنا أصلًا من غير توكن (verifyDeviceRequest بيرفض).
+    if (!String(token || '').trim()) return null;
     const claims = parseDeviceToken(token);
     if (!claims) {
       return {
         error: 'TOKEN_INVALID',
         message: 'توكن الجهاز مش سليم. اربط الجهاز من جديد برمز من المكتب.',
-      };
-    }
-    const number = Number(claims.c || 0);
-    if (!number) {
-      return {
-        error: 'TOKEN_CHANNEL_MISSING',
-        message: 'التوكن مش حامل رقم قناة. اربط الجهاز من جديد برمز من المكتب.',
-      };
-    }
-    const rowRole = String(deviceRow?.role || '');
-    // صف الجهاز بيتبع حساب صاحبه في سجلات المكتب: لو المكتب غيّر دور الحساب،
-    // صف الجهاز بيتظبط من سجل المكتب نفسه (مش من التوكن).
-    const accountRole = (() => {
-      try {
-        const users: any[] = Array.isArray((officeDbStore as any)?.users) ? (officeDbStore as any).users : [];
-        const owner = users.find((u: any) => u && (String(u.uid || '') === String(deviceRow?.uid || '')
-          || (Array.isArray(u.deviceIds) && u.deviceIds.includes(String(deviceRow?.deviceId || '')))));
-        return String(owner?.role || '');
-      } catch { return ''; }
-    })();
-    if (accountRole && rowRole && accountRole !== rowRole) {
-      try {
-        (deviceRow as any).role = accountRole;
-        (deviceRow as any).roleFromAccountAt = new Date().toISOString();
-        persistOfficeDbStoreSync();
-        console.log('[sync] device-row-follows-account', JSON.stringify({ deviceId: deviceRow?.deviceId, from: rowRole, to: accountRole }));
-      } catch { /* التوفيق مايكسرش الطلب */ }
-    }
-    const officeRole = accountRole || rowRole;
-    // الدور من سجلات المكتب، مش من التوكن: التوكن مابيغيّرش صف الجهاز ولا صف
-    // المستخدم. جهاز بيقول عن نفسه «مدير عام» وهو مسجّل محامي مساعد، المكتب
-    // بيعتبره محامي مساعد — والفرق بيتسجل، مش بيتنفّذ.
-    if (officeRole && String(claims.r || '') !== officeRole) {
-      // الجهاز قال عن نفسه دور غير اللي المكتب حاططه للحساب: المكتب بيمشي على
-      // سجله ويرفض الطلب بالاسم، مش يسمع كلام الجهاز.
-      return {
-        error: 'ROLE_MISMATCH',
-        message: 'الدور اللي الجهاز قاله غير الدور المسجل للحساب عند المكتب. المكتب بيمشي على سجله، والطلب ما اتنفذش.',
-        expected: channelNumberForRole(officeRole),
-        declared: number,
-      };
-    }
-    const effectiveRole = String((deviceRow as any)?.role || officeRole);
-    if (effectiveRole && number !== channelNumberForRole(effectiveRole)) {
-      return {
-        error: 'TOKEN_CHANNEL_MISMATCH',
-        message: `قناة التوكن (${number}) مش قناة دور الجهاز (${channelNumberForRole(rowRole)}). الطلب ما اتنفذش.`,
-        expected: channelNumberForRole(rowRole),
-        declared: number,
-        expectedChannel: channelNumberForRole(rowRole),
-        expectedChannelName: CHANNEL_NAME_BY_NUMBER[channelNumberForRole(rowRole)] || '',
       };
     }
     if (String(claims.d || '') && deviceRow && String(claims.d) !== String(deviceRow.deviceId || '')) {
@@ -6861,7 +7268,14 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       return null;
     }
 
-    return authenticateMeshReq(req, { requireToken: Boolean(token) || (!deviceId && isP2pRoute), body });
+    // تحصين إضافي، مش إصلاح عيب مُثبت: التوكن إلزامي على مسار المزامنة.
+    // اللي فات فوق هو الحالات المسموحة صراحةً (جهاز المكتب نفسه، أو طلب
+    // مجهول بيترفض بالاسم). اللي بيوصل هنا معاه هوية بيعلنها، ومعرّف الجهاز
+    // مش سر (بيبان في السجلات وفي شاشة الربط) — فبنطلب التوكن دايماً.
+    // ملاحظة أمانة: الحالة البعيدة (جهاز على الشبكة بمعرّف معروف ومن غير
+    // توكن) مش مثبت إنها كانت بتوصل للسطر ده؛ اتقفل المسار لأن تكلفة قفله
+    // صفر، مش لأنه اتثبت إنه مفتوح.
+    return authenticateMeshReq(req, { requireToken: true, body });
   }
 
   function pruneWebBackups(maxKeep = 2, protectFileNames: string[] = []) {
@@ -6996,16 +7410,22 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // الربط والمزامنة والنسخ الاحتياطي: قرارات إدارية. المكتب نفسه (loopback) أو مدير.
   // إخفاء الشاشة مش كفاية — أي دور تاني بيترفض هنا بالاسم.
   const requireManagerOrOffice = (req: express.Request, res: express.Response, next: express.NextFunction) => {
-    if (isLoopbackRequest(req)) return next();
+    // جهاز المكتب لازم يثبت إنه هو: loopback لوحده مش كفاية (نفس الدرس اللي
+    // اتاخد في مسجّل التعارضات — جهاز مربوط بيبعت من جهاز المكتب مش المكتب).
+    if (isOfficeUiRequest(req)) return next();
     const actor = hubActorOf(req);
     const role = String((actor && actor.profile && actor.profile.role) || callerRoleOf(req) || '');
-    if (['general_manager', 'branch_manager'].includes(role)) return next();
+    if (isFullAccessRole(role)) return next();
     return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'الربط والمزامنة والنسخ الاحتياطي للمديرين فقط' });
   };
   app.use('/api/mesh', (req, res, next) => {
     // القراءة العادية مسموحة (حالة الشبكة)؛ القرارات والنسخ والتشخيص الحسّاس لأ.
     const plainRead = req.method === 'GET' && !/^\/(audit-log|wipe-command|backups)/.test(req.path);
     if (plainRead) return next();
+    // مسار الجهاز على نقله هو (رفع/إكمال ملف) مسموح للجهاز المربوط: نفس
+    // الاستثناء اللي في بوابة /api/mesh التانية، وإلا تليفون المحامي ما يقدرش
+    // يرفع مستند.
+    if (isDeviceOwnedMeshRoute(req)) return next();
     return requireManagerOrOffice(req, res, next);
   });
 
@@ -7028,7 +7448,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         serverStatus: { isRunning: true, host: '0.0.0.0', port: store.meshConfig.port || 5050, webProxyPort: PORT },
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7043,7 +7463,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         serverStatus: { isRunning: true, host: '0.0.0.0', port: store.meshConfig.port || 5050, webProxyPort: PORT },
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7051,10 +7471,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // البرنامج بيقراه وقت التشغيل، فالتغيير بيبان بعد إعادة التشغيل — والشاشة بتقول كده.
   app.post('/api/mesh/hub-port', (req, res) => {
     try {
-      const { profile } = hubActorOf(req);
-      if (profile?.role !== 'general_manager') {
-        return res.status(403).json({ success: false, error: 'FORBIDDEN', message: 'منفذ المكتب للمدير العام فقط.' });
-      }
+      const profile = requireFullAccess(req, res, 'منفذ المكتب للمدير العام فقط.');
+      if (!profile) return;
       const requested = Number((req.body || {}).port);
       if (!Number.isInteger(requested) || requested < 1024 || requested > 65535) {
         return res.status(400).json({ success: false, error: 'BAD_PORT', message: 'المنفذ لازم يكون رقم بين 1024 و65535.' });
@@ -7080,7 +7498,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       persistOfficeDbStoreSync();
       return res.json({ success: true, allowNewPairing: allowed, status: buildWebP2pStatus() });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7099,7 +7517,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         regeneratedAt: new Date().toISOString(),
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7113,7 +7531,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         entries: (Array.isArray(store.auditLog) ? store.auditLog : []).slice(0, safeLimit),
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7134,8 +7552,23 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
-  app.get('/api/mesh/config', (_req, res) => {
+  app.get('/api/mesh/config', (req, res) => {
     const store = ensureStoreInitialized();
+    const { profile } = hubActorOf(req);
+    const fullView = Boolean(profile && isFullAccessRole(profile.role)) || isOfficeUiRequest(req);
+    if (!fullView) {
+      // أقل معلومات تكفي الربط: اسم المكتب وهل الربط مفتوح والمنفذ. عنوان المكتب
+      // على الشبكة وتفاصيل إعداداته مابتطلعش لطلب غير موثق.
+      return res.json({
+        success: true,
+        config: {
+          officeId: store.meshConfig?.officeId || '',
+          officeName: store.meshConfig?.officeName || '',
+          allowNewPairing: Boolean(store.meshConfig?.allowNewPairing),
+        },
+        serverStatus: { isRunning: true, port: store.meshConfig?.port || 5050 },
+      });
+    }
     return res.json({
       success: true,
       config: store.meshConfig,
@@ -7251,6 +7684,71 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
+  // أجهزة Tailscale: قايمة الأجهزة اللي على نفس الشبكة الخاصة، من أمر
+  // `tailscale status --json`. لو الأمر مش موجود أو الخدمة واقفة، بيرجع
+  // سبب عربي واضح بدل قايمة فاضية (المستخدم ما يعرفش الفرق).
+  app.get('/api/mesh/tailscale', (req, res) => {
+    const runStatus = (bin: string): Promise<{ code: number; out: string; err: string }> =>
+      new Promise((resolve) => {
+        try {
+          const child = spawn(bin, ['status', '--json'], { windowsHide: true });
+          let out = ''; let err = '';
+          child.stdout.on('data', (d) => { out += String(d); });
+          child.stderr.on('data', (d) => { err += String(d); });
+          child.on('error', (e: any) => resolve({ code: -1, out: '', err: String(e && e.message ? e.message : e) }));
+          child.on('close', (code) => resolve({ code: code ?? -1, out, err }));
+          setTimeout(() => { try { child.kill(); } catch { /* already gone */ } }, 4000);
+        } catch (e: any) {
+          resolve({ code: -1, out: '', err: String(e && e.message ? e.message : e) });
+        }
+      });
+
+    (async () => {
+      const bins = process.platform === 'win32'
+        ? ['tailscale', 'C:\\Program Files\\Tailscale\\tailscale.exe']
+        : ['tailscale', '/usr/bin/tailscale', '/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'];
+      let lastError = '';
+      for (const bin of bins) {
+        const result = await runStatus(bin);
+        if (result.code !== 0) { lastError = result.err || `كود ${result.code}`; continue; }
+        let parsed: any = null;
+        try { parsed = JSON.parse(result.out); } catch { lastError = 'رد Tailscale مش JSON مفهوم'; continue; }
+        const peers = Object.values(parsed?.Peer || {}).map((peer: any) => ({
+          id: String(peer?.ID || ''),
+          hostName: String(peer?.HostName || peer?.DNSName || '').replace(/\.$/, ''),
+          dnsName: String(peer?.DNSName || ''),
+          os: String(peer?.OS || ''),
+          tailscaleIp: Array.isArray(peer?.TailscaleIPs) ? String(peer.TailscaleIPs[0] || '') : '',
+          online: Boolean(peer?.Online),
+          lastSeen: String(peer?.LastSeen || ''),
+          exitNode: Boolean(peer?.ExitNode),
+        }));
+        const self = parsed?.Self ? {
+          hostName: String(parsed.Self.HostName || ''),
+          tailscaleIp: Array.isArray(parsed.Self.TailscaleIPs) ? String(parsed.Self.TailscaleIPs[0] || '') : '',
+          online: Boolean(parsed.Self.Online),
+        } : null;
+        return res.json({
+          success: true,
+          backendState: String(parsed?.BackendState || ''),
+          self,
+          peers: peers.sort((a, b) => Number(b.online) - Number(a.online) || a.hostName.localeCompare(b.hostName)),
+          count: peers.length,
+          onlineCount: peers.filter((p) => p.online).length,
+        });
+      }
+      return res.json({
+        success: false,
+        error: 'TAILSCALE_NOT_AVAILABLE',
+        message: 'Tailscale مش متسطّب أو مش شغال على الجهاز ده. سطّبه من tailscale.com/download وسجّل الدخول، وبعدها اضغط «تحديث».',
+        detail: lastError.slice(0, 300),
+        peers: [],
+        count: 0,
+        onlineCount: 0,
+      });
+    })().catch((err: any) => res.status(500).json({ success: false, error: 'TAILSCALE_STATUS_FAILED', message: String(err && err.message ? err.message : err), peers: [] }));
+  });
+
   app.get('/api/mesh/devices', (req, res) => {
     const devices = listNormalizedWebDevices();
     // سجل الأجهزة اللي بتبعت نبضة للمكتب (اسم الجهاز، النظام، آخر ظهور) كان
@@ -7283,19 +7781,29 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     // المدير العام بيشوف المكتب كله. أي حساب تاني بيشوف صفّه هو، وبيتعرف
     // عليه من التوكن أو من معرّف الجهاز اللي في الطلب.
     const actorProfile = (req as any).legalaiActor?.profile || null;
-    const isOfficeManager = !actorProfile || actorProfile.role === 'general_manager';
-    if (isOfficeManager) return res.json({ success: true, devices, scope: 'office' });
-    const ownId = String((req as any).legalaiActor?.deviceId || reqDeviceId(req) || '').trim();
-    // التوكن ما بيرجعش في الرد: الجهاز عنده توكنه بالفعل، ومش محتاج حد يبعتهوله.
-    const mine = devices
-      .filter((device: any) => String(device?.deviceId || '') === ownId)
-      .map(({ authToken, sessionToken, revokedToken, ...rest }: any) => rest);
-    return res.json({ success: true, devices: mine, scope: 'own' });
+    if (!actorProfile) return res.status(401).json({ success: false, error: 'UNAUTHENTICATED' });
+    const isOfficeManager = isFullAccessRole(actorProfile.role);
+    const visible = isOfficeManager
+      ? devices
+      : devices.filter((device: any) => String(device?.deviceId || '') === String((req as any).legalaiActor?.deviceId || '').trim());
+    // Never expose bearer/session/revocation tokens through the inventory API,
+    // including to managers. Tokens are delivered only by the pairing flow.
+    const safeDevices = visible.map(({ authToken, sessionToken, revokedToken, ...rest }: any) => rest);
+    return res.json({ success: true, devices: safeDevices, scope: isOfficeManager ? 'office' : 'own' });
   });
 
   app.post('/api/mesh/devices', async (req, res) => {
     try {
       const store = ensureStoreInitialized();
+      // المسار ده بيعمل جهاز جديد ويصدر اعتماد، فهو اقتران جديد بيخضع لنفس
+      // المفتاح. مسار QR (devices/:id/qr) بيدير اعتماد جهاز قائم، فمش داخل هنا.
+      if (store.meshConfig?.allowNewPairing === false) {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_DISABLED',
+          message: 'إقران أجهزة جديدة متوقف من إعدادات المكتب. المسار ده بيعمل جهاز جديد فمقفول مع المفتاح.',
+        });
+      }
       const body = req.body || {};
       const lawyerName = String(body.lawyerName || body.lawyer_name || 'محامٍ معتمد').trim();
       const lawyerId = String(body.lawyerId || body.lawyer_id || `lawyer_${crypto.randomBytes(4).toString('hex')}`).trim();
@@ -7343,16 +7851,11 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         issued_at: now,
       };
 
-      const qrDataUrl = await QRCode.toDataURL(JSON.stringify(payload), {
-        errorCorrectionLevel: 'M',
-        margin: 2,
-        scale: 8,
-        color: { dark: '#0f172a', light: '#ffffff' },
-      });
+      const qrDataUrl = await buildDeviceQr(payload);
 
       return res.json({ success: true, device, qrDataUrl, payload });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7381,15 +7884,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         auth_token: token,
         issued_at: new Date().toISOString(),
       };
-      const qrDataUrl = await QRCode.toDataURL(JSON.stringify(payload), {
-        errorCorrectionLevel: 'M',
-        margin: 2,
-        scale: 8,
-        color: { dark: '#0f172a', light: '#ffffff' },
-      });
+      const qrDataUrl = await buildDeviceQr(payload);
       return res.json({ success: true, device, qrDataUrl, payload });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -7401,10 +7899,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const current = store.lawyerDevices[idx];
 
     if (req.query?.permanent === 'true' || req.query?.permanent === '1') {
-      const isRevoked =
-        current.status === 'revoked' ||
-        current.isActive === false ||
-        (!current.authToken && !current.sessionToken);
+      const isRevoked = isRevokedDevice(current);
       if (!isRevoked) {
         return res.status(400).json({
           success: false,
@@ -7443,10 +7938,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const idx = store.lawyerDevices.findIndex((d: any) => d.deviceId === deviceId);
     if (idx < 0) return res.status(404).json({ success: false, error: 'DEVICE_NOT_FOUND' });
     const current = store.lawyerDevices[idx];
-    const isRevoked =
-      current.status === 'revoked' ||
-      current.isActive === false ||
-      (!current.authToken && !current.sessionToken);
+    const isRevoked = isRevokedDevice(current);
     if (!isRevoked) {
       return res.status(400).json({
         success: false,
@@ -7466,6 +7958,20 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const idx = store.lawyerDevices.findIndex((d: any) => d.deviceId === deviceId);
     if (idx < 0) return res.status(404).json({ success: false, error: 'DEVICE_NOT_FOUND' });
     const current = store.lawyerDevices[idx];
+    // الجهاز بيتبع حسابه: حساب موقوف أو مش موجود = مفيش تفعيل، ومفيش توكن،
+    // ومفيش تغيير في حالة الجهاز. التفعيل مش باب خلفي لقيد الحساب.
+    const ownerUid = String(current.uid || current.ownerUid || '').trim();
+    if (ownerUid) {
+      const owner = (Array.isArray(store.users) ? store.users : []).find((u: any) => u && String(u.uid || '') === ownerUid);
+      const ownerActive = Boolean(owner) && owner.isActive !== false && owner.disabled !== true;
+      if (!ownerActive) {
+        return res.status(403).json({
+          success: false,
+          error: 'DEVICE_OWNER_INACTIVE',
+          message: 'حساب صاحب الجهاز موقوف أو مش موجود. رجّع الحساب الأول وبعدها فعّل جهازه.',
+        });
+      }
+    }
     const restoredToken = current.authToken || current.sessionToken || current.revokedToken || crypto.randomBytes(24).toString('hex');
     store.lawyerDevices[idx] = {
       ...current,
@@ -7579,13 +8085,21 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
+  /** حارس مسارات نقل الملفات: رد واحد موحّد لما توكن الجهاز مش صالح، وإلا هوية الجهاز. */
+  const requireMeshAuth = (req: express.Request, res: express.Response): any | null => {
+    const auth = authenticateMeshReq(req);
+    if (!auth.valid) {
+      res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
+      return null;
+    }
+    return auth;
+  };
+
   // Chunked Binary File Transfer Routes (matches Electron p2pServer.cjs & Android companion protocol)
   app.post('/api/mesh/files/start', (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const body = req.body || {};
       const id = safeWebTransferId(body.transfer_id || body.transferId);
       const size = Number(body.size_bytes ?? body.sizeBytes);
@@ -7645,10 +8159,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   app.get('/api/mesh/files/:transferId/status', (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const id = safeWebTransferId(req.params.transferId);
       const manifest = readWebTransferManifest(id);
       if (!manifest || manifest.device_id !== auth.device.deviceId) {
@@ -7668,10 +8180,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   app.put('/api/mesh/files/:transferId/:index', express.raw({ type: 'application/octet-stream', limit: '4mb' }), (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const id = safeWebTransferId(req.params.transferId);
       const index = Number(req.params.index);
       const manifest = readWebTransferManifest(id);
@@ -7701,10 +8211,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   app.post('/api/mesh/files/:transferId/complete', async (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const id = safeWebTransferId(req.params.transferId);
       const manifest = readWebTransferManifest(id);
       if (!manifest || manifest.device_id !== auth.device.deviceId) {
@@ -7772,10 +8280,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   app.get('/api/mesh/files/:transferId/:index', async (req, res) => {
     try {
-      const auth = authenticateMeshReq(req);
-      if (!auth.valid) {
-        return res.status(auth.statusCode || 401).json({ success: false, error: auth.error, message: auth.message });
-      }
+      const auth = requireMeshAuth(req, res);
+      if (!auth) return;
       const id = safeWebTransferId(req.params.transferId);
       const entry = webDownloadTransfers.get(id);
       const index = Number(req.params.index);
@@ -7835,7 +8341,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.get('/api/mesh/approvals', (req, res) => {
     const store = ensureStoreInitialized();
     const statusFilter = String(req.query?.status || 'pending_review');
-    // قناة الفرز: ?channel=assistant|general_manager|branch_manager يفتح قناة
+    // قناة الفرز: ?channel=assistant|general_manager يفتح قناة
     // واحدة بس. الغياب معناه كل القنوات.
     const channelFilter = String(req.query?.channel || '').trim().toLowerCase();
     const allApprovals = (Array.isArray(store.pendingApprovals) ? store.pendingApprovals : []).filter((item: any) => item &&
@@ -7899,28 +8405,36 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return res.json({ success: true, items: items.map(wireItemSafe), flattened: true });
   });
 
-  app.post('/api/mesh/approvals/:id/approve', (req, res) => {
-    // الاعتماد للمدير العام أو مدير الفرع أو المكتب المحلي.
-    {
-      const role = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && role !== 'general_manager' && role !== 'branch_manager') {
-        return res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
-      }
+  /** مقدمة مسارات الاعتماد: الحارس، والطلب، وقاعدة إن قرار المكتب ما بيتغيّرش من جهاز. */
+  const approvalPrelude = (req: express.Request, res: express.Response) => {
+    const role = callerRoleOf(req);
+    if (!isLoopbackRequest(req) && !isFullAccessRole(role)) {
+      res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو المكتب الرئيسي فقط.' });
+      return null;
     }
     const store = ensureStoreInitialized();
     const idx = store.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
-    if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
-
+    if (idx < 0) {
+      res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
+      return null;
+    }
     const item = store.pendingApprovals[idx];
-    // المكتب أولاً: الطلب اللي المكتب حسمه ما بيتغيّرش من جهاز.
     if (!isLoopbackRequest(req) && item.status !== 'pending_review') {
-      return res.status(409).json({
+      res.status(409).json({
         success: false,
         error: 'DECISION_MADE_BY_OFFICE',
         message: 'الطلب ده اتحسم من المكتب الرئيسي، وقرار المكتب ما بيتغيّرش من جهاز.',
         status: item.status,
       });
+      return null;
     }
+    return { store, idx, item };
+  };
+
+  app.post('/api/mesh/approvals/:id/approve', (req, res) => {
+    const prelude = approvalPrelude(req, res);
+    if (!prelude) return;
+    const { store, idx, item } = prelude;
     {
       // الاعتماد بيمر من نفس النواة: اتجاه السجل وحذفه وقراره بيتطبقوا وقت
       // الاعتماد، مش بس وقت الاستلام.
@@ -7959,29 +8473,12 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   });
 
   app.post('/api/mesh/approvals/:id/reject', (req, res) => {
-    // الاعتماد للمدير العام أو مدير الفرع أو المكتب المحلي.
-    {
-      const role = callerRoleOf(req);
-      if (!isLoopbackRequest(req) && role !== 'general_manager' && role !== 'branch_manager') {
-        return res.status(403).json({ success: false, error: 'APPROVAL_REQUIRES_MANAGER', message: 'الاعتماد للمدير العام أو مدير الفرع أو المكتب الرئيسي فقط.' });
-      }
-    }
-    const store = ensureStoreInitialized();
-    const idx = store.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
-    if (idx < 0) return res.status(404).json({ success: false, error: 'APPROVAL_NOT_FOUND' });
+    const prelude = approvalPrelude(req, res);
+    if (!prelude) return;
+    const { store, idx, item } = prelude;
     const nowMs = Date.now();
     const now = new Date(nowMs).toISOString();
     const reason = String(req.body?.reason || 'تم الرفض من مدير المكتب');
-    const item = store.pendingApprovals[idx];
-    // المكتب أولاً: الطلب اللي المكتب حسمه ما بيتغيّرش من جهاز.
-    if (!isLoopbackRequest(req) && item.status !== 'pending_review') {
-      return res.status(409).json({
-        success: false,
-        error: 'DECISION_MADE_BY_OFFICE',
-        message: 'الطلب ده اتحسم من المكتب الرئيسي، وقرار المكتب ما بيتغيّرش من جهاز.',
-        status: item.status,
-      });
-    }
 
     if (item.operation === 'delete' && item.recordId) {
       if (store.deletedIds && store.deletedIds[item.recordId]) {
@@ -8071,7 +8568,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       return res.json({ success: true, backups });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8083,7 +8580,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       persistOfficeDbStoreSync();
       return res.json(created);
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8101,7 +8598,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       pruneWebBackups(2);
       return res.json({ success: true, restoredFrom: cleanName });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8126,7 +8623,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       persistOfficeDbStoreSync();
       return res.json({ success: true, deletedFileName: cleanName });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8148,7 +8645,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       persistOfficeDbStoreSync();
       return res.json({ success: true, deletedCount });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
@@ -8215,6 +8712,15 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         access_status: auth.accessStatus || undefined,
         blocked_until: auth.blockedUntil || undefined,
         block_reason: auth.blockReason || undefined,
+      });
+    }
+    // نفس سياسة المزامنة الرئيسية: المسار ده كان بيرجّع كل حاجة لأي جهاز.
+    const pullRole = String((req as any).legalaiActor?.profile?.role || '');
+    if (!isFullAccessRole(pullRole)) {
+      return res.status(403).json({
+        success: false,
+        error: 'PULL_REQUIRES_FULL_ACCESS',
+        message: 'المسار ده للمدير العام أو المكتب الرئيسي فقط. الأجهزة بتزامن من /api/sync.',
       });
     }
     const store = ensureStoreInitialized();
@@ -8336,6 +8842,18 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   app.post(['/api/p2p/pair', '/pair'], (req, res) => {
     try {
       const store = ensureStoreInitialized();
+      // الترتيب المقصود: إثبات صلاحية المُصدر أولًا، وتعطيل الربط من الإعدادات
+      // شرط إضافي بعده — مش بديل عنه. المسار ده بيصدر اعتماد جهاز، فمينفعش
+      // يبقى مفتوح لأي حد حتى لو الربط مفعّل.
+      const pairIssuerProfile = hubActorOf(req).profile;
+      const pairIsIssuer = Boolean(pairIssuerProfile && isFullAccessRole(pairIssuerProfile.role));
+      if (!pairIsIssuer && !isOfficeUiRequest(req)) {
+        return res.status(403).json({
+          success: false,
+          error: 'PAIRING_REQUIRES_GENERAL_MANAGER',
+          message: 'إقران جهاز جديد للمكتب بيتم من جهاز المكتب أو من المدير العام.',
+        });
+      }
       if (store.meshConfig?.allowNewPairing === false) {
         return res.status(403).json({
           success: false,
@@ -8381,13 +8899,18 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         paired_device: pairedRecord,
       });
     } catch (err: any) {
-      return res.status(500).json({ success: false, error: err.message });
+      return sendServerError(res, err);
     }
   });
 
-  app.get('/api/p2p/devices', (_req, res) => {
+  app.get('/api/p2p/devices', (req, res) => {
+    // كان بيرجّع صفوف الأجهزة زي ما هي، بتوكناتها، لأي طالب.
+    if (!requireFullAccess(req, res, 'قائمة الأجهزة للمدير العام أو المكتب الرئيسي فقط.')) return;
     const store = ensureStoreInitialized();
-    return res.json({ success: true, devices: store.lawyerDevices });
+    const devices = (Array.isArray(store.lawyerDevices) ? store.lawyerDevices : []).map(
+      ({ authToken, sessionToken, revokedToken, ...rest }: any) => rest
+    );
+    return res.json({ success: true, devices });
   });
 
   // Vite middleware setup

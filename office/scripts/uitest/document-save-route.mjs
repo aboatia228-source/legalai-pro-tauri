@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
 
 const devices = [
   { deviceId: 'pc_gm4', uid: 'u_gm4', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm4', lawyerName: 'المدير', deviceName: 'كمبيوتر', authToken: 'T', isActive: true, status: 'active' },
@@ -23,7 +23,7 @@ const extraUsers = [
 const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
 const seed = makeSeed({ role: 'general_manager', extraUsers, devices, clients: [], cases: [], sessions: [] });
 seed.deviceTokenKey = TOKEN_KEY;
-const channelOfRole = { general_manager: 1, branch_manager: 2, assistant_lawyer: 3 };
+const channelOfRole = { general_manager: 1, office: 4, assistant_lawyer: 3 };
 const mint = (d) => {
   const payload = { v: 1, d: d.deviceId, u: d.uid, r: d.role, b: d.branchId, c: channelOfRole[d.role] || 3, iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -36,6 +36,10 @@ seed.lawyerDevices = seed.lawyerDevices.map((d) => ({ ...d, authToken: tokens[d.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docsave-'));
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const caseDir = path.join(dir, 'الموكلين', 'موكل تجربة', 'خصم تجربة', 'دعوى_١٢٤٥');
+// السياسة الجديدة: مجلد القضية لازم يكون مسجّل في المخزن، مش أي مجلد على القرص.
+seed.cases = [{ id: 'c_doc4', caseNumber: '1245', title: 'دعوى ١٢٤٥', dir: caseDir, branchId: 'main', status: 'active', updated_at: new Date().toISOString(), updatedAt: Date.now() }];
+// القضية لازم تكون في ملف المخزن نفسه اللي السيرفر بيقراه.
+fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4731;
 const child = spawn('node', ['dist/server.cjs'], {
   cwd: officeRoot,
@@ -50,11 +54,17 @@ for (let i = 0; i < 120; i += 1) {
   await sleep(250);
 }
 
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+// سر واجهة المكتب: التطبيق بيحقنه لوحده، والسكربت بيقراه من مجلد البيانات زي ما بيعمل.
+let officeUiSecret = '';
+// السر بيتولد أول مرة حد يسأل عن هوية المكتب، فبنلمس المسار مرة قبل ما نقراه.
+try { await fetch(`${LOCAL}/api/documents/save-file`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch { /* بيولّد السر */ }
+for (let i = 0; i < 40; i += 1) {
+  const secretFile = path.join(dir, '.office_ui_secret');
+  if (fs.existsSync(secretFile)) { officeUiSecret = fs.readFileSync(secretFile, 'utf8').trim(); break; }
+  await sleep(250);
+}
+
+const { check, state } = makeChecker();
 
 const pdfBytes = Buffer.from('%PDF-1.4\n% test document for the save route\n');
 const base64 = `data:application/pdf;base64,${pdfBytes.toString('base64')}`;
@@ -62,7 +72,7 @@ const base64 = `data:application/pdf;base64,${pdfBytes.toString('base64')}`;
 try {
   const officeCall = await fetch(`${LOCAL}/api/documents/save-file`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-legalai-office-ui': officeUiSecret },
     body: JSON.stringify({ id: 'doc_test_1', fileName: 'محضر.pdf', contentBase64: base64, categoryId: 'minutes', caseDir, sizeBytes: pdfBytes.length }),
   });
   const officeJson = await officeCall.json().catch(() => ({}));
@@ -84,10 +94,14 @@ try {
   check('٣ المحامي مرفوض من الكتابة على قرص المكتب', lawyerCall.status === 403 && lawyerJson.error === 'DOCUMENT_SAVE_OFFICE_ONLY',
     `status=${lawyerCall.status} error=${lawyerJson.error || ''}`);
   check('٣ب ملف المحامي ما اتكتبش', !fs.existsSync(path.join(caseDir, '1 - مستندات وأدلة الدعوى', 'مستندات عامة', 'doc_test_2_من-المحامي.pdf')));
+  const storeAfter = JSON.parse(fs.readFileSync(path.join(dir, '.office_sync_db.json'), 'utf8'));
+  const recorded = (Array.isArray(storeAfter.documents) ? storeAfter.documents : []).find((d) => String(d.file_path || '') === expected);
+  check('٤ بيانات المستند ومساره اتسجلوا في المخزن', Boolean(recorded) && recorded.document_target === 'case' && recorded.case_no === '1245' && /^[a-f0-9]{64}$/.test(String(recorded.sha256 || '')),
+    `record=${recorded ? recorded.document_target + '/' + recorded.case_no : 'مفيش'}`);
 } finally {
   try { child.kill('SIGKILL'); } catch { /* ignore */ }
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'DOCUMENT_SAVE_ROUTE_OK office=200 lawyer=403 bytes_match=yes' : `DOCUMENT_SAVE_ROUTE_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'DOCUMENT_SAVE_ROUTE_OK office=200 lawyer=403 bytes_match=yes' : `DOCUMENT_SAVE_ROUTE_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

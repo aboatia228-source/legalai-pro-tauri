@@ -104,7 +104,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
           onClick={() => setActiveFilter('ALL')}
           className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all whitespace-nowrap ${
             activeFilter === 'ALL'
-              ? 'bg-amber-400 text-slate-950 font-bold shadow-[0_0_12px_var(--accent-glow)]'
+              ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold shadow-[0_0_12px_var(--accent-glow)]'
               : 'liquid-glass-btn bg-white/[0.04] text-slate-500 dark:text-slate-300 hover:bg-white/[0.08] border border-white/5'
           }`}
         >
@@ -169,7 +169,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
         <div className="md:hidden space-y-2 p-2">
           {filtered.length === 0 && <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">لا توجد إجراءات مسجلة في هذا القسم.</p>}
           {filtered.map((e) => (
-            <div key={`card-${e.id}`} className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
+            <div key={`card-${e.id}`} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
               <div className="flex items-start justify-between gap-2">
                 <span className={`inline-block px-2 py-0.5 rounded border text-[10.5px] font-bold ${getTagStyle(e.type)}`}>{e.type}</span>
                 <span className="font-bold text-[12.5px] text-sky-600 dark:text-sky-300 font-mono">{e.caseNo || '—'}</span>
@@ -208,7 +208,7 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
         {/* كمبيوتر: الجدول زي ما هو */}
         <div className="hidden md:block">
         <table className="w-full text-right text-[11.5px]">
-          <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+          <thead className="bg-slate-100/95 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
             <tr>
               <th className="px-2 py-2 whitespace-nowrap">نوع الإجراء</th>
               <th className="px-2 py-2 whitespace-nowrap">رقم القضية</th>
@@ -317,11 +317,8 @@ export const ExecutionNoticesTab: React.FC<Props> = ({
                         onCopyText={{ label: 'نسخ رقم القضية', text: e.caseNo }}
                         onCopyFull={{ label: 'نسخ تفاصيل الإجراء كاملة', text: fullExecText }}
                         onOpenDossier={linkedClient ? () => onOpenClientDossier(linkedClient) : undefined}
-                        onOpenFolder={
-                          linkedClient && onOpenFolder
-                            ? () => onOpenFolder(linkedClient.folder_path || '', linkedClient.name)
-                            : undefined
-                        }
+                        linkedClient={linkedClient}
+                        onOpenClientFolder={onOpenFolder}
                         folderLabel="فتح مجلد الموكل"
                         isSelected={isSelected}
                         onToggleSelect={() => setSelectedExecId(isSelected ? null : e.id)}

@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { formatMoney, formatNumber } from '../lib/format';
+import { formatMoney } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
 import { Bot, Send, X, Trash2, Brain, Scale, BookMarked } from 'lucide-react';
 import { APP_MODULE_GUIDE } from '../lib/appKnowledge';
@@ -413,9 +413,6 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
   // لو السؤال برّه اللي عندنا، بنقولها بصراحة بدل ما نخترع إجابة أو مرجع.
   const buildLocalFallback = (raw: string): { text: string; actions?: StoredActionDescriptor[]; sourceLabel?: string } => {
     const q = normalize(raw);
-    const totalsNow = computeFinanceTotals(activeTx);
-    const income = totalsNow.income;
-    const expense = totalsNow.expense;
     const upcoming = activeSessions
       .filter((s) => s.date >= todayIso && !s.isArchived)
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -742,7 +739,8 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
           onClick={() => setOpen(true)}
           aria-label="فتح المستشار القضائي الذكي"
           title="المستشار القضائي الذكي"
-          className="fixed left-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-6 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 shadow-xl shadow-amber-500/30 border border-amber-300/60 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+          style={{ bottom: 'calc(var(--status-strip-h) + var(--plate-lift) + var(--app-bottombar-h, 64px) + 40px)' }}
+          className="fixed left-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 shadow-xl shadow-amber-500/30 border border-amber-300/60 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer"
         >
           <Bot className="w-7 h-7" />
         </button>
@@ -817,7 +815,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                 <div
                   className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-line ${
                     m.from === 'user'
-                      ? 'bg-amber-500 text-slate-950 rounded-br-sm font-medium'
+                      ? 'bg-amber-500 text-[var(--accent-contrast)] rounded-br-sm font-medium'
                       : 'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/10 rounded-bl-sm'
                   }`}
                 >
@@ -924,7 +922,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
               type="submit"
               disabled={!input.trim() || typing}
               aria-label="إرسال"
-              className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+              className="w-9 h-9 rounded-xl bg-amber-500 text-[var(--accent-contrast)] flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
             >
               <Send className="w-4 h-4 -scale-x-100" />
             </button>

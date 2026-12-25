@@ -1,5 +1,10 @@
 import React from 'react';
 import { Check, X, RefreshCw, ClipboardCheck } from 'lucide-react';
+import { SwipeToConfirm } from './ui/SwipeToConfirm';
+import { isDemoMode } from '../demo/demoMode';
+
+/** وضع العرض وقت البناء: بيتحوّل false في نسخة الإنتاج، فالفرع كله بيتشال. */
+const DEMO_BUILD = String((import.meta as any).env?.VITE_DEMO_MODE || '') === '1';
 
 /**
  * قائمة الاعتماد: كل تعديل جاي من جهاز بيتعرض هنا بقيمته المكتبية الحالية
@@ -66,6 +71,7 @@ const showValue = (value: unknown) => {
   return String(value);
 };
 
+
 export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }> = ({ onNotify }) => {
   const [items, setItems] = React.useState<ReviewItem[]>([]);
   const [decided, setDecided] = React.useState<ReviewItem[]>([]);
@@ -74,6 +80,21 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
   const [busy, setBusy] = React.useState('');
 
   const load = React.useCallback(() => {
+    // وضع العرض: قائمة محلية جاهزة بدل النداء على المكتب.
+    // الملف بيتحمّل ديناميكيًا ووقت البناء بس لما VITE_DEMO_MODE=1،
+    // فنسخة الإنتاج مابتشيلش أي بيانات عرض.
+    if (DEMO_BUILD && isDemoMode()) {
+      setStatus('reading');
+      void import('../demo/approvalFixture')
+        .then((mod) => {
+          setItems(mod.DEMO_REVIEWS as unknown as ReviewItem[]);
+          setDecided(mod.DEMO_DECIDED as unknown as ReviewItem[]);
+          setStatus('ok');
+          setFailure('');
+        })
+        .catch(() => setStatus('ok'));
+      return;
+    }
     setStatus('reading');
     fetch('/api/sync/reviews', { headers: { 'Cache-Control': 'no-store' } })
       .then((r) => {
@@ -95,6 +116,14 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
   React.useEffect(load, [load]);
 
   const decide = async (item: ReviewItem, body: Record<string, unknown>) => {
+    if (DEMO_BUILD && isDemoMode()) {
+      // وضع العرض: القرار بيتطبق على القائمة المحلية عشان الشاشة تتصرّف زي الحقيقية.
+      setBusy(`${item.collection}:${item.id}`);
+      setItems((rows) => rows.filter((row) => !(row.collection === item.collection && row.id === item.id)));
+      setBusy('');
+      onNotify?.(body.rejectBoth ? 'اترفض التعديل، والمكتب فضل بنسخته' : 'اتعتمد التعديل وبقى هو المعتمد');
+      return;
+    }
     setBusy(`${item.collection}:${item.id}`);
     try {
       const res = await fetch('/api/sync/reviews/decide', {
@@ -115,7 +144,7 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
   };
 
   return (
-    <div className="space-y-3 p-1">
+    <div className="space-y-3 p-1 mx-auto w-full max-w-5xl">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-slate-200 flex items-center gap-2">
           <ClipboardCheck className="w-4 h-4 text-amber-400" />
@@ -199,7 +228,7 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
               </div>
             )}
 
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className={`grid gap-2 ${candidates.length > 1 ? 'sm:grid-cols-2' : ''}`}>
               {candidates.map((candidate) => (
                 <div
                   key={candidate.deviceId}
@@ -223,14 +252,15 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
                     )}
                   </ul>
                   <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
+                    {/* اعتماد تعديل جهاز: سحب للتأكيد — القرار ده مينفعش يتغلط فيه */}
+                    <SwipeToConfirm
+                      label="اعتمد نسخة الجهاز ده"
+                      doneLabel="اتعتمد"
+                      ariaLabel={`اسحب لاعتماد تعديل ${candidate.authorName || candidate.deviceId}`}
                       disabled={busy === `${item.collection}:${item.id}`}
-                      onClick={() => void decide(item, { approveDeviceId: candidate.deviceId })}
-                      className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-[11px] font-bold disabled:opacity-60 flex items-center gap-1"
-                    >
-                      <Check className="w-3.5 h-3.5" /> اعتمد ده
-                    </button>
+                      onConfirm={() => void decide(item, { approveDeviceId: candidate.deviceId })}
+                      className="flex-1"
+                    />
                   </div>
                 </div>
               ))}

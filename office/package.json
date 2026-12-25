@@ -1,28 +1,28 @@
 {
   "name": "legalai-office",
   "private": true,
-  "version": "1.1.0",
-  "displayVersion": "M-1.1.0",
-  "androidVersionCode": 159,
+  "version": "1.1.8",
+  "displayVersion": "M-1.1.8",
+  "androidVersionCode": 169,
   "type": "module",
-  "main": "electron/main.cjs",
   "scripts": {
-    "dev": "node scripts/build-normalizer.cjs && tsx server.ts",
-    "build": "node scripts/build-normalizer.cjs && node scripts/prepare-ai-runtime.cjs && vite build && esbuild server.ts --bundle --platform=node --format=cjs --external:vite --external:bufferutil --external:utf-8-validate --external:pnpapi --sourcemap --outfile=dist/server.cjs && node scripts/copy-assistant-corpus.cjs",
+    "dev": "tsx server.ts",
+    "build": "node scripts/prepare-ai-runtime.cjs && vite build && esbuild server.ts --bundle --platform=node --format=cjs --external:vite --external:bufferutil --external:utf-8-validate --external:pnpapi --sourcemap --outfile=dist/server.cjs && node scripts/copy-assistant-corpus.cjs",
     "start": "node dist/server.cjs",
-    "dist:exe": "node scripts/build-normalizer.cjs && vite build && electron-builder --win nsis --config electron-builder.json",
     "lint": "tsc --noEmit",
     "verify:separation": "node scripts/verify-separation.mjs",
-    "build:normalizer": "esbuild src/utils/syncNormalizer.ts --bundle --platform=node --format=cjs --outfile=electron/p2p/normalizer.cjs",
     "verify:digits": "node scripts/verify-digits.mjs",
     "verify:duplication": "node scripts/verify-no-duplication.mjs",
     "verify:menus": "node scripts/verify-menus.mjs",
-    "cap:sync": "node scripts/build-normalizer.cjs && vite build && cap sync android && node scripts/prepare-android-assets.cjs",
+    "cap:sync": "vite build && cap sync android && node scripts/prepare-android-assets.cjs",
     "android:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
     "verify:rules": "node scripts/verify-rules.mjs",
-    "verify:all": "npm run lint && npm run verify:rules"
+    "verify:all": "npm run lint && npm run verify:rules && npm run verify:tests",
+    "verify:tests": "tsx scripts/test-device-role.ts && tsx scripts/test-local-agenda-plan.ts && tsx scripts/test-mobile-sync-status.ts && tsx scripts/test-notice-feed.ts && tsx scripts/test-deadline-routes.ts && tsx scripts/uitest/notices-licenses.ts",
+    "verify:acceptance": "node scripts/uitest/eight-device-acceptance.mjs"
   },
   "dependencies": {
+    "@tanstack/react-virtual": "^3.15.4",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "qrcode": "^1.5.4"

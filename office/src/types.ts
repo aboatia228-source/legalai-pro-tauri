@@ -318,7 +318,7 @@ export interface DeviceRecord {
   count: number;
 }
 
-export type Palette = 'rgold' | 'elight' | 'lgreen' | 'cblue' | 'rburgundy';
+export type Palette = 'rgold' | 'lgreen' | 'cblue' | 'rburgundy';
 export type ThemeMode = 'dark' | 'light';
 
 export interface DocumentItem {
@@ -540,7 +540,7 @@ export interface PendingApprovalItem {
   operation?: 'upsert' | 'delete';
   recordId: string;
   summary: string;
-  /** قناة الفرز اللي الطلب وصل منها على المكتب: assistant | general_manager | branch_manager. */
+  /** قناة الفرز اللي الطلب وصل منها على المكتب: assistant | general_manager. */
   channel?: string;
   /** السجل الكامل — مش بيتبعت من المكتب في قائمة الاعتمادات (شوف recordPreview). */
   record?: any;
@@ -801,7 +801,23 @@ export interface ElectronAPI {
 declare global {
   interface Window {
     electronAPI?: ElectronAPI;
+    /** نفس جسر الغلاف باسمه الحقيقي (Tauri). electronAPI اسم قديم بيفضل للتوافق. */
+    hostApi?: ElectronAPI;
     nativeAPI?: { isElectron: boolean; openFolder: (path: string) => Promise<any> };
   }
 }
 
+/** المدخلات اللي كل شاشات الذكاء القضائي بتاخدها من المكتب: نفس الست مصادر
+ * ونفس معالجات الإضافة. كانت مكتوبة حرفيًا في كل شاشة. */
+export interface JudicialSourcesProps {
+  cases: CaseItem[];
+  clients: Client[];
+  sessions: Session[];
+  executions: ExecutionItem[];
+  notes: NoteItem[];
+  documents: DocumentItem[];
+  onAddNotice?: (notice: Partial<ExecutionItem>) => void;
+  onAddSession?: (session: Omit<Session, 'id'>) => void;
+  onAddNote?: (note: Omit<NoteItem, 'id'>) => void;
+  onNotify?: (msg: string) => void;
+}

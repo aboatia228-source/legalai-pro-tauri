@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { readOfficeCache, readPreference, readPreferenceResult, writePreference, removePreference, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
+import { readOfficeCache, readPreference, readPreferenceResult, writePreference, removePreference, writeOfficeCache } from '../renderer/core/officeCache';
 import {
   LawyerProfile,
   Palette,
@@ -22,6 +22,7 @@ function clampUiZoom(value: unknown): number {
 import { DEFAULT_LAWYER_PROFILE } from '../data/defaultData';
 import {
   PALETTE_CONFIGS,
+  palettesForMode,
   PALETTE_LABELS,
   ORB_BACKGROUNDS_BY_PALETTE,
   THEME_ORDER,
@@ -89,7 +90,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     const read = readPreferenceResult('app_active_theme');
     if (!read.ok) initialPreferenceReads.current = { ok: false, error: read.error };
-    return (read.value as ThemeMode) || 'light';
+    return (read.value as ThemeMode) || 'dark';
   });
   const [preferencesReadable] = useState<boolean>(() => initialPreferenceReads.current.ok);
 
@@ -99,7 +100,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     const saved = read.value || '';
     if (THEME_ORDER.includes(saved as Palette)) return saved as Palette;
     // الافتراضي بقى الأزرق المؤسسي بدل الذهبي (المستخدم ما بيطيقش الكهرماني).
-    return LEGACY_PALETTE_MAP[saved] || 'cblue';
+    return LEGACY_PALETTE_MAP[saved] || 'rgold';
   });
 
   const [opacity, setOpacity] = useState<number>(() => {
@@ -108,7 +109,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
       const parsed = parseFloat(saved);
       if (Number.isFinite(parsed)) return Math.max(0, Math.min(1, parsed));
     }
-    return 0.5;
+    return 0;
   });
 
   const [uiZoom, setUiZoom] = useState<number>(() => {
@@ -255,9 +256,12 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     // عليها طبقات تايلويند، فمنطقة البادينج أسفل المحتوى فوق شريط التنقل كانت
     // تطلع رمادية/بيضا على كل شاشات التليفون. هنا بنحطها inline بأولوية important.
     try {
+      // خلفية الصفحة بلون الباليت نفسه، مش لون ثابت — عشان الثيم الدافي الغامق
+      // (والبرجندي) ما يطلعوش خلفية زرقاء تحت الزجاج.
+      const bgCfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.rgold;
       document.body.style.setProperty(
         'background-color',
-        themeMode === 'dark' ? '#030712' : '#f6f7f9',
+        bgCfg.appBg || (themeMode === 'dark' ? '#030712' : '#f6f7f9'),
         'important'
       );
     } catch {}
@@ -266,15 +270,23 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     root.classList.add(`palette-${palette}`);
 
     const level = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 0.5));
-    const glassAlpha = (0.04 + level * 0.5).toFixed(3);
-    const glassAlphaSecondary = (0.02 + level * 0.38).toFixed(3);
+    // عند الصفر = شفافية كاملة (مفيش تعبئة خالص)، وعند ١٠٠٪ = أعلى تعبئة.
+    // قبل كده كان فيه حد أدنى 0.04 فما كانش ممكن توصل لشفافية كاملة من السلايدر.
+    // الشفافية بنطاق 0..1 مباشرة: ٥٠٪ على السلايدر = 0.5 على البطاقة.
+    // قبل كده كانت level × 0.5 فالسلايدر عند ٥٠ كان بيطلع 0.25.
+    const glassAlpha = level.toFixed(3);
+    const glassAlphaSecondary = (level * 0.35).toFixed(3);
     const glassAlphaStrip = (0.05 + level * 0.44).toFixed(3);
     const glassAlphaInput = (0.1 + level * 0.48).toFixed(3);
-    const glassBlur = `${Math.round(18 + level * 10)}px`;
+    const glassBlur = `${Math.round(8 + level * 8)}px`;
 
     root.style.setProperty('--glass-level', level.toFixed(3));
-    root.style.setProperty('--glass-opacity', glassAlpha);
-    root.style.setProperty('--glass-alpha', glassAlpha);
+    root.style.setProperty('--card-alpha', glassAlpha);
+    // علامة على الجذر لما الشفافية تبقى صفر: البطاقة بتتشال منها الظل والتدرّج
+    // في الحالة دي بس (CSS مش بيعرف يقارن قيمة متغيّر).
+    if (level === 0) root.setAttribute('data-card-alpha-zero', '1');
+    else root.removeAttribute('data-card-alpha-zero');
+    root.style.setProperty('--glass-alpha', 'var(--card-alpha)');
     root.style.setProperty('--glass-alpha-secondary', glassAlphaSecondary);
     root.style.setProperty('--glass-alpha-strip', glassAlphaStrip);
     root.style.setProperty('--glass-alpha-input', glassAlphaInput);
@@ -283,10 +295,35 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     const cfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.rgold;
     // اللوحة ممكن يكون لها نسخة أغمق للوضع الغامق (الذهب مثلًا) عشان ما تلمعش.
     const isDarkMode = themeMode === 'dark';
+    // نسخة كل لون الليلية: نفس هوية اللون بدرجة غامقة (خلفية/سطح/نص/باهت/حدود).
+    if (isDarkMode && cfg.dark) {
+      const d = cfg.dark;
+      if (d.bg) {
+        root.style.setProperty('--app-bg', d.bg);
+        try { document.body.style.setProperty('background-color', d.bg, 'important'); } catch {}
+      }
+      if (d.surface) root.style.setProperty('--app-surface', d.surface);
+      if (d.text) root.style.setProperty('--app-text', d.text);
+      if (d.muted) root.style.setProperty('--app-muted', d.muted);
+      if (d.border) root.style.setProperty('--app-border', d.border);
+    }
     root.style.setProperty('--accent-primary', (isDarkMode && cfg.primaryDark) || cfg.primary);
     root.style.setProperty('--accent-primary-hover', (isDarkMode && cfg.primaryHoverDark) || cfg.primaryHover);
     root.style.setProperty('--accent-glow', cfg.glow);
     root.style.setProperty('--accent-border', cfg.border);
+    // لون النص المقروء على الأكسنت — محسوب من سطوع الأكسنت نفسه، فأي أكسنت
+    // جديد بيظبط لوحده بدل ما كل زرار يحدد نصه بإيده.
+    const accentHex = (isDarkMode && cfg.primaryDark) || cfg.primary;
+    const accentLum = (() => {
+      const m = String(accentHex).replace('#', '');
+      const r = parseInt(m.slice(0, 2), 16) / 255;
+      const g = parseInt(m.slice(2, 4), 16) / 255;
+      const b = parseInt(m.slice(4, 6), 16) / 255;
+      const f = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    })();
+    const accentContrast = (1.05 / (accentLum + 0.05)) >= ((accentLum + 0.05) / 0.05) ? '#FFFFFF' : '#141414';
+    root.style.setProperty('--accent-contrast', accentContrast);
     root.style.setProperty('--accent-bg-subtle', cfg.bgSubtle);
     root.style.setProperty('--accent-text', (isDarkMode && cfg.textDark) || cfg.text);
     root.style.setProperty('--accent-rgb', cfg.rgb);
@@ -299,12 +336,32 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     // Surfaces and type for the five-theme glass set.
     // الوضع فاتح = أسطح فاتحة في كل اللوحات، وغامق = أسطح غامقة في كل اللوحات.
     // لون اللوحة يفضل في الأكسنت والهيدر والأزرار والشرائح بس، مش في خلفية الكروت.
-    const surfaces =
-      isDarkMode === (cfg.mode === 'dark')
-        ? { bg: cfg.appBg, surface: cfg.appSurface, text: cfg.appText, muted: cfg.appMuted, border: cfg.appBorder, glass: cfg.glassFill, glassSoft: cfg.glassFillSoft, edge: cfg.glassEdge }
-        : isDarkMode
-        ? { bg: '#080D16', surface: '#111A27', text: '#F5F7FA', muted: '#94A3B8', border: '#22303F', glass: 'rgba(255,255,255,0.08)', glassSoft: 'rgba(255,255,255,0.05)', edge: 'rgba(255,255,255,0.12)' }
-        : { bg: '#F7F7F4', surface: '#FFFFFF', text: '#101828', muted: '#5C6472', border: '#E6E6E0', glass: 'rgba(255,255,255,0.72)', glassSoft: 'rgba(255,255,255,0.58)', edge: 'rgba(255,255,255,0.66)' };
+    // أسطح الثيم: كل بلِت عنده نسخته النهارية والليلية المسحوبة من صور المستخدم،
+    // والقيم دي هي اللي بتوصل للأرضية والكروت — مش رمادي/أسود محايد.
+    const surfaces = isDarkMode
+      ? {
+          bg: cfg.dark?.bg || '#080D16',
+          surface: cfg.dark?.surface || '#111A27',
+          text: cfg.dark?.text || '#F5F7FA',
+          muted: cfg.dark?.muted || '#94A3B8',
+          border: cfg.dark?.border || '#22303F',
+          glass: 'rgba(255,255,255,0.08)',
+          glassSoft: 'rgba(255,255,255,0.05)',
+          edge: 'rgba(255,255,255,0.14)',
+        }
+      : {
+          bg: cfg.appBg,
+          surface: cfg.appSurface,
+          text: cfg.appText,
+          muted: cfg.appMuted,
+          border: cfg.appBorder,
+          glass: cfg.glassFill,
+          glassSoft: cfg.glassFillSoft,
+          edge: cfg.glassEdge,
+        };
+    // لون الأرضية الصريح من الصورة المرجعية (مش من أي طبقة وسيطة) — الأرضية
+    // كانت بتطلع بيضا في النهاري رغم إن التوكن موجود.
+    root.style.setProperty('--floor-bg', isDarkMode ? (cfg.dark?.bg || '#080D16') : cfg.appBg);
     root.style.setProperty('--app-bg', surfaces.bg);
     root.style.setProperty('--app-surface', surfaces.surface);
     root.style.setProperty('--app-sidebar', cfg.appSidebar);
@@ -324,13 +381,24 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
 
     // شريطا النظام في أندرويد بياخدوا نفس لون اللوحة المختارة.
     applyNativeAppBars(themeMode);
+
+    // شريط عنوان النافذة نفسه (ويندوز): كان أبيض ثابت مهما كان الثيم.
+    try {
+      const titleApi = (window as any).hostApi?.setTitlebarTheme;
+      if (typeof titleApi === 'function') {
+        const caption = isDarkMode ? (cfg.dark?.bg || '#080D16') : (cfg.appBg || '#F7F4EC');
+        void Promise.resolve(titleApi({ dark: isDarkMode, color: caption })).catch(() => {});
+      }
+    } catch {
+      /* الشريط بيتساب زي ما هو لو الغلاف مش بيدعمه */
+    }
   }, [themeMode, palette, opacity]);
 
   // Apply UI display zoom (native ZoomFactor in Electron, CSS root zoom in Web mode)
   useEffect(() => {
     const clamped = clampUiZoom(uiZoom);
     const root = document.documentElement;
-    const api = typeof window !== 'undefined' ? window.electronAPI : undefined;
+    const api = typeof window !== 'undefined' ? window.hostApi : undefined;
     if (api?.setZoomFactor) {
       root.style.setProperty('--ui-zoom', '1');
       void api.setZoomFactor(clamped).catch(() => {});
@@ -360,7 +428,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     };
     rendererSettingsRef.current = next;
     if (!desktopStorageHydratedRef.current) return;
-    const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    const api = typeof window !== 'undefined' ? (window as any).hostApi : null;
     if (api?.saveAllData) void api.saveAllData({ applicationSettings: next }).catch(() => {});
   }, [profile, clientAgreedFees, clientSettlements, basePath, clientsBasePath, themeMode, palette, opacity, uiZoom, isSidebarCollapsed, welcomeUser, welcomeRole, pushSoundEnabled]);
 
@@ -387,18 +455,32 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     });
   }, []);
 
-  const handleToggleTheme = useCallback(() => {
-    setThemeMode((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('app_active_theme', next);
+  // تبديل الوضع بيصحّح البلِت لو الحالي مش من مجموعة الوضع الجديد
+  // (الليلي: بني وقور أو برجندي غامق بس).
+  const snapPaletteToMode = useCallback((mode: ThemeMode) => {
+    setPalette((prev) => {
+      const allowed = palettesForMode(mode);
+      if (allowed.includes(prev)) return prev;
+      const next = allowed[0];
+      localStorage.setItem('app_system_palette', next);
       return next;
     });
   }, []);
 
+  const handleToggleTheme = useCallback(() => {
+    setThemeMode((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('app_active_theme', next);
+      snapPaletteToMode(next);
+      return next;
+    });
+  }, [snapPaletteToMode]);
+
   const handleUpdateThemeMode = useCallback((mode: ThemeMode) => {
     setThemeMode(mode);
     localStorage.setItem('app_active_theme', mode);
-  }, []);
+    snapPaletteToMode(mode);
+  }, [snapPaletteToMode]);
 
   const handleUpdatePalette = useCallback((pal: Palette) => {
     setPalette(pal);

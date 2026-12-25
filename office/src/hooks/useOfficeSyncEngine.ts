@@ -1,4 +1,6 @@
+import { buildRejectNotice } from '../lib/officeRejectNotice';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { entityAliasesOf } from '../utils/syncEntityAliases';
 import { wipeDeviceStorage } from '../auth/syncScope';
 import { dropLocallyPurged } from '../lib/fieldExpenseRetention';
 import { formatTime } from '../lib/format';
@@ -47,7 +49,7 @@ import {
   mergeWithOptimisticLocking,
 } from '../renderer/core/syncCore';
 import { STORAGE_KEYS } from '../lib/storageKeys';
-import { westernizeDeep } from '../lib/format';
+
 import {
   toEpochMs,
   normalizeClientRecord,
@@ -144,10 +146,6 @@ let currentSyncRecordId = '';
 function markSyncRecord(id: unknown): void {
   currentSyncRecordId = id ? String(id) : '';
 }
-function readSyncRecord(): string {
-  return currentSyncRecordId;
-}
-
 const SYNC_JSON_MAX_DEPTH = 6;
 
 /** تحويل آمن لحمولة المزامنة: بيشيل المراجع الدائرية تمامًا. */
@@ -250,7 +248,7 @@ function syncAuthHeaders(): Record<string, string> {
  */
 function isUnpairedNativeDevice(): boolean {
   if (typeof window === 'undefined') return false;
-  const isElectronDesktop = Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+  const isElectronDesktop = Boolean((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData);
   if (isElectronDesktop) return false;
   if (!isNativeShell()) return false;
   return !readHubIdentity()?.token;
@@ -264,6 +262,28 @@ export interface OfficeSyncStep {
   detail: string;
 }
 export type OfficeSyncReport = Partial<Record<'read' | 'write', OfficeSyncStep>>;
+
+// رسالة «سجل اترفض عند المكتب» كانت بتتكرر كل مزامنة وبتكرر نفس السبب
+// جوه نفس الرسالة (سجلين بنفس السبب = الجملة مرتين). بنسجّل كل رفض اتقال
+// بمفتاح (مجموعة + سجل + سبب) عشان يتقال مرة واحدة، وبنمسح السجل لما المزامنة
+// تخلص من غير أي رفض — فأي تغيير جديد في الصف يرجع يبان.
+const OFFICE_REJECT_NOTICES_KEY = 'legalai_office_reject_notices';
+const readRejectNotices = (): Record<string, number> => {
+  try {
+    const raw = localStorage.getItem(OFFICE_REJECT_NOTICES_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+};
+const writeRejectNotices = (map: Record<string, number>): void => {
+  try {
+    localStorage.setItem(OFFICE_REJECT_NOTICES_KEY, JSON.stringify(map));
+  } catch {
+    // التخزين مش متاح: الرسالة هتظهر تاني، لكن الشغل بيكمل.
+  }
+};
 
 export function useOfficeSyncEngine({
   applyRendererSettings,
@@ -483,16 +503,7 @@ export function useOfficeSyncEngine({
         if (!tomb) return false;
         const tombType = String(tomb.type || '').toLowerCase();
         if (expectedType && tombType && tombType !== 'record') {
-          const aliases: Record<string, string[]> = {
-            session: ['session', 'hearing'], hearing: ['session', 'hearing'],
-            execution: ['execution', 'legal_action'], legal_action: ['execution', 'legal_action'],
-            borrow: ['borrow', 'document_loan'], document_loan: ['borrow', 'document_loan'],
-            note: ['note', 'notebook_note'], notebook_note: ['note', 'notebook_note'],
-            expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-            finance: ['expense', 'finance', 'field_expense', 'field_expenses'],
-            field_expense: ['expense', 'finance', 'field_expense', 'field_expenses'],
-          };
-          if (!(aliases[expectedType] || [expectedType]).includes(tombType)) return false;
+          if (!entityAliasesOf(expectedType).includes(tombType)) return false;
         }
         return toEpochMs(tomb.deletedAt, 0) >= toEpochMs(item.updatedAt ?? item.updated_at, 0);
       };
@@ -1165,7 +1176,7 @@ export function useOfficeSyncEngine({
     }) => {
       if (!payload) return;
       const changed = ingestIncomingOfficeData(payload, { notifyOnNew: !payload.restored, sourceHint: 'mobile' });
-      const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+      const api = typeof window !== 'undefined' ? (window as any).hostApi : null;
       if (api?.saveAllData && desktopStorageHydratedRef.current && changed > 0 && !payload.restored) {
         api.saveAllData({
           cases: casesRef.current,
@@ -1250,7 +1261,7 @@ export function useOfficeSyncEngine({
       const nextAudioNotesForPush = pushable('audioNotes', nextAudioNotes as any[]) as any[];
       const nextReviewCasesForPush = pushable('reviewCases', nextReviewCases as any[]) as any[];
 
-      const electronApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+      const electronApi = typeof window !== 'undefined' ? (window as any).hostApi : null;
       if (electronApi?.saveAllData && desktopStorageHydratedRef.current) {
         try {
           const result = await electronApi.saveAllData({
@@ -1277,7 +1288,7 @@ export function useOfficeSyncEngine({
       markSyncStage('فحص بيئة التشغيل');
       const isElectronDesktop =
         typeof window !== 'undefined' &&
-        Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+        Boolean((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData);
       if (typeof window === 'undefined' || !window.location.protocol.startsWith('http')) {
         return;
       }
@@ -1335,17 +1346,6 @@ export function useOfficeSyncEngine({
             })
           ),
         };
-        const outgoingCount =
-          nextCasesForPush.length +
-          nextClientsForPush.length +
-          nextSessionsForPush.length +
-          nextExecutionsForPush.length +
-          nextBorrowingsForPush.length +
-          nextNotesForPush.length +
-          nextAudioNotesForPush.length +
-          nextReviewCasesForPush.length +
-          financeForPush.length +
-          Object.keys(syncableTombstones || {}).length;
         // تصحيح القناة تلقائياً: لو المكتب رفض بسبب القناة، بيرد بالرقم الصح.
         // بنحفظه ونعيد نفس الدفعة مرة واحدة على القناة الصح — من غير ما
         // المستخدم يعمل حاجة، والطابور زي ما هو لو المحاولة التانية فشلت كمان.
@@ -1402,43 +1402,28 @@ export function useOfficeSyncEngine({
           const droppedByScope = Number(ack?.droppedByScope || 0);
           if (rejectedCount > 0 || droppedByScope > 0) {
             const reasons = Array.isArray(ack?.rejectedReasons) ? ack.rejectedReasons : [];
-            // أكواد الرفض بتتقال للمستخدم بالعربي، مش بالكود الإنجليزي.
-            const refusalText = (code: string): string => {
-              const map: Record<string, string> = {
-                CLIENT_MANAGER_ONLY: 'بيانات الموكلين للمدير العام بس',
-                CASE_CORE_OFFICE_ONLY: 'بيانات القضية الأساسية بتتعدل من المكتب',
-                SESSION_OWNER_ONLY: 'تقدر تعدّل اللي أنت كتبته بس',
-                DELETE_REQUIRES_MANAGER: 'الحذف للمدير العام بس',
-                OFFICE_IS_MASTER: 'المكتب عدّل السجل ده، ونسخته هي المعتمدة',
-              };
-              return map[code] || code;
-            };
-            const named = reasons
-              .slice(0, 3)
-              .map((r: any) => String(r?.reason || r?.error || r?.id || '').trim())
-              .filter(Boolean)
-              .map(refusalText)
-              .join(' — ');
-            const refused = (ack?.refused || {}) as { finance?: number; branch?: number; module?: number; managerOnly?: number };
-            const parts: string[] = [];
-            if (rejectedCount > 0) parts.push(`${rejectedCount} سجل اترفض عند المكتب${named ? `: ${named}` : ''}`);
-            if (Number(refused.finance || 0) > 0) parts.push(`${refused.finance} حركة مالية مرفوضة — المالية مش مفتوحة لدورك`);
-            if (Number(refused.branch || 0) > 0) parts.push(`${refused.branch} سجل من فرع تاني مرفوض`);
-            if (Number(refused.module || 0) > 0) parts.push(`${refused.module} سجل في وحدة مش مفتوحة لدورك`);
-            if (Number(refused.managerOnly || 0) > 0) parts.push(`${refused.managerOnly} سجل للمدير فقط`);
-            if (droppedByScope > 0 && parts.length === 0) parts.push(`${droppedByScope} سجل اتجاهل عند المكتب`);
-            const notice = parts.join('، ');
             for (const r of reasons) {
               const refusedId = String(r?.id || '');
               if (refusedId) forcedOfficeIdsRef.current.add(refusedId);
             }
-            const noticeWithRestore = reasons.length
-              ? `${notice} — الصف هيرجع لقيمة المكتب في المزامنة الجاية`
-              : notice;
-            setPushPending(true);
-            setPushPendingMessage(noticeWithRestore);
-            showToast(`⚠️ ${noticeWithRestore}`);
-            console.warn('[sync] office did not take records:', notice, ack?.rejectedReasons || []);
+            // النص والتكرار والتسجيل في مكان واحد قابل للاختبار: officeRejectNotice.
+            const built = buildRejectNotice({
+              rejectedCount,
+              droppedByScope,
+              reasons,
+              refused: (ack?.refused || {}) as { finance?: number; branch?: number; module?: number; managerOnly?: number },
+              announced: readRejectNotices(),
+            });
+            if (built) {
+              writeRejectNotices(built.next);
+              setPushPending(true);
+              setPushPendingMessage(built.notice);
+              showToast(`⚠️ ${built.notice}`);
+              console.warn('[sync] office did not take records:', built.notice, ack?.rejectedReasons || []);
+            }
+          } else if (Object.keys(readRejectNotices()).length > 0) {
+            // مفيش رفض في الدورة دي: الرفض القديم انتهى، فأي تغيير جديد يبان من أول مرة.
+            writeRejectNotices({});
           }
         }
         if (officeWrite) {
@@ -1554,7 +1539,7 @@ export function useOfficeSyncEngine({
   onSnapshotPushRef.current = pushSnapshotToLocalApi;
 
   const syncFullSnapshotToDesktopDb = useCallback(async () => {
-    const electronApi = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    const electronApi = typeof window !== 'undefined' ? (window as any).hostApi : null;
     if (!electronApi?.saveAllData) return;
     let latestPushSound = rendererSettingsRef.current.pushSoundEnabled;
     try {
@@ -1647,7 +1632,7 @@ export function useOfficeSyncEngine({
 
       const isElectronDesktop =
         typeof window !== 'undefined' &&
-        Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+        Boolean((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData);
 
       // المكتب هو المخزن نفسه: مفيش سحب من نفسه ولا دفع لنفسه في الدورة
       // الدورية. السحب الذاتي ده كان بيعمل حلقة: بيسحب سجله، بيعدّه «وارد»،
@@ -1657,8 +1642,8 @@ export function useOfficeSyncEngine({
       const officeHost = isOfficeHostEdition();
       try {
         if (isElectronDesktop) {
-          if ((window as any).electronAPI?.getAllData) {
-            const localRes = await (window as any).electronAPI.getAllData();
+          if ((window as any).hostApi?.getAllData) {
+            const localRes = await (window as any).hostApi.getAllData();
             if (localRes?.success && localRes.data) {
               totalReceived += ingestIncomingOfficeData(localRes.data, { notifyOnNew: !isManual && !officeHost });
             } else {
@@ -2162,7 +2147,7 @@ export function useOfficeSyncEngine({
 
   useEffect(() => {
     const unsubs: Array<() => void> = [];
-    const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    const api = typeof window !== 'undefined' ? (window as any).hostApi : null;
 
     // الإقلاع على جهاز المكتب: مخزن المكتب هو المصدر الوحيد.
     // مفيش قراءة لمخزن محلي ومفيش ترحيل — لو المخزن فاضي البرنامج بيبدأ فاضي.
@@ -2228,7 +2213,7 @@ export function useOfficeSyncEngine({
     const pullFastPeriodic = async (notifyOnNew: boolean) => {
       const isElectronDesktop =
         typeof window !== 'undefined' &&
-        Boolean((window as any).electronAPI?.isElectron || (window as any).electronAPI?.getAllData);
+        Boolean((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData);
       if (!isElectronDesktop && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
         if (isUnpairedNativeDevice()) return;
         try {

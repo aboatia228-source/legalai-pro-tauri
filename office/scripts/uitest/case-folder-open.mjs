@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, startSeededOffice, makeChecker, requireCalls } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const seed = makeSeed({
@@ -27,31 +27,13 @@ const seed = makeSeed({
 });
 const dir = `/tmp/caseopen-${Date.now()}`;
 fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4807;
-const child = spawn('node', ['dist/server.cjs'], {
-  cwd: officeRoot,
-  env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
-  stdio: 'ignore',
-});
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) {
-  try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ }
-  await sleep(250);
-}
-let secret = '';
-for (let i = 0; i < 40; i += 1) {
-  const f = path.join(dir, '.office_ui_secret');
-  if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; }
-  await sleep(250);
-}
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 
 const browser = await chromium.launch();
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
@@ -67,8 +49,14 @@ try {
   });
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(9000);
-  const casesEntry = page.getByRole('button', { name: 'ملفات القضايا والدعاوى', exact: false }).first();
-  if (await casesEntry.count().catch(() => 0)) { await casesEntry.click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(3500); }
+  const casesEntry = page.getByRole('button', { name: 'القضايا', exact: true }).first();
+  // النقرة بتفشل بصمت لو الشاشة ما وصلتش: من غير الفحص ده البوابة بتطلع
+  // «أخضر» على صفر نداءات (حصل فعلًا مع سيرفر قديم قافل البورت).
+  const navCount = await casesEntry.count().catch(() => 0);
+  const navClicked = navCount ? await casesEntry.click({ timeout: 5000 }).then(() => true).catch((e) => String(e.message).slice(0, 120)) : 'no-match';
+  await page.waitForTimeout(3500);
+  check('٠ شاشة القضايا وصلت (النقرة نجحت وشوفنا جدول)', navClicked === true && (await page.evaluate(() => document.querySelectorAll('tbody tr').length)) > 0,
+    `nav_count=${navCount} click=${navClicked}`);
 
   // الزرار اللي نصه «المجلد» بالظبط — صف القضية بترتيب الظهور
   const rows = await page.evaluate(() => {
@@ -90,7 +78,10 @@ try {
   const resolvedPaths = resolveCalls.map((c) => { try { return JSON.parse(c.body); } catch { return {}; } });
   const openedPaths = openCalls.map((c) => { try { return JSON.parse(c.body).folderPath || ''; } catch { return ''; } });
 
-  check('٢ الشاشة بتسأل السجل عن مجلد القضية', resolveCalls.length >= 2, `calls=${resolveCalls.length}`);
+  // البند السابع: قبل أي تأكيد على المحتوى، لازم نتأكد إن فيه نداءات فعلية.
+  // من غير السطر ده البوابة كانت بتطلع خضراء على صفر نداءات.
+  const reached = requireCalls(check, calls, 'المجلدات', { reused: office.reused, port: PORT });
+  check('٢ الشاشة بتسأل السجل عن مجلد القضية', reached && resolveCalls.length >= 2, `calls=${resolveCalls.length} all=${calls.length}`);
   check('٣ المسار اللي بيتفتح هو اللي رجع من السجل', openedPaths.length >= 2 && openedPaths.every((p) => String(p).includes('موكل المجلدات')), JSON.stringify(openedPaths));
   check('٤ قضية الخصم الواحد بتفتح مجلد الخصم', openedPaths.some((p) => String(p).includes('خصم واحد')), JSON.stringify(openedPaths));
   check('٥ القضية المشتركة بتفتح «قضايا الخصوم المشتركة»', openedPaths.some((p) => String(p).includes('قضايا الخصوم المشتركة')), JSON.stringify(openedPaths));
@@ -102,5 +93,5 @@ try {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'CASE_FOLDER_OPEN_OK single=opponent-folder shared=shared-folder from-record=yes' : `CASE_FOLDER_OPEN_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'CASE_FOLDER_OPEN_OK single=opponent-folder shared=shared-folder from-record=yes' : `CASE_FOLDER_OPEN_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

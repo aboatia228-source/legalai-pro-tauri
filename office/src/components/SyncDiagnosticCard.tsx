@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { ClipboardCheck, Copy, RefreshCw, Stethoscope } from 'lucide-react';
 import { formatSyncDiagnostic, readSyncDiagnostic, type SyncDiagnostic } from '../lib/syncDiagnostics';
 
@@ -34,7 +34,7 @@ export const SyncDiagnosticCard: React.FC<Props> = ({ refreshToken }) => {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 p-4 space-y-3">
+    <div className="rounded-2xl border border-slate-200 dark:border-white/10 liquid-glass liquid-glass-card app-card p-4 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">
           <span className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-center">

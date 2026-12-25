@@ -1,4 +1,5 @@
 import { UI } from '../../lib/uiText';
+import { ModalHeader, ModalError, ModalFrame, ModalFooter } from './ModalShell';
 import React, { useState, useEffect } from 'react';
 import { X, HandHelping, Edit3, FolderOpen } from 'lucide-react';
 import { BORROW_AT_COURT, BorrowItem, CaseItem, Client } from '../../types';
@@ -125,31 +126,18 @@ export const BorrowModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop-clean animate-in fade-in duration-150" onClick={onClose}>
-      <div 
-        className="w-full max-w-lg modal-surface-clean rounded-2xl p-6 shadow-2xl space-y-4 fast-gpu max-h-[92vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-        dir="rtl"
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
-          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-base">
-            {isEditing ? <Edit3 className="w-5 h-5" /> : <HandHelping className="w-5 h-5" />}
-            <span>{isEditing ? `تعديل إعارة مستند: ${borrowToEdit?.doc}` : 'تسجيل إعارة مستند / توكيل رسمي'}</span>
-          </div>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <ModalFrame onClose={onClose} dir="rtl">
+        <ModalHeader
+          icon={isEditing ? <Edit3 className="w-5 h-5" /> : <HandHelping className="w-5 h-5" />}
+          title={isEditing ? `تعديل إعارة مستند: ${borrowToEdit?.doc}` : 'تسجيل إعارة مستند / توكيل رسمي'}
+          onClose={onClose}
+        />
 
-        {formError && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-400 font-medium">
-            ⚠️ {formError}
-          </div>
-        )}
+        <ModalError message={formError} />
 
         <form onSubmit={handleSubmit} noValidate className="space-y-3.5 text-xs">
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">اسم وبيان المستند المستعار *</label>
+            <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">اسم وبيان المستند المستعار *</label>
             <input
               type="text"
               required
@@ -162,7 +150,7 @@ export const BorrowModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">نوع المستند / الأصل</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">نوع المستند / الأصل</label>
               <select
                 value={itemType}
                 onChange={(e) => setItemType(e.target.value)}
@@ -180,7 +168,7 @@ export const BorrowModal: React.FC<Props> = ({
               </select>
             </div>
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">رقم التوكيل / القيد</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">رقم التوكيل / القيد</label>
               <input
                 type="text"
                 value={poaNumber}
@@ -192,7 +180,7 @@ export const BorrowModal: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5 flex items-center justify-between">
+            <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5 flex items-center justify-between">
               <span>الموكل المرتبط بالمستند</span>
               {clientCases.length > 0 && (
                 <span className="text-[10px] text-amber-400 font-bold bg-amber-400/10 px-1.5 py-0.2 rounded border border-amber-400/20">
@@ -242,7 +230,7 @@ export const BorrowModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">اسم المستلم / المستعير *</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">اسم المستلم / المستعير *</label>
               <input
                 type="text"
                 required
@@ -253,7 +241,7 @@ export const BorrowModal: React.FC<Props> = ({
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">رقم هاتف المستلم</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">رقم هاتف المستلم</label>
               <input
                 type="text"
                 value={phone}
@@ -266,7 +254,7 @@ export const BorrowModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">تاريخ الإعارة والتسليم</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">تاريخ الإعارة والتسليم</label>
               <input
                 type="date"
                 required
@@ -276,7 +264,7 @@ export const BorrowModal: React.FC<Props> = ({
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">تاريخ الإرجاع المتوقع *</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">تاريخ الإرجاع المتوقع *</label>
               <input
                 type="date"
                 required
@@ -289,7 +277,7 @@ export const BorrowModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">حالة الإعارة والاسترداد</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">حالة الإعارة والاسترداد</label>
               <select
                 value={status}
                 onChange={(e) => {
@@ -312,7 +300,7 @@ export const BorrowModal: React.FC<Props> = ({
             </div>
             {status === 'تم الاسترداد' && (
               <div>
-                <label className="block text-slate-300 font-medium mb-1.5">تاريخ الاسترداد الفعلي</label>
+                <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">تاريخ الاسترداد الفعلي</label>
                 <input
                   type="date"
                   value={returnedDate}
@@ -324,7 +312,7 @@ export const BorrowModal: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">ملاحظات والتزامات الإرجاع</label>
+            <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">ملاحظات والتزامات الإرجاع</label>
             <textarea
               rows={2}
               value={notes}
@@ -334,23 +322,8 @@ export const BorrowModal: React.FC<Props> = ({
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-white/10">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 rounded-xl transition-all font-medium border border-white/10 cursor-pointer"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
-            >
-              {isEditing ? 'حفظ التعديلات' : 'تسجيل الإعارة'}
-            </button>
-          </div>
+          <ModalFooter onClose={onClose} submitLabel={isEditing ? 'حفظ التعديلات' : 'تسجيل الإعارة'} />
         </form>
-      </div>
-    </div>
+    </ModalFrame>
   );
 };

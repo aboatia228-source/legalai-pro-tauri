@@ -1,3 +1,4 @@
+import { useChunkedRows } from '../hooks/useChunkedRows';
 import React, { useState, useMemo, useEffect } from 'react';
 import { formatNumber } from '../lib/format';
 import { computeFinanceTotals, computeClientBalance, toAmount } from '../lib/financeTotals';
@@ -19,11 +20,9 @@ import {
   Check,
   X,
   Scale,
-  Maximize2,
-  Minimize2,
 } from 'lucide-react';
-import { CATEGORY_CONSULTATION_FEES, CaseItem, Client, ClientSettlementRecord, FinanceTransaction, LawyerProfile, TransactionType } from '../types';
-import { getCaseClientsList, normalizePartyName } from '../lib/folderUtils';
+import { CATEGORY_CONSULTATION_FEES, CaseItem, Client, ClientSettlementRecord, FinanceTransaction, TransactionType } from '../types';
+import { normalizePartyName, countCasesPerClientName } from '../lib/folderUtils';
 import { PaginationControls } from './PaginationControls';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
@@ -36,13 +35,11 @@ const PAGE_SIZE = 50;
 interface Props {
   clients?: Client[];
   cases?: CaseItem[];
-  profile?: LawyerProfile;
   transactions?: FinanceTransaction[];
   agreedFees?: Record<string, number>;
   clientAgreedFees?: Record<string, number>;
   settlements?: Record<string, ClientSettlementRecord>;
   clientSettlements?: Record<string, ClientSettlementRecord>;
-  onSaveTransaction?: (transaction: FinanceTransaction) => void;
   onDeleteTransaction?: (id: string) => void;
   onUpdateAgreedFee: (clientId: string, amount: number) => void;
   onToggleSettlement: (clientId: string, isSettled: boolean, notes?: string) => void;
@@ -54,20 +51,17 @@ interface Props {
   onOpenStatementModal?: (client: Client, receiptTx?: FinanceTransaction | null) => void;
   onPrintStatement?: (client: Client) => void;
   onPrintReceipt?: (tx: FinanceTransaction) => void;
-  onOpenClientDossier?: (client: Client) => void;
   onNotify?: (msg: string) => void;
 }
 
 export const FinanceTab: React.FC<Props> = ({
   clients = [],
   cases = [],
-  profile,
   transactions = [],
   agreedFees = {},
   clientAgreedFees,
   settlements = {},
   clientSettlements,
-  onSaveTransaction,
   onDeleteTransaction,
   onUpdateAgreedFee,
   onToggleSettlement,
@@ -78,7 +72,6 @@ export const FinanceTab: React.FC<Props> = ({
   onOpenStatementModal,
   onPrintStatement,
   onPrintReceipt,
-  onOpenClientDossier,
   onNotify,
 }) => {
   // تعديلات الجهاز المستنية اعتماد المكتب: بتتعرض على الشاشة بدل ما تتخفي.
@@ -152,11 +145,7 @@ export const FinanceTab: React.FC<Props> = ({
       addToMap(transactionsByClientName, normalizePartyName(tx.clientName));
     });
 
-    const caseCountsByClient = new Map<string, number>();
-    cases.filter((caseItem) => !caseItem.isDeleted).forEach((caseItem) => {
-      const names = new Set(getCaseClientsList(caseItem).map((party) => normalizePartyName(party.name)).filter(Boolean));
-      names.forEach((name) => caseCountsByClient.set(name, (caseCountsByClient.get(name) || 0) + 1));
-    });
+    const caseCountsByClient = countCasesPerClientName(cases);
 
     return clients.filter((client) => !client.isDeleted).map((c) => {
       const clientTx = new Map([
@@ -300,8 +289,10 @@ export const FinanceTab: React.FC<Props> = ({
 
   const accountsPageCount = Math.max(1, Math.ceil(filteredClientAccounts.length / PAGE_SIZE));
   const transactionPageCount = Math.max(1, Math.ceil(filteredTransactions.length / PAGE_SIZE));
-  const visibleAccounts = filteredClientAccounts.slice(accountsPage * PAGE_SIZE, (accountsPage + 1) * PAGE_SIZE);
-  const visibleTransactions = filteredTransactions.slice(transactionsPage * PAGE_SIZE, (transactionsPage + 1) * PAGE_SIZE);
+  const pageAccounts = filteredClientAccounts.slice(accountsPage * PAGE_SIZE, (accountsPage + 1) * PAGE_SIZE);
+  const { visible: visibleAccounts } = useChunkedRows<(typeof clientAccountsData)[number]>(pageAccounts);
+  const pageTransactions = filteredTransactions.slice(transactionsPage * PAGE_SIZE, (transactionsPage + 1) * PAGE_SIZE);
+  const { visible: visibleTransactions } = useChunkedRows<FinanceTransaction>(pageTransactions);
 
   useEffect(() => setAccountsPage((page) => Math.min(page, accountsPageCount - 1)), [accountsPageCount]);
   useEffect(() => setTransactionsPage((page) => Math.min(page, transactionPageCount - 1)), [transactionPageCount]);
@@ -356,9 +347,9 @@ export const FinanceTab: React.FC<Props> = ({
 
           {/* 2. Top Financial KPI Cards */}
           {!isFullscreen && (
-            <div className="shrink-0 grid grid-cols-2 md:grid-cols-5 gap-3 px-4 pt-3">
+            <div className="finance-kpi-grid shrink-0 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 items-start gap-3 px-4 pt-3">
         {/* Total Income */}
-        <div className="p-4.5 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg text-center relative overflow-hidden group">
+        <div className="p-4.5 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg text-center relative overflow-hidden group">
           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-xs mb-1">
             <ArrowDownLeft className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
             <span className="font-bold">إجمالي المقبوضات (الدخل)</span>
@@ -372,7 +363,7 @@ export const FinanceTab: React.FC<Props> = ({
         </div>
 
         {/* Total Expenses */}
-        <div className="p-4.5 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg text-center relative overflow-hidden group">
+        <div className="p-4.5 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg text-center relative overflow-hidden group">
           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-xs mb-1">
             <ArrowUpRight className="w-4 h-4 text-rose-500 group-hover:scale-110 transition-transform" />
             <span className="font-bold">المصروفات والرسوم</span>
@@ -386,7 +377,7 @@ export const FinanceTab: React.FC<Props> = ({
         </div>
 
         {/* Net Profit */}
-        <div className="p-4.5 liquid-glass liquid-glass-card rounded-2xl border border-amber-500/20 shadow-lg text-center relative overflow-hidden group">
+        <div className="p-4.5 self-start liquid-glass liquid-glass-card app-card rounded-2xl border border-amber-500/20 shadow-lg text-center relative overflow-hidden group">
           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-xs mb-1">
             <Wallet className="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
             <span className="font-bold">صافي رصيد الخزينة</span>
@@ -400,7 +391,7 @@ export const FinanceTab: React.FC<Props> = ({
         </div>
 
         {/* مطابقة الحساب */}
-        <div className="p-4 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg md:col-span-2">
+        <div className="p-4 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg md:col-span-2">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-bold text-slate-800 dark:text-slate-100">مطابقة الحساب</span>
             <span className={`px-2.5 py-0.5 rounded-lg text-[10.5px] font-bold border ${reconciliationGap === 0 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-300'}`}>
@@ -408,20 +399,20 @@ export const FinanceTab: React.FC<Props> = ({
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+            <div className="p-2 rounded-xl liquid-glass liquid-glass-card app-card border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">المقبوضات</p>
               <p className="font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">{formatNumber(totalIncome)}</p>
             </div>
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+            <div className="p-2 rounded-xl liquid-glass liquid-glass-card app-card border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">المصروفات</p>
               <p className="font-mono font-bold text-rose-600 dark:text-rose-400 tabular-nums">{formatNumber(totalExpense)}</p>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">منها ميدانية: {formatNumber(totalIncomingFieldExpenses)}</p>
             </div>
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+            <div className="p-2 rounded-xl liquid-glass liquid-glass-card app-card border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">الرصيد المتبقي</p>
               <p className="font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums">{formatNumber(netBalance)}</p>
             </div>
-            <div className="p-2 rounded-xl bg-white/[0.04] border border-slate-200/60 dark:border-white/10">
+            <div className="p-2 rounded-xl liquid-glass liquid-glass-card app-card border border-slate-200/60 dark:border-white/10">
               <p className="text-slate-500 dark:text-slate-400">الفرق</p>
               <p className={`font-mono font-bold tabular-nums ${reconciliationGap === 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-400'}`}>{formatNumber(reconciliationGap)}</p>
             </div>
@@ -429,7 +420,7 @@ export const FinanceTab: React.FC<Props> = ({
         </div>
 
         {/* Outstanding Receivables */}
-        <div className="p-4.5 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg text-center relative overflow-hidden group">
+        <div className="p-4.5 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg text-center relative overflow-hidden group">
           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-xs mb-1">
             <AlertCircle className="w-4 h-4 text-sky-500 group-hover:scale-110 transition-transform" />
             <span className="font-bold">متبقي بذمة الموكلين</span>
@@ -443,7 +434,7 @@ export const FinanceTab: React.FC<Props> = ({
         </div>
 
         {/* Settlement & Collection Progress */}
-        <div className="p-4.5 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg text-center col-span-2 md:col-span-1 group">
+        <div className="p-4.5 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-lg text-center col-span-2 md:col-span-1 group">
           <div className="flex items-center justify-center gap-1.5 text-slate-500 dark:text-slate-300 text-xs mb-1">
             <CheckCircle2 className="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
             <span className="font-bold">التصفية والتحصيل</span>
@@ -473,7 +464,7 @@ export const FinanceTab: React.FC<Props> = ({
             onClick={() => setActiveSubTab('clients-accounts')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeSubTab === 'clients-accounts'
-                ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+                ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-md font-black'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
             }`}
           >
@@ -485,7 +476,7 @@ export const FinanceTab: React.FC<Props> = ({
             onClick={() => setActiveSubTab('transactions-ledger')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeSubTab === 'transactions-ledger'
-                ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+                ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-md font-black'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
             }`}
           >
@@ -497,7 +488,7 @@ export const FinanceTab: React.FC<Props> = ({
             onClick={() => setActiveSubTab('analytics')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
               activeSubTab === 'analytics'
-                ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+                ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-md font-black'
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-white/10'
             }`}
           >
@@ -555,7 +546,7 @@ export const FinanceTab: React.FC<Props> = ({
             <div className="md:hidden space-y-2 p-2">
               {visibleAccounts.length === 0 && <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">لا توجد حسابات.</p>}
               {visibleAccounts.map((ca) => (
-                <div key={`acc-${ca.client.id}`} className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
+                <div key={`acc-${ca.client.id}`} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-bold text-[13px] text-slate-900 dark:text-slate-100 truncate">{ca.client.name}</span>
                     <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold border ${
@@ -580,7 +571,7 @@ export const FinanceTab: React.FC<Props> = ({
             {/* كمبيوتر: الجدول زي ما هو */}
             <div className="hidden md:block">
             <table className="w-full text-right text-[11.5px]">
-              <thead className="bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur text-amber-600 dark:text-amber-400 font-extrabold border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+              <thead className="bg-slate-100/95 dark:bg-slate-900/95 text-amber-600 dark:text-amber-400 font-extrabold border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
                 <tr>
                   <th className="px-2 py-2 whitespace-nowrap">الموكل والملف</th>
                   <th className="px-2 py-2 whitespace-nowrap">الأتعاب المتفق عليها</th>
@@ -796,7 +787,7 @@ export const FinanceTab: React.FC<Props> = ({
               {visibleTransactions.map((tx) => {
                 const isIncome = tx.type === 'income';
                 return (
-                  <div key={`tx-${tx.id}`} className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
+                  <div key={`tx-${tx.id}`} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3">
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-[10.5px] font-mono text-slate-500 dark:text-slate-400">{tx.receiptNo || 'مكتبي'} · {tx.date}</span>
                       <span className={`shrink-0 font-extrabold tabular-nums text-[13px] ${isIncome ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}`}>
@@ -840,7 +831,7 @@ export const FinanceTab: React.FC<Props> = ({
             {/* كمبيوتر: الجدول زي ما هو */}
             <div className="hidden md:block">
             <table className="w-full text-right text-[11.5px]">
-              <thead className="bg-slate-100/95 dark:bg-slate-900/95 backdrop-blur text-amber-600 dark:text-amber-400 font-extrabold border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+              <thead className="bg-slate-100/95 dark:bg-slate-900/95 text-amber-600 dark:text-amber-400 font-extrabold border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
                 <tr>
                   <th className="px-2 py-2 whitespace-nowrap">رقم السند</th>
                   <th className="px-2 py-2 whitespace-nowrap">التاريخ</th>
@@ -991,7 +982,7 @@ export const FinanceTab: React.FC<Props> = ({
       {activeSubTab === 'analytics' && (
         <div className={isFullscreen ? 'flex-1 min-h-0 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-2 gap-4 content-start' : 'p-4 grid grid-cols-1 md:grid-cols-2 gap-4 content-start'}>
           {/* Income by Category */}
-          <div className="p-5 liquid-glass liquid-glass-card rounded-3xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-4">
+          <div className="p-5 liquid-glass liquid-glass-card app-card rounded-3xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-4">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Coins className="w-4 h-4 text-amber-500" />
               <span>توزيع مصادر الدخل والأتعاب</span>
@@ -1031,7 +1022,7 @@ export const FinanceTab: React.FC<Props> = ({
           </div>
 
           {/* Top Paying Clients */}
-          <div className="p-5 liquid-glass liquid-glass-card rounded-3xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-4">
+          <div className="p-5 liquid-glass liquid-glass-card app-card rounded-3xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-4">
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-emerald-500" />
               <span>أعلى الموكلين تسديداً للأتعاب</span>
@@ -1072,7 +1063,7 @@ export const FinanceTab: React.FC<Props> = ({
           </div>
 
           {/* Incoming Field & Side Expenses Card */}
-          <div className="p-5 liquid-glass liquid-glass-card rounded-3xl border border-rose-500/20 shadow-xl space-y-4 md:col-span-2">
+          <div className="p-5 liquid-glass liquid-glass-card app-card rounded-3xl border border-rose-500/20 shadow-xl space-y-4 md:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <ArrowUpRight className="w-4 h-4 text-rose-500" />
@@ -1229,7 +1220,7 @@ export const FinanceTab: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={handleSaveFee}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold shadow-md"
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] rounded-xl text-xs font-bold shadow-md"
                 >
                   حفظ الأتعاب
                 </button>

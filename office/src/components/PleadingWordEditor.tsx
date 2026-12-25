@@ -1,3 +1,4 @@
+import { DATA_COLORS } from '../config/dataColors';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -33,6 +34,33 @@ import {
  * (`#pleading-word-toolbar-slot`), the bar is portalled up into it and only the writing surface stays
  * on the sheet. Without a slot it falls back to the old inline bar, so nothing else breaks.
  */
+
+/**
+ * بيتنادى على أي HTML جاي من بره المحرر (مسودة، لصق، استرجاع) قبل ما يتحط في الصفحة:
+ * بيشيل السكربتات والإطارات وأي معالج أحداث (onclick وأخواتها) وروابط javascript:،
+ * وبيسيب التنسيق العادي (خط، حجم، لون، bold/italic/جداول) زي ما هو عشان المحرر مايتأثرش.
+ */
+const sanitizeEditorHtml = (html: string): string => {
+  if (!html) return '';
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script, iframe, object, embed, link, meta, base').forEach((node) => node.remove());
+    doc.querySelectorAll('*').forEach((node) => {
+      for (const attr of Array.from(node.attributes)) {
+        const name = attr.name.toLowerCase();
+        const value = attr.value.replace(/\s+/g, '').toLowerCase();
+        if (name.startsWith('on')) {
+          node.removeAttribute(attr.name);
+        } else if ((name === 'href' || name === 'src' || name === 'xlink:href') && value.startsWith('javascript:')) {
+          node.removeAttribute(attr.name);
+        }
+      }
+    });
+    return doc.body.innerHTML;
+  } catch {
+    return '';
+  }
+};
 
 export const WORD_TOOLBAR_SLOT_ID = 'pleading-word-toolbar-slot';
 
@@ -81,7 +109,7 @@ const ToolButton: React.FC<{
     onClick={onClick}
     className={`p-1.5 rounded-md border transition cursor-pointer shrink-0 ${
       active
-        ? 'bg-amber-500 text-slate-950 border-amber-500'
+        ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-500'
         : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
     }`}
   >
@@ -111,7 +139,8 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
     const el = editorRef.current;
     if (!el) return;
     if (document.activeElement === el) return;
-    if (el.innerHTML !== html) el.innerHTML = html || '';
+    const safeHtml = sanitizeEditorHtml(html);
+    if (el.innerHTML !== safeHtml) el.innerHTML = safeHtml;
   }, [html]);
 
   const emit = useCallback(() => {
@@ -239,7 +268,7 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
         className={
           toolbarHost
             ? 'w-full px-1 py-0.5 [&_button]:p-1 [&_select]:h-7 [&_select]:text-[11px] [&_input]:h-7 [&_.lucide]:w-3.5 [&_.lucide]:h-3.5'
-            : 'sticky top-0 z-20 mb-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur px-2 py-1.5 shadow-sm'
+            : 'sticky top-0 z-20 mb-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/95 dark:bg-slate-900/95 px-2 py-1.5 shadow-sm'
         }
       >
         <div className="flex flex-wrap items-center gap-1.5">
@@ -300,7 +329,7 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
             <Palette className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
             <input
               type="color"
-              defaultValue="#8B0000"
+              defaultValue={DATA_COLORS.pleadingSeal}
               onChange={(e) => applyColour(e.target.value)}
               className="w-5 h-5 bg-transparent border-0 p-0 cursor-pointer"
             />
@@ -313,7 +342,7 @@ export const PleadingWordEditor: React.FC<PleadingWordEditorProps> = ({
             <Highlighter className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
             <input
               type="color"
-              defaultValue="#FFFF00"
+              defaultValue={DATA_COLORS.pleadingHighlight}
               onChange={(e) => applyHighlight(e.target.value)}
               className="w-5 h-5 bg-transparent border-0 p-0 cursor-pointer"
             />

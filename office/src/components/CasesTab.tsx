@@ -1,5 +1,7 @@
 import { UI } from '../lib/uiText';
-import React, { useState, useEffect, useMemo } from 'react';
+import { RowDeleteConfirm } from './RowDeleteConfirm';
+import { useChunkedRows } from '../hooks/useChunkedRows';
+import React, { useState, useMemo } from 'react';
 import { isNativeShell } from '../lib/hubEndpoint';
 import {
   FolderTree,
@@ -25,6 +27,7 @@ import {
   getCaseOpponentsList,
   normalizePartyName,
 } from '../lib/folderUtils';
+import { EmptyState } from './ui/EmptyState';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
 import { DataTableContainer } from './ui/DataTableContainer';
@@ -32,6 +35,19 @@ import { PendingApprovalNotice } from './PendingApprovalBadge';
 import { usePendingApprovalRows } from '../hooks/usePendingApprovalRows';
 
 const PAGE_SIZE = 50;
+
+/**
+ * لون شريحة حالة القضية: القيم الحقيقية اللي بتيجي من المكتب بتتطابق مع
+ * ألوان التصميم المعتمد، وأي قيمة جديدة بتاخد «بانتظار» بلون محايد —
+ * مش نص عادي من غير لون.
+ */
+function caseStatusTone(status?: string): 'ok' | 'late' | 'wait' {
+  const v = String(status || '').trim();
+  if (['متداولة', 'قيد النظر', 'مؤكدة', 'نشطة', 'محجوزة للحكم'].includes(v)) return 'ok';
+  if (['مؤجلة', 'تأجيل', 'ملغاة', 'مُلغاة', 'مرفوضة'].includes(v)) return 'late';
+  if (['منتهية', 'مؤرشفة', 'محفوظة', 'مغلقة'].includes(v)) return 'wait';
+  return 'wait';
+}
 
 interface Props {
   cases: CaseItem[];
@@ -116,11 +132,12 @@ export const CasesTab: React.FC<Props> = ({
   }, [cases, trimmed]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const visibleCases = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  // الصفحة بتتقص عند الرسم بدل ما تتظبط في effect: نفس السلوك من غير
+  // إعادة رسم زيادة، والصفحة ما بتعديش آخر صفحة لما القايمة تقصر.
+  const safePage = Math.min(page, pageCount - 1);
+  const pageCases = filtered.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+  const { visible: visibleCases } = useChunkedRows<CaseItem>(pageCases);
 
-  useEffect(() => {
-    setPage((current) => Math.min(current, pageCount - 1));
-  }, [pageCount]);
 
   const handleCopyPath = (id: string, path: string) => {
     navigator.clipboard.writeText(path);
@@ -132,6 +149,7 @@ export const CasesTab: React.FC<Props> = ({
     <WorkspaceCardShell
       isFullscreen={isFullscreen}
       onCloseFullscreen={() => setIsFullscreen(false)}
+      fitContentHeight
     >
       <PendingApprovalNotice ids={pendingApprovalIds} className="mx-3 mt-2" />
       <SectionHeaderBar
@@ -168,15 +186,16 @@ export const CasesTab: React.FC<Props> = ({
       <DataTableContainer
         isEmpty={filtered.length === 0}
         emptyState={
-          <div className="space-y-2 text-slate-500 dark:text-slate-400 text-xs">
-            <Briefcase className="w-8 h-8 mx-auto opacity-50 text-amber-400" />
-            <p className="font-semibold">لا توجد قضايا تطابق البحث.</p>
-          </div>
+          <EmptyState
+            icon={Briefcase}
+            title="لا توجد قضايا تطابق البحث."
+            hint="جرّب رقم دعوى أو اسم موكل تاني، أو ابدأ بملف قضية جديد."
+          />
         }
         pagination={
           <PaginationControls
             total={filtered.length}
-            page={page}
+            page={safePage}
             pageSize={PAGE_SIZE}
             onPageChange={setPage}
           />
@@ -185,7 +204,7 @@ export const CasesTab: React.FC<Props> = ({
                 {/* تليفون: كروت بدل جدول سطح المكتب */}
         <div className="md:hidden space-y-2 p-2">
           {visibleCases.length === 0 && (
-            <p className="text-center text-xs text-slate-500 dark:text-slate-400 py-6">لا توجد قضايا مطابقة للبحث.</p>
+            <EmptyState compact icon={Briefcase} title="لا توجد قضايا مطابقة للبحث." hint="جرّب بحث أوسع أو ابدأ ملف قضية جديد." />
           )}
           {visibleCases.map((cs) => {
             const clientParties = getCaseClientsList(cs);
@@ -194,7 +213,7 @@ export const CasesTab: React.FC<Props> = ({
               <div
                 key={`card-${cs.id}`}
                 onClick={() => onOpenCaseDetails?.(cs)}
-                className="liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 active:scale-[0.995] transition"
+                className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-3 active:scale-[0.995] transition"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-bold text-[13px] text-sky-600 dark:text-sky-300 flex items-center gap-1 min-w-0">
@@ -226,33 +245,16 @@ export const CasesTab: React.FC<Props> = ({
                       تعديل
                     </button>
                   )}
-                  {canManageRecords && (confirmDeleteId === cs.id ? (
-                    <span className="flex items-center gap-1 bg-rose-500/15 border border-rose-500/40 rounded-lg px-1.5 py-0.5">
-                      <span className="text-[10px] text-rose-600 dark:text-rose-300 font-bold">حذف؟</span>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); onDeleteCase(cs.id); setConfirmDeleteId(null); }}
-                        className="px-1.5 py-0.5 bg-rose-600 text-white rounded text-[10px] font-bold"
-                        title="تأكيد حذف ملف القضية نهائياً"
-                      >
-                        نعم
-                      </button>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
-                        className="px-1 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded text-[10px]"
-                        title="إلغاء الحذف"
-                      >
-                        لا
-                      </button>
-                    </span>
-                  ) : (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(cs.id); }}
-                      className="px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-[10.5px] font-bold"
-                      title="حذف القضية نهائياً"
-                    >
-                      حذف
-                    </button>
-                  ))}
+                  {canManageRecords && (
+                    <RowDeleteConfirm
+                      confirming={confirmDeleteId === cs.id}
+                      onAsk={() => setConfirmDeleteId(cs.id)}
+                      onConfirm={() => { onDeleteCase(cs.id); setConfirmDeleteId(null); }}
+                      onCancel={() => setConfirmDeleteId(null)}
+                      confirmTitle="تأكيد حذف ملف القضية نهائياً"
+                      triggerTitle="حذف القضية نهائياً"
+                    />
+                  )}
                 </div>
               </div>
             );
@@ -262,13 +264,14 @@ export const CasesTab: React.FC<Props> = ({
         {/* كمبيوتر: الجدول زي ما هو */}
         <div className="hidden md:block">
         <table className="w-full text-right text-[11.5px]">
-          <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+          <thead className="bg-slate-100/95 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
             <tr>
               <th className="px-2 py-2 whitespace-nowrap">رقم الدعوى</th>
               <th className="px-2 py-2 whitespace-nowrap">الموكل</th>
               <th className="px-2 py-2 whitespace-nowrap">الخصم</th>
               <th className="px-2 py-2 whitespace-nowrap">موضوع الدعوى</th>
               <th className="px-2 py-2 whitespace-nowrap">المحكمة</th>
+              <th className="px-2 py-2 whitespace-nowrap">الحالة</th>
               {!phoneNoPaths && <th className="px-2 py-2 whitespace-nowrap">المجلد</th>}
               <th className="px-2 py-2 whitespace-nowrap">المسجل</th>
               <th className="px-2 py-2 text-center whitespace-nowrap">إجراءات</th>
@@ -401,6 +404,9 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                       </div>
                     )}
                   </td>
+                  <td className="px-2 py-1.5 whitespace-nowrap">
+                    <span className={`dash-chip is-${caseStatusTone(cs.status)}`}>{cs.status || 'متداولة'}</span>
+                  </td>
                   {!phoneNoPaths && (
                   <td
                     className="px-2 py-1.5 font-mono text-[10.5px] text-slate-600 dark:text-slate-400 max-w-[130px] truncate"
@@ -481,7 +487,7 @@ ${phoneNoPaths ? '' : `مسار المجلد: ${cs.dir || 'غير محدد'}`}`;
                                 (cs.appealNo && n.caseNo === cs.appealNo)
                             ).length;
                             return caseNotesCount > 0 ? (
-                              <span className="text-[9.5px] font-mono px-1 rounded bg-amber-400 text-slate-950 font-bold tabular-nums">
+                              <span className="text-[9.5px] font-mono px-1 rounded bg-amber-400 text-[var(--accent-contrast)] font-bold tabular-nums">
                                 {caseNotesCount}
                               </span>
                             ) : (

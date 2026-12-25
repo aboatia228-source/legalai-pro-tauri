@@ -12,7 +12,6 @@ import {
   Folder,
   Clock,
   Sparkles,
-  Cloud,
   Mic,
   Trash2,
 } from 'lucide-react';
@@ -135,7 +134,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
           <button
             onClick={onTriggerManualPull}
             disabled={isPullingNow}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md transition-all disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold text-xs shadow-md transition-all disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isPullingNow ? 'animate-spin' : ''}`} />
             <span>{isPullingNow ? 'جارٍ السحب الآن...' : 'سحب الملفات الآن'}</span>
@@ -162,7 +161,7 @@ export const PhoneFilesModal: React.FC<Props> = ({
                 onClick={() => setActiveTab('documents')}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
                   activeTab === 'documents'
-                    ? 'bg-amber-500 text-slate-950 border-amber-400'
+                    ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-400'
                     : 'bg-white/[0.04] border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300'
                 }`}
               >

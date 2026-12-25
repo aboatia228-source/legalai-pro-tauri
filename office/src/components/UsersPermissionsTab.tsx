@@ -1,6 +1,6 @@
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
-import { formatDateTime, formatNumber } from '../lib/format';
+import { formatNumber } from '../lib/format';
 import {
   Users,
   UserPlus,
@@ -14,7 +14,6 @@ import {
   RefreshCw,
   QrCode,
   Trash2,
-  SlidersHorizontal,
   RotateCcw,
   Copy,
   Download,
@@ -119,7 +118,6 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const [newUsername, setNewUsername] = useState('');
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('assistant_lawyer');
-  const [newBranch, setNewBranch] = useState(actor.branchId || 'main');
   const [branchName, setBranchName] = useState('');
 
   const loadAll = async () => {
@@ -174,7 +172,10 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       return;
     }
     try {
-      await addUser({ username, displayName: newName, role: newRole, branchId: newBranch }, actor);
+      // مفيش اختيار فرع في الواجهة (قرار المستخدم ٢٤ ديسمبر: «شيله خالص»).
+      // القيمة بتتاخد من الحساب اللي بيعمل الإنشاء كبيان على الصف، ومفيش
+      // فلترة بيها في أي مكان.
+      await addUser({ username, displayName: newName, role: newRole, branchId: actor.branchId || 'main' }, actor);
       setNewUsername('');
       setNewName('');
       onNotify('✅ تم إضافة المستخدم. جهّزت رمز ربط جهازه على طول.');
@@ -438,7 +439,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             type="button"
             disabled={expired}
             onClick={() => void copyPairText(offer.pairing)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold hover:bg-amber-400 disabled:opacity-40"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-[var(--accent-contrast)] text-[11px] font-bold hover:bg-amber-400 disabled:opacity-40"
           >
             <Copy className="w-3.5 h-3.5" />
             <span>{pairCopied ? 'تم النسخ' : 'نسخ الكود والعنوان'}</span>
@@ -590,7 +591,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           </button>
         </div>
       )}
-      <div className="p-6 liquid-glass liquid-glass-card rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl">
+      <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-200/70 dark:border-white/10 shadow-xl">
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-amber-400">
             <ShieldCheck className="w-5 h-5" />
@@ -621,7 +622,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       </div>
 
       {showMatrix && (
-        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 overflow-x-auto">
+        <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 overflow-x-auto">
           <table className="w-full text-[11px] text-slate-200">
             <thead>
               <tr className="text-slate-500 dark:text-slate-400">
@@ -655,7 +656,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
 
       {conflicts && conflicts.length > 0 && (
-        <div className="liquid-glass rounded-2xl border border-rose-500/30 p-4 space-y-3">
+        <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-rose-500/30 p-4 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold text-rose-200">
             <AlertTriangle className="w-4 h-4" />
             <span>تعارضات في انتظار قرارك ({conflicts.length})</span>
@@ -699,7 +700,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                     type="button"
                     disabled={busyKey === conflict.id}
                     onClick={() => handleResolve(conflict.id, 'incoming')}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold hover:bg-amber-400 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 text-[var(--accent-contrast)] text-[11px] font-bold hover:bg-amber-400 disabled:opacity-50"
                   >
                     اعتماد نسخة الجهاز
                   </button>
@@ -720,7 +721,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
       {confirmDelete && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" dir="rtl" onClick={() => setConfirmDelete(null)}>
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-[#0b1220] p-4 space-y-3 shadow-2xl">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-2xl border border-rose-500/40 bg-[color:var(--app-surface)] p-4 space-y-3 shadow-2xl">
             <div className="flex items-center gap-2 text-rose-300 text-xs font-bold">
               <Trash2 className="w-4 h-4" />
               <span>حذف الحساب نهائياً</span>
@@ -730,7 +731,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
               <strong className="text-rose-200">
                 {confirmDelete.displayName || confirmDelete.username || confirmDelete.email || confirmDelete.uid}
               </strong>{' '}
-              ({ROLE_LABELS[confirmDelete.role] || confirmDelete.role} — فرع {confirmDelete.branchId}).
+              ({ROLE_LABELS[confirmDelete.role] || confirmDelete.role}).
             </p>
             <ul className="text-[11px] text-slate-500 dark:text-slate-300 space-y-1 list-disc pr-4">
               <li>تُلغى أجهزته المرتبطة ({confirmDelete.deviceIds?.length || 0}) ويتوقف وصوله فوراً.</li>
@@ -766,7 +767,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
 
       {justAddedUser && pairingOffer && pairingOffer.uid === justAddedUser.uid ? (
-        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+        <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
           <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
             <QrCode className="w-4 h-4" />
             <span>اربط جهاز المستخدم الآن</span>
@@ -800,7 +801,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           </div>
         </div>
       ) : (
-      <form onSubmit={handleAdd} className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+      <form onSubmit={handleAdd} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
           <UserPlus className="w-4 h-4" />
           <span>إضافة مستخدم جديد</span>
@@ -831,13 +832,6 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
               </option>
             ))}
           </select>
-          <select value={newBranch} onChange={(e) => setNewBranch(e.target.value)} className={inputClass}>
-            {branchOptions.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -856,7 +850,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       </form>
       )}
 
-      <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+      <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         {/* المكتب الرئيسي فوق كل الحسابات: مش حساب ومش جهاز، وهو السلطة العليا. */}
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
@@ -866,7 +860,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           </div>
           <p className="mt-1 text-[10.5px] leading-relaxed text-amber-200/80">
             المكتب الرئيسي فوق كل الحسابات: بيحذف أي حساب مرتبط بيه، ويغيّر صلاحياته، ويوقفه ويرجّعه، من غير إذن حد.
-            الترتيب: المكتب الرئيسي ← المدير العام ← مدير الفرع ← المحامي المساعد.
+            الترتيب: المكتب الرئيسي ← المدير العام ← المحامي المساعد.
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
@@ -1124,7 +1118,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       </div>
 
       {pairingTokens.length > 0 && (
-        <div className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-2">
+        <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
             <Clock className="w-4 h-4 text-amber-400" />
             <span>رموز ربط فعّالة ({pairingTokens.length})</span>
@@ -1156,7 +1150,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
         </div>
       )}
 
-      <form onSubmit={handleCreateBranch} className="liquid-glass rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+      <form onSubmit={handleCreateBranch} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
           <Building2 className="w-4 h-4 text-emerald-400" />
           <span>الفروع ({branchOptions.length})</span>

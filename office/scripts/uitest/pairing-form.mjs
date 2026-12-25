@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
@@ -39,11 +39,7 @@ for (let i = 0; i < 40; i += 1) {
 }
 
 const browser = await chromium.launch();
-let failures = 0;
-const check = (name, ok, detail = '') => {
-  if (ok) console.log(`PASS  ${name}${detail ? ' — ' + detail : ''}`);
-  else { failures += 1; console.log(`FAIL  ${name} — ${detail}`); }
-};
+const { check, state } = makeChecker();
 const bodyText = (page) => page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
 const hasField = (page, label) => page.evaluate((l) => {
   const inputs = Array.from(document.querySelectorAll('input'));
@@ -57,12 +53,20 @@ try {
   // ١) كمبيوتر تابع للمكتب، مش مربوط، والمكتب مش واصل
   const deskCtx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
   const desk = await deskCtx.newPage();
+  desk.on('console', (msg) => { const t = msg.text(); if (t.includes('[probe]')) console.log('BROWSER ' + t); });
+  desk.on('pageerror', (err) => console.log('PAGEERROR ' + String(err && err.message || err)));
   await desk.addInitScript(() => {
     // عنوان مكتب غير قابل للوصول: الجهاز مش مربوط ومش عارف يوصل
     localStorage.setItem('legalai_hub_url', 'http://10.255.255.1:3000');
   });
   await desk.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
-  await desk.waitForTimeout(26000);
+  // تتبّع الحالة: بنطبع نص البوابة كل ثانية، عشان نشوف إذا كانت بتخرج من
+  // «جارٍ التحقق» أصلًا وإمتى.
+  for (let i = 0; i < 26; i += 1) {
+    await desk.waitForTimeout(1000);
+    const line = await desk.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 90));
+    console.log(`GATE_TRACE t=${i + 1}s ${line}`);
+  }
   const deskText = await bodyText(desk);
   console.log('DESKTOP_GATE_TEXT=' + deskText.slice(0, 220));
 
@@ -119,5 +123,5 @@ try {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
 }
 
-console.log(failures === 0 ? 'PAIRING_FORM_OK desktop=no-fields-no-camera-no-work phone=fields' : `PAIRING_FORM_FAILED ${failures}`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(state.failures === 0 ? 'PAIRING_FORM_OK desktop=no-fields-no-camera-no-work phone=fields' : `PAIRING_FORM_FAILED ${state.failures}`);
+process.exit(state.failures === 0 ? 0 : 1);

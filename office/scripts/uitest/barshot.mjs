@@ -1,0 +1,29 @@
+/** لقطة مقرّبة للشريطين مع الأرضية فوقهم — لإثبات إن الشريط بقى زجاج زي باقي الواجهة. */
+import { makeSeed, openApp, startSeededOffice } from './harness.mjs';
+import fs from 'node:fs';
+import { chromium } from 'playwright';
+
+const clients = Array.from({ length: 8 }, (_, i) => ({ id: `c${i}`, name: `موكل ${i + 1}`, phone: `0100000${1000 + i}`, status: 'active', branchId: 'main' }));
+const cases = Array.from({ length: 8 }, (_, i) => ({ id: `k${i}`, no: `قضية ${i + 1}`, client: `موكل ${i + 1}`, court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }));
+const seed = makeSeed({ role: 'general_manager', clients, cases });
+const dir = `/tmp/barshot-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
+const office = await startSeededOffice({ seed, port: 4500 + Math.floor(Math.random() * 90), dataDir: dir });
+const browser = await chromium.launch();
+const combos = [['elight', 'light'], ['cblue', 'dark'], ['rgold', 'dark'], ['rburgundy', 'dark']];
+for (const [palette, mode] of combos) {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, extraHTTPHeaders: office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {} });
+  const page = await ctx.newPage();
+  await page.addInitScript(({ p, m }) => { localStorage.setItem('app_system_palette', p); localStorage.setItem('app_active_theme', m); }, { p: palette, m: mode });
+  await page.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
+  await page.waitForTimeout(4500);
+  const info = await page.evaluate(() => {
+    const bar = document.querySelector('.app-bottombar');
+    const strip = document.querySelector('.app-status-strip');
+    const cs = bar ? getComputedStyle(bar) : null;
+    return { bar: cs ? { bg: cs.backgroundColor, bgi: cs.backgroundImage, filter: cs.backdropFilter, border: cs.borderTopColor } : null, stripBg: strip ? getComputedStyle(strip).backgroundColor : null, html: document.documentElement.className };
+  });
+  console.log(palette, mode, JSON.stringify(info));
+  await page.screenshot({ path: `/downloads/bar-${palette}-${mode}.png`, clip: { x: 0, y: 548, width: 1366, height: 220 } });
+  await ctx.close();
+}
+await browser.close(); office.stop?.(); process.exit(0);

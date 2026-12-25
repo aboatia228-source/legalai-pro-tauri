@@ -5,19 +5,26 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+import os from 'node:os';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/offline-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4707;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i += 1) { try { const r = await fetch(`${base}/api/health`); if (r.ok) break; } catch { /* لسه */ } await sleep(250); }
-let secret = ''; for (let i = 0; i < 40; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
-
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 const browser = await chromium.launch();
 const cases = [
   { key: 'cached_profile_gm', profile: { uid: 'u_cached', role: 'general_manager', branchId: 'main', displayName: 'مدير مخزّن' } },
@@ -53,7 +60,9 @@ for (const c of cases) {
   if (reachedShell) {
     await page.evaluate(() => {
       const nodes = Array.from(document.querySelectorAll('button, a, div, span'));
-      const hit = nodes.find((n) => (n.textContent || '').trim() === 'الموكلون والملفات الشاملة' && n.getBoundingClientRect().width > 0);
+      const bar = nodes.filter((n) => n.classList && n.classList.contains('app-bottombar__item'));
+      const hit = bar.find((n) => (n.textContent || '').trim().includes('الموكلون') && n.getBoundingClientRect().width > 0)
+        || nodes.find((n) => ['الموكلون والملفات الشاملة', 'الموكلون'].includes((n.textContent || '').trim()) && n.getBoundingClientRect().width > 0);
       if (hit) hit.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     });
     await page.waitForTimeout(2000);
@@ -66,10 +75,10 @@ for (const c of cases) {
   console.log(`CASE=${c.key} REACHED_SHELL=${reachedShell} LOCAL_DATA=${localDataVisible} OFFLINE_BANNER=${bannerVisible} MS=${elapsed}`);
   console.log(`BANNER_TEXT=${bannerText.slice(0, 220)}`);
   results.push({ key: c.key, reachedShell, localDataVisible, bannerVisible });
-  await page.screenshot({ path: `/downloads/offline-boot-${c.key}.png` });
+  await page.screenshot({ path: `${SHOTS}/offline-boot-${c.key}.png` });
   await ctx.close();
 }
-await browser.close(); child.kill('SIGKILL');
+await browser.close(); office.stop();
 
 // القاعدة: جهاز عليه بروفايل بيفتح محلياً ويقولها؛ الجهاز الجديد بيروح للربط.
 const profiled = results.filter((r) => r.key !== 'no_profile');

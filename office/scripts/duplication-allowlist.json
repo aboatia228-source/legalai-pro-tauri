@@ -1,7 +1,31 @@
 {
-  "functions": [],
+  "functions": [
+    "dataDir",
+    "ensureModel",
+    "modelPath",
+    "probeHealth",
+    "runtimeRoot",
+    "serverDir",
+    "spawnServer",
+    "statePath",
+    "waitHealth",
+    "writeState"
+  ],
   "components": [],
   "routes": [],
   "settings": [],
-  "text": []
+  "text": [],
+  "functions_reason": {
+    "dataDir": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم.",
+    "ensureModel": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم.",
+    "modelPath": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم.",
+    "probeHealth": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم.",
+    "runtimeRoot": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم.",
+    "serverDir": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم.",
+    "spawnServer": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم.",
+    "statePath": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم.",
+    "waitHealth": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم.",
+    "writeState": "تكرار قديم في توأم electron (aiRuntime.cjs / aiRuntimeCli.cjs) موجود على القاعدة 681c469 قبل شغل التصميم والأمان؛ التوحيد في موديول واحد بند متابعة بعد التسليم."
+  },
+  "_note": "استثناء مؤقت بموافقة صاحب المكتب (23 ديسمبر): أسماء الدوال بالظبط، مفيش wildcard ولا ملف كامل. أي تكرار مانع جديد ما يتضافش هنا — يتصلح أو يرجع للـparent."
 }

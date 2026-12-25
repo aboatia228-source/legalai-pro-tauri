@@ -7,6 +7,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 
 // مجلد مؤقت من النظام: على ويندوز مفيش /tmp، والمسار الثابت كان بيوقّع البناء.
 const bundle = path.join(os.tmpdir(), 'printpdf.mjs');
@@ -24,7 +34,8 @@ esbuild.buildSync({
 
 const captured = {};
 globalThis.window = {
-  electronAPI: {
+  // الغلاف بيعرّف الجسر بالاسمين (hostApi وelectronAPI) — الاختبار لازم يعمل زيه.
+  hostApi: {
     openPdf: async ({ html, fileName }) => { captured[fileName || 'doc'] = html; return { success: true }; },
   },
 };
@@ -47,7 +58,13 @@ await mod.printCaseSummaryPdf({ caseItem, sessions, notes: [], documents: [], pr
 const friday = (() => { const d = new Date(today); const delta = (5 - d.getDay() + 7) % 7; d.setDate(d.getDate() + delta); return d.toISOString().slice(0, 10); })();
 sessions.push({ id: 's_fri', caseId: 'k_doc', no: 'قضية مستندات 91002', client: 'موكل المستندات', court: 'محكمة أسيوط الابتدائية', date: friday, action: 'مرافعة (جمعة)', decision: '', status: 'متداولة', branchId: 'main' });
 await mod.printSessionsRollPdf({ title: 'رول الجلسات', targetDateLabel: 'الشهر', sessions, cases: [caseItem], profile, fileName: 'رول', onNotify: (m) => console.log('notify:', m) });
-await mod.printClientInfoPdf({ client, cases: [caseItem], sessions, executions: [], borrowings: [], profile, onNotify: (m) => console.log('notify:', m) });
+// كشف الموكل بمصروفات وإيرادات حقيقية: الجدول لازم يطلع بالصفوف مش فاضي.
+const financeTransactions = [
+  { id: 'f1', clientId: client.id, clientName: client.name, type: 'income', category: 'أتعاب', caseNo: caseItem.no, description: 'دفعة أولى', amount: 8000, date: '2026-11-01' },
+  { id: 'f2', clientId: client.id, clientName: client.name, type: 'expense', category: 'رسوم', caseNo: caseItem.no, description: 'رسوم محكمة', amount: 1200, date: '2026-11-10' },
+  { id: 'f3', clientId: client.id, clientName: client.name, type: 'income', category: 'أتعاب', caseNo: '', description: 'دفعة عامة', amount: 2500, date: '2026-12-01' },
+];
+await mod.printClientInfoPdf({ client, cases: [caseItem], sessions, executions: [], borrowings: [], financeTransactions, clientAgreedFee: 20000, profile, onNotify: (m) => console.log('notify:', m) });
 
 await mod.printReviewCasesReportPdf({
   items: [
@@ -62,7 +79,11 @@ await mod.printReviewCasesReportPdf({
 const browser = await chromium.launch();
 for (const [name, html] of Object.entries(captured)) {
   const safe = name.replace(/[^\w\u0600-\u06FF-]/g, '_');
-  const out = `/downloads/doc-${safe}.pdf`;
+  // مكان الإخراج: /downloads على جهاز التطوير، ومجلد مؤقت في التكامل المستمر
+  // (اللي مش فيه /downloads ولا صلاحية إنشاءه).
+  const outDir = process.env.PRINT_PROOF_DIR || SHOTS;
+  await fs.promises.mkdir(outDir, { recursive: true });
+  const out = `${outDir}/doc-${safe}.pdf`;
   const page = await browser.newPage();
   await page.setContent(html, { waitUntil: 'load' });
   await page.pdf({ path: out, format: 'A4', printBackground: true, preferCSSPageSize: true });

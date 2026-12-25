@@ -13,13 +13,32 @@ function sha256FileSync(file) {
   }
 }
 
-function sha256File(file) {
+/**
+ * بصمة ملف كبيرة بالتدفق، مع تقدّم: الموديل ٣ جيجا، فالمستخدم لازم يشوف
+ * «بيتحقق من الملف ٤٠٪» بدل ما البرنامج يبان واقف.
+ */
+function sha256File(file, onProgress) {
   return new Promise((resolve, reject) => {
     const hash = crypto.createHash('sha256');
+    let read = 0;
+    let total = 0;
+    try { total = fs.statSync(file).size; } catch {}
+    let last = 0;
     const stream = fs.createReadStream(file);
-    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('data', (chunk) => {
+      hash.update(chunk);
+      read += chunk.length;
+      const now = Date.now();
+      if (onProgress && now - last > 1000) {
+        last = now;
+        onProgress({ read, total, progress: total > 0 ? Math.floor((read / total) * 100) : 0 });
+      }
+    });
     stream.on('error', reject);
-    stream.on('end', () => resolve(hash.digest('hex')));
+    stream.on('end', () => {
+      if (onProgress && total > 0) onProgress({ read, total, progress: 100 });
+      resolve(hash.digest('hex'));
+    });
   });
 }
 

@@ -1,5 +1,6 @@
 import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   CalendarDays,
   ChevronRight,
@@ -349,6 +350,39 @@ export const CalendarSessionsTab: React.FC<Props> = ({
     getSessionCaseType,
   ]);
 
+  // ── تمرير افتراضي لجدول الرول ──
+  // 300 جلسة كانت بتعمل ~15 ألف عنصر DOM وlong task ثانية كاملة. الـ<tbody>
+  // بقت بترسم الصفوف اللي في الشاشة بس (overscan 6) وبتحط صفَّين حشو
+  // (paddingTop/paddingBottom) مكان الباقي. ممنوع position:absolute على <tr>
+  // لأنه بيكسر محاذاة الأعمدة مع <thead> الثابت.
+  // ملاحظة: الحاوية اللي بتتمرر هي #app-main — الشريطين portal على body،
+  // فمفيش حاوية سكرول جوّه الكارت.
+  const rollVirtualizer = useVirtualizer({
+    count: filteredSessions.length,
+    getScrollElement: () => document.getElementById('app-main'),
+    estimateSize: () => 46,
+    overscan: 6,
+    getItemKey: (index) => filteredSessions[index]?.id ?? index,
+  });
+  // الفلتر أو الترتيب بيتغيّر: نرجّع التمرير لأوله، وإلا المستخدم يفضل واقف
+  // في نص قائمة أقصر بعد الفلترة.
+  const rollFilterKey = useMemo(
+    () => `${filteredSessions.length}:${filteredSessions[0]?.id ?? ''}`,
+    [filteredSessions]
+  );
+  useEffect(() => {
+    rollVirtualizer.scrollToOffset(0);
+  }, [rollFilterKey, rollVirtualizer]);
+  const rollVirtualItems = rollVirtualizer.getVirtualItems();
+  // قبل ما الحاوية تتقاس (أول رسم) بنرسم الكل — أضمن من جدول فاضي.
+  const rollRows = rollVirtualItems.length
+    ? rollVirtualItems.map((vi) => filteredSessions[vi.index]).filter(Boolean)
+    : filteredSessions;
+  const rollPadTop = rollVirtualItems.length ? rollVirtualItems[0].start : 0;
+  const rollPadBottom = rollVirtualItems.length
+    ? Math.max(0, rollVirtualizer.getTotalSize() - rollVirtualItems[rollVirtualItems.length - 1].end)
+    : 0;
+
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (courtFilter) count++;
@@ -399,7 +433,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
       {/* Top Section: Interactive Calendar + Daily Roll details */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
         {/* Calendar Card (7 cols) */}
-        <div className="lg:col-span-7 p-3.5 sm:p-4 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 space-y-2.5 fast-gpu shadow-xl">
+        <div className="lg:col-span-7 p-3.5 sm:p-4 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 space-y-2.5 fast-gpu shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-2">
             <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
               <CalendarDays className="w-5 h-5" />
@@ -521,7 +555,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
         </div>
 
         {/* Selected Day Agenda (5 cols) */}
-        <div className="lg:col-span-5 p-3.5 sm:p-4 liquid-glass liquid-glass-card rounded-2xl border border-slate-200/70 dark:border-white/10 flex flex-col fast-gpu shadow-xl gap-2.5">
+        <div className="lg:col-span-5 p-3.5 sm:p-4 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 flex flex-col fast-gpu shadow-xl gap-2.5">
           <div className="shrink-0 flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-2">
             <div>
               <h4 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">
@@ -624,11 +658,8 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                             onCopyText={{ label: 'نسخ رقم القضية', text: s.no }}
                             onCopyFull={{ label: 'نسخ تفاصيل الجلسة كاملة', text: sessionFullText }}
                             onOpenDossier={linkedClient ? () => onOpenClientDossier(linkedClient) : undefined}
-                            onOpenFolder={
-                              linkedClient && onOpenFolder
-                                ? () => onOpenFolder(linkedClient.folder_path || '', linkedClient.name)
-                                : undefined
-                            }
+                        linkedClient={linkedClient}
+                        onOpenClientFolder={onOpenFolder}
                             folderLabel="فتح مجلد الموكل"
                             onDelete={() => onDeleteSession(s.id)}
                             deleteLabel="حذف الجلسة"
@@ -760,7 +791,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               onClick={() => setIsFullscreenTable((prev) => !prev)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
                 isFullscreenTable
-                  ? 'bg-amber-500 text-slate-950 font-bold border-amber-400 shadow-[0_0_15px_var(--accent-glow)]'
+                  ? 'bg-amber-500 text-[var(--accent-contrast)] font-bold border-amber-400 shadow-[0_0_15px_var(--accent-glow)]'
                   : 'liquid-glass-btn bg-white dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.1] text-slate-700 dark:text-slate-200 hover:text-amber-600 dark:hover:text-amber-300 border-slate-300 dark:border-white/10'
               }`}
               title={isFullscreenTable ? 'تصغير وخروج من العرض الكامل (Esc)' : UI.t19}
@@ -796,7 +827,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                 onClick={() => setDatePreset('upcoming')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                   datePreset === 'upcoming'
-                    ? 'bg-amber-500 text-slate-950 shadow-xs'
+                    ? 'bg-amber-500 text-[var(--accent-contrast)] shadow-xs'
                     : 'text-slate-600 dark:text-slate-300 hover:text-amber-500'
                 }`}
                 title="عرض جلسات اليوم والقادمة مرتبة تصاعدياً مع إخفاء الأيام المنتهية"
@@ -842,7 +873,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>تصفية متقدمة</span>
               {activeFiltersCount > 0 && (
-                <span className="w-5 h-5 rounded-full bg-amber-400 text-slate-950 font-extrabold text-[10px] flex items-center justify-center">
+                <span className="w-5 h-5 rounded-full bg-amber-400 text-[var(--accent-contrast)] font-extrabold text-[10px] flex items-center justify-center">
                   {activeFiltersCount}
                 </span>
               )}
@@ -1126,7 +1157,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
           }
         >
           <table className="w-full text-right text-[11.5px]">
-            <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+            <thead className="bg-slate-100/95 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
               <tr>
                 <th className="px-2 py-2 whitespace-nowrap">التاريخ</th>
                 <th className="px-2 py-2 whitespace-nowrap">رقم الدعوى</th>
@@ -1140,8 +1171,13 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
-              {filteredSessions.length === 0 ? null : (
-                filteredSessions.map((s) => {
+              {rollPadTop > 0 && (
+                <tr aria-hidden="true" style={{ height: rollPadTop }}>
+                  <td colSpan={9} style={{ padding: 0, border: 0 }} />
+                </tr>
+              )}
+              {rollRows.length === 0 ? null : (
+                rollRows.map((s) => {
                   const isMobile = s.device_type === 'mobile';
                   const linkedClient = clients.find((c) => c.name === s.client);
                   const isSelected = selectedSessionId === s.id;
@@ -1171,7 +1207,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                         <div className="flex items-center gap-1">
                           <span>{s.date}</span>
                           {s.date === todayStr && (
-                            <span className="px-1 py-0.2 rounded bg-amber-400 text-slate-950 text-[9px] font-extrabold">
+                            <span className="px-1 py-0.2 rounded bg-amber-400 text-[var(--accent-contrast)] text-[9px] font-extrabold">
                               اليوم
                             </span>
                           )}
@@ -1344,11 +1380,8 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                             onCopyText={{ label: 'نسخ رقم القضية', text: s.no }}
                             onCopyFull={{ label: 'نسخ بيانات الجلسة كاملة', text: sessionFullText }}
                             onOpenDossier={linkedClient ? () => onOpenClientDossier(linkedClient) : undefined}
-                            onOpenFolder={
-                              linkedClient && onOpenFolder
-                                ? () => onOpenFolder(linkedClient.folder_path || '', linkedClient.name)
-                                : undefined
-                            }
+                        linkedClient={linkedClient}
+                        onOpenClientFolder={onOpenFolder}
                             folderLabel="فتح مجلد الموكل"
                             isSelected={isSelected}
                             onToggleSelect={() => setSelectedSessionId(isSelected ? null : s.id)}
@@ -1360,6 +1393,11 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                     </tr>
                   );
                 })
+              )}
+              {rollPadBottom > 0 && (
+                <tr aria-hidden="true" style={{ height: rollPadBottom }}>
+                  <td colSpan={9} style={{ padding: 0, border: 0 }} />
+                </tr>
               )}
             </tbody>
           </table>

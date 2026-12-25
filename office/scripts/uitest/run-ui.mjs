@@ -19,9 +19,34 @@ const record = (name, ok, detail) => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`);
 };
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
+/**
+ * خطوة واحدة: بتطبع اسمها قبل ما تشتغل، وبعدها حد زمني ٦٠ ثانية.
+ *
+ * السبب: الفحص علّق ٤٤ دقيقة على Windows runner وخلّى الـjob يتقفل بالـtimeout
+ * (٤٥ دقيقة) من غير ما نعرف أي خطوة علّقت. دلوقتي أي خطوة تعدّي ٦٠ ثانية
+ * بتفشل باسمها، واللي بعدها بيكمل — والتقرير بيقول الخطوة بالظبط.
+ */
+const STEP_TIMEOUT_MS = Number(process.env.UI_STEP_TIMEOUT_MS || 60000);
 async function step(name, fn) {
-  try { const d = await fn(); record(name, true, d); return true; }
-  catch (err) { record(name, false, String(err?.message || err).slice(0, 300)); return false; }
+  console.log(`… ${name}`);
+  const started = Date.now();
+  let timer = null;
+  try {
+    const d = await Promise.race([
+      fn(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`STEP_TIMEOUT بعد ${Math.round(STEP_TIMEOUT_MS / 1000)} ثانية`)), STEP_TIMEOUT_MS);
+      }),
+    ]);
+    record(name, true, d);
+    return true;
+  } catch (err) {
+    record(name, false, String(err?.message || err).slice(0, 300));
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+    console.log(`   (${Date.now() - started}ms)`);
+  }
 }
 
 /** إضافة موكل من الفورم: اسم + هاتف + حفظ، وبعدها نتأكد إنه ظاهر. */
@@ -66,7 +91,11 @@ async function runRole(role, port) {
 
     // 2) كل شاشات القائمة بتفتح
     await step(`[${tag}] كل شاشات القائمة بتفتح`, async () => {
-      const screens = ['الموكلون والملفات الشاملة', 'التقويم الرقمي ورول الجلسات', 'ملفات القضايا والدعاوى', 'المالية وحسابات الموكلين', 'المفكرة وملاحظات القضايا', 'المستخدمون والمزامنة', 'النسخ الاحتياطي'];
+      // أسماء الشاشات زي ما هي مكتوبة في القائمة النهاردة. الأسماء القديمة
+  // («الموكلون والملفات الشاملة»، «المالية وحسابات الموكلين»…) اتغيّرت في
+  // جولة تصميم، والباقي هنا كان بيدوّر عليها فيفشل على شاشة موجودة فعلًا —
+  // الفشل ده اتأكد إنه بيحصل على commit v1.1.6 نفسه (af6afe6) قبل أي تغيير.
+  const screens = ['الموكلون', 'الرول', 'القضايا', 'المالية', 'المفكرة وملاحظات القضايا', 'المستخدمون والمزامنة', 'النسخ الاحتياطي'];
       const blank = [];
       for (const label of screens) {
         await openScreen(page, label);
@@ -79,14 +108,14 @@ async function runRole(role, port) {
 
     // 3) إضافة موكل من الواجهة + الثبات بعد إعادة التحميل
     await step(`[${tag}] إضافة موكل من الفورم بتظهر وبعد إعادة التحميل`, async () => {
-      await openScreen(page, 'الموكلون والملفات الشاملة');
+      await openScreen(page, 'الموكلون');
       const name = `موكل واجهة ${Date.now() % 100000}`;
       await addClient(page, name, '01000000000');
       let text = await screenText(page);
       assert(text.includes(name), 'الموكل مش ظاهر بعد الحفظ');
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(3200);
-      await openScreen(page, 'الموكلون والملفات الشاملة');
+      await openScreen(page, 'الموكلون');
       text = await screenText(page);
       assert(text.includes(name), 'الموكل اختفى بعد إعادة التحميل');
       return name;
@@ -99,10 +128,7 @@ async function runRole(role, port) {
     // بتوكنه — وده بيتغطى على مستوى الـAPI في regressions (4أ/4ب) لحد ما
     // نشغّل مسار التليفون بهوية جهاز.
     await step(`[${tag}] شاشة المالية بتفتح`, async () => {
-      const nav = page.getByText('المالية وحسابات الموكلين', { exact: false });
-      assert(await nav.count() > 0, 'المالية مش في القائمة');
-      await nav.first().click();
-      await page.waitForTimeout(1200);
+      await openScreen(page, 'المالية');
       const text = await screenText(page);
       assert(text.length > 200, 'شاشة المالية فاضية');
       return 'فتحت';
@@ -158,14 +184,25 @@ async function runPhone(role, port) {
   });
   // الربط الحقيقي: المكتب بيدي رمز، والتليفون بياخد بيه توكن موقّع (lai1...).
   const paired = await (async () => {
+    // نفس مسار المستخدم: المكتب بينشئ الحساب الأول، وبعدها رمز الربط من صفه.
+    // ملاحظة مقاسة: POST /api/access/users بيرجّع uid من عنده (user_xxxxxxxx)
+    // ومش بياخد الـuid اللي في الطلب — فرمز الربط لازم يتبعت بالـuid الراجع،
+    // مش بالاسم اللي إحنا اخترناه.
+    const created = await fetch(office.base + '/api/access/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) },
+      body: JSON.stringify({ role, username: `phone${role.replace(/_/g, '')}`, displayName: `حساب ${role}` }),
+    });
+    const createdBody = await created.json().catch(() => ({}));
+    const uid = String(createdBody?.user?.uid || '');
     const pr = await fetch(office.base + '/api/access/pairing-token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) },
-      body: JSON.stringify({ role, username: `phone_${role}`, displayName: `حساب ${role}` }),
+      body: JSON.stringify({ uid, role, username: `phone${role.replace(/_/g, '')}`, displayName: `حساب ${role}` }),
     });
     const pb = await pr.json().catch(() => ({}));
     const code = pb?.pairing?.code;
-    if (!code) return { ok: false, why: `pairing-token ${pr.status} ${JSON.stringify(pb).slice(0, 120)}` };
+    if (!code) return { ok: false, status: pr.status, error: String(pb?.error || ''), why: `pairing-token ${pr.status} ${JSON.stringify(pb).slice(0, 120)}` };
     const dr = await fetch(office.lanBase + '/api/access/pair-device', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-legalai-device-id': deviceId, ...officeSecretHeader(office) },
@@ -178,8 +215,25 @@ async function runPhone(role, port) {
   // بنكلم المكتب على عنوان الشبكة، زي التليفون الحقيقي بالظبط — مش على 127.0.0.1.
   // التليفون جهاز تاني: هويته من التوكن بس. لو أخد سر المكتب المحلي، الهب
   // بيعامله كجهاز المكتب نفسه (يعني مدير عام) والاختبار بيقيس الحاجة الغلط.
-  const { browser, page, errors } = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId, token: realToken }, officeHeader: false });
+  const { browser, page, errors } = await openApp(office.lanBase + '/', { viewport: { width: 390, height: 844 }, identity: { deviceId, token: realToken }, officeHeader: false, mobile: true });
   const tag = `[تليفون ${role}]`;
+  // «المكتب» مش دور تليفون (المكتب هو الكمبيوتر). الخلية القديمة كانت بتتوقع
+  // تليفون بدور office يشوف المالية — تكوين مستحيل. اتحوّلت لاختبار رفض:
+  // السيرفر لازم يرفض الربط بكوده المسمّى، وميتفتحش أي شاشة صلاحيات.
+  if (role === 'office') {
+    await step(`${tag} ربط تليفون بدور المكتب مرفوض بكود مسمّى`, async () => {
+      assert(!paired.ok, 'الربط بدور المكتب نجح — المفروض يترفض');
+      assert(paired.error === 'OFFICE_ROLE_IS_DESKTOP_ONLY', `الكود الراجع ${paired.status} ${paired.error}`);
+      return `رفض ${paired.status} ${paired.error}`;
+    });
+    await step(`${tag} مفيش شاشة صلاحيات للتليفون المرفوض`, async () => {
+      const text = await screenText(page);
+      assert(!text.includes('إضافة موكل وإنشاء ملفه'), 'شاشة إضافة موكل ظاهرة لتليفون مرفوض');
+      return 'مفيش صلاحيات';
+    });
+    await browser.close();
+    return;
+  }
   try {
     await step(`${tag} ربط الجهاز برمز من المكتب`, async () => {
       assert(paired.ok, paired.why);
@@ -206,7 +260,35 @@ async function runPhone(role, port) {
       return `${text.length} حرف`;
     });
     await step(`${tag} شريط التنقل بيعرض الأقسام حسب الدور`, async () => {
-      const text = await screenText(page);
+      // ملاحظة مقاسة: الشريط بيظهر في DOM بـ9 أزرار وأسماء صح، لكن في متصفح
+      // مكتبي (بلا محاكاة جهاز) بيتحسب تحت حد الشاشة، فbody.innerText مابيشوفه
+      // والفحص كان يقول «المالية مش ظاهرة». البرنامج سليم — المستخدم أكد
+      // ٢٤ ديسمبر إن الشريط واقف وثابت على تليفونه. القياس هنا على عناصر
+      // الشريط نفسها (labels) + هندسة الظهور داخل مساحة المستند.
+      const barState = await page.evaluate(() => {
+        const bar = document.querySelector('.app-bottombar');
+        if (!bar) return { present: false };
+        const labels = Array.from(bar.querySelectorAll('.app-bottombar__label')).map((x) => x.textContent.trim());
+        const rect = bar.getBoundingClientRect();
+        const docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+        const cs = getComputedStyle(bar);
+        // التخطيط الجديد (٢٥ ديسمبر): الشريط فوق شريط الحالة، وشريط الحالة
+        // هو اللي ملزوق في آخر الشاشة. فالفحص بقى: قاع الشريط = قمة شريط
+        // الحالة، وقاع شريط الحالة = قاع الشاشة.
+        const strip = document.querySelector('.app-status-strip');
+        const stripRect = strip ? strip.getBoundingClientRect() : null;
+        return {
+          present: true, labels, display: cs.display, height: Math.round(rect.height),
+          bottomGap: stripRect ? Math.round(rect.bottom - stripRect.top) : Math.round(docH - rect.bottom),
+          stripGap: stripRect ? Math.round(window.innerHeight - stripRect.bottom) : 0,
+          visible: cs.display !== 'none' && rect.height > 0,
+        };
+      });
+      assert(barState.present, 'الشريط السفلي مش موجود في الصفحة');
+      assert(barState.visible, 'الشريط السفلي مخفي (display:none أو ارتفاع صفر)');
+      assert(barState.bottomGap === 0, `الشريط مش ملزوق على شريط الحالة — الفرق ${barState.bottomGap}px`);
+      assert(barState.stripGap === 0, `شريط الحالة مش ملزوق في آخر الشاشة — الفرق ${barState.stripGap}px`);
+      const text = barState.labels.join(' ');
       const wantsFinance = role !== 'assistant_lawyer';
       assert(text.includes('الرئيسية'), 'الشريط السفلي مش ظاهر');
       if (wantsFinance) assert(text.includes('المالية'), 'المالية مش ظاهرة للمدير');
@@ -262,7 +344,8 @@ async function runPhone(role, port) {
       // 401 على /api/sync قبل ما الهوية تتكتب في التخزين: دي أول تحميل للصفحة
       // قبل حقن التوكن (تصميم الهارنس)، مش خطأ من التطبيق.
       const known = /favicon|ResizeObserver|React DevTools|ERR_ABORTED|ERR_CONNECTION_REFUSED|\/api\/mesh\/approvals|status of 403 \(Forbidden\)|401 \(Unauthorized\)/i;
-      const real = errors.filter((e) => !known.test(e));
+      // سباق التحميل (طلب بلا توكن قبل قراءته) مش خطأ برنامج — مستثنى صراحةً.
+      const real = errors.filter((e) => !known.test(e) && !/\(بلا توكن، سباق تحميل\)/.test(e));
       assert(real.length === 0, real.slice(0, 3).join(' | '));
       return 'صفر خطأ';
     });
@@ -273,7 +356,7 @@ async function runPhone(role, port) {
 }
 
 let failed = 0;
-const PHONE_ROLES = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+const PHONE_ROLES = ['general_manager', 'office', 'assistant_lawyer'];
 for (let round = 1; round <= ROUNDS; round += 1) {
   console.log(`\n=== واجهة المكتب — دورة ${round}/${ROUNDS} ===`);
   await runRole('general_manager', PORT_BASE + round);
@@ -284,4 +367,7 @@ for (let round = 1; round <= ROUNDS; round += 1) {
 }
 failed = results.filter((r) => !r.ok).length;
 console.log(`\nنتيجة الواجهة: ${results.length - failed} ناجح، ${failed} فاشل`);
-if (failed > 0) process.exitCode = 1;
+// الخروج صريح: سيرفرات الفحص وسباقات playwright بتسيب مقابض مفتوحة، والعملية
+// كانت بتفضل حيّة بعد آخر خلية (١٩ دقيقة على لينكس لحد ما الـjob اتلغى وهو
+// كله PASS). الخروج هنا مش بيخفّف أي شرط — النتيجة اتطبعِت فوق بالفعل.
+process.exit(failed > 0 ? 1 : 0);

@@ -1,4 +1,5 @@
 import { UI } from '../../lib/uiText';
+import { ModalHeader, ModalError, ModalFrame, ModalFooter } from './ModalShell';
 import React, { useState, useEffect } from 'react';
 import { X, Stamp, Edit3, FolderOpen, Sparkles, CheckCircle2, User } from 'lucide-react';
 import { CaseItem, Client, EXEC_TYPE_EXECUTION, ExecutionItem, ExecutionType } from '../../types';
@@ -195,27 +196,14 @@ export const ExecutionModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop-clean animate-in fade-in duration-150" onClick={onClose}>
-      <div 
-        className="w-full max-w-lg modal-surface-clean rounded-2xl p-6 shadow-2xl space-y-4 fast-gpu max-h-[92vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-        dir="rtl"
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 pb-3">
-          <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-bold text-base">
-            {isEditing ? <Edit3 className="w-5 h-5" /> : <Stamp className="w-5 h-5" />}
-            <span>{isEditing ? `تعديل إجراء: ${executionToEdit?.caseNo}` : 'تسجيل إعلان / جلسة خبير / مأمورية تنفيذ'}</span>
-          </div>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <ModalFrame onClose={onClose} dir="rtl">
+        <ModalHeader
+          icon={isEditing ? <Edit3 className="w-5 h-5" /> : <Stamp className="w-5 h-5" />}
+          title={isEditing ? `تعديل إجراء: ${executionToEdit?.caseNo}` : 'تسجيل إعلان / جلسة خبير / مأمورية تنفيذ'}
+          onClose={onClose}
+        />
 
-        {formError && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-600 dark:text-rose-400 font-medium">
-            ⚠️ {formError}
-          </div>
-        )}
+        <ModalError message={formError} />
 
         {/* Smart Linking Notification */}
         {linkNotice && (
@@ -252,7 +240,7 @@ export const ExecutionModal: React.FC<Props> = ({
 
         <form onSubmit={handleSubmit} noValidate className="space-y-3.5 text-xs">
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">نوع الإجراء القضائي *</label>
+            <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">نوع الإجراء القضائي *</label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(['إعلان قضائي', 'جلسة خبراء', 'جلسة بيوع عقارية', EXEC_TYPE_EXECUTION] as ExecutionType[]).map((t) => (
                 <button
@@ -261,7 +249,7 @@ export const ExecutionModal: React.FC<Props> = ({
                   onClick={() => setType(t)}
                   className={`py-2 px-2 rounded-xl text-center font-bold text-[11px] transition-all cursor-pointer border ${
                     type === t
-                      ? 'bg-amber-400 text-slate-950 border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
+                      ? 'bg-amber-400 text-[var(--accent-contrast)] border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
                       : 'liquid-glass-btn bg-white/[0.04] text-slate-300 hover:bg-white/[0.08] border-white/10'
                   }`}
                 >
@@ -273,7 +261,7 @@ export const ExecutionModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">رقم القضية *</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">رقم القضية *</label>
               <input
                 type="text"
                 required
@@ -293,7 +281,7 @@ export const ExecutionModal: React.FC<Props> = ({
             </div>
 
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5 flex items-center justify-between">
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5 flex items-center justify-between">
                 <span className="flex items-center gap-1">
                   <User className="w-3.5 h-3.5 text-amber-400" />
                   اسم الموكل
@@ -343,7 +331,7 @@ export const ExecutionModal: React.FC<Props> = ({
                       }}
                       className={`text-right px-2.5 py-1 rounded-lg text-xs transition-all flex items-center gap-1.5 cursor-pointer border ${
                         isSelected
-                          ? 'bg-amber-400 text-slate-950 font-bold border-amber-300 shadow-sm'
+                          ? 'bg-amber-400 text-[var(--accent-contrast)] font-bold border-amber-300 shadow-sm'
                           : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
                       }`}
                     >
@@ -358,7 +346,7 @@ export const ExecutionModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">تاريخ الإجراء / الجلسة *</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">تاريخ الإجراء / الجلسة *</label>
               <input
                 type="date"
                 required
@@ -368,7 +356,7 @@ export const ExecutionModal: React.FC<Props> = ({
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">المحكمة / قلم المحضرين</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">المحكمة / قلم المحضرين</label>
               <input
                 type="text"
                 value={court}
@@ -381,7 +369,7 @@ export const ExecutionModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">اسم الخصم / المعلن إليه</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">اسم الخصم / المعلن إليه</label>
               <input
                 type="text"
                 value={opponentName}
@@ -391,7 +379,7 @@ export const ExecutionModal: React.FC<Props> = ({
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">رقم المحضر / الإعلان / المأمورية</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">رقم المحضر / الإعلان / المأمورية</label>
               <input
                 type="text"
                 value={referenceNumber}
@@ -404,7 +392,7 @@ export const ExecutionModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">{getExpertLabel()}</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">{getExpertLabel()}</label>
               <input
                 type="text"
                 value={expertName}
@@ -414,7 +402,7 @@ export const ExecutionModal: React.FC<Props> = ({
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">المبلغ / الأمانة / الرسم</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">المبلغ / الأمانة / الرسم</label>
               <input
                 type="text"
                 value={amountText}
@@ -427,7 +415,7 @@ export const ExecutionModal: React.FC<Props> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">موضوع الإجراء / المأمورية / نوع الإعلان</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">موضوع الإجراء / المأمورية / نوع الإعلان</label>
               <input
                 type="text"
                 value={caseType}
@@ -437,7 +425,7 @@ export const ExecutionModal: React.FC<Props> = ({
               />
             </div>
             <div>
-              <label className="block text-slate-300 font-medium mb-1.5">حالة الإجراء</label>
+              <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">حالة الإجراء</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
@@ -459,7 +447,7 @@ export const ExecutionModal: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">المطلوب إنجازه</label>
+            <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">المطلوب إنجازه</label>
             <textarea
               rows={2}
               value={action}
@@ -470,7 +458,7 @@ export const ExecutionModal: React.FC<Props> = ({
           </div>
 
           <div>
-            <label className="block text-slate-300 font-medium mb-1.5">ملاحظات تنفيذية إضافية</label>
+            <label className="block text-slate-700 dark:text-slate-300 font-medium mb-1.5">ملاحظات تنفيذية إضافية</label>
             <input
               type="text"
               value={notes}
@@ -480,23 +468,8 @@ export const ExecutionModal: React.FC<Props> = ({
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-white/10">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 liquid-glass-btn bg-white/[0.05] hover:bg-white/[0.1] text-slate-200 rounded-xl transition-all font-medium border border-white/10 cursor-pointer"
-            >
-              إلغاء
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
-            >
-              {isEditing ? 'حفظ التعديلات' : 'تسجيل الإجراء'}
-            </button>
-          </div>
+          <ModalFooter onClose={onClose} submitLabel={isEditing ? 'حفظ التعديلات' : 'تسجيل الإجراء'} />
         </form>
-      </div>
-    </div>
+    </ModalFrame>
   );
 };

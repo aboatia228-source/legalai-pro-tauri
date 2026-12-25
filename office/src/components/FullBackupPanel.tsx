@@ -45,32 +45,52 @@ function Counts({ counts }: { counts: BackupCounts }) {
 }
 export function useBackupState(api?: FullBackupAPI) {
   const [state, setState] = useState<BackupState | null>(null);
+  // قراءة الحالة ممكن تترفض (صلاحية/غلاف مش جاهز). قبل كده كان الـcatch فاضي،
+  // فالشاشة كانت تقعد على «بنقرأ حالة النسخ» للأبد والمستخدم مش عارف ليه.
+  const [error, setError] = useState('');
   useEffect(() => {
     if (!api) return;
     let disposed = false;
-    const refresh = () => void api.state().then((result) => { if (!disposed) setState(result); }).catch(() => {});
+    const refresh = () => void api.state()
+      .then((result) => {
+        if (disposed) return;
+        // الغلاف ممكن يرجّع حالة ناقصة (من غير config/status). قبل كده كانت
+        // بتتخزن زي ما هي والشاشة تقع على `state.config.localFolder`.
+        if (!result || !(result as BackupState).config || !(result as BackupState).status) {
+          setState(null);
+          setError('الغلاف رجّع حالة نسخ ناقصة (مفيش config/status)');
+          return;
+        }
+        setState(result);
+        setError('');
+      })
+      .catch((e) => {
+        if (disposed) return;
+        const raw = String((e as Error)?.message || e || '').replace(/^Error invoking remote method [^:]*: (Error: )?/, '');
+        setError(raw || 'الغلاف ما ردّش على طلب حالة النسخ');
+      });
     refresh();
     const interval = window.setInterval(refresh, 60_000);
     window.addEventListener('legalai-backup-state-changed', refresh);
     return () => { disposed = true; window.clearInterval(interval); window.removeEventListener('legalai-backup-state-changed', refresh); };
   }, [api]);
-  return { state, setState };
+  return { state, setState, error };
 }
 const notifyBackupChange = () => window.dispatchEvent(new Event('legalai-backup-state-changed'));
 export function BackupBanner({ state, onSettings }: { state: BackupState | null; onSettings: () => void }) {
   if (!state) return null;
-  const folder = state.destination?.folder ?? state.config.localFolder;
+  const folder = state.destination?.folder ?? state.config?.localFolder ?? '';
   const folderMissing = !folder;
   const folderGone = Boolean(folder) && (state.destination?.unavailable ?? state.localUnavailable);
-  const noArchive = !folderMissing && !folderGone && stale(state.status.portable?.lastOkAt);
+  const noArchive = !folderMissing && !folderGone && stale(state.status?.portable?.lastOkAt);
   if (!folderMissing && !folderGone && !noArchive) return null;
   const reason = folderMissing ? 'مفيش مجلد للنسخ الاحتياطي. اختار المجلد الأول: مفيش نسخة بتتعمل لحد ما تختار.'
     : folderGone ? 'مجلد النسخ مش متاح (اتحذف أو القرص مش موصول). مفيش نسخة بتتعمل لحد ما يرجع أو تختار مجلد تاني.'
     : 'مفيش نسخة كاملة مشفرة في آخر 48 ساعة.';
-  return <aside aria-label="حالة النسخ الاحتياطي" className="mx-2 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/60 bg-amber-50 p-2.5 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"><ShieldAlert className="size-4" aria-hidden="true" /><span className="flex-1">{reason}</span><button type="button" onClick={onSettings} className="font-semibold underline">إعدادات النسخ</button></aside>;
+  return <div aria-label="حالة النسخ الاحتياطي" className="mx-2 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-400/60 bg-amber-50 p-2.5 text-xs text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"><ShieldAlert className="size-4" aria-hidden="true" /><span className="flex-1">{reason}</span><button type="button" onClick={onSettings} className="font-semibold underline">إعدادات النسخ</button></div>;
 }
 export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; initialState?: BackupState }) {
-  const { state: fetched, setState } = useBackupState(api);
+  const { state: fetched, setState, error: stateError } = useBackupState(api);
   const state = fetched || initialState;
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -93,12 +113,16 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
     catch (e) { setFeedback(String((e as Error).message).replace(/^Error invoking remote method [^:]*: (Error: )?/, '')); }
     finally { setRestorePass(''); setBusy(false); }
   };
-  if (!state) return <section className={card}><h3 className="font-bold">النسخة الكاملة المشفرة</h3><p className={detail}>بنقرأ حالة النسخ من ويندوز…</p></section>;
+  if (!state) return <section className={card}><h3 className="font-bold">النسخة الكاملة المشفرة</h3>
+    {stateError
+      ? <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs text-red-900 dark:border-red-400/40 dark:bg-red-500/10 dark:text-red-200">مش قادر أقرا حالة النسخ من ويندوز. السبب: <span dir="ltr" className="font-mono">{stateError}</span> — النسخة الكاملة مش هتشتغل لحد ما السبب ده يتصلّح.</p>
+      : <p className={detail}>بنقرأ حالة النسخ من ويندوز…</p>}
+  </section>;
   const { config, status } = state;
-  const archive = status.portable;
+  const archive = status?.portable;
   // وجهة واحدة: المجلد اللي اختاره بنفسه. مفيش مسار افتراضي ومفيش كتابة في أي
   // مكان تاني، فطالما مفيش مجلد مفيش نسخة، والشاشة بتقول كده بصراحة.
-  const folder = state.destination?.folder ?? config.localFolder;
+  const folder = state.destination?.folder ?? config?.localFolder ?? '';
   const folderChosen = state.destination?.chosen ?? Boolean(folder);
   const folderGone = Boolean(folder) && (state.destination?.unavailable ?? state.localUnavailable);
   return <div id="full-backup-settings" className="space-y-3 text-slate-900 dark:text-slate-100" dir="rtl">

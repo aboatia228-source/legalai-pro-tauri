@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, HardDriveDownload, FolderOpen, Upload } from 'lucide-react';
 import { formatFileSize as size, formatWhen as when, formatNumber } from '../lib/format';
-import { chooseBackupDirectory, createLocalBackup, fetchMeshConfig, listLocalBackups, openBackupDirectory } from '../lib/meshLinkClient';
+import { chooseBackupDirectory, createLocalBackup, fetchMeshConfig, listLocalBackups, openBackupDirectory, saveMeshConfig } from '../lib/meshLinkClient';
 import type { LocalBackupInfo } from '../types';
 
 /**
@@ -59,11 +59,29 @@ export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNot
   const pickFolder = async () => {
     setBusy(true); setError('');
     try {
-      const chosen = await chooseBackupDirectory();
-      if (!chosen) return;
+      // في غلاف Tauri الأمر في hostApi.backup.chooseFolder. قبل كده الزر كان
+      // بينادي electronAPI.mesh.chooseBackupDirectory اللي مش موجود في الجسر،
+      // فالكليك ما كانش بيعمل حاجة ولا بيقول للمستخدم أي سبب.
+      const host = (window as any).hostApi;
+      try { fetch('/__bridge_ping?backup=pick_call&has=' + (host?.backup?.chooseFolder ? '1' : '0')); } catch (e) {}
+      const chosen: string | null = host?.backup?.chooseFolder
+        ? await host.backup.chooseFolder(folder || '')
+        : await chooseBackupDirectory();
+      try { fetch('/__bridge_ping?backup=pick_ret&chosen=' + encodeURIComponent(String(chosen || ''))); } catch (e) {}
+      if (!chosen) {
+        if (!host?.backup?.chooseFolder) setError('اختيار المجلد من الغلاف مش متاح في النسخة دي.');
+        return;
+      }
+      setFolder(chosen);
+      // المجلد بيتحفظ في إعداد الهب، وإلا الاختيار بيضيع مع أول تحديث للشاشة.
+      await saveMeshConfig({ backupDirectory: chosen } as any);
       refresh();
       onNotify?.('تم اختيار مجلد النسخ السريعة.');
-    } catch (e) { setError(String((e as Error).message)); }
+    } catch (e) {
+      const raw = String((e as Error)?.message || e || '').replace(/^Error invoking remote method [^:]*: (Error: )?/, '');
+      try { fetch('/__bridge_ping?backup=pick_fail&msg=' + encodeURIComponent(raw)); } catch (e2) {}
+      setError(raw || 'مش قادر أفتح نافذة اختيار المجلد.');
+    }
     finally { setBusy(false); }
   };
   return <section className={`${box} text-slate-900 dark:text-slate-100`} dir="rtl">

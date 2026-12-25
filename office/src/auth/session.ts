@@ -8,14 +8,11 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
-import { clearHubIdentityToken, hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
-import { wipeDeviceStorage } from './syncScope';
+import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
-import { STORAGE_KEYS } from '../lib/storageKeys';
 // موديول افتراضي: في نسخة الإصدار بيرجع null، فالمسار بيتشال من الحزمة.
 import { roleEntry } from 'virtual:legalai-test-role-entry';
-import { isOfficeHostEdition } from '../lib/hubEndpoint';
 
 export type SessionStatus =
   | 'loading'
@@ -79,29 +76,6 @@ const EMPTY_STATE: SessionState = {
   hubCapabilities: [],
   detail: null,
 };
-
-/**
- * جهاز يعمل لوحده: الموبايل ممكن يكون جهازاً رئيسياً بقاعدة بياناته المحلية،
- * فالملف المحلي يمنحه كل الوحدات محلياً. أول ما يتربط يبقى الدور والصلاحيات
- * من جهاز المكتب، وهذا الملف يُستبدل فوراً.
- */
-function buildLocalProfile(): RoleProfile {
-  let deviceId = '';
-  try {
-    deviceId = localStorage.getItem(STORAGE_KEYS.deviceId) || '';
-  } catch {
-    /* storage is best-effort */
-  }
-  return {
-    uid: `local_${deviceId || 'device'}`,
-    email: '',
-    displayName: 'جهاز محلي',
-    // الدور الافتراضي أقل صلاحية، مش مدير عام: جهاز لسه المكتب ما قالش هو مين
-    // مايشوفش أزرار الإدارة. المكتب نفسه هو الوحيد اللي بيبدأ مدير عام.
-    role: isOfficeHostEdition() ? 'general_manager' : 'assistant_lawyer',
-    branchId: DEFAULT_BRANCH_ID,
-  };
-}
 
 function readCachedProfile(): RoleProfile | null {
   try {
@@ -228,8 +202,20 @@ export function useSession(): SessionController {
     // وضع العرض: مفيش مكتب ومفيش ربط، الحالة التجريبية بتفضل زي ما هي.
     if (isDemoMode()) return;
     const cachedBefore = readCachedProfile();
-    const health = await hubHealth();
-    const who = await hubWhoami();
+    // سقف زمني للفحص كله: الفحص بيرجع بعد 5 ثواني مهما حصل. من غير السقف ده
+    // الجهاز بيقعد على «جارٍ التحقق» لحد ~50 ثانية، لأن كل نداء GET بيعيد
+    // المحاولة 3 مرات × 8 ثواني + استراحة، والفحص بينادي مرتين ورا بعض.
+    const probeOnce = (async () => {
+      const health = await hubHealth();
+      const who = await hubWhoami();
+      return { health, who };
+    })().catch(() => null);
+    const capped = await Promise.race([
+      probeOnce,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+    ]);
+    const health = capped?.health || { available: false, apiVersion: 0, capabilities: [], claimed: false, mode: 'off', status: 0 };
+    const who = capped?.who || { available: false, claimed: false, profile: null, capabilities: [] } as any;
 
     // Hub unreachable but this device was paired before: stay in the app.
     if (!health.available && !who.available && cachedBefore && !cachedBefore.disabled) {
@@ -340,13 +326,15 @@ export function useSession(): SessionController {
     }
 
     if (who.revoked) {
-      // الحساب اتحذف من المكتب؟ يبقى التليفون يتمسح بالكامل ويرجع للربط، مش يقف ومخزنه مليان.
+      // الحساب اتشال من المكتب؟ بنوقف المزامنة ونقول الحقيقة — والمسح قرار اللي
+      // ماسك الجهاز، مش نتيجة 401. قبل كده كان بيتمسح كل حاجة تلقائيًا، فضاع
+      // شغل اتسجل على التليفون (جلسات ومذكرات) لمجرد إن المكتب حذف الحساب.
       if (who.deleted) {
         try {
-          wipeDeviceStorage();
           localStorage.setItem('legalai_account_deleted', '1');
+          // علامة للواجهة إن فيه بيانات محلية ممكن تتمسح بطلب صريح من صاحب الجهاز.
+          localStorage.setItem('legalai_wipe_offered', '1');
         } catch { /* التخزين مش متاح */ }
-        try { clearHubIdentityToken(); } catch { /* ignore */ }
       }
       writeCachedProfile(null);
       setState({
@@ -354,7 +342,9 @@ export function useSession(): SessionController {
         status: 'revoked',
         hubAvailable: true,
         hubClaimed: who.claimed,
-        error: 'أُلغي ربط هذا الجهاز من شاشة المستخدمين على جهاز المكتب. امسح رمز ربط جديد للدخول.',
+        error: who.deleted
+          ? 'الحساب ده اتشال من المكتب، فالمزامنة وقفت. بياناتك اللي على الجهاز ده لسه موجودة زي ما هي — امسحها من الإعدادات لو مش محتاجها، أو اربط الجهاز بحساب تاني.'
+          : 'أُلغي ربط هذا الجهاز من شاشة المستخدمين على جهاز المكتب. امسح رمز ربط جديد للدخول.',
       });
       return;
     }

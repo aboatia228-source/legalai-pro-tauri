@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem};
@@ -101,12 +102,15 @@ fn resolve_backup_child(app: &tauri::AppHandle) -> Option<PathBuf> {
 /// بيطبعه (سطر JSON لكل خطوة، وآخر سطر هو النتيجة). مفيش تفسير هنا —
 /// السكربت هو اللي بيقرر، والغلاف بينقل.
 fn run_backup_child(node: &Path, script: &Path, job: &str) -> Result<String, String> {
-    let mut child = Command::new(node)
+    let mut backup_cmd = Command::new(node);
+    backup_cmd
         .arg(script)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .env("ELECTRON_RUN_AS_NODE", "1")
+        .env("ELECTRON_RUN_AS_NODE", "1");
+    hidden(&mut backup_cmd);
+    let mut child = backup_cmd
         .spawn()
         .map_err(|err| format!("مش قادر أشغّل عملية النسخة الاحتياطية: {err}"))?;
     if let Some(stdin) = child.stdin.as_mut() {
@@ -184,6 +188,71 @@ async fn backup_job(app: tauri::AppHandle, job: String) -> Result<String, String
         .map_err(|err| format!("خيط النسخة الاحتياطية فشل: {err}"))?
 }
 
+/// ذيل stderr بتاع سيرفر المكتب: آخر 4 كيلو بايت بس، بقصّ آمن على حدود
+/// UTF-8 (from_utf8_lossy). الـring ده اللي بيتعرض في تقرير المشكلة اللي
+/// المستخدم بينسخه — من غير أي سر.
+static HUB_STDERR_TAIL: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+const HUB_STDERR_LIMIT: usize = 4096;
+
+fn push_hub_stderr(chunk: &[u8]) {
+    if let Ok(mut tail) = HUB_STDERR_TAIL.lock() {
+        tail.extend_from_slice(chunk);
+        if tail.len() > HUB_STDERR_LIMIT {
+            let cut = tail.len() - HUB_STDERR_LIMIT;
+            tail.drain(0..cut);
+        }
+    }
+}
+
+/// هوية الخدمة على البورت: «200 OK» لوحدها مش دليل إن ده سيرفرنا — أي برنامج
+/// تاني ممكن يكون واخد البورت. بنسأل /api/health ونقرا "service" من الرد.
+/// مهلة قصيرة (250ms) عشان الفحص ده على مسار الإقلاع.
+fn hub_service_identity(port: u16) -> Option<String> {
+    use std::io::{Read, Write};
+    let addr: std::net::SocketAddr = format!("127.0.0.1:{}", port).parse().ok()?;
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(250)).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(250)));
+    stream
+        .write_all(b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+        .ok()?;
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 1024];
+    // بنقرا أول 4 كيلو وبس — الرد بيبدأ بالهيدرز وبعده JSON.
+    while buf.len() < 4096 {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            Err(_) => break,
+        }
+    }
+    let text = String::from_utf8_lossy(&buf).to_string();
+    if !text.contains("\"service\"") {
+        return None;
+    }
+    let after = text.split("\"service\"").nth(1)?;
+    let value = after.split('"').nth(1)?;
+    Some(value.to_string())
+}
+
+/// تشخيص السيرفر للتقرير اللي المستخدم بينسخه: البورت، النسخة، ذيل stderr.
+/// مفيهوش أي توكن أو سر — الأسرار بتتنقّى قبل النسخ في الواجهة كمان.
+#[tauri::command]
+fn hub_diagnostics() -> serde_json::Value {
+    let port = OFFICE_PORT.load(Ordering::Relaxed);
+    let tail = HUB_STDERR_TAIL
+        .lock()
+        .map(|b| String::from_utf8_lossy(&b).to_string())
+        .unwrap_or_default();
+    serde_json::json!({
+        "port": port,
+        "version": DISPLAY_VERSION,
+        "numericVersion": NUMERIC_VERSION,
+        "stderrTail": tail,
+        "identity": if port > 0 { hub_service_identity(port) } else { None },
+    })
+}
+
 fn port_open(port: u16) -> bool {
     let addr = format!("127.0.0.1:{}", port);
     match addr.parse() {
@@ -205,6 +274,63 @@ fn poke_hub(port: u16) {
         let mut buf = [0u8; 512];
         let _ = stream.read(&mut buf);
     }
+}
+
+/// جسم /api/health كنص، بقراءة واحدة على الاتصال المحلي — مفيش عميل HTTP جديد.
+fn hub_health_body(port: u16, read_timeout_secs: u64) -> Option<String> {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(read_timeout_secs)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+    stream
+        .write_all(b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+        .ok()?;
+    stream.flush().ok()?;
+    let mut raw = Vec::new();
+    let mut buf = [0u8; 4096];
+    loop {
+        match stream.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                raw.extend_from_slice(&buf[..n]);
+                if raw.len() > 1_000_000 {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    let text = String::from_utf8_lossy(&raw).to_string();
+    let body = text.split("\r\n\r\n").nth(1)?.to_string();
+    Some(body)
+}
+
+/// المخزن جاهز = الهب ردّ على /api/health وفي ردّه مسار مخزن ومصدره مش فشل.
+fn hub_store_ready(port: u16) -> bool {
+    let Some(body) = hub_health_body(port, 12) else {
+        return false;
+    };
+    match serde_json::from_str::<serde_json::Value>(&body) {
+        Ok(json) => {
+            let store = json.get("store");
+            let path = store.and_then(|s| s.get("path")).and_then(|v| v.as_str()).unwrap_or("");
+            let source = store.and_then(|s| s.get("source")).and_then(|v| v.as_str()).unwrap_or("");
+            !path.is_empty() && source != "failed"
+        }
+        // لو الجسم اتقطّع (chunked أو قراءة ناقصة) بنعتبره مش جاهز ونعيد،
+        // مش بنفتح النافذة على شك.
+        Err(_) => false,
+    }
+}
+
+fn wait_hub_store_ready(port: u16, secs: u64) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(secs) {
+        if hub_store_ready(port) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    false
 }
 
 fn is_secret(value: &str) -> bool {
@@ -254,6 +380,7 @@ fn open_gov_window(app: tauri::AppHandle, url: String) -> Result<(), String> {
         let _ = existing.set_focus();
         return Ok(());
     }
+    let log_url = parsed.to_string();
     let handle = app.clone();
     app.run_on_main_thread(move || {
         let mut builder = WebviewWindowBuilder::new(&handle, "gov", WebviewUrl::External(parsed))
@@ -268,6 +395,153 @@ fn open_gov_window(app: tauri::AppHandle, url: String) -> Result<(), String> {
     })
     .map_err(|err| format!("النافذة ما اتفتحتش: {err}"))?;
     Ok(())
+}
+
+/// المتصفح الحكومي كـchild webview جوه نافذة المكتب نفسها.
+///
+/// مواقع الحكومة بترفض الإطارات (X-Frame-Options) وفتح نافذة منفصلة بيقطع
+/// سياق المكتب، فالحل: webview حقيقي من الغلاف (Tauri 2 `Window::add_child`)
+/// بيترسم فوق مكان محدد في الصفحة، والواجهة بتبعت حدوده من الـDOM.
+fn gov_embed_webview(app: &tauri::AppHandle) -> Option<tauri::Webview<tauri::Wry>> {
+    app.get_webview("gov")
+}
+
+/// أول فتح للمتصفح الحكومي بيتسجّل مرة واحدة في hub.log — دليل تشغيل حقيقي
+/// من غير ما نغرق الملف بسطر لكل فتح.
+static GOV_EMBED_LOGGED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+#[tauri::command]
+async fn gov_embed_open(
+    app: tauri::AppHandle,
+    url: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    let parsed = url
+        .trim()
+        .parse::<tauri::Url>()
+        .map_err(|err| format!("عنوان غير صالح: {err}"))?;
+    if let Some(existing) = gov_embed_webview(&app) {
+        let _ = existing.close();
+    }
+    let log_url = parsed.to_string();
+    let handle = app.clone();
+    // الأمر async عشان يشتغل برّه الخيط الرئيسي، وبناء الـchild webview نفسه
+    // بيتبعت للخيط الرئيسي. قبل كده كان sync: النداء من الواجهة ما كانش
+    // بيرجع ولا بيرفض (Promise واقف)، فالمتصفح ما كانش بيفتح ولا بيقول ليه.
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
+    app.run_on_main_thread(move || {
+        let Some(window) = handle.get_window("main") else {
+            append_hub_log(&offices_root(), "gov embed: main window missing");
+            let _ = tx.send(Err("شباك المكتب مش موجود".to_string()));
+            return;
+        };
+        let builder = tauri::webview::WebviewBuilder::new("gov", WebviewUrl::External(parsed));
+        let position = tauri::LogicalPosition::new(x, y);
+        let size = tauri::LogicalSize::new(width.max(1.0), height.max(1.0));
+        let outcome = match window.add_child(builder, position, size) {
+            Err(err) => {
+                append_hub_log(&offices_root(), &format!("gov embed failed: {err}"));
+                Err(format!("المتصفح الداخلي ما فتحش: {err}"))
+            }
+            Ok(_) => {
+                if !GOV_EMBED_LOGGED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    append_hub_log(
+                        &offices_root(),
+                        &format!("gov embed open: {log_url} at {x},{y} {width}x{height}"),
+                    );
+                }
+                Ok(())
+            }
+        };
+        let _ = tx.send(outcome);
+    })
+    .map_err(|err| format!("النافذة الداخلية ما اتفتحتش: {err}"))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        rx.recv_timeout(Duration::from_secs(10))
+            .unwrap_or_else(|_| Err("المتصفح الداخلي ما ردّش في ١٠ ثواني".to_string()))
+    })
+    .await
+    .map_err(|err| format!("خيط فتح المتصفح فشل: {err}"))?
+}
+
+#[tauri::command]
+fn gov_embed_bounds(
+    app: tauri::AppHandle,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    let Some(webview) = gov_embed_webview(&app) else {
+        return Ok(());
+    };
+    webview
+        .set_position(tauri::LogicalPosition::new(x, y))
+        .map_err(|err| format!("حدود النافذة ما اتظبطتش: {err}"))?;
+    webview
+        .set_size(tauri::LogicalSize::new(width.max(1.0), height.max(1.0)))
+        .map_err(|err| format!("حدود النافذة ما اتظبطتش: {err}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn gov_embed_navigate(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    let Some(webview) = gov_embed_webview(&app) else {
+        return Ok(());
+    };
+    let parsed = url
+        .trim()
+        .parse::<tauri::Url>()
+        .map_err(|err| format!("عنوان غير صالح: {err}"))?;
+    webview
+        .navigate(parsed)
+        .map_err(|err| format!("التنقل ما تمش: {err}"))
+}
+
+#[tauri::command]
+fn gov_embed_action(app: tauri::AppHandle, action: String) -> Result<(), String> {
+    let Some(webview) = gov_embed_webview(&app) else {
+        return Ok(());
+    };
+    let js = match action.as_str() {
+        "back" => "history.back()",
+        "forward" => "history.forward()",
+        "reload" => "location.reload()",
+        other => return Err(format!("إجراء غير معروف: {other}")),
+    };
+    webview
+        .eval(js)
+        .map_err(|err| format!("الإجراء ما تمش: {err}"))
+}
+
+#[tauri::command]
+fn gov_embed_close(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(webview) = gov_embed_webview(&app) {
+        let _ = webview.close();
+    }
+    Ok(())
+}
+
+/// من غير العلم ده ويندوز بيفتح نافذة كونسول سوداء مع كل عملية بنشغّلها من
+/// الغلاف (الهب والنسخة الاحتياطية). نفس اللي مستخدم تحت في open_external:
+/// العملية بتشتغل مخفية، ومخرجاتها بتتقرا من الـpipe زي ما هي، فالسجل ما بيخسرش حاجة.
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+fn hidden(cmd: &mut Command) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = cmd;
+    }
 }
 
 /// فتح رابط في البرنامج الافتراضي للجهاز (واتساب، بريد، صفحة).
@@ -299,6 +573,51 @@ fn open_external(url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// لون شريط عنوان النافذة نفسه (مش الـHTML): ويندوز 11 بيقبل لون كابشن
+/// ونص عبر DWM، وويندوز 10 بياخد الوضع الغامق/الفاتح بس. الشريط كان أبيض
+/// ثابت في الوضع الليلي، والشاشة كلها غامقة — ده اللي بيصلحه الأمر ده.
+#[cfg(windows)]
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmSetWindowAttribute(hwnd: isize, attr: u32, pv: *const std::ffi::c_void, cb: u32) -> i32;
+}
+
+fn parse_hex_rgb(text: &str) -> Option<(u8, u8, u8)> {
+    let raw = text.trim().trim_start_matches('#');
+    if raw.len() < 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&raw[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&raw[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&raw[4..6], 16).ok()?;
+    Some((r, g, b))
+}
+
+#[tauri::command]
+fn set_titlebar_theme(window: tauri::WebviewWindow, dark: bool, color: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let hwnd = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+        let (r, g, b) = parse_hex_rgb(&color).unwrap_or(if dark { (8, 13, 22) } else { (255, 255, 255) });
+        // COLORREF = 0x00BBGGRR
+        let caption: u32 = ((b as u32) << 16) | ((g as u32) << 8) | (r as u32);
+        let immersive: i32 = if dark { 1 } else { 0 };
+        let text_color: u32 = if dark { 0x00F2_F2F2 } else { 0x0020_2020 };
+        unsafe {
+            // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE، 35 = CAPTION_COLOR، 36 = TEXT_COLOR
+            DwmSetWindowAttribute(hwnd, 20, &immersive as *const i32 as *const std::ffi::c_void, 4);
+            DwmSetWindowAttribute(hwnd, 35, &caption as *const u32 as *const std::ffi::c_void, 4);
+            DwmSetWindowAttribute(hwnd, 36, &text_color as *const u32 as *const std::ffi::c_void, 4);
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (window, dark, color);
+        Ok(())
+    }
+}
+
 /// اختيار مجلد النسخة الاحتياطية: مربّع ويندوز نفسه، مش مسار بيتكتب بالإيد.
 /// الصلاحية المفتوحة للمربع ده بس (dialog:allow-open) — مفيش أي وصول عام للملفات.
 #[tauri::command]
@@ -321,10 +640,11 @@ fn ui_ready(app: tauri::AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
     }
-    // المكتب رسم: نافذة الإعداد خلصت شغلها.
+    // المكتب رسم: نافذة الإعداد ونافذة «جاري التشغيل» خلصوا شغلهم.
     if let Some(setup) = app.get_webview_window("setup") {
         let _ = setup.close();
     }
+    close_starting(&app);
 }
 
 // ---------- المكتب على الجهاز: مجلد لكل مكتب، ومنفذ بيتحدد وقت الإعداد ----------
@@ -474,6 +794,16 @@ fn foreign_store_present(dir: &Path) -> bool {
     candidates.iter().any(|p| p.exists())
 }
 
+/// مفيش نافذة «جاري تشغيل سيرفر المكتب» تاني: المستخدم شافها كل مرة بيفتح
+/// البرنامج، وطلبت تتشال. الحالة بقت تتعرض جوّه التطبيق في «الربط والمزامنة»،
+/// والنافذة الرئيسية هي الوحيدة. الدالة دي بتفضل تنضّف أي نافذة قديمة بالاسم
+/// (نسخة سابقة من التطبيق ممكن تكون سابتها مفتوحة قبل الترقية).
+fn close_starting(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("starting") {
+        let _ = window.close();
+    }
+}
+
 fn open_setup(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let mut builder = WebviewWindowBuilder::new(
         app,
@@ -534,12 +864,32 @@ fn mint_office_identity(port: u16, dir: &Path) {
 
 /// يبدأ الهب ويفتح نافذة المكتب. بيرجّع سبب الفشل بدل ما يفتح مكتب نصّ نص.
 fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -> Result<(), String> {
+    // مكتب واحد لكل حساب ويندوز ومنفذ واحد محفوظ في سجله: الهب التاني ما يقدرش
+    // يسمع على نفس المنفذ، والغلاف بيرفض يفتح بدل ما يفتح مكتب نصّه شغال.
     if port_open(office.port) {
-        append_hub_log(&office.dir, "startup blocked: office port already in use");
+        // البورت مشغول — لكن مين واخده؟ لو بيرد بهويتنا يبقى سيرفر مكتب
+        // (نسخة قديمة لسه شغالة)، ولو بيرد بحاجة تانية يبقى برنامج تاني.
+        let identity = hub_service_identity(office.port);
+        match identity.as_deref() {
+            Some("office-sync") => append_hub_log(
+                &office.dir,
+                "startup blocked: another office server (ours) is already listening on the port",
+            ),
+            Some(other) => append_hub_log(
+                &office.dir,
+                &format!("startup blocked: port held by another service (service={other})"),
+            ),
+            None => append_hub_log(
+                &office.dir,
+                "startup blocked: office port already in use (no health identity)",
+            ),
+        }
+        close_starting(app);
         return Err("port".into());
     }
     let Some((mut child, ready_signal)) = start_hub(app, office) else {
         append_hub_log(&office.dir, "startup blocked: hub could not start");
+        close_starting(app);
         return Err("hub".into());
     };
     let ready = ready_signal.recv_timeout(Duration::from_secs(30)).is_ok();
@@ -556,8 +906,21 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
         let _ = child.kill();
         let _ = child.wait();
         append_hub_log(&office.dir, "startup blocked: own hub or office identity not ready");
+        close_starting(app);
         return Err("hub".into());
     }
+    // الهب بيطبع سطر الجاهزية أول ما يسمع، قبل أي شغل على المخزن. النافذة كانت
+    // بتتفتح على مخزن لسه بيتفتح، فأول طلبات الواجهة ترجع فاضية والشاشة تقعد
+    // «مش واصل» لحد ما المستخدم يقفل البرنامج ويفتحه تاني. بنستنى المخزن يقول
+    // إنه جاهز قبل ما نفتح النافذة خالص.
+    if !wait_hub_store_ready(office.port, 60) {
+        let _ = child.kill();
+        let _ = child.wait();
+        append_hub_log(&office.dir, "startup blocked: hub is listening but the store never reported ready");
+        close_starting(app);
+        return Err("store".into());
+    }
+    append_hub_log(&office.dir, "hub store ready");
     if let Some(state) = app.try_state::<HubProcess>() {
         if let Ok(mut slot) = state.0.lock() {
             *slot = Some(child);
@@ -648,11 +1011,267 @@ fn append_hub_log(dir: &Path, line: &str) {
     }
 }
 
+
+/// منفذ الهب اللي البروكسي بيحوّل عليه. بيتكتب قبل ما نافذة المكتب تتبني.
+static OFFICE_PORT: AtomicU16 = AtomicU16::new(0);
+
+fn plain_response(status: u16, message: &str) -> tauri::http::Response<Vec<u8>> {
+    tauri::http::Response::builder()
+        .status(status)
+        .header("content-type", "text/plain; charset=utf-8")
+        .body(message.as_bytes().to_vec())
+        .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+}
+
+/// بروكسي الهب لأصل التطبيق: الواجهة بتتحمّل من http://app.localhost
+/// (أصل Tauri الداخلي، فالـACL بيشتغل طبيعي على أوامر التطبيق)، وكل طلب
+/// — الصفحات والـ/api — بيتحوّل هنا لطلب HTTP على الهب نفسه 127.0.0.1:PORT.
+/// مفيش reqwest: طلب HTTP/1.1 مكتوب بالإيد على TcpStream وردّه بيتفكّ
+/// (Content-Length أو chunked أو لحد قفل الاتصال).
+fn hub_proxy(request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    let port = OFFICE_PORT.load(Ordering::Relaxed);
+    if port == 0 {
+        return plain_response(503, "hub not ready");
+    }
+    let path = request
+        .uri()
+        .path_and_query()
+        .map(|p| p.as_str().to_string())
+        .unwrap_or_else(|| "/".to_string());
+    let method = request.method().as_str().to_string();
+    let body = request.body().clone();
+    let mut lines = String::new();
+    for (name, value) in request.headers().iter() {
+        let key = name.as_str().to_ascii_lowercase();
+        if matches!(
+            key.as_str(),
+            "host" | "content-length" | "connection" | "accept-encoding" | "origin" | "referer"
+        ) {
+            continue;
+        }
+        if let Ok(text) = value.to_str() {
+            lines.push_str(&format!("{key}: {text}\r\n"));
+        }
+    }
+    // الهب بيتحقق من الأصل: الطلب لازم يبان جاي من نفس أصل الواجهة القديمة.
+    lines.push_str(&format!("host: localhost:{port}\r\n"));
+    lines.push_str(&format!("origin: http://localhost:{port}\r\n"));
+    lines.push_str("connection: close\r\n");
+    let mut raw = format!("{method} {path} HTTP/1.1\r\n{lines}content-length: {}\r\n\r\n", body.len()).into_bytes();
+    raw.extend_from_slice(&body);
+
+    if path.starts_with("/__bridge_ping") || path == "/" || path.starts_with("/index.html") {
+        let has_cookie = request.headers().get("cookie").is_some();
+        append_hub_log(
+            &offices_root(),
+            &format!("proxy {method} {path} cookie={has_cookie}"),
+        );
+    }
+    let stream = match TcpStream::connect(("127.0.0.1", port)) {
+        Ok(s) => s,
+        Err(err) => return plain_response(502, &format!("hub unreachable: {err}")),
+    };
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
+    let mut writer = match stream.try_clone() {
+        Ok(w) => w,
+        Err(err) => return plain_response(502, &format!("hub stream failed: {err}")),
+    };
+    if let Err(err) = writer.write_all(&raw) {
+        return plain_response(502, &format!("hub write failed: {err}"));
+    }
+    let mut reader = BufReader::new(stream);
+    let mut status_line = String::new();
+    if reader.read_line(&mut status_line).is_err() || status_line.trim().is_empty() {
+        return plain_response(502, "hub closed the connection");
+    }
+    let status: u16 = status_line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|code| code.parse().ok())
+        .unwrap_or(502);
+    let mut response_headers: Vec<(String, String)> = Vec::new();
+    let mut content_length: Option<usize> = None;
+    let mut chunked = false;
+    loop {
+        let mut line = String::new();
+        if reader.read_line(&mut line).is_err() {
+            break;
+        }
+        let trimmed = line.trim_end_matches(['\r', '\n']);
+        if trimmed.is_empty() {
+            break;
+        }
+        if let Some((name, value)) = trimmed.split_once(':') {
+            let key = name.trim().to_ascii_lowercase();
+            let value = value.trim().to_string();
+            match key.as_str() {
+                "content-length" => content_length = value.parse().ok(),
+                "transfer-encoding" => chunked = value.to_ascii_lowercase().contains("chunked"),
+                "connection" | "keep-alive" => {}
+                _ => response_headers.push((key, value)),
+            }
+        }
+    }
+    let mut payload: Vec<u8> = Vec::new();
+    if chunked {
+        loop {
+            let mut size_line = String::new();
+            if reader.read_line(&mut size_line).is_err() {
+                break;
+            }
+            let size_text = size_line.trim();
+            let size = usize::from_str_radix(size_text.split(';').next().unwrap_or("0").trim(), 16).unwrap_or(0);
+            if size == 0 {
+                let mut trailer = String::new();
+                let _ = reader.read_line(&mut trailer);
+                break;
+            }
+            let mut chunk = vec![0u8; size];
+            if reader.read_exact(&mut chunk).is_err() {
+                break;
+            }
+            payload.extend_from_slice(&chunk);
+            let mut crlf = String::new();
+            let _ = reader.read_line(&mut crlf);
+        }
+    } else if let Some(length) = content_length {
+        let mut buffer = vec![0u8; length];
+        if reader.read_exact(&mut buffer).is_ok() {
+            payload = buffer;
+        }
+    } else {
+        let _ = reader.read_to_end(&mut payload);
+    }
+    let mut builder = tauri::http::Response::builder().status(status);
+    for (name, value) in response_headers {
+        builder = builder.header(name, value);
+    }
+    builder
+        .header("content-length", payload.len().to_string())
+        .body(payload)
+        .unwrap_or_else(|_| plain_response(502, "bad hub response"))
+}
+
+/// ترحيل التخزين المحلي من أصل الهب القديم (localhost:PORT) للأصل الجديد
+/// (app.localhost): الأصل بيتغير في 1.1.2، والـlocalStorage مربوط بالأصل،
+/// فمن غير الترحيل ده كل مسودة وكل إعداد محفوظ في المتصفح بيضيع.
+/// الصفحة القديمة (__origin_bridge) بتقرا مخزنها وتبعته، وهنا بنكتبه وبعدين
+/// بنعمل reload عشان الواجهة تبدأ والمخزن جاهز.
+const ORIGIN_MIGRATION_JS: &str = r#"(function () {
+ try {
+  if (__DIAG__) {
+    var diag = function () {
+      try {
+        var lsOk = 'N', lsKeys = -1;
+        try { lsKeys = localStorage.length; lsOk = 'Y'; } catch (e) { lsOk = 'E'; }
+        document.title = 'DIAG api=' + (window.__TAURI__ ? 'Y' : 'N') + ' int=' + (window.__TAURI_INTERNALS__ ? 'Y' : 'N') + ' hostApi=' + (window.hostApi ? 'Y' : 'N') + ' ls=' + lsOk + ' keys=' + lsKeys;
+        try { fetch('/__bridge_ping?href=' + encodeURIComponent(location.href) + '&api=' + (window.__TAURI__ ? '1' : '0') + '&int=' + (window.__TAURI_INTERNALS__ ? '1' : '0'), { cache: 'no-store' }); } catch (e) {}
+      } catch (e) {}
+    };
+    diag();
+    var ticks = 0;
+    var iv = setInterval(function () { diag(); if (++ticks > 9) clearInterval(iv); }, 1000);
+  }
+  var port = __PORT__;
+  var KEY = '__legalai_origin_migrated_v112';
+  var isAppOrigin = location.hostname === 'app.localhost';
+  if (!isAppOrigin) return;
+  if (localStorage.getItem(KEY)) { __CHECK__ return; }
+  var tries = 0;
+  try { tries = Number(sessionStorage.getItem(KEY + '_tries') || '0'); } catch (e) {}
+  if (tries >= 2) {
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    __CHECK__
+    return;
+  }
+  try { sessionStorage.setItem(KEY + '_tries', String(tries + 1)); } catch (e) {}
+  var settled = false;
+  var finish = function (payload) {
+    try {
+      if (payload) {
+        for (var k in payload) {
+          try { localStorage.setItem(k, payload[k]); } catch (e) {}
+        }
+      }
+      localStorage.setItem(KEY, '1');
+    } catch (e) {}
+    location.reload();
+  };
+  var asked = false;
+  var askDump = function () {
+    if (asked) return;
+    asked = true;
+    var frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.src = 'http://localhost:' + port + '/__origin_bridge.html';
+    window.addEventListener('message', function (ev) {
+      if (settled || !ev.data || ev.data.type !== 'legalai-origin-dump') return;
+      if (ev.source !== frame.contentWindow) return;
+      settled = true;
+      finish(ev.data.data || {});
+    });
+    (document.documentElement || document.body).appendChild(frame);
+  };
+  window.addEventListener('message', function (ev) {
+    if (ev.data && ev.data.type === 'legalai-origin-seeded') askDump();
+  });
+  if (__SEED__) {
+    try {
+      var seeder = document.createElement('iframe');
+      seeder.style.display = 'none';
+      seeder.src = 'http://localhost:' + port + '/__origin_bridge.html?seed=1';
+      (document.documentElement || document.body).appendChild(seeder);
+    } catch (e) { askDump(); }
+  } else {
+    askDump();
+  }
+  setTimeout(function () { if (!settled) { settled = true; location.reload(); } }, 8000);
+ } catch (e) {
+  try { document.title = 'MIGRATE_ERROR ' + String(e && e.message || e); } catch (e2) {}
+ }
+})();"#;
+
+fn origin_migration_script(port: u16, check_storage: bool, seed_old: bool) -> String {
+    let check = if check_storage {
+        "setTimeout(function () { var n = 0; try { for (var i = 0; i < localStorage.length; i++) { n++; } } catch (e) {} \
+         try { document.title = 'STORAGE_CHECK keys=' + n + ' draft=' + String(localStorage.getItem('legalai_test_draft')); } catch (e) {} }, 5000);"
+    } else {
+        ""
+    };
+    let diag = check_storage || std::env::var("LEGALAI_DIAG_TITLE").ok().as_deref() == Some("1");
+    ORIGIN_MIGRATION_JS
+        .replace("__DIAG__", if diag { "true" } else { "false" })
+        .replace("__PORT__", &port.to_string())
+        .replace("__CHECK__", check)
+        .replace("__SEED__", if seed_old { "true" } else { "false" })
+}
+
+/// شبكة أمان للتشخيص: أي خطأ JS في الصفحة بيتبعت للهب كسطر في hub.log،
+/// عشان الشاشة البيضا تبقى ليها سبب مكتوب مش تخمين.
+fn error_probe_script() -> String {
+    r#"(function () {
+  var send = function (kind, text) {
+    try { fetch('/__bridge_ping?' + kind + '=' + encodeURIComponent(String(text).slice(0, 400)), { cache: 'no-store' }); } catch (e) {}
+  };
+  window.addEventListener('error', function (e) {
+    send('err', (e && e.message ? e.message : 'error') + ' @ ' + (e && e.filename ? e.filename : '?') + ':' + (e && e.lineno ? e.lineno : 0));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    send('rej', r && r.message ? r.message : String(r));
+  });
+  window.addEventListener('DOMContentLoaded', function () { send('dom', 'ready root=' + (document.getElementById('root') ? document.getElementById('root').children.length : -1)); });
+  setTimeout(function () { send('boot', 'root=' + (document.getElementById('root') ? document.getElementById('root').children.length : -1) + ' body=' + (document.body ? document.body.innerText.slice(0, 80) : 'none')); }, 12000);
+})();"#
+        .to_string()
+}
+
 /// الجسر: نفس الشكل اللي الواجهة بتستدعيه، فالواجهة ما تتغيرش.
 fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     format!(
         r#"(function () {{
-  if (window !== window.top || location.origin !== 'http://localhost:{port}' || window.electronAPI) return;
+  if (window !== window.top || (location.origin !== 'http://localhost:{port}' && location.hostname !== 'app.localhost') || window.electronAPI) return;
   const baked = {secret:?};
   const setCookie = (value) => {{
     try {{
@@ -682,7 +1301,9 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     }} catch (e) {{}}
   }};
   reportReady();
-  window.electronAPI = {{
+  // الاسم الحقيقي للجسر: hostApi. الاسم القديم electronAPI بيفضل موجود كاسم
+  // تاني لنفس الكائن لحد ما كل الواجهة تتحوّل، عشان مفيش حاجة تتكسر.
+  window.hostApi = window.electronAPI = {{
     isElectron: true,
     platform: 'win32',
     edition: 'main',
@@ -718,6 +1339,12 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
         return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'restore', ...(job || {{}}) }}) }}));
       }},
     }},
+    // لون شريط عنوان النافذة نفسه حسب الثيم.
+    setTitlebarTheme: async (args) => {{
+      if (!invoke) throw new Error('الغلاف مش جاهز');
+      const a = args || {{}};
+      return invoke('set_titlebar_theme', {{ dark: Boolean(a.dark), color: String(a.color || '') }});
+    }},
     // فتح رابط/واتساب في البرنامج الافتراضي: أمر في الغلاف.
     openExternal: async (target) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
@@ -727,6 +1354,44 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     openGovWindow: async (target) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
       return invoke('open_gov_window', {{ url: String(target || '') }});
+    }},
+    // المتصفح الحكومي كـchild webview جوه اللوحة نفسها.
+    govEmbed: {{
+      open: async (args) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        const a = args || {{}};
+        return invoke('gov_embed_open', {{
+          url: String(a.url || ''),
+          x: Number(a.x) || 0,
+          y: Number(a.y) || 0,
+          width: Number(a.width) || 1,
+          height: Number(a.height) || 1,
+        }});
+      }},
+      bounds: async (args) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        const a = args || {{}};
+        return invoke('gov_embed_bounds', {{
+          x: Number(a.x) || 0,
+          y: Number(a.y) || 0,
+          width: Number(a.width) || 1,
+          height: Number(a.height) || 1,
+        }});
+      }},
+      navigate: async (args) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        const a = args || {{}};
+        return invoke('gov_embed_navigate', {{ url: String(a.url || '') }});
+      }},
+      action: async (args) => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        const a = args || {{}};
+        return invoke('gov_embed_action', {{ action: String(a.action || '') }});
+      }},
+      close: async () => {{
+        if (!invoke) throw new Error('الغلاف مش جاهز');
+        return invoke('gov_embed_close');
+      }},
     }},
     getOfficeUiSecret: () => readSecret(),
     getAppVersion: () => Promise.resolve({version:?}),
@@ -896,6 +1561,44 @@ fn store_seal_key(_dir: &Path) -> Result<String, String> {
     Err("قفل المخزن مبني على ويندوز".to_string())
 }
 
+/// محرك الذكاء المحلي في نسخة Tauri: بيشغّل سكربت node اللي بينزّل الموديل
+/// ويشغّل llama-server. الفشل هنا مش بيوقف الهب — البرنامج بيفتح، والشريط في
+/// الواجهة بيقول الحالة من ai-runtime-state.json.
+fn start_ai_runtime(app: &tauri::AppHandle, data_dir: &Path) {
+    let node = resolve_node(app);
+    let script = match app
+        .path()
+        .resource_dir()
+        .map(|d| d.join("resources").join("electron").join("aiRuntimeCli.cjs"))
+        .ok()
+        .filter(|p| p.exists())
+    {
+        Some(path) => path,
+        None => {
+            append_hub_log(data_dir, "ai runtime not started: aiRuntimeCli.cjs missing from the package");
+            return;
+        }
+    };
+    let engine = app
+        .path()
+        .resource_dir()
+        .map(|d| d.join("resources").join("ai-runtime"))
+        .ok();
+    let mut cmd = Command::new(node);
+    cmd.arg(script)
+        .env("LEGALAI_DATA_DIR", data_dir)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(engine) = engine {
+        cmd.env("LEGALAI_AI_RUNTIME_DIR", engine);
+    }
+    hidden(&mut cmd);
+    match cmd.spawn() {
+        Ok(_) => append_hub_log(data_dir, "ai runtime started (model download/launch in background)"),
+        Err(err) => append_hub_log(data_dir, &format!("ai runtime failed to start: {err}")),
+    }
+}
+
 fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Receiver<()>)> {
     // الفشل هنا كان بيطلع «خدمة المكتب ما بدأتش» من غير سطر يقول السبب:
     // ملفات الهب بتتدوّر، ولو واحدة مش موجودة بنقول أي واحدة بالاسم.
@@ -952,6 +1655,10 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
         .env("LEGALAI_APP_VERSION", NUMERIC_VERSION)
         .env("LEGALAI_APP_DISPLAY_VERSION", DISPLAY_VERSION)
         .env("LEGALAI_WEB_DIR", web_dir)
+        .env("LEGALAI_AI_PROVIDER", "openai")
+        .env("LEGALAI_AI_BASE_URL", "http://127.0.0.1:11435")
+        .env("LEGALAI_AI_MODEL", "jais3-3.7b")
+        .env("LEGALAI_AI_MANAGED", "1")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let corpus = app
@@ -967,6 +1674,10 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
     if let Some(corpus) = corpus {
         cmd.env("LEGALAI_ASSISTANT_CORPUS", corpus);
     }
+    hidden(&mut cmd);
+    // المحرك بيتشغّل قبل الهب: بيبدأ التنزيل في الخلفية، والهب بيعرض حالته
+    // من الملف زي ما غلاف إلكترون بيعمل.
+    start_ai_runtime(app, &dir);
     let mut child = cmd.spawn().ok()?;
     let (ready_tx, ready_rx) = mpsc::channel();
     // نفس اللي إلكترون بيعمله: كل اللي الهب بيقوله بيتكتب في hub.log،
@@ -985,9 +1696,21 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
     }
     if let Some(stderr) = child.stderr.take() {
         let log_dir = dir.clone();
+        // قارئ في thread منفصل: لو السيرفر طبع كتير والـpipe اتقفل، العملية
+        // ما تتعلّقش. وآخر 4 كيلو بيتحفظوا في ring buffer للتقرير.
         std::thread::spawn(move || {
-            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                append_hub_log(&log_dir, &format!("[err] {}", line));
+            let mut reader = BufReader::new(stderr);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match reader.read_line(&mut line) {
+                    Ok(0) => break,
+                    Ok(_) => {
+                        push_hub_stderr(line.as_bytes());
+                        append_hub_log(&log_dir, &format!("[err] {}", line.trim_end()));
+                    }
+                    Err(_) => break,
+                }
             }
         });
     }
@@ -1014,11 +1737,74 @@ fn window_size(app: &tauri::AppHandle) -> (f64, f64) {
     (width, height)
 }
 
+/// مجلدات الكاش في بروفايل WebView2 (اسم المجلد = معرّف التطبيق في tauri.conf).
+/// الكاش والسيرفس وركر بيفضلوا بين النسخ لأن الأصل واحد (localhost:PORT)، فبعد
+/// التحديث الواجهة القديمة كانت بتتقدّم من الـprecache بدل ملفات النسخة الجديدة.
+/// بنمسح مجلدات الكاش بس — localStorage والكوكيز مكانها برّه (عشان ما نفقدش
+/// هوية الجهاز ولا بياناته المحلية).
+const WEBVIEW_CACHE_DIRS: [&str; 4] = ["Service Worker", "Cache", "Code Cache", "GPUCache"];
+
+fn clear_webview_caches_if_version_changed(office_dir: &Path) {
+    let marker = office_dir.join(".webview_cache_version");
+    let stale = std::fs::read_to_string(&marker)
+        .map(|v| v.trim() != DISPLAY_VERSION)
+        .unwrap_or(true);
+    if !stale {
+        return;
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        let profile = Path::new(&local)
+            .join("com.legalai.lawyerpro.tauri")
+            .join("EBWebView")
+            .join("Default");
+        for sub in WEBVIEW_CACHE_DIRS {
+            let dir = profile.join(sub);
+            if !dir.exists() {
+                continue;
+            }
+            match std::fs::remove_dir_all(&dir) {
+                Ok(_) => append_hub_log(office_dir, &format!("webview cache cleared: {sub}")),
+                Err(err) => append_hub_log(
+                    office_dir,
+                    &format!("webview cache clear failed {sub}: {err}"),
+                ),
+            }
+        }
+    }
+    let _ = std::fs::create_dir_all(office_dir);
+    let _ = std::fs::write(&marker, DISPLAY_VERSION);
+    append_hub_log(office_dir, &format!("webview cache version stamped: {DISPLAY_VERSION}"));
+}
+
 fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf) {
-    // نفتح على أصل الهب نفسه (localhost:PORT) — نفس أصل إلكترون بالحرف،
-    // لأن الـlocalStorage والكوكي مربوطين بالأصل.
+    // 1.1.2: النافذة بتتحمّل من أصل التطبيق (http://app.localhost) عن طريق
+    // بروكسي في Rust بيحوّل كل طلب للهب. الأصل القديم (http://localhost:PORT)
+    // كان أصل خارجي عند Tauri، فالـACL كان بيرفض كل أوامر التطبيق — وده كان
+    // سبب «Command gov_embed_open not allowed by ACL». الترحيل في
+    // origin_migration_script بينقل الـlocalStorage للأصل الجديد.
+    let legacy_origin = std::env::var("LEGALAI_LEGACY_ORIGIN").ok().as_deref() == Some("1");
+    #[cfg(windows)]
+    let url = if legacy_origin {
+        format!("http://localhost:{}", port)
+    } else {
+        "http://app.localhost/".to_string()
+    };
+    #[cfg(not(windows))]
     let url = format!("http://localhost:{}", port);
-    let script = bridge_script(secret, DISPLAY_VERSION, port);
+    OFFICE_PORT.store(port, Ordering::Relaxed);
+    // قبل ما الـwebview يتولد: لو النسخة اتغيّرت، امسح كاشها (سيرفس وركر +
+    // precache) عشان ما تتقدّمش واجهة قديمة من الكاش.
+    clear_webview_caches_if_version_changed(&log_dir);
+    let check_storage = std::env::var("LEGALAI_STORAGE_CHECK").ok().as_deref() == Some("1");
+    let seed_old = std::env::var("LEGALAI_SEED_OLD_STORAGE").ok().as_deref() == Some("1");
+    // الجسر الأول وبعده الترحيل: لو الترحيل وقع لأي سبب، الجسر يبقى اتحقن
+    // والواجهة تعرف نفسها إنها نسخة المكتب بدل ما تقف على كارت «جهاز عميل».
+    let script = format!(
+        "{}\n{}\n{}",
+        error_probe_script(),
+        bridge_script(secret, DISPLAY_VERSION, port),
+        origin_migration_script(port, check_storage, seed_old)
+    );
     let handle = app.clone();
     // النافذة بتتبني على الخيط الرئيسي دايمًا. من مسار الإعداد الطلب بييجي من
     // خيط أمر مش الخيط الرئيسي، وبناء نافذة من خيط تاني بيفشل.
@@ -1032,11 +1818,28 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
       let log_dir_inner = log_dir_for_build.clone();
       let result = handle_for_queue.run_on_main_thread(move || {
         append_hub_log(&log_dir_inner, &format!("office window building on port {}", port));
+        // أصل التطبيق بيتفتح كـCustomProtocol مش External: Tauri بيعامل الـExternal
+        // كأصل خارجي فما بيحقنش سكربت الجسر ولا الأوامر، وده اللي كان بيخلي
+        // الواجهة تشوف نفسها «جهاز عميل» وتقف على كارت الجهاز.
+        let parsed_url: tauri::Url = url.parse().unwrap();
+        let window_url = if legacy_origin {
+            WebviewUrl::External(parsed_url)
+        } else {
+            WebviewUrl::CustomProtocol(parsed_url)
+        };
         let mut builder =
-            WebviewWindowBuilder::new(&handle, "main", WebviewUrl::External(url.parse().unwrap()))
+            WebviewWindowBuilder::new(&handle, "main", window_url)
                 .title(format!("إدارة مكاتب المحاماة الرقمية — {}", DISPLAY_VERSION))
                 .visible(false)
+                // النافذة بتفتح مكبّرة على طول: اللاب 1366x768 والشاشة الأكبر
+                // كلها بتاخد عرضها. الحجم اللي تحت هو حجم الرجوع بس.
                 .inner_size(window_size(&handle).0, window_size(&handle).1)
+                .maximized(true)
+                // واجهة المكتب بتتقدّم من http://localhost:PORT، وTauri بيعاملها
+                // كأصل خارجي فبيمنع أوامر التطبيق بالـACL. عشان كده المتصفح
+                // الحكومي بيفتح بنافذة جديدة من الـwebview نفسه (window.open)
+                // بدل أمر مخصص — النافذة دي بيعملها الغلاف من غير ACL.
+                .on_new_window(|_url, _features| tauri::webview::NewWindowResponse::Allow)
                 .min_inner_size(1024.0, 700.0)
                 .initialization_script(&script);
         // منفذ التصحيح بيتفتح بس لما يتطلب صريح من البيئة (قياس/تشخيص).
@@ -1100,8 +1903,14 @@ fn main() {
             }
         }))
         .manage(HubProcess(Mutex::new(None)))
+        // أصل التطبيق: كل طلب على http://app.localhost بيتحوّل للهب.
+        .register_asynchronous_uri_scheme_protocol("app", |_ctx, request, responder| {
+            std::thread::spawn(move || {
+                responder.respond(hub_proxy(request));
+            });
+        })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![pick_backup_folder, ui_ready, finish_distribution_setup, abandon_distribution_setup, open_gov_window, backup_snapshot, open_external, backup_job])
+        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
@@ -1156,7 +1965,7 @@ fn main() {
                     let _ = window.hide();
                     return;
                 }
-                if window.label() == "setup" {
+                if window.label() == "setup" || window.label() == "starting" {
                     // إلغاء الإعداد: مفيش مكتب اتفتح، فما ينفعش البرنامج يفضل شغال
                     // من غير نافذة. اللي اتصرف كله بيضيع، والمرة الجاية تبدأ من الأول.
                     let app = window.app_handle();

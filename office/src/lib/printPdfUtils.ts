@@ -407,9 +407,9 @@ export async function printHtmlDocument({
 }): Promise<boolean> {
   if (typeof window === 'undefined') return false;
 
-  if (window.electronAPI?.openPdf) {
+  if (window.hostApi?.openPdf) {
     try {
-      const res = await window.electronAPI.openPdf({
+      const res = await window.hostApi.openPdf({
         html,
         title: title || 'تقرير LegalAI Pro',
         fileName: fileName || title || 'تقرير',
@@ -824,6 +824,25 @@ export async function printClientInfoPdf({
         : `<div class="empty-msg">لا توجد قضايا مسجلة لهذا الموكل.</div>`
     }
 
+    <div class="section-title">جلسات الموكل (${clientSessions.length})</div>
+    ${
+      clientSessions.length > 0
+        ? `<table><thead><tr><th>م</th><th>التاريخ</th><th>رقم الجلسة</th><th>الدرجة</th><th>نوع / موضوع الدعوى</th><th>المحكمة</th><th>الإجراء</th><th>الحالة</th></tr></thead><tbody>${sessionsRows}</tbody></table>`
+        : `<div class="empty-msg">لا توجد جلسات مسجلة لهذا الموكل.</div>`
+    }
+
+    <div class="section-title">الحساب المالي للموكل (${clientFinanceTransactions.length})</div>
+    ${
+      clientFinanceTransactions.length > 0
+        ? `<table><thead><tr><th>م</th><th>التاريخ</th><th>النوع</th><th>البند</th><th>القضية</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>${financialRows}</tbody></table>
+          <div class="kpi-row">
+            <div class="kpi-box"><span class="kpi-label">إجمالي الإيراد</span><span class="kpi-num">${formatNumber(clientIncomeTotal)}</span></div>
+            <div class="kpi-box"><span class="kpi-label">إجمالي المصروف</span><span class="kpi-num">${formatNumber(clientExpenseTotal)}</span></div>
+            <div class="kpi-box"><span class="kpi-label">المتبقي من الأتعاب</span><span class="kpi-num">${formatNumber(remainingFee)}</span></div>
+          </div>`
+        : `<div class="empty-msg">لا توجد حركات مالية مسجلة لهذا الموكل.</div>`
+    }
+
     <div class="section-title">كل قضية على حدة — وآخر ما وصلت إليه (${clientCases.length})</div>
     ${
       clientCases.length > 0
@@ -1065,11 +1084,6 @@ export async function printSessionsRollPdf({
     return false;
   }
 
-  const orderedSessions = [...sessions].sort((a, b) =>
-    String(a.date || '').localeCompare(String(b.date || ''))
-  );
-
-  const rollToday = getTodayDateStr();
   // الرول أسبوع كامل: من السبت للجمعة، مرتب من أول الأسبوع لآخره، وكل يوم
   // بعنوانه، والجلسات جوه اليوم بترتيبها.
   const rollOrdered = [...sessions].sort((a, b) => {

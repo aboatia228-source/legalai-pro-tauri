@@ -72,7 +72,7 @@ export const PleadingDesignPanel: React.FC<PleadingDesignPanelProps> = ({
     onChange({ ...design, letterhead: { ...design.letterhead, ...partial } });
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-slate-950/50 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto" onClick={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-slate-950/50 p-3 sm:p-6 overflow-y-auto" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-3xl rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-700">
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
           <div className="flex items-center gap-2">
@@ -369,7 +369,7 @@ export const PleadingDesignPanel: React.FC<PleadingDesignPanelProps> = ({
             <button
               type="button"
               onClick={onSave}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 text-xs font-bold hover:bg-slate-800 dark:hover:bg-amber-400 cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 dark:bg-amber-500 text-white dark:text-[var(--accent-contrast)] text-xs font-bold hover:bg-slate-800 dark:hover:bg-amber-400 cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
               <span>حفظ التصميم</span>

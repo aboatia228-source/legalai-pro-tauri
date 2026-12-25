@@ -126,7 +126,21 @@ const clickByText = async (text) => page.evaluate((t) => {
   hit.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
   return true;
 }, text);
+// التوب بار بقى شريط سفلي بأسماء قصيرة، والباقي جوه «المزيد»: بنفتح القائمة
+// الأول لو العنصر مش ظاهر في الشريط.
+const openMore = async () => {
+  const opened = await page.evaluate(() => {
+    const btn = Array.from(document.querySelectorAll('button'))
+      .find((b) => b.offsetParent !== null && (b.textContent || '').trim().includes('المزيد'));
+    if (!btn) return false;
+    btn.click();
+    return true;
+  });
+  if (opened) await page.waitForTimeout(700);
+  return opened;
+};
 for (const label of ['الموكلون', 'القضايا', 'الجلسات', 'المستخدمون والمزامنة', 'الإعدادات', 'الرئيسية']) {
+  if (!(await clickByText(label))) await openMore();
   if (await clickByText(label)) {
     await page.waitForTimeout(1200);
     results.push(await scan(label));
@@ -140,6 +154,20 @@ const p2pPanel = await page.evaluate(() => {
   return t.includes('الربط والمزامنة') && (t.includes('عنوان المكتب') || t.includes('مفتاح الربط'));
 });
 
+// تبويب «الربط والمزامنة» مش بيتعرض على نسخة المكتب، والقيمة القديمة 'sync'
+// ما تسيبش المكان فاضي: لازم شاشة المستخدمين تتركّب.
+if (!(await clickByText('المستخدمون والمزامنة'))) await openMore();
+await clickByText('المستخدمون والمزامنة');
+await page.waitForTimeout(1200);
+const usersSyncProbe = await page.evaluate(() => {
+  const btns = Array.from(document.querySelectorAll('button')).map((b) => (b.textContent || '').trim());
+  const bodyText = document.body.innerText || '';
+  return {
+    syncTabOffered: btns.includes('الربط والمزامنة'),
+    usersScreenRendered: bodyText.includes('حسابات المكتب') || bodyText.includes('إدارة حسابات المكتب'),
+  };
+});
+
 const allBad = results.flatMap((r) => r.bad.map((s) => `${r.label}: ${s}`));
 fs.mkdirSync('/downloads', { recursive: true });
 await page.screenshot({ path: '/downloads/office-edition-no-connection.png', fullPage: false });
@@ -147,7 +175,7 @@ console.log(JSON.stringify({
   storeReadyMs, storePath: storeInfo && storeInfo.path ? storeInfo.path : '', storeLoaded: storeInfo ? storeInfo.loaded !== false : null,
   usableMs, firstLocalStoreReadAt: firstLocalStoreRead ? firstLocalStoreRead.at : null,
   outboundCount: outbound.length, outboundBeforeUsable: outboundBeforeUsable.map((f) => f.url),
-  bootMs, probeCalls, probeHits, offlineBanner, prepScreen, storeState, p2pPanel,
+  bootMs, probeCalls, probeHits, offlineBanner, prepScreen, storeState, p2pPanel, usersSyncProbe,
   scans: results.map((r) => ({ label: r.label, bad: r.bad.length })),
   violations: allBad,
 }, null, 2));
@@ -155,6 +183,6 @@ console.log(JSON.stringify({
 await ctx.close();
 await browser.close();
 child.kill('SIGKILL');
-const ok = probeCalls === 0 && offlineBanner === 0 && prepScreen === false && storeState > 0 && p2pPanel === false && allBad.length === 0 && storeReadyMs >= 0 && outboundBeforeUsable.length === 0;
+const ok = probeCalls === 0 && offlineBanner === 0 && prepScreen === false && storeState > 0 && p2pPanel === false && allBad.length === 0 && storeReadyMs >= 0 && outboundBeforeUsable.length === 0 && usersSyncProbe.syncTabOffered === false && usersSyncProbe.usersScreenRendered === true;
 console.log(ok ? 'OFFICE_NO_CONNECTION_OK' : 'OFFICE_NO_CONNECTION_FAILED');
 process.exit(ok ? 0 : 1);

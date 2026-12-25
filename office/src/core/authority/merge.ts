@@ -1,3 +1,4 @@
+import { isFullAccessRole } from '../../auth/roles';
 import { CATEGORY_EXPERT_FEES } from '../../types';
 /**
  * The one merge. Pure functions, no I/O, no clock, no store knowledge.
@@ -221,7 +222,15 @@ export function mergeCollection(
       report.unchanged += 1;
       continue;
     }
-    byId.set(id, { ...candidate, version: Math.max(incomingVersion, currentVersion) + 1 });
+    // حقول المكتب اللي بتتحات من الصف: الصف الجاي من الجهاز مش بيبعتها،
+    // والدمج كان بيحط الصف الجاي زي ما هو فيضيع «created_by_uid». النتيجة
+    // المقاسة: بعد ما صاحب الجلسة يعدّلها مرة واحدة، الملكية بتضيع، وأي محامي
+    // تاني يقدر يعدّلها. بتتحفظ من النسخة الحالية لو الجاي مش معاه.
+    const serverOwned: Record<string, any> = {};
+    for (const key of ['created_by_uid', 'createdByUid', 'uploaded_by_uid', 'ownerUid', 'created_at', 'createdAt']) {
+      if ((candidate as any)[key] == null && (current as any)[key] != null) serverOwned[key] = (current as any)[key];
+    }
+    byId.set(id, { ...candidate, ...serverOwned, version: Math.max(incomingVersion, currentVersion) + 1 });
     report.applied.push({ collection, id, change: 'updated' });
   }
   return [...byId.values()];
@@ -396,6 +405,13 @@ export function appendHistory(row: Row, entry: { at: string; uid?: string; devic
   return { ...row, history: next.slice(-50) } as Row;
 }
 
+const ENTITY_TYPE_BY_COLLECTION: Record<string, string> = {
+  clients: 'client', cases: 'case', sessions: 'session', hearings: 'session',
+  documents: 'document', notes: 'note', executions: 'execution',
+  borrowings: 'borrow', archive: 'archive', reviewCases: 'review_case',
+  audio_notes: 'audio_note', financeTransactions: 'expense',
+};
+
 export function mergeStore(
   previous: Record<string, any>,
   incoming: Record<string, any>,
@@ -428,7 +444,7 @@ export function mergeStore(
     // اعتماد مفتوح، والمكتب بيفضل بيخدم نسخته الحالية لحد ما المدير يقرر.
     // الوقت مش هو الحكم: حتى لو تعديل الجهاز أقدم، بيفضل ظاهر ومستني قرار.
     const device = String(options.deviceId || '');
-    const fromDevice = Boolean(device) && !options.isOffice && String(options.authorRole || '') !== 'general_manager';
+    const fromDevice = Boolean(device) && !options.isOffice && !isFullAccessRole(options.authorRole);
     const deviceName = String(options.deviceName || '');
     const authorUid = String(options.authorUid || '');
     const authorName = String(options.authorName || '');
@@ -469,6 +485,30 @@ export function mergeStore(
       if (!raw || typeof raw.id !== 'string') continue;
       if (!fromDevice) { passable.push(raw); continue; }
       const current = prevRows.find((r) => r.id === raw.id) || null;
+      // تعديل سابق من نفس السجل مستني قرار المكتب (عايش في pendingApprovals):
+      // التعديل الجديد بيبقى مرشح تاني في نفس البند، مش طبقة فوقه ومش تطبيق
+      // فوري. من غير ده المحرّك كان بيشوف المكتب ما غيّرش الحقل فيطبّق تعديل
+      // الجهاز التاني لوحده، والبند يفضل بمرشح واحد ومحدش يعرضه على المدير.
+      const pendingForRecord = (Array.isArray((previous as any)?.pendingApprovals) ? (previous as any).pendingApprovals : [])
+        .filter((p: any) => p && p.status === 'pending_review'
+          && String(p.recordId || '') === raw.id
+          && String(p.entityType || '') === ENTITY_TYPE_BY_COLLECTION[collection]);
+      if (pendingForRecord.length > 0) {
+        const item = ensureReview(raw.id, current);
+        for (const proposal of pendingForRecord) {
+          const proposalDevice = String(proposal.deviceId || '');
+          if (proposal.record && proposalDevice && !item.candidates.some((c: any) => String(c.deviceId || '') === proposalDevice)) {
+            item.candidates.push({ deviceId: proposalDevice, channel: String(proposal.channel || ''), row: proposal.record });
+          }
+        }
+        addCandidate(item, raw);
+        report.underReview.push({ collection, id: raw.id, deviceId: device });
+        // الجهاز لازم يعرف إن تعديله ما اتنفذش: البند مستني قرار المكتب،
+        // فالرد بيقول التعارض بالاسم (OFFICE_IS_MASTER) زي أي تعارض تاني،
+        // مش يسكت ويخلي الجهاز فاكر إنه حفظ.
+        report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
+        continue;
+      }
       if (options.canEdit && !options.canEdit(raw, current)) {
         // مش مسموح له يعدّل الصف ده أصلاً: بيترفض عند الباب، ومابيدخلش القائمة.
         report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
@@ -486,6 +526,15 @@ export function mergeStore(
         const outcome = mergeFieldsForDevice({
           baseRow, incoming: raw, current, at, deviceId: device, uid: authorUid,
         });
+        // نفس التعديل بالحرف اتحسم قبل كده لنفس الجهاز: إعادة إرساله مش تعارض
+        // جديد ومش بتفتح مراجعة تانية. الجهاز بياخد رد التعارض ونسخة المكتب.
+        const fingerprint = JSON.stringify(raw);
+        const alreadyDecidedSameEdit = reviews.some((r) => r.collection === collection && r.id === raw.id && r.status !== 'open'
+          && (r.candidates || []).some((c: any) => String(c?.deviceId || '') === device && JSON.stringify(c?.row || null) === fingerprint));
+        if (outcome.conflicted.length > 0 && alreadyDecidedSameEdit) {
+          report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
+          continue;
+        }
         if (outcome.conflicted.length > 0) {
           const item = ensureReview(raw.id, current);
           addCandidate(item, raw);

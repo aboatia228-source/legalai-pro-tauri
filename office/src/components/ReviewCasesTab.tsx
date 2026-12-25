@@ -1,3 +1,4 @@
+import { isFullAccessRole } from '../auth/roles';
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -76,7 +77,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
   const canAssign =
     canAssignProp !== undefined
       ? canAssignProp
-      : !profile || profile.role === 'general_manager' || profile.role === 'branch_manager';
+      : !profile || isFullAccessRole(profile.role);
   const [assignUsers, setAssignUsers] = useState<Array<{ uid: string; name: string; role?: string }>>([]);
   const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
   const [bulkAssignee, setBulkAssignee] = useState('');
@@ -400,7 +401,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                 <button
                   type="button"
                   onClick={handleOpenPicker}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] font-bold rounded-xl text-xs transition-colors cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>اختيار قضايا من المسجلة بالمكتب</span>
@@ -410,7 +411,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
           }
         >
           <table className="w-full text-right text-[11.5px]">
-            <thead className="bg-slate-100/95 dark:bg-slate-900/90 backdrop-blur text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
+            <thead className="bg-slate-100/95 dark:bg-slate-900/90 text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-white/10 sticky top-0 z-10 text-[11px]">
               <tr>
                 {canAssign && <th className="px-2 py-2 whitespace-nowrap w-8 text-center">تحديد</th>}
                 <th className="px-2 py-2 whitespace-nowrap w-9 text-center">م</th>
@@ -594,7 +595,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
       {/* Picker Modal: Add Registered Office Cases */}
       {isPickerOpen && (
         <div
-          className="fixed inset-0 z-[150] flex items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-5"
+          className="fixed inset-0 z-[150] flex items-center justify-center bg-black/65 p-3 sm:p-5"
           onClick={() => setIsPickerOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -787,7 +788,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                     selectedCaseIds.length === 0
                       ? 'bg-slate-200 dark:bg-white/10 text-slate-500 dark:text-slate-400 cursor-not-allowed'
-                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm'
+                      : 'bg-amber-500 hover:bg-amber-400 text-[var(--accent-contrast)] shadow-sm'
                   }`}
                 >
                   إضافة المحدد للقائمة ({selectedCaseIds.length})

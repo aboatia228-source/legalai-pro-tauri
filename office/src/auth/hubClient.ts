@@ -166,7 +166,7 @@ function rememberDeviceRole(role: string): void {
  * الربط، مش من أي حاجة الجهاز بيقولها في الطلب: المكتب بيتحقق من سجله ويرفض
  * أي قناة تانية. الغياب معناه «مش عارف دوري» والمكتب بياخدها من سجله.
  */
-/** رقم القناة اللي المكتب قاله آخر مرة (1 مدير عام، 2 مدير فرع، 3 مساعد). */
+/** رقم القناة اللي المكتب قاله آخر مرة: 1 المدير العام، 2 المحامي. */
 export function readCachedDeviceChannel(): number {
   const storage = safeStorage();
   try {
@@ -186,10 +186,13 @@ export function rememberDeviceChannel(number: number): void {
   }
 }
 
+// قناتين بس: 1 المدير العام، 2 المحامي. الأرقام القديمة (3 للمحامي و4
+// للمكتب) لسه بتتقرا هنا عشان جهاز قديم محفوظ عنده رقم قديم ما يبهتظش.
 const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
   1: 'general_manager',
-  2: 'branch_manager',
+  2: 'assistant',
   3: 'assistant',
+  4: 'office',
 };
 
 /**
@@ -224,8 +227,30 @@ function isHttpRuntime(): boolean {
   return typeof window !== 'undefined' && window.location.protocol.startsWith('http');
 }
 
+/**
+ * الهب البارد: أول طلب بعد تشغيل المكتب بيصطدم بمخزن لسه بيتفتح، فالمهللة
+ * بتخلص والشبكة بترجع فاضية — مش لأن المكتب مش شغال. محاولة واحدة كانت بتسيب
+ * الشاشة على «مش واصل» لآخر الجلسة، والحل عند المستخدم كان يقفل البرنامج
+ * ويفتحه تاني. بنعيد على القراءات بس (مش على أي طلب بيكتب) بفواصل قصيرة.
+ */
+const RETRY_BACKOFF_MS = [400, 1600];
+const NET_FAIL = Symbol('hub-network-failure');
+
 async function request(path: string, init?: RequestInit, timeoutMs = 2500): Promise<any | null> {
   if (!isHttpRuntime()) return null;
+  const method = String(init?.method || 'GET').toUpperCase();
+  const attempts = method === 'GET' ? RETRY_BACKOFF_MS.length + 1 : 1;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const result = await requestOnce(path, init, timeoutMs);
+    if (result !== NET_FAIL) return result;
+    if (attempt < attempts - 1) {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_BACKOFF_MS[attempt]));
+    }
+  }
+  return null;
+}
+
+async function requestOnce(path: string, init: RequestInit | undefined, timeoutMs: number): Promise<any | null | typeof NET_FAIL> {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
@@ -250,7 +275,7 @@ async function request(path: string, init?: RequestInit, timeoutMs = 2500): Prom
     }
     return await res.json();
   } catch {
-    return null;
+    return NET_FAIL;
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -833,9 +858,6 @@ export async function hubPairDeviceAt(
       return { kind: 'wrong_reply', hubUrl: base, status: res.status, message: attemptLabel('wrong_reply') };
     }
     if (res.status === 200 && body?.success) {
-      try {
-        console.info('[pair] status=' + res.status + ' ok=' + Boolean(body && body.success !== false) + ' hasToken=' + Boolean(body && body.deviceToken) + ' deviceId=' + deviceId);
-      } catch { /* تشخيص بس */ }
       if (body.deviceToken) saveDeviceToken(String(body.deviceToken));
       const profileBody = body.profile || {};
       const role = normalizeRole(profileBody.role);

@@ -7,8 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, sleep } from './harness.mjs';
+import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
 
 const arg = (name, fallback) => {
@@ -16,18 +15,28 @@ const arg = (name, fallback) => {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };
 const GATE = process.argv.includes('--gate');
-const PALETTES = arg('palette', 'all') === 'all' ? ['rgold', 'elight', 'lgreen', 'cblue', 'rburgundy'] : [arg('palette')];
+const PALETTES = arg('palette', 'all') === 'all' ? ['rgold', 'lgreen', 'cblue', 'rburgundy'] : [arg('palette')];
 const MODES = arg('mode', 'all') === 'all' ? ['light', 'dark'] : [arg('mode')];
-const SCREENS = ['الرئيسية وبطاقة المحامي', 'الموكلون والملفات الشاملة', 'ملفات القضايا والدعاوى', 'المالية وحسابات الموكلين', 'المفكرة وملاحظات القضايا'];
+// اسم الشاشة = اسم الزر في الشريط السفلي بالظبط. التسمية الوصفية القديمة كانت
+// بتخلي كل «الشاشات» تقيس نفس الشاشة (الرئيسية) من غير ما حد ياخد باله.
+const SCREENS = [
+  { name: 'الرئيسية وبطاقة المحامي', nav: 'الرئيسية' },
+  { name: 'الموكلون والملفات الشاملة', nav: 'الموكلون' },
+  { name: 'ملفات القضايا والدعاوى', nav: 'القضايا' },
+  { name: 'الرول وجلسات المكتب', nav: 'الرول' },
+  { name: 'المالية وحسابات الموكلين', nav: 'المالية' },
+  { name: 'قيد الاطلاع والمراجعة', nav: 'قيد الاطلاع' },
+  { name: 'المتصفح والخدمات', nav: 'المتصفح' },
+  { name: 'الذكاء القضائي', nav: 'الذكاء القضائي' },
+];
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
-const dir = `/tmp/contrast-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+const dir = `/tmp/contrast-${Date.now()}`;
+fs.mkdirSync(dir, { recursive: true });
 const PORT = 4551;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i++) { try { const r = await fetch(base + '/api/health'); if (r.ok) break; } catch {} await sleep(250); }
-let secret = ''; for (let i = 0; i < 40; i++) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 
 const MEASURE = () => {
   // Tailwind v4 بيطلع الألوان بصيغة oklch، وقراءتها كأنها rgb بيدي أرقام غلط.
@@ -109,10 +118,17 @@ const MEASURE = () => {
       : el.matches('input,textarea,select') || el.closest('label') ? 'field'
       : 'text';
     const parentCls = String(el.parentElement?.className || '').slice(0, 70);
+    const elId = el.id || '';
+    const elTag = el.tagName;
+    const chain = (() => { const out = []; let q = el.parentElement; for (let i = 0; i < 3 && q; i++) { out.push(q.tagName + '.' + String(q.className || '').split(/\s+/).slice(0, 3).join('.')); q = q.parentElement; } return out.join(' < '); })();
     out.push({
       kind,
       cls: String(el.className || '').slice(0, 70),
       parentCls,
+      html: String(el.outerHTML || '').slice(0, 160),
+      elId,
+      elTag,
+      chain,
       disabled: Boolean(el.closest('[disabled],[aria-disabled=true]')),
       text: (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 48),
       fg: style.color, bg: `rgb(${bg.r}, ${bg.g}, ${bg.b})`,
@@ -155,17 +171,32 @@ for (const palette of PALETTES) {
     await page.waitForTimeout(4500);
     const applied = await page.evaluate(() => document.documentElement.className);
     console.log(`THEME_APPLIED ${palette}/${mode} => ${applied}`);
+    let lastScreenText = '';
     for (const screen of SCREENS) {
-      const nav = page.getByRole('button', { name: screen, exact: false }).first();
-      if (await nav.count().catch(() => 0)) { await nav.click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(1200); }
+      const nav = page.getByRole('button', { name: screen.nav, exact: true }).first();
+      const clicked = await nav.count().catch(() => 0) ? await nav.click({ timeout: 3000 }).then(() => true).catch(() => false) : false;
+      await page.waitForTimeout(1300);
+      const screenText = await page.evaluate(() => (document.getElementById('app-main')?.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 60));
+      // لازم الشاشة تتغيّر فعلًا، وإلا الرقم بيبقى لشاشة تانية
+      if (!clicked || screenText === lastScreenText) {
+        // الشاشة ما اتفتحتش: الرقم مش بتاعها، وده فشل مش تحذير.
+        console.log(`SCREEN_NOT_CHANGED ${palette}/${mode} | ${screen.name} | clicked=${clicked} same-text=${screenText === lastScreenText}`);
+        summary.push({ palette, mode, screen: screen.name, checked: 0, failing: 1, worst: { ratio: 0, kind: 'screen-not-opened', text: screen.name, fg: '', bg: '', size: 0, cls: '', parentCls: '' } });
+        continue;
+      }
+      lastScreenText = screenText;
       const pairs = await page.evaluate(MEASURE);
       const bad = pairs.filter((p) => !p.ok).sort((a, b) => a.ratio - b.ratio);
       const worst = bad[0];
       summary.push({ palette, mode, screen, checked: pairs.length, failing: bad.length, worst });
       const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
+      if (process.argv.includes('--verbose')) for (const b of bad) console.log(`  LOW ${b.ratio}:1 [${b.kind}] "${b.text}" fg=${b.fg} bg=${b.bg} size=${b.size} cls="${b.cls}" id="${b.elId}" tag="${b.elTag}" html="${b.html}"`);
       console.log(`PAIR ${palette}/${mode} | ${screen} | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}" parent="${worst.parentCls}"` : ''));
     }
     // لوحة حالة الأجهزة والمزامنة: شاشة جوه شاشة (المستخدمون والمزامنة ← الربط والمزامنة).
+    // الشريط السفلي ٩ أقسام، و«المستخدمون والمزامنة» جوه لوحة «المزيد».
+    await clickText(page, 'المزيد');
+    await page.waitForTimeout(900);
     const openedUsersSync = await clickText(page, 'المستخدمون والمزامنة');
     await page.waitForTimeout(1200);
     const openedSyncTab = await clickText(page, 'الربط والمزامنة');
@@ -175,6 +206,7 @@ for (const palette of PALETTES) {
       const pairs = await page.evaluate(MEASURE);
       const bad = pairs.filter((p) => !p.ok).sort((a, b) => a.ratio - b.ratio);
       const worst = bad[0];
+      if (process.argv.includes('--verbose')) for (const b of bad) console.log(`  LOW ${b.ratio}:1 [${b.kind}] "${b.text}" fg=${b.fg} bg=${b.bg} size=${b.size} cls="${b.cls}" id="${b.elId}" tag="${b.elTag}" html="${b.html}"`);
       const kinds = bad.reduce((acc, b) => { acc[b.kind] = (acc[b.kind] || 0) + 1; return acc; }, {});
       summary.push({ palette, mode, screen: 'حالة الأجهزة والمزامنة', checked: pairs.length, failing: bad.length, worst });
       console.log(`PAIR ${palette}/${mode} | حالة الأجهزة والمزامنة | checked=${pairs.length} failing=${bad.length} kinds=${JSON.stringify(kinds)}` + (worst ? ` | WORST ${worst.ratio}:1 [${worst.kind}] "${worst.text}" fg=${worst.fg} bg=${worst.bg} size=${worst.size} cls="${worst.cls}"` : ''));
@@ -191,6 +223,6 @@ const totalFailing = summary.reduce((sum, s) => sum + s.failing, 0);
 console.log(`CONTRAST_TOTAL checked=${summary.reduce((sum, s) => sum + s.checked, 0)} failing=${totalFailing} combinations=${summary.length}`);
 if (GATE) console.log(totalFailing === 0 ? 'CONTRAST_GATE_OK' : `CONTRAST_GATE_FAILED ${totalFailing}`);
 await browser.close();
-child.kill('SIGKILL');
+office.stop();
 // --gate: أي زوج تحت الحد يفشّل البناء. من غير --gate الأداة بتقرير بس.
 process.exit(GATE && totalFailing > 0 ? 1 : 0);

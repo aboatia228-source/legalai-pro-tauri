@@ -1,23 +1,52 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { officeRoot, makeSeed, openApp, sleep } from './harness.mjs';
+import { makeSeed, openApp, sleep, startSeededOffice } from './harness.mjs';
+import os from 'node:os';
+// مجلد الصور: على جهاز الشغل '/downloads'، وعلى أي runner مفيش '/downloads'
+// ولا صلاحية إنشائه (EACCES). بنختار مجلد موجود أو مجلد مؤقت وننشئه.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch {
+    const fallback = path.join(os.tmpdir(), 'legalai-shots');
+    fs.mkdirSync(fallback, { recursive: true });
+    return fallback;
+  }
+})();
 const iso = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
 const clients = [{ id: 'c_p', name: 'موكل الطباعة', phone: '01000009555', status: 'active', branchId: 'main' }];
 const cases = [{ id: 'k_p', no: 'قضية طباعة 95002', client: 'موكل الطباعة', court: 'محكمة أسيوط', sub: 'تعويض', status: 'متداولة', branchId: 'main' }];
 const sessions = [{ id: 's_p', caseId: 'k_p', no: 'قضية طباعة 95002', client: 'موكل الطباعة', court: 'محكمة أسيوط', date: iso(1), action: 'مرافعة', branchId: 'main' }];
 const seed = makeSeed({ role: 'general_manager', clients, cases, sessions });
-const dir = `/tmp/printMenu-${Date.now()}`; fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+const dir = `/tmp/printMenu-${Date.now()}`;
+fs.mkdirSync(dir, { recursive: true });
 const PORT = 4509;
-const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: ['ignore', 'pipe', 'pipe'] });
-const base = `http://127.0.0.1:${PORT}`;
-for (let i = 0; i < 120; i++) { try { const r = await fetch(base + '/api/health'); if (r.ok) break; } catch {} await sleep(250); }
-let secret = ''; for (let i = 0; i < 40; i++) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
+const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
+const base = office.base;
+const secret = office.officeUiSecret;
 if (secret) process.env.__LEGALAI_UI_SECRET = secret;
 const { browser, page } = await openApp(base, { viewport: { width: 1440, height: 950 } });
 await page.waitForTimeout(4000);
-await page.getByText('التقويم الرقمي ورول الجلسات', { exact: false }).first().click({ timeout: 15000 });
+// التوب بار بقى شريط سفلي + «المزيد»: القسم ممكن يبقى جوه القائمة مش ظاهر
+// في الشريط، فبنفتح «المزيد» الأول لو العنصر مش ظاهر.
+// الشريط السفلي بيعرض الاسم القصير + شارة عدد («1الرول»)، وممكن القسم
+// يبقى جوه «المزيد» — فبنضغط بالكلام اللي على الشاشة فعلًا.
+const clickNav = async (word) => page.evaluate((w) => {
+  const visible = Array.from(document.querySelectorAll('button, [role="button"]'))
+    .filter((b) => b.offsetParent !== null);
+  const bar = visible.filter((b) => b.classList.contains('app-bottombar__item'));
+  const hit = bar.find((b) => (b.textContent || '').replace(/\s+/g, '').includes(w))
+    || visible.find((b) => (b.textContent || '').replace(/\s+/g, '').includes(w));
+  if (!hit) return null;
+  hit.click();
+  return (hit.textContent || '').trim();
+}, word);
+let navClicked = await clickNav('الرول');
+if (!navClicked) {
+  const more = await clickNav('المزيد');
+  await page.waitForTimeout(900);
+  if (more) navClicked = await clickNav('الرول');
+}
+console.log('NAV_CLICK=' + JSON.stringify(navClicked));
 await page.waitForTimeout(2500);
 const printButtons = await page.evaluate(() => Array.from(document.querySelectorAll('button')).filter((b) => b.offsetParent !== null && (b.textContent || '').trim() === 'طباعة').length);
 await page.evaluate(() => {
@@ -27,6 +56,6 @@ await page.evaluate(() => {
 await page.waitForTimeout(600);
 const menu = await page.evaluate(() => Array.from(document.querySelectorAll('button')).filter((b) => b.offsetParent !== null).map((b) => (b.textContent || '').trim()).filter((t) => /رول الأسبوع|رول الشهر|رول اليوم/.test(t)));
 console.log('PRINT_BUTTONS=' + printButtons + ' MENU_ITEMS=' + JSON.stringify(menu));
-await page.screenshot({ path: '/downloads/print-menu.png' });
-await browser.close(); child.kill('SIGKILL');
+await page.screenshot({ path: `${SHOTS}/print-menu.png` });
+await browser.close(); office.stop();
 console.log('PRINT_MENU_OK');

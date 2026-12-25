@@ -7,27 +7,39 @@
  * this matrix so hiding a tab is never the only protection.
  */
 
-export type UserRole = 'general_manager' | 'branch_manager' | 'assistant_lawyer';
+export type UserRole = 'office' | 'general_manager' | 'assistant_lawyer';
 
-export const USER_ROLES: UserRole[] = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+export const USER_ROLES: UserRole[] = ['office', 'general_manager', 'assistant_lawyer'];
 
 /**
- * ترتيب السلطة كما هو: المكتب الرئيسي فوق كل الحسابات، وبعده المدير العام،
- * ثم مدير الفرع، ثم المحامي المساعد. المكتب مش حساب ومش صف في القائمة.
+ * الأدوار الثلاثة كما حددها صاحب المكتب: المكتب، والرئيس، والمحامي.
+ * المكتب والرئيس صلاحياتهم واحدة بالكامل — مفيش دور فوق التاني ولا واحد
+ * بيلغي قرار التاني؛ الفرق هو مين الحساب، مش إيه اللي يقدر يعمله.
  */
-export const ROLE_ORDER: UserRole[] = ['general_manager', 'branch_manager', 'assistant_lawyer'];
+export const ROLE_ORDER: UserRole[] = USER_ROLES;
 
 export const OFFICE_AUTHORITY_LABEL = 'المكتب الرئيسي';
 
+/**
+ * المكتب والرئيس: نفس الصلاحيات بالكامل، ومفيش دور بيلغي قرار التاني.
+ * الفرق إن المكتب هو جهاز المكتب الرئيسي، والرئيس حساب شخص.
+ */
+// قائمة سماح صريحة: أي دور جديد يظل محدودًا حتى يُعتمد صراحةً.
+export const FULL_ACCESS_ROLES: UserRole[] = ['office', 'general_manager'];
+
+export function isFullAccessRole(role: string | null | undefined): boolean {
+  return (FULL_ACCESS_ROLES as string[]).includes(String(role || ''));
+}
+
 export const ROLE_LABELS: Record<UserRole, string> = {
-  general_manager: 'المدير العام',
-  branch_manager: 'مدير الفرع',
-  assistant_lawyer: 'المحامي المساعد',
+  office: 'المكتب',
+  general_manager: 'الرئيس',
+  assistant_lawyer: 'المحامي',
 };
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
-  general_manager: 'كل الفروع وكل الأقسام، ومنه وحده إدارة المستخدمين والصلاحيات.',
-  branch_manager: 'فرعه فقط، وكل أقسام العمل داخل فرعه — من غير مالية المكتب ولا حسابات الموكلين، لأنهم للمدير العام وحده.',
+  office: 'جهاز المكتب الرئيسي: كل الأقسام وكل الفروع، وصلاحياته زي الرئيس بالكامل.',
+  general_manager: 'الرئيس: كل الأقسام وكل الفروع، وصلاحياته زي المكتب بالكامل.',
   assistant_lawyer: 'القضايا والجلسات والمستندات والملاحظات وماسح المستندات وتحليل القضايا ومراجعة القضايا والمصروفات الميدانية، مع الموسوعة والذكاء الصناعي والمتصفح الحكومي. بدون مالية وبدون حسابات موكلين.',
 };
 
@@ -85,44 +97,44 @@ export const ALL_MODULES: ModuleKey[] = [
  * Firestore collection is closed to it in `firestore.rules`.
  */
 export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
-  dashboard: ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  clients: ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  'calendar-sessions': ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  cases: ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  dashboard: ['office', 'general_manager', 'assistant_lawyer'],
+  clients: ['office', 'general_manager', 'assistant_lawyer'],
+  'calendar-sessions': ['office', 'general_manager', 'assistant_lawyer'],
+  cases: ['office', 'general_manager', 'assistant_lawyer'],
   // شجرة الملفات: عرض اللي على القرص وتقارير الترحيل والانحراف — أداة عمل
   // على القضايا زي الماسح، فبتفتح لنفس الأدوار.
-  'folder-tree': ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  notes: ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  'folder-tree': ['office', 'general_manager', 'assistant_lawyer'],
+  notes: ['office', 'general_manager', 'assistant_lawyer'],
   // المصروفات الميدانية: المحامي المساعد زي ما كان، وكمان المدير العام ومدير
   // الفرع — لأنهم بيسجلوا مصروفاتهم الميدانية من الكمبيوتر زي ما كانوا بيعملوا
   // في النسخة القديمة. ده ما بيفتحش مالية المكتب للمساعد: مالية المكتب لسه
   // مقفولة عليه نهائياً (finance)، وكل واحد بيشوف مصروفاته هو.
-  'field-expenses': ['assistant_lawyer', 'general_manager', 'branch_manager'],
+  'field-expenses': ['office', 'assistant_lawyer', 'general_manager'],
   // الأتعاب والدخل وحسابات الموكلين: المدير العام ومدير الفرع. المحامي المساعد
   // ما يوصلش لحسابات المكتب خالص — ولا حتى لو المكتب فتحله صلاحية المالية.
   // اللي ليه عنده: المصروفات الميدانية بس.
-  finance: ['general_manager', 'branch_manager'],
-  'execution-notices': ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  borrowing: ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  'ai-assistant': ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  'gov-browser': ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  encyclopedia: ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  finance: ['office', 'general_manager'],
+  'execution-notices': ['office', 'general_manager', 'assistant_lawyer'],
+  borrowing: ['office', 'general_manager', 'assistant_lawyer'],
+  'ai-assistant': ['office', 'general_manager', 'assistant_lawyer'],
+  'gov-browser': ['office', 'general_manager', 'assistant_lawyer'],
+  encyclopedia: ['office', 'general_manager', 'assistant_lawyer'],
   // الشاشة تظهر للجميع، لكن عمليات الإدارة داخلها للمدير العام فقط:
   // مدير الفرع يربط أجهزة فرعه، والمساعد يشوف الحالة ويختبر الاتصال.
-  'mesh-sync': ['general_manager', 'branch_manager'],
+  'mesh-sync': ['office', 'general_manager'],
   // قائمة الاعتماد: قرار المكتب في خلاف بين الأجهزة. مدير الفرع طرف في
   // الخلاف اللي بيتحسم، مش القاضي فيه — فمش بتتفتح له ولا للمحامي المساعد.
-  'approvals': ['general_manager'],
-  settings: ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  'users-permissions': ['general_manager'],
+  'approvals': ['office', 'general_manager'],
+  settings: ['office', 'general_manager', 'assistant_lawyer'],
+  'users-permissions': ['office', 'general_manager'],
   // «المستخدمون والمزامنة»: عنصر واحد بشاشتين. تبويب المستخدمين جواه لسه
   // للمدير العام فقط، وتبويب المزامنة للجميع زي ما كان.
-  'users-sync': ['general_manager', 'branch_manager'],
+  'users-sync': ['office', 'general_manager'],
   // النسخ الاحتياطي: زي الإعدادات، متاح لكل من يستخدم البرنامج.
-  backup: ['general_manager', 'branch_manager'],
+  backup: ['office', 'general_manager'],
   // أدوات عمل على القضايا: متاحة للمحامي المساعد أيضاً
-  'case-document-scanner': ['general_manager', 'branch_manager', 'assistant_lawyer'],
-  'review-cases': ['general_manager', 'branch_manager', 'assistant_lawyer'],
+  'case-document-scanner': ['office', 'general_manager', 'assistant_lawyer'],
+  'review-cases': ['office', 'general_manager', 'assistant_lawyer'],
 };
 
 /** Modules that expose money or client financial accounts. */
@@ -176,13 +188,9 @@ export function isActiveProfile(profile: RoleProfile | null | undefined): profil
   return Boolean(profile && !profile.disabled && normalizeRole(profile.role));
 }
 
-export function isGeneralManager(profile: RoleProfile | null | undefined): boolean {
-  return isActiveProfile(profile) && profile.role === 'general_manager';
-}
-
 /** General manager or branch manager: the roles that see money and client accounts. */
 export function isManager(profile: RoleProfile | null | undefined): boolean {
-  return isActiveProfile(profile) && (profile.role === 'general_manager' || profile.role === 'branch_manager');
+  return isActiveProfile(profile) && (profile.role === 'general_manager' || profile.role === 'office');
 }
 
 export function canAccessModule(
@@ -196,7 +204,7 @@ export function canAccessModule(
     return false;
   }
   // The general manager's own account is never restricted by an override.
-  if (profile.role === 'general_manager') return Boolean(PERMISSION_MATRIX[module as ModuleKey]);
+  if (profile.role === 'general_manager' || profile.role === 'office') return Boolean(PERMISSION_MATRIX[module as ModuleKey]);
   // Per-account override from the hub wins over the role defaults.
   if (Array.isArray(profile.modules)) {
     return profile.modules.includes(module as ModuleKey);
@@ -222,7 +230,7 @@ export function canViewClientAccounts(profile: RoleProfile | null | undefined): 
 
 /** الحذف للمدير العام فقط (أو للمكتب الرئيسي نفسه). مفيش حذف من أي دور تاني. */
 export function canDeleteRecords(profile: RoleProfile | null | undefined): boolean {
-  return isGeneralManager(profile);
+  return isFullAccessRole(profile?.role);
 }
 
 /** نفس القاعدة لما يكون معانا الدور بس (مش الحساب كامل). */
@@ -234,7 +242,7 @@ export function canRoleDelete(role: UserRole | null | undefined): boolean {
 export const DELETE_REFUSED_MESSAGE = 'الحذف للمدير العام أو المكتب الرئيسي فقط. العملية ما اتعملتش.';
 
 export function canManageUsers(profile: RoleProfile | null | undefined): boolean {
-  return isGeneralManager(profile);
+  return isFullAccessRole(profile?.role);
 }
 
 /**
@@ -243,12 +251,12 @@ export function canManageUsers(profile: RoleProfile | null | undefined): boolean
  * write it until the sync is split per collection / per branch.
  */
 export function canSyncOfficeWorkspace(profile: RoleProfile | null | undefined): boolean {
-  return isGeneralManager(profile);
+  return isFullAccessRole(profile?.role);
 }
 
 /** Only the general manager sees every branch; everyone else is pinned to their own. */
 export function canSeeAllBranches(profile: RoleProfile | null | undefined): boolean {
-  return isGeneralManager(profile);
+  return isFullAccessRole(profile?.role);
 }
 
 /**
