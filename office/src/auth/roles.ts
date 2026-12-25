@@ -188,8 +188,25 @@ export function normalizeRole(value: unknown): UserRole | null {
   return isUserRole(value) ? value : null;
 }
 
+/**
+ * معرّف هوية جهاز المكتب، بيتغذّى من سجل `officeDevice` في المخزن وقت الإقلاع.
+ * الحساب اللي معرّفه = المعرّف ده هو جهاز المكتب: نشط، وصلاحياته كاملة، مش
+ * لأنه ليه دور — لأن هويته موثقة في السجل.
+ */
+let officeIdentityUid = '';
+export function setOfficeIdentityUid(uid: string): void {
+  officeIdentityUid = String(uid || '').trim();
+}
+export const officeIdentityUidOf = (): string => officeIdentityUid;
+export function isOfficeIdentityProfile(profile: RoleProfile | null | undefined): boolean {
+  return Boolean(profile && officeIdentityUid && String(profile.uid || '') === officeIdentityUid);
+}
+
 export function isActiveProfile(profile: RoleProfile | null | undefined): profile is RoleProfile {
-  return Boolean(profile && !profile.disabled && normalizeRole(profile.role));
+  if (!profile || profile.disabled) return false;
+  // جهاز المكتب نشط بهويته، مش بدور.
+  if (isOfficeIdentityProfile(profile)) return true;
+  return Boolean(normalizeRole(profile.role));
 }
 
 /** General manager or branch manager: the roles that see money and client accounts. */
