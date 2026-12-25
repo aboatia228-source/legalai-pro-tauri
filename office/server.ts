@@ -4300,9 +4300,14 @@ async function startServer() {
       }
       // بصمة الطابور قبل التعارض: الصفوف المعلّقة والمراجعات بتتغيّر هنا حتى
       // لو الدفعة اترفضت بالكامل، ولازم تتكتب على القرص.
+      // البصمة لازم تشمل **قائمة المراجعة** نفسها (`reviews`) كمان: المحرّك
+      // بيفتح بند مراجعة للتعارض من غير ما يزوّد صف في pendingApprovals، فبند
+      // كان بيتفتح في الذاكرة وما يتكتبش على القرص ويضيع بعد أول إعادة تشغيل.
+      const openReviewsOf = (st: any) => (Array.isArray(st?.reviews) ? st.reviews.filter((r: any) => r && r.status === 'open').length : 0);
       const approvalsSigBefore = JSON.stringify({
         pending: Array.isArray(nextStore.pendingApprovals) ? nextStore.pendingApprovals.length : 0,
         reviews: Array.isArray(nextStore.reviewCases) ? nextStore.reviewCases.length : 0,
+        openReviews: openReviewsOf(nextStore),
       });
       // تعارض جهاز مع نسخة المكتب بيتسجل كاقتراح معلّق، وبعدها بيترفع لقائمة
       // المراجعة. فشل التسجيل مايوقفش الدفع: التعديل اتحفظ فوق، والخطأ بيتسجل.
@@ -4335,6 +4340,9 @@ async function startServer() {
               operation: 'upsert',
               record: (conflict as any)?.rejected,
               status: 'pending_review',
+              // سبب الرفض: التعارض بالنسخة الأقدم هو اللي بيستاهل بند مراجعة
+              // حتى لو جهاز واحد.
+              reason: String((conflict as any)?.reason || ''),
               at: new Date().toISOString(),
             });
           }
@@ -4368,6 +4376,7 @@ async function startServer() {
       const approvalsSigAfter = JSON.stringify({
         pending: Array.isArray(nextStore.pendingApprovals) ? nextStore.pendingApprovals.length : 0,
         reviews: Array.isArray(nextStore.reviewCases) ? nextStore.reviewCases.length : 0,
+        openReviews: openReviewsOf(nextStore),
       });
       const approvalsChanged = approvalsSigBefore !== approvalsSigAfter;
       const nothingApplied = report.applied.length === 0 && rejectedRecords.length > 0 && !approvalsChanged;
@@ -4487,7 +4496,8 @@ async function startServer() {
       const readerRole = callerRoleOf(req);
       // القائمة للمدير العام على جهاز المكتب بس. دور «المكتب» (فرع) طرف في
       // الخلاف اللي بيتحسم، مش الحكم — حتى لو الجهاز على الفرع الرئيسي.
-      if (!actor.profile || !isApprovalsJudge(readerRole)) {
+      // القراءة: المدير العام، أو واجهة المكتب اللي بتحمل سرها (الشاشة نفسها).
+      if (!actor.profile || (!isApprovalsJudge(readerRole) && !isOfficeUiRequest(req))) {
         return res.status(403).json({
           success: false,
           error: 'APPROVALS_OFFICE_ONLY',
@@ -4495,6 +4505,12 @@ async function startServer() {
         });
       }
       const store = ensureStoreInitialized();
+      // تعديل جهاز واحد بنسخة أقدم من نسخة المكتب: بيتسجل معلّق وقت الدفع،
+      // وهنا بيتفتح له بند مراجعة أول ما المكتب يفتح القائمة — قبل كده كان
+      // بيفضل معلّق ومحدش يشوفه ومحدش يقدر يقرر فيه (العيب الموثّق).
+      try {
+        if (promoteSingleDeviceVersionConflicts(store)) persistOfficeDbStoreSync();
+      } catch { /* القراءة ما تفشلش عشان الترقية */ }
       const open = visibleSyncReviews(req, store.reviews || []);
       // المحسوم كمان: تعديل المكتب بيتطبق فورًا وبيتعرض في القائمة كبند معتمد
       // باسم صاحبه ووقته، وآخر القرارات بتفضل ظاهرة لحد ما تدخل الجديدة.
@@ -4547,8 +4563,20 @@ async function startServer() {
       }
       const store = ensureStoreInitialized();
       const decision = body.rejectBoth === true || body.reject === true
-        ? { rejectBoth: true as const }
+        ? { rejectBoth: true as const, reason: String(body.reason || '') }
         : { approveDeviceId: String(body.approveDeviceId || body.approve || '') };
+      // لو البند لسه ما اتفتحش (تعارض جهاز واحد)، بنفتحه هنا كمان — القرار
+      // ما يعتمدش على إن المكتب فتح القائمة الأول.
+      try { if (promoteSingleDeviceVersionConflicts(store)) persistOfficeDbStoreSync(); } catch { /* القرار يكمل */ }
+      // البند اللي فتحه محرّك الدمج مش بيكون فيه فروق الحقول؛ بنحسبها هنا قبل
+      // القرار عشان الاعتماد يسجّل القيمة القديمة في التدقيق.
+      const openItem: any = (Array.isArray(store.reviews) ? store.reviews : [])
+        .find((r: any) => r && r.collection === collection && r.id === id && r.status === 'open');
+      if (openItem && (!Array.isArray(openItem.fields) || openItem.fields.length === 0)) {
+        const wanted = 'approveDeviceId' in decision ? String((decision as any).approveDeviceId || '') : '';
+        const chosen = (openItem.candidates || []).find((c: any) => String(c?.deviceId || '') === wanted) || (openItem.candidates || [])[0];
+        openItem.fields = reviewFieldDiffs(openItem.baseRow, chosen?.row);
+      }
       const { store: nextStore, item } = authorityDecideReview(store, collection as any, id, decision);
       if (!item) return res.status(404).json({ success: false, error: 'مفيش مراجعة مفتوحة للسجل ده' });
       officeDbStore = nextStore;
@@ -8791,6 +8819,72 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * بيبقوا بند مراجعة واحد فيه النسختين، والمدير العام يعتمد واحدة أو يرفض
    * الاتنين. بيتنادى بعد ما الطابور يتكتب، فشكل الطلب نفسه مايتغيّرش.
    */
+  /// فروق الصف: القيمة القديمة والجديدة لكل حقل — اللي المكتب بيشوفه قبل ما يقرر،
+  /// واللي بيتحفظ في التدقيق بعد القرار.
+  const reviewFieldDiffs = (base: any, next: any) => {
+    const skip = new Set(['version', 'updatedAt', 'updated_at', 'createdAt', 'created_at', 'server_stamp', 'sync_status', 'pending_review', 'review_status', 'office_note', 'approval_status', 'uuid']);
+    const out: any[] = [];
+    const keys = new Set([...Object.keys(base || {}), ...Object.keys(next || {})]);
+    for (const field of keys) {
+      if (skip.has(field)) continue;
+      const before = base ? base[field] : null;
+      const after = next ? next[field] : null;
+      if (JSON.stringify(before) !== JSON.stringify(after)) out.push({ field, oldValue: before ?? null, newValue: after ?? null });
+    }
+    return out;
+  };
+
+  /// تعارض جهاز واحد (نسخته أقدم من نسخة المكتب): بند مراجعة بيتفتح وقت
+  /// قراءة القائمة. مش بنعملها وقت الدفع عشان رد الدفع ومسار الأجهزة المتعددة
+  /// ما يتغيّروش.
+  const promoteSingleDeviceVersionConflicts = (store: any): number => {
+    if (!store || !Array.isArray(store.pendingApprovals)) return 0;
+    if (!Array.isArray(store.reviews)) store.reviews = [];
+    const collectionOf: Record<string, string> = { client: 'clients', case: 'cases', session: 'sessions', document: 'documents', note: 'notes', execution: 'executions', borrow: 'borrowings', expense: 'financeTransactions', archive: 'archive', review_case: 'reviewCases', audio_note: 'audio_notes' };
+    let opened = 0;
+    for (const item of store.pendingApprovals) {
+      if (!item || item.status !== 'pending_review') continue;
+      if (String(item.reason || '') !== 'older-version') continue;
+      const collection = collectionOf[String(item.entityType || '')] || '';
+      const recordId = String(item.recordId || '');
+      if (!collection || !recordId) continue;
+      const existing = store.reviews.find((r: any) => r && r.status === 'open' && r.id === recordId && r.collection === collection);
+      // نفس التعديل اللي اتحسم قبل كده لنفس الجهاز: إعادة إرساله مش تعارض جديد
+      // ومش بتفتح مراجعة تانية (نفس قاعدة محرّك الدمج).
+      const fingerprint = JSON.stringify(item.record || null);
+      const decidedSameEdit = store.reviews.some((r: any) => r && r.status !== 'open' && r.id === recordId && r.collection === collection
+        && (r.candidates || []).some((c: any) => String(c?.deviceId || '') === String(item.deviceId || '') && JSON.stringify(c?.row || null) === fingerprint));
+      if (decidedSameEdit) continue;
+      const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r && String(r.id) === String(recordId)) || null;
+      const candidate = {
+        deviceId: String(item.deviceId || ''),
+        channel: String(item.channel || ''),
+        row: item.record,
+        authorName: String(item.authorName || item.deviceName || ''),
+        authorUid: String(item.authorUid || ''),
+        submittedAt: String(item.at || ''),
+        fields: reviewFieldDiffs(currentRow, item.record),
+      };
+      if (existing) {
+        if (candidate.deviceId && !existing.candidates.some((c: any) => String(c?.deviceId || '') === candidate.deviceId)) existing.candidates.push(candidate);
+      } else {
+        store.reviews.push({
+          collection, id: recordId,
+          baseVersion: Number(currentRow?.version) || 1,
+          baseRow: currentRow,
+          candidates: [candidate],
+          fields: candidate.fields,
+          changeKind: 'update',
+          status: 'open',
+          openedAt: new Date().toISOString(),
+        });
+        opened += 1;
+      }
+      item.status = 'in_review';
+    }
+    return opened;
+  };
+
   const promoteCompetingProposalsToReview = (store: any): number => {
     if (!store || !Array.isArray(store.pendingApprovals)) return 0;
     if (!Array.isArray(store.reviews)) store.reviews = [];
@@ -8802,15 +8896,30 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       byRecord.get(key)!.push(item);
     }
     let opened = 0;
+    const diffFields = reviewFieldDiffs;
     for (const [key, items] of byRecord) {
+      // تعارض جهاز واحد بيتفتح له بند مراجعة زي تعارض جهازين بالظبط. قبل كده
+      // كان الشرط «جهازين على الأقل»، فتعديل جهاز واحد بنسخة أقدم كان بيتسجّل
+      // معلّق ومحدش بيشوفه ومحدش بيقدر يقرر فيه → التعديل يضيع.
       const devices = new Set(items.map((i) => String(i.deviceId || '')).filter(Boolean));
+      // تعدد الأجهزة بيفتح البند وقت الدفع (زي الأول بالظبط). تعارض جهاز واحد
+      // بيتفتح عند أول قراءة لقائمة الاعتماد (تحت) — عشان ما يتغيّرش رد الدفع
+      // في مسار الأجهزة المتعددة.
       if (devices.size < 2) continue;
       const [entityType, recordId] = key.split('::');
       const collection = ({ client: 'clients', case: 'cases', session: 'sessions', document: 'documents', note: 'notes', execution: 'executions', borrow: 'borrowings', expense: 'financeTransactions', archive: 'archive', review_case: 'reviewCases', audio_note: 'audio_notes' } as Record<string, string>)[entityType] || '';
       if (!collection) continue;
       const existing = store.reviews.find((r: any) => r && r.status === 'open' && r.id === recordId && r.collection === collection);
       const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r && String(r.id) === String(recordId)) || null;
-      const candidates = items.slice(0, 2).map((i) => ({ deviceId: String(i.deviceId || ''), channel: String(i.channel || ''), row: i.record }));
+      const candidates = items.slice(0, 2).map((i) => ({
+        deviceId: String(i.deviceId || ''),
+        channel: String(i.channel || ''),
+        row: i.record,
+        authorName: String(i.authorName || i.deviceName || ''),
+        authorUid: String(i.authorUid || ''),
+        submittedAt: String(i.at || ''),
+        fields: diffFields(currentRow, i.record),
+      }));
       if (existing) {
         for (const c of candidates) if (!existing.candidates.some((x: any) => x.deviceId === c.deviceId)) existing.candidates.push(c);
       } else {
@@ -8819,6 +8928,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           baseVersion: Number(currentRow?.version) || 1,
           baseRow: currentRow,
           candidates,
+          // الفروق على مستوى البند كمان: التدقيق بيسجلها وقت الاعتماد.
+          fields: candidates[0]?.fields || [],
+          changeKind: 'update',
           channels: [...new Set(candidates.map((c) => String(c.channel || '')).filter(Boolean))],
           status: 'open',
           openedAt: new Date().toISOString(),

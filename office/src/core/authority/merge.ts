@@ -59,6 +59,10 @@ export interface ReviewItem {
   decidedAt?: string;
   decidedByUid?: string;
   decisionNote?: string;
+  /// سبب الرفض (أو ملاحظة القرار) — البند المقفول بيقول ليه، مش يختفي.
+  reason?: string;
+  /// فروق الحقول (قديم ← جديد) وقت فتح البند — بتتحفظ في التدقيق عند الاعتماد.
+  fields?: { field: string; oldValue: any; newValue: any }[];
 }
 
 /**
@@ -393,7 +397,15 @@ export function mergeFieldsForDevice(params: {
 
 
 /** سجل التغييرات على الصف: مين، من أي جهاز، وامتى، وأي نسخة. بيتقصّ على 50. */
-export function appendHistory(row: Row, entry: { at: string; uid?: string; deviceId?: string; action: 'created' | 'updated' | 'approved-incoming' | 'approved-existing'; version?: number }): Row {
+export function appendHistory(row: Row, entry: {
+  at: string;
+  uid?: string;
+  deviceId?: string;
+  action: 'created' | 'updated' | 'approved-incoming' | 'approved-existing';
+  version?: number;
+  /// الحقول اللي اتغيرت (قديم ← جديد) وقت قرار المكتب — التدقيق بيسجلها.
+  changes?: Array<{ field: string; oldValue: any; newValue: any }>;
+}): Row {
   const previous = Array.isArray((row as any).history) ? (row as any).history : [];
   const next = [...previous, {
     at: entry.at,
@@ -401,6 +413,7 @@ export function appendHistory(row: Row, entry: { at: string; uid?: string; devic
     deviceId: entry.deviceId || '',
     action: entry.action,
     version: Number(entry.version) || versionOf(row),
+    ...(Array.isArray(entry.changes) && entry.changes.length ? { changes: entry.changes } : {}),
   }];
   return { ...row, history: next.slice(-50) } as Row;
 }
@@ -654,7 +667,7 @@ export function decideReview(
   store: Record<string, any>,
   collection: Collection,
   id: string,
-  decision: { approveDeviceId: string } | { rejectBoth: true },
+  decision: { approveDeviceId: string } | { rejectBoth: true; reason?: string },
 ): { store: Record<string, any>; item: ReviewItem | null } {
   const next = { ...store, reviews: (store.reviews || []).map((r: ReviewItem) => ({ ...r, candidates: [...(r.candidates || [])] })) };
   const item: ReviewItem | undefined = next.reviews.find((r: ReviewItem) => r.collection === collection && r.id === id && r.status === 'open');
@@ -672,15 +685,23 @@ export function decideReview(
         deviceId: chosen.deviceId,
         action: 'approved-incoming',
         version: item.baseVersion + 1,
+        // القيمة القديمة والجديدة محفوظة في التدقيق: مين عدّل، ومن أنهي جهاز،
+        // وإيه اللي اتغير.
+        changes: (item as any).fields || (chosen as any).fields || [],
       },
     );
     if (idx >= 0) rows[idx] = applied; else rows.push(applied);
     item.status = 'approved';
     item.decidedDeviceId = decision.approveDeviceId;
+    item.decidedAt = new Date().toISOString();
   } else {
     // الرفض معناه: المكتب بيفضل بنسخته الحالية زي ما هي (حتى لو عدّلها بعد ما
     // البند اتفتح)، والجهاز بيمسح تعديله وياخد نسخة المكتب. مفيش رجوع لقاعدة.
+    // الرفض بيقفل البند بحالة «مرفوض» مع السبب — مش يختفي، والقيمة القديمة
+    // بتفضل زي ما هي.
     item.status = 'rejected';
+    item.decidedAt = new Date().toISOString();
+    item.reason = String((decision as any).reason || 'rejected-by-office');
   }
   next[collection] = rows;
   return { store: next, item };

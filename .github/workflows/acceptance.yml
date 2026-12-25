@@ -63,6 +63,11 @@ jobs:
       - name: سلسلة الاعتماد
         run: node scripts/uitest/approvals-chain-e2e.mjs
 
+      # تعديل جهاز واحد بنسخة أقدم: البند بيتفتح، بيفضل بعد إعادة التشغيل،
+      # والاعتماد بيطبّق الجديد ويسجّل القديم، والرفض بيقفل البند بالسبب.
+      - name: تعارض جهاز واحد بنسخة أقدم
+        run: node scripts/uitest/older-version-single-device.mjs
+
       - name: حذف المكتب ووصوله للتليفون
         run: node scripts/uitest/delete-roundtrip-e2e.mjs
 
