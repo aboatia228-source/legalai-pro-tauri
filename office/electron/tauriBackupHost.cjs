@@ -65,6 +65,7 @@ function screenState(dataDir) {
       if (!folder) { say({ ok: false, error: 'اختار مجلد النسخة الأول.' }); process.exitCode = 2; }
       else {
         const res = await backup.backup({ dataDir: job.dataDir, folder, password: job.password,
+          storeKeyHex: process.env.LEGALAI_STORE_KEY,
           onProgress: (p) => say({ progress: p }) });
         say({ ok: true, state: screenState(job.dataDir), result: { file: res.file, name: res.name, sizeBytes: res.sizeBytes } });
       }
@@ -73,6 +74,7 @@ function screenState(dataDir) {
         dataDir: job.dataDir,
         folder: job.folder,
         password: job.password,
+        storeKeyHex: process.env.LEGALAI_STORE_KEY,
         onProgress: (p) => say({ progress: p }),
       });
       say({ ok: true, result: { file: res.file, name: res.name, sizeBytes: res.sizeBytes, files: res.records, createdAt: res.createdAt } });
@@ -80,7 +82,13 @@ function screenState(dataDir) {
       const res = await backup.inspect({ archivePath: job.archivePath, password: job.password });
       say({ ok: true, result: { files: res.files, createdAt: res.createdAt } });
     } else if (op === 'restore') {
-      const res = await backup.restore({ archivePath: job.archivePath, password: job.password, dataDir: job.dataDir });
+      const res = await backup.restore({
+        archivePath: job.archivePath,
+        password: job.password,
+        dataDir: job.dataDir,
+        // الاستعادة على نفس الجهاز بس هي اللي مسموح لها تقبل نسخة فيها مفتاح جهاز.
+        allowLegacyMachineKeys: job.allowLegacyMachineKeys === true,
+      });
       say({ ok: true, result: { files: res.files, previousStoreKeptAt: res.previousStoreKeptAt } });
     } else {
       say({ ok: false, error: 'عملية غير معروفة' });

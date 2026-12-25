@@ -102,6 +102,17 @@ fn resolve_backup_child(app: &tauri::AppHandle) -> Option<PathBuf> {
 /// بيطبعه (سطر JSON لكل خطوة، وآخر سطر هو النتيجة). مفيش تفسير هنا —
 /// السكربت هو اللي بيقرر، والغلاف بينقل.
 fn run_backup_child(node: &Path, script: &Path, job: &str) -> Result<String, String> {
+    run_backup_child_with_key(node, script, job, None)
+}
+
+/// نفس التشغيل، ومعاه مفتاح قفل المخزن لما العملية تحتاجه (النسخة بس).
+/// المفتاح بيوصل للعملية في البيئة، مش في الطلب، ومش بيتكتب في أي ملف.
+fn run_backup_child_with_key(
+    node: &Path,
+    script: &Path,
+    job: &str,
+    store_key: Option<&str>,
+) -> Result<String, String> {
     let mut backup_cmd = Command::new(node);
     backup_cmd
         .arg(script)
@@ -109,6 +120,9 @@ fn run_backup_child(node: &Path, script: &Path, job: &str) -> Result<String, Str
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .env("ELECTRON_RUN_AS_NODE", "1");
+    if let Some(key) = store_key {
+        backup_cmd.env("LEGALAI_STORE_KEY", key);
+    }
     hidden(&mut backup_cmd);
     let mut child = backup_cmd
         .spawn()
@@ -173,6 +187,43 @@ fn resolve_electron_script(app: &tauri::AppHandle, name: &str) -> Option<PathBuf
     candidates.into_iter().find(|p| p.exists())
 }
 
+
+/// الاستعادة لازم تكون والسيرفر واقف — ده مش تفضيل، ده شرط السلامة:
+/// السيرفر بيكتب المخزن في الذاكرة وبيعمل temp+rename كل ما البيانات تتغير،
+/// فلو الاستبدال حصل وهو شغال، أول كتابة بعده بتمسح الاستعادة أو تخلط
+/// نصين. الضمان هنا ثلاث خطوات مقاسة:
+///  1. الهب اللي الغلاف شغّله بيتقفل (kill + wait) — مش بنفترض إنه مات.
+///  2. بنستنى لحد ما البورت يرفض الاتصال ومفيش رد /api/health بهوية خدمتنا،
+///     بمهلة 15 ثانية. لو لسه بيرد، بنرفض الاستعادة بدل ما نكتب تحت سيرفر حي.
+///  3. الاستبدال نفسه ذرّي في السكربت (رينيم مجلد كامل)، فمفيش لحظة يكون
+///     فيها المخزن نصّه من النسخة ونصّه من الحالي.
+fn stop_hub_for_restore(app: &tauri::AppHandle, port: u16) -> Result<(), String> {
+    if let Some(state) = app.try_state::<HubProcess>() {
+        if let Ok(mut slot) = state.0.lock() {
+            if let Some(mut child) = slot.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+        }
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    loop {
+        let probe = std::net::TcpStream::connect_timeout(
+            &std::net::SocketAddr::from(([127u8, 0, 0, 1], port)),
+            std::time::Duration::from_millis(250),
+        );
+        if probe.is_err() && hub_service_identity(port).is_none() {
+            return Ok(());
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err(format!(
+                "سيرفر المكتب لسه شغال على البورت {port} — مش هسترجع والبيانات بتتكتب. اقفل البرنامج من التري وافتحه وجرب تاني."
+            ));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+}
+
 /// النسخة الاحتياطية بعبارة مرور: العملية نفسها في tauriBackupHost.cjs،
 /// والعبارة بتيجي في الطلب وبتفضل في الذاكرة — مفيش كتابة ليها في أي مكان.
 #[tauri::command]
@@ -183,9 +234,64 @@ async fn backup_job(app: tauri::AppHandle, job: String) -> Result<String, String
     let job = with_data_dir(&job)?;
     let script = resolve_electron_script(&app, "tauriBackupHost.cjs")
         .ok_or_else(|| "سكربت النسخة الاحتياطية مش موجود في الحزمة (resources/electron/tauriBackupHost.cjs).".to_string())?;
-    tauri::async_runtime::spawn_blocking(move || run_backup_child(&node, &script, &job))
-        .await
-        .map_err(|err| format!("خيط النسخة الاحتياطية فشل: {err}"))?
+    // مفتاح المخزن بيتحسب هنا للعمليات اللي بتحتاجه بس (نسخة). الاستعادة
+    // بتاخد الأرشيف مكشوف، ومحتاجة مفتاح جديد بعدها — مش القديم.
+    let needs_key = serde_json::from_str::<serde_json::Value>(&job)
+        .ok()
+        .and_then(|v| v.get("op").and_then(|o| o.as_str()).map(|o| o == "backup" || o == "runPortable"))
+        .unwrap_or(false);
+    let store_key = if needs_key {
+        serde_json::from_str::<serde_json::Value>(&job)
+            .ok()
+            .and_then(|v| v.get("dataDir").and_then(|d| d.as_str()).map(|d| d.to_string()))
+            .and_then(|dir| store_seal_key(std::path::Path::new(&dir)).ok())
+    } else {
+        None
+    };
+    let is_restore = serde_json::from_str::<serde_json::Value>(&job)
+        .ok()
+        .and_then(|v| v.get("op").and_then(|o| o.as_str()).map(|o| o == "restore"))
+        .unwrap_or(false);
+    let mut hub_stopped = false;
+    if is_restore {
+        let office = load_office().ok_or_else(|| "مفيش مكتب مسجّل على الجهاز ده.".to_string())?;
+        stop_hub_for_restore(&app, office.port)?;
+        hub_stopped = true;
+        append_hub_log(&office.dir, "restore: hub stopped and port closed");
+    }
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        run_backup_child_with_key(&node, &script, &job, store_key.as_deref())
+    })
+    .await
+    .map_err(|err| format!("خيط النسخة الاحتياطية فشل: {err}"))?;
+    if is_restore {
+        let dir = load_office().map(|o| o.dir);
+        match &outcome {
+            Ok(_) => {
+                if let Some(dir) = dir {
+                    append_hub_log(&dir, "restore: files swapped, restarting");
+                }
+            }
+            Err(err) => {
+                if let Some(dir) = dir {
+                    append_hub_log(&dir, &format!("restore failed after hub stop: {err}"));
+                }
+                if hub_stopped {
+                    return Err(format!(
+                        "{err} — سيرفر المكتب واقف دلوقتي ومفيش حاجة اتلمست في البيانات الحالية. اقفل البرنامج وافتحه تاني."
+                    ));
+                }
+            }
+        }
+    }
+    outcome
+}
+
+/// إعادة تشغيل البرنامج بعد استعادة ناجحة: الهب الجديد بيقفل المخزن المستعاد
+/// بمفتاح جديد للجهاز ده، والنافذة بتفتح على بيانات النسخة.
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) {
+    app.restart();
 }
 
 /// ذيل stderr بتاع سيرفر المكتب: آخر 4 كيلو بايت بس، بقصّ آمن على حدود
@@ -1338,7 +1444,12 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
       }},
       restore: async (job) => {{
         if (!invoke) throw new Error('الغلاف مش جاهز');
-        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'restore', ...(job || {{}}) }}) }}));
+        const result = JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'restore', ...(job || {{}}) }}) }}));
+        // الاستعادة نجحت والسيرفر واقف: البرنامج بيعيد التشغيل عشان الهب
+        // الجديد يقفل المخزن المستعاد بمفتاح الجهاز ده. المهلة بتخلي الشاشة
+        // تعرض النتيجة الأول.
+        if (result && result.ok) setTimeout(() => {{ invoke('restart_app').catch(() => {{}}); }}, 1500);
+        return result;
       }},
     }},
     // لون شريط عنوان النافذة نفسه حسب الثيم.
@@ -1912,7 +2023,7 @@ fn main() {
             });
         })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job])
+        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job, restart_app])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
