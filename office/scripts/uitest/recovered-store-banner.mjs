@@ -27,13 +27,18 @@ fs.writeFileSync(storeFile, '{ this is not json ');
 const PORT = 4651;
 const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
 const base = `http://127.0.0.1:${PORT}`;
+// الرد العام على /api/health مش فيه تفاصيل المخزن (قرار: أي حد على الشبكة
+// بيشوفه). تفاصيل المخزن بتتقرا بهوية واجهة المكتب، فالسر بيتقرا الأول.
+let secret = ''; for (let i = 0; i < 40; i++) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
 let health = null;
 for (let i = 0; i < 120; i++) {
-  try { const r = await fetch(`${base}/api/health`); if (r.ok) { health = await r.json(); break; } } catch { /* لسه */ }
+  try {
+    const r = await fetch(`${base}/api/health`, { headers: secret ? { 'x-legalai-office-ui': secret } : {} });
+    if (r.ok) { health = await r.json(); if (health && health.store) break; }
+  } catch { /* لسه */ }
   await sleep(250);
 }
 console.log('HEALTH_STORE=' + JSON.stringify(health?.store || null));
-let secret = ''; for (let i = 0; i < 40; i++) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 950 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
 const page = await ctx.newPage();

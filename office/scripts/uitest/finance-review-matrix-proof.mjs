@@ -94,11 +94,17 @@ try {
   // والأدوار هي المكتب والمدير العام والمحامي. فالحالة الوحيدة للمكتب هي
   // «كل الفروع»، ومفيش حالة مكتب في فرع.
   {
-    const r = await pull(lanBase, tokens.ph_branch, 'ph_branch');
+    // المكتب بيمسك هويته من إثبات واجهته (x-legalai-office-ui) — مش من توكن جهاز
+    // دوره 'office': الدور ده اتشال، والهوية بقت للجهاز. نفس اللي بيحصل في البرنامج.
+    const r = await pull(lanBase, '', '', { 'x-legalai-office-ui': officeSecret });
     const fin = Array.isArray(r.json.financeTransactions) ? r.json.financeTransactions : [];
     const ids = fin.map(row => row.id).sort();
     // المجموعة الكاملة بالحرف: كل صفوف المالية من كل الفروع، ومفيش صف زايد أو ناقص.
-    const EXPECTED_ALL = ['f_f2_expense', 'f_f2_income', 'f_main_income', 'f_office'];
+    // + مصاريف المحامين الميدانية: القرار المسجّل إن «المكتب الرئيسي هو المكان
+    // الوحيد اللي بيقرا كل المصروفات»، وأجهزة المدير العام بتاخد صفوف المالية
+    // من غير الميداني (server.ts:3775 — isMainOfficeActor). فالفرق بين
+    // المكتب والمدير العام هو بالظبط صفوف الميداني، لا أكتر ولا أقل.
+    const EXPECTED_ALL = ['f_f2_expense', 'f_f2_income', 'f_law_a', 'f_law_b', 'f_main_income', 'f_office'];
     check('١ المكتب: مالية كل الفروع (المجموعة الكاملة)',
       r.status === 200 && JSON.stringify(ids) === JSON.stringify(EXPECTED_ALL),
       `status=${r.status} ids=${JSON.stringify(ids)} متوقع=${JSON.stringify(EXPECTED_ALL)} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
@@ -114,11 +120,16 @@ try {
       r.status === 200 && JSON.stringify(ids) === JSON.stringify(EXPECTED_ALL_GM),
       `status=${r.status} ids=${JSON.stringify(ids)} متوقع=${JSON.stringify(EXPECTED_ALL_GM)} financeStatus=${JSON.stringify(r.json.financeStatus)}`);
     // نفس صفوف المكتب بالظبط — بشرط نجاح الاستجابتين، وإلا مقارنة فاشلتين بتعدّي.
-    const officeRes = await pull(lanBase, tokens.ph_branch, 'ph_branch');
+    const officeRes = await pull(lanBase, '', '', { 'x-legalai-office-ui': officeSecret });
     const officeIds = (officeRes.json.financeTransactions || []).map(row => row.id).sort();
-    check('١ المكتب والمدير العام: نفس صفوف المالية بالظبط',
-      r.status === 200 && officeRes.status === 200 && JSON.stringify(officeIds) === JSON.stringify(ids),
-      `office(status=${officeRes.status})=${JSON.stringify(officeIds)} gm(status=${r.status})=${JSON.stringify(ids)}`);
+    // صفوف المكتب = صفوف المدير العام + صفوف المصروف الميداني بالظبط. مش «أكبر
+    // من» ومش «فيها»: أي صف زايد أو ناقص على أي من الجنبين بيفشّل البند.
+    const fieldIds = (JSON.parse(fs.readFileSync(dir + '/.office_sync_db.json', 'utf8')).financeTransactions || [])
+      .filter(row => row && row.scope === 'field').map(row => row.id).sort();
+    const expectedOffice = [...ids, ...fieldIds].sort();
+    check('١ المكتب والمدير العام: نفس صفوف المالية بالظبط + الميداني للمكتب بس',
+      r.status === 200 && officeRes.status === 200 && JSON.stringify(officeIds) === JSON.stringify(expectedOffice),
+      `office(status=${officeRes.status})=${JSON.stringify(officeIds)} gm(status=${r.status})=${JSON.stringify(ids)} ميداني=${JSON.stringify(fieldIds)} متوقع=${JSON.stringify(expectedOffice)}`);
   }
 
   // ── بند 1: جهاز دوره مش معروف (مفيش حساب) ما بياخدش مالية ──
