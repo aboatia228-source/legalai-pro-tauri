@@ -2638,28 +2638,28 @@ async function startServer() {
     /* اللوج مايكسرش التشغيل */
   }
 
-  // طابور الاعتماد اتشال من البرنامج. أي سجل قديم متطبع `pending_review` من
-  // إصدار سابق بيتحوّل «معتمد» مرة واحدة عند الإقلاع، وإلا كان بيفضل مخفي
-  // للأبد لأن السحب بيرمي الحالة دي (server.ts:2883). اللي المكتب حسمه
-  // (`approved` / `rejected`) ما بيتلمسش.
+  // طابور الاعتماد بيفضل زي ما هو بعد إعادة التشغيل.
+  // كان هنا تحويل تلقائي لأي صف `pending_review` لـ«معتمد» + مسح كامل
+  // لـ`pendingApprovals` عند كل إقلاع — يعني تعديل جهاز بنسخة أقدم كان
+  // بيتسجل معلّق، وأول إعادة تشغيل كانت بتحوّله «معتمد» من غير مراجعة، أو
+  // بتمسحه. الاتنين اتشالوا: مفيش تحويل تلقائي، ومفيش مسح.
+  // اللي بيفضل: تقليم بحد أقصى بيحافظ على كل الصفوف المعلّقة، وبيشيل المحسومة
+  // القديمة بس لو الطابور زاد عن الحد.
   if (officeDbStore && typeof officeDbStore === 'object') {
-    let released = 0;
-    for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'financeTransactions', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases']) {
-      const list = (officeDbStore as any)[key];
-      if (!Array.isArray(list)) continue;
-      for (const row of list) {
-        if (row && row.approval_status === 'pending_review') {
-          row.approval_status = 'approved';
-          released += 1;
-        }
-      }
+    const MAX_PENDING_APPROVALS = 500;
+    const queue: any[] = Array.isArray((officeDbStore as any).pendingApprovals) ? (officeDbStore as any).pendingApprovals : [];
+    if (queue.length > MAX_PENDING_APPROVALS) {
+      const open = queue.filter((i: any) => i && i.status === 'pending_review');
+      const closed = queue
+        .filter((i: any) => !i || i.status !== 'pending_review')
+        .sort((a: any, b: any) => String(a?.at || '').localeCompare(String(b?.at || '')));
+      const room = Math.max(0, MAX_PENDING_APPROVALS - open.length);
+      (officeDbStore as any).pendingApprovals = [...open, ...closed.slice(Math.max(0, closed.length - room))];
+      console.log(
+        '[approvals] pruned queue:', queue.length, '->', (officeDbStore as any).pendingApprovals.length,
+        'pending kept:', open.length
+      );
     }
-    if (Array.isArray((officeDbStore as any).pendingApprovals) && (officeDbStore as any).pendingApprovals.length) {
-      const open = (officeDbStore as any).pendingApprovals.filter((i: any) => i && i.status === 'pending_review').length;
-      (officeDbStore as any).pendingApprovals = [];
-      if (open > 0) console.log('[store] released pending approvals:', open);
-    }
-    if (released > 0) console.log('[store] released pending records:', released);
   }
 
   const STORE_COLLECTION_KEYS = [
@@ -4271,6 +4271,12 @@ async function startServer() {
           });
         }
       }
+      // بصمة الطابور قبل التعارض: الصفوف المعلّقة والمراجعات بتتغيّر هنا حتى
+      // لو الدفعة اترفضت بالكامل، ولازم تتكتب على القرص.
+      const approvalsSigBefore = JSON.stringify({
+        pending: Array.isArray(nextStore.pendingApprovals) ? nextStore.pendingApprovals.length : 0,
+        reviews: Array.isArray(nextStore.reviewCases) ? nextStore.reviewCases.length : 0,
+      });
       // تعارض جهاز مع نسخة المكتب بيتسجل كاقتراح معلّق، وبعدها بيترفع لقائمة
       // المراجعة. فشل التسجيل مايوقفش الدفع: التعديل اتحفظ فوق، والخطأ بيتسجل.
       // ونفس الجهاز ما بيفتحش مراجعة تانية بنفس التعديل — مفتاح واحد لكل
@@ -4329,8 +4335,15 @@ async function startServer() {
       ensureClientFileNumbers(nextStore);
       ensureOpponentRecords(nextStore);
       officeDbStore = nextStore;
-      // دفعة اترفضت بالكامل بقاعدة دور: مفيش أي سجل دخل، فمفيش كتابة على المخزن.
-      const nothingApplied = report.applied.length === 0 && rejectedRecords.length > 0;
+      // دفعة اترفضت بالكامل بقاعدة دور: مفيش أي سجل دخل، فمفيش كتابة على المخزن —
+      // إلا لو الطابور أو المراجعات اتغيّرت، لأن التعارض بيسجّل صفوف معلّقة
+      // ومحتاج يتكتب على القرص، وإلا بتضيع بعد أول إعادة تشغيل.
+      const approvalsSigAfter = JSON.stringify({
+        pending: Array.isArray(nextStore.pendingApprovals) ? nextStore.pendingApprovals.length : 0,
+        reviews: Array.isArray(nextStore.reviewCases) ? nextStore.reviewCases.length : 0,
+      });
+      const approvalsChanged = approvalsSigBefore !== approvalsSigAfter;
+      const nothingApplied = report.applied.length === 0 && rejectedRecords.length > 0 && !approvalsChanged;
       const persisted = nothingApplied ? false : persistOfficeDbStoreSync();
       // سطر واحد لكل مزامنة ناجحة: مين، وكم سجل دخل، وكم اترفض، وهل الحفظ تم.
       console.log(
