@@ -59,13 +59,17 @@ try {
   const browser = await chromium.launch();
 
   // ١) نسخة المكتب: هوية صريحة، مفيش دخول ولا اقتران
-  const officeCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  // هوية واجهة المكتب بتتحقق بهيدر سر المكتب (server.ts:726-729)، والسكربتات
+  // التانية بتعمله بنفس الطريقة. من غير الهيدر النداء بيبقى «جهاز مجهول».
+  const uiHeaders = office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {};
+  const officeCtx = await browser.newContext({ viewport: { width: 1366, height: 768 }, extraHTTPHeaders: uiHeaders });
   await officeCtx.addInitScript(() => { window.appRuntime = { kind: 'office' }; });
   const officePage = await officeCtx.newPage();
   await officePage.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
   await officePage.waitForTimeout(6000);
   const officeText = await screenText(officePage);
   check('نسخة المكتب مفيهاش شاشة تسجيل الدخول', !officeText.includes('تسجيل الدخول'));
+  check('نسخة المكتب مش واقفة على «دخول الأجهزة»', !officeText.includes('دخول الأجهزة'));
   check('نسخة المكتب مفيهاش فورم ربط الجهاز', !officeText.includes('ربط الجهاز بالمكتب'));
   check('نسخة المكتب بتفتح الرئيسية', officeText.includes('الرئيسية') || officeText.includes('الرول'));
 
@@ -83,13 +87,18 @@ try {
   await officeCtx.close();
 
   // ٢) نسخة جهاز بلا ربط: لازم تفضل على شاشة الدخول
+  // الجهاز العادي مالوش سر واجهة المكتب — لو بعتنا الهيدر هنا بنبقى بنختبر
+  // المكتب متنكّر في جهاز، مش جهاز حقيقي.
   const deviceCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   await deviceCtx.addInitScript(() => { window.appRuntime = { kind: 'device' }; });
   const devicePage = await deviceCtx.newPage();
   await devicePage.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
   await devicePage.waitForTimeout(6000);
   const deviceText = await screenText(devicePage);
-  check('جهاز بلا ربط بيشوف شاشة تسجيل الدخول', deviceText.includes('تسجيل الدخول'));
+  // شاشة دخول الجهاز في التطبيق عنوانها «دخول الأجهزة» (مش «تسجيل الدخول»)،
+  // والفحص القديم كان بيدوّر على النص الغلط.
+  check('جهاز بلا ربط بيقف على شاشة «دخول الأجهزة»', deviceText.includes('دخول الأجهزة'));
+  check('جهاز بلا ربط مش شايف الشاشة الرئيسية', !deviceText.includes('الرئيسية'));
   await deviceCtx.close();
   await browser.close();
 } finally {
