@@ -590,9 +590,23 @@ export default function App() {
     const pendingCount = Number((sync as any).pendingSyncCount) || 0;
     const officeHost = isOfficeHostEdition();
     if (officeHost) {
-      return officeStatus === 'active'
-        ? { tone: 'ok' as const, label: 'متصل', title: 'الإنترنت وشبكة المكتب شغالين.', detail: 'البرنامج شغال على بيانات المكتب على الجهاز ده.', lastUpload }
-        : { tone: 'bad' as const, label: 'غير متصل', title: 'الإنترنت أو شبكة المكتب واقفة.', detail: 'البرنامج شغال عادي على بيانات الجهاز ده.', lastUpload };
+      // تلات حالات مفهومة على جهاز المكتب، مش اتنين:
+      //  شغال · شغال بس شبكة المكتب (Tailscale) واقفة · فيه مشكلة.
+      // «غير متصل» على مكتب شغال بتتقري كأنها عطل، والمكتب فعلاً بيكتب
+      // ويقرا من مخزنه — اللي واقف هو وصول الأجهزة التانية.
+      if (problem) {
+        return { tone: 'bad' as const, label: 'فيه مشكلة', title: sync.syncErrorDetail || 'آخر محاولة مزامنة فشلت.', detail: causeText, lastUpload };
+      }
+      if (officeStatus !== 'active') {
+        return {
+          tone: 'ok' as const,
+          label: 'المكتب شغال',
+          title: 'شبكة المكتب (Tailscale) واقفة.',
+          detail: 'البرنامج شغال على بيانات المكتب على الجهاز ده؛ الأجهزة التانية مش هتوصل لحد ما شبكة المكتب ترجع.',
+          lastUpload,
+        };
+      }
+      return { tone: 'ok' as const, label: 'متصل', title: 'الإنترنت وشبكة المكتب شغالين.', detail: 'البرنامج شغال على بيانات المكتب على الجهاز ده.', lastUpload };
     }
     if (problem) {
       return { tone: 'bad' as const, label: 'غير متصل', title: sync.syncErrorDetail || 'آخر محاولة مزامنة فشلت.', detail: causeText, lastUpload };
