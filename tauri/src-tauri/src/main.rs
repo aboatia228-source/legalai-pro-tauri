@@ -410,17 +410,18 @@ fn hub_health_body(port: u16, read_timeout_secs: u64) -> Option<String> {
     Some(body)
 }
 
-/// المخزن جاهز = الهب ردّ على /api/health وفي ردّه مسار مخزن ومصدره مش فشل.
+/// المخزن جاهز = الهب ردّ على /api/health وقال إن المخزن جاهز ومصدره مش فشل.
+/// الرد العام مبقاش فيه مسار المخزن (ده كان بيتعرض لأي حد على الشبكة)، فبنقرا
+/// العلامة المخصصة: storeReady / storeSource.
 fn hub_store_ready(port: u16) -> bool {
     let Some(body) = hub_health_body(port, 12) else {
         return false;
     };
     match serde_json::from_str::<serde_json::Value>(&body) {
         Ok(json) => {
-            let store = json.get("store");
-            let path = store.and_then(|s| s.get("path")).and_then(|v| v.as_str()).unwrap_or("");
-            let source = store.and_then(|s| s.get("source")).and_then(|v| v.as_str()).unwrap_or("");
-            !path.is_empty() && source != "failed"
+            let ready = json.get("storeReady").and_then(|v| v.as_bool()).unwrap_or(false);
+            let source = json.get("storeSource").and_then(|v| v.as_str()).unwrap_or("");
+            ready && source != "failed"
         }
         // لو الجسم اتقطّع (chunked أو قراءة ناقصة) بنعتبره مش جاهز ونعيد،
         // مش بنفتح النافذة على شك.

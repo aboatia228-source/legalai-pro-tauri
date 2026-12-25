@@ -1237,8 +1237,27 @@ async function startServer() {
     pid: process.pid,
   };
 
-  app.get('/api/health', (_req, res) => {
+  // حالة الاستماع الفعلية: بتتحدد وقت الإقلاع من bindMode، مش من قيمة مخزنة.
+  let hubBindState: { mode: string; addrs: string[]; note: string; listening: string[] } = {
+    mode: 'unknown', addrs: [], note: '', listening: [],
+  };
+
+  app.get('/api/health', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    // الرد العام: أي حد على الشبكة بيشوفه، فمفيهوش مسار مخزن ولا أعداد موكلين
+    // ولا قايمة واجهات. اللي بيفضل: الخدمة حية + هل المخزن جاهز.
+    // التفاصيل الكاملة لواجهة المكتب بس (سرها)، وهي اللي بتعرضها لصاحب المكتب.
+    if (!isOfficeUiRequest(req)) {
+      return res.json({
+        success: true,
+        service: 'office-sync',
+        apiVersion: HUB_API_VERSION,
+        app: 'legalai-hub',
+        ready: true,
+        storeReady: storeLoadSource !== 'failed',
+        storeSource: String(storeLoadSource || ''),
+      });
+    }
     return res.json({
       success: true,
       // هوية الخدمة: الغلاف بيسأل قبل ما يشغّل سيرفر جديد — لو البورت بيرد
@@ -1255,7 +1274,7 @@ async function startServer() {
         hubUrl: hubPublicUrl(),
         meshPort: Number(ensureStoreInitialized().meshConfig?.port) || 5050,
         meshIp: String(ensureStoreInitialized().meshConfig?.meshIp || ''),
-        bindMode: String(ensureStoreInitialized().meshConfig?.bindMode || 'all'),
+        bindMode: hubBindState.mode || String(ensureStoreInitialized().meshConfig?.bindMode || 'all'),
         qrCarries: 'hubUrl',
         // الواجهات اللي السيرفر بيسمع عليها فعلاً — اللوحة بتعرضها من هنا،
         // مش من قيمة مخزنة. كل عنوان متاح للربط دلوقتي، بالاسم والنوع.
@@ -1270,7 +1289,9 @@ async function startServer() {
             return { lan: [], mesh: [] };
           }
         })(),
-        listening: String(ensureStoreInitialized().meshConfig?.bindMode || 'all') === 'vpn' ? 'vpn' : 'all',
+        // اللي السيرفر سامع عليه فعلًا، مش النية المخزنة.
+        listening: hubBindState.listening.length ? hubBindState.listening.join(',') : 'loopback',
+        bindNote: hubBindState.note || '',
       },
       // حالة الحفظ على القرص: لو فشل، الواجهة بتقولها للمستخدم بالمسار والسبب.
       storeRevision: STORE_REVISION,
@@ -1935,7 +1956,9 @@ async function startServer() {
   // حالة هوية المكتب: قراءة بس — عشان الشاشة تعرف من أول تحميل إن الهوية
   // ناقصة وتوري طريق الإصلاح، بدل ما تنتظر محاولة فاشلة.
   app.get('/api/office/identity', (req, res) => {
-    if (!isLoopbackRequest(req)) {
+    // هوية المكتب من جهاز المكتب بس، وبسر واجهة المكتب — الاتصال المحلي لوحده
+    // مش كفاية (أي عملية على نفس الجهاز كانت بتقراها).
+    if (!isLoopbackRequest(req) || !isOfficeUiRequest(req)) {
       return res.status(403).json({ success: false, error: 'OFFICE_ONLY' });
     }
     const current = String((ensureStoreInitialized() as any).officeId || '');
@@ -1945,16 +1968,15 @@ async function startServer() {
       officeId: onDisk,
       missing: !onDisk,
       storeLoadSource,
-      storePath: DB_STORAGE_PATH,
     });
   });
 
   app.post('/api/office/identity', (req, res) => {
-    if (!isLoopbackRequest(req)) {
+    if (!isLoopbackRequest(req) || !isOfficeUiRequest(req)) {
       return res.status(403).json({
         success: false,
         error: 'OFFICE_ONLY',
-        message: 'تثبيت هوية المكتب من جهاز المكتب نفسه بس.',
+        message: 'تثبيت هوية المكتب من جهاز المكتب نفسه بس، وبسر واجهة المكتب.',
       });
     }
     if (storeLoadSource === 'failed') {
@@ -9038,23 +9060,79 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   }
 
   const httpServer = http.createServer(app);
+  // سيرفر تاني للـloopback: البرنامج نفسه (الواجهة والغلاف) لازم يوصل دايمًا،
+  // حتى في وضع «VPN بس».
+  const loopbackServer = http.createServer(app);
 
-  // بلا عنوان: يستمع على IPv6 و IPv4 معاً. على ويندوز يُحل localhost إلى ::1
-  // أولاً، فربط 0.0.0.0 وحده قد يجعل المتصفح يفشل في الوصول أحياناً.
-  const onListening = () => {
-    console.log(`Server running on http://0.0.0.0:${PORT} (Mesh VPN API)`);
+  // bindMode بقى له أثر حقيقي: بنحدد العنوان اللي بنسمع عليه من الواجهات
+  // الموجودة فعلًا على الجهاز. لو الواجهة المطلوبة مش موجودة، **مش بنرجع**
+  // لـ0.0.0.0 كبديل — بنسمع على loopback بس وبنقول إن المزامنة مش شغالة.
+  const planBind = () => {
+    const store = ensureStoreInitialized();
+    const raw = String(store?.meshConfig?.bindMode || 'all');
+    const mode = raw === 'vpn' || raw === 'mesh_only' ? 'vpn' : raw === 'lan' ? 'lan' : 'all';
+    let info: any = {};
+    try { info = detectServerNetworkInterfaces(); } catch { info = {}; }
+    const list = (value: any): any[] => (Array.isArray(value) ? value : []);
+    const ipOf = (items: any[]) => {
+      for (const item of items) {
+        const ip = String(typeof item === 'string' ? item : item?.address || item?.ip || '').trim();
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) && !ip.startsWith('127.')) return ip;
+      }
+      return '';
+    };
+    const meshIp = ipOf(list(info?.meshInterfaces || info?.allMeshInterfaces));
+    const lanIp = ipOf(list(info?.lanInterfaces || info?.allLanInterfaces));
+    if (mode === 'vpn') {
+      if (!meshIp) {
+        return { mode, addrs: [] as string[], note: 'BIND_INTERFACE_MISSING: مفيش واجهة Tailscale على الجهاز — السيرفر على 127.0.0.1 بس، والمزامنة مع الأجهزة مش شغالة.' };
+      }
+      return { mode, addrs: [meshIp], note: '' };
+    }
+    if (mode === 'lan') {
+      if (!lanIp) {
+        return { mode, addrs: [] as string[], note: 'BIND_INTERFACE_MISSING: مفيش واجهة شبكة محلية — السيرفر على 127.0.0.1 بس، والمزامنة مع الأجهزة مش شغالة.' };
+      }
+      return { mode, addrs: [lanIp], note: '' };
+    }
+    // «الاتنين»: كل واجهات الجهاز (شبكة محلية + Tailscale).
+    return { mode: 'all', addrs: ['0.0.0.0'], note: '' };
   };
 
+  const plan = planBind();
+  hubBindState = { mode: plan.mode, addrs: plan.addrs, note: plan.note, listening: ['127.0.0.1'] };
+  const describe = () => hubBindState.listening.join(',');
+
   httpServer.on('error', (err: any) => {
-    if (err && err.code === 'EAFNOSUPPORT') {
-      httpServer.listen(PORT, '0.0.0.0', onListening);
-      return;
-    }
-    console.error('[server] listen failed:', err);
+    // فشل ربط الواجهة المطلوبة مش بيحوّلنا لكل الواجهات: بنقول السبب ونكمل
+    // على loopback بس.
+    hubBindState = {
+      ...hubBindState,
+      note: `BIND_FAILED: ${err?.code || ''} ${String(err?.message || err)} — السيرفر على 127.0.0.1 بس.`,
+      listening: ['127.0.0.1'],
+    };
+    console.error('[server] listen failed on requested interface:', err?.code || err);
   });
 
   try { loadTransferIndex(); } catch { /* فهرس مش متاح */ }
-  httpServer.listen(PORT, onListening);
+
+  // loopback دايمًا. لو اخترنا 0.0.0.0 مش بنحتاجه (بيغطيه).
+  if (!plan.addrs.includes('0.0.0.0')) {
+    loopbackServer.listen(PORT, '127.0.0.1', () => {
+      console.log(`Server running on http://127.0.0.1:${PORT} (office loopback)`);
+    });
+    loopbackServer.on('error', (err: any) => console.error('[server] loopback listen failed:', err?.code || err));
+  }
+
+  if (plan.addrs.length) {
+    const primary = plan.addrs[0];
+    httpServer.listen(PORT, primary, () => {
+      hubBindState = { ...hubBindState, listening: ['127.0.0.1', primary] };
+      console.log(`Server listening on ${describe()}:${PORT} (bindMode=${hubBindState.mode})`);
+    });
+  } else {
+    console.warn(`[server] ${plan.note}`);
+  }
 }
 
 startServer();
