@@ -1,0 +1,35 @@
+name: Soak (8 devices)
+
+# حمل حقيقي: ٨ أجهزة بتضرب المكتب بنداءات متزامنة لمدة ساعة، مع قياس RSS
+# والسوكتات والـfds كل ٥ ثواني. بيفشل لو العملية وقعت أو السوكتات/الذاكرة
+# طلعت بلا حدود. تشغيل يدوي فقط (بياخد ساعة من كوتة Actions).
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'مدة الحمل بالدقايق'
+        required: false
+        default: '60'
+
+jobs:
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: office
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: تثبيت الحزم
+        run: npm ci --no-audit --no-fund
+      - name: بناء الهب والواجهة
+        run: npm run build
+      - name: تنزيل متصفح الفحص
+        run: npx playwright install --with-deps chromium
+      - name: حمل ٨ أجهزة
+        env:
+          LOAD_MINUTES: ${{ github.event.inputs.minutes }}
+        run: node scripts/uitest/server-load-8devices.mjs
