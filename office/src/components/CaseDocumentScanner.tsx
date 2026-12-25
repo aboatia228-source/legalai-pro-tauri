@@ -131,7 +131,7 @@ export function CaseDocumentScanner({
       throw new Error('لا يوجد مسار مجلد محفوظ لهذه القضية. افتح بيانات القضية واحفظ مسار مجلدها أولاً.');
     }
 
-    const documentId = `scan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const documentId = `scan_${crypto.randomUUID()}`;
     const desktop = window.hostApi;
     let filePath = '';
 

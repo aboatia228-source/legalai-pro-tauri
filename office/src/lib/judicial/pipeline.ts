@@ -54,24 +54,30 @@ function parseDraft(text: string): DraftShape | null {
   if (first >= 0 && last > first) candidates.push(raw.slice(first, last + 1));
   for (const candidate of candidates) {
     try {
-      const parsed = JSON.parse(candidate) as Partial<DraftShape>;
-      if (parsed && typeof parsed.subjectBody === 'string') {
+      const parsed: unknown = JSON.parse(candidate);
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        typeof (parsed as Partial<DraftShape>).subjectBody === 'string'
+      ) {
+        const draft = parsed as Partial<DraftShape>;
         return {
-          suggestedTitle: String(parsed.suggestedTitle || ''),
-          marginTitle: String(parsed.marginTitle || parsed.suggestedTitle || ''),
-          subjectBody: String(parsed.subjectBody || ''),
-          requestsBody: String(parsed.requestsBody || ''),
-          legalArticles: String(parsed.legalArticles || ''),
-          defenses: Array.isArray(parsed.defenses)
-            ? parsed.defenses.map((defense) => ({
+          suggestedTitle: String(draft.suggestedTitle || ''),
+          marginTitle: String(draft.marginTitle || draft.suggestedTitle || ''),
+          subjectBody: String(draft.subjectBody || ''),
+          requestsBody: String(draft.requestsBody || ''),
+          legalArticles: String(draft.legalArticles || ''),
+          defenses: Array.isArray(draft.defenses)
+            ? draft.defenses.map((defense) => ({
                 title: String((defense as any)?.title || ''),
                 type: String((defense as any)?.type || ''),
                 legalBasis: String((defense as any)?.legalBasis || ''),
                 explanation: String((defense as any)?.explanation || ''),
               }))
             : [],
-          refinementNotes: Array.isArray(parsed.refinementNotes)
-            ? parsed.refinementNotes.map((note) => String(note))
+          refinementNotes: Array.isArray(draft.refinementNotes)
+            ? draft.refinementNotes.map((note) => String(note))
             : [],
         };
       }
