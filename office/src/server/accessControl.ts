@@ -76,7 +76,8 @@ let officeAuthorityProfile: RoleProfile = {
   uid: 'office',
   email: '',
   displayName: 'جهاز المكتب',
-  role: 'office',
+  // جهاز المكتب مالوش دور: معرّفه من السجل هو اللي بيعطيه صلاحيته.
+  role: '' as unknown as RoleProfile['role'],
   branchId: 'main',
 };
 

@@ -264,6 +264,11 @@ function detectServerNetworkInterfaces() {
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
+  // آخر نتيجة حفظ: مكانها هنا (مش جنب دوال الحفظ) لأن إقلاع هوية المكتب
+  // و/api/health بيقروها قبل ما كود الحفظ يتحمّل — و`let` متأخر بيرمي
+  // ReferenceError في أول تشغيل على جهاز جديد، فالهوية ما بتتقريش أصلاً.
+  let lastPersistOkAt = '';
+  let lastPersistError = '';
   // مجلد البيانات أول حاجة: مسار المنافذ والمخزن والنسخ كلهم بيتبنوا عليه.
   // (كان معرّف تحت أول استخدام بيه، فكان بيرمي ReferenceError في أول تشغيل
   // على جهاز جديد وملف المنافذ ما بيتكتبش.)
@@ -960,7 +965,7 @@ async function startServer() {
   });
 
   // ---------- المستخدمون: يُعرَّفون هنا فقط، وتُدفع أدوارهم للأجهزة ----------
-  const HUB_ROLES = ['office', 'general_manager', 'assistant_lawyer'];
+  const HUB_ROLES = ['general_manager', 'assistant_lawyer'];
   const HUB_MODULES = [
     'dashboard',
     'clients',
@@ -2145,10 +2150,11 @@ async function startServer() {
       }
       // الرمز يتصدر دائماً بدور وفرع الحساب نفسه، فالربط لا يغيّر صلاحيات الحساب.
       const role = String((account && account.role) || body.role || 'assistant_lawyer');
-      if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
       // «المكتب» مش دور تليفون: المكتب هو الكمبيوتر نفسه. قبل كده كان الربط
       // بدور office بينجح ويقعد يترفض بعدين بـ403 على /api/sync — رفض متأخر
       // من غير سبب مسمّى. دلوقتي بيترفض عند الباب بكوده.
+      // والفحص ده قبل فحص HUB_ROLES: «office» مش دور في النظام خلاص، فلو
+      // سبق الفحص العام كان الرفض بيرجع BAD_ROLE ويضيّع السبب الحقيقي.
       if (role === 'office') {
         return res.status(403).json({
           success: false,
@@ -2156,6 +2162,7 @@ async function startServer() {
           message: 'دور «المكتب» لجهاز المكتب الرئيسي نفسه. للتليفون: الرئيس أو المحامي.',
         });
       }
+      if (!HUB_ROLES.includes(role)) return res.status(400).json({ success: false, error: 'BAD_ROLE' });
       const list = hubPairingTokens();
       // المنفذ الحقيقي اللي الطلب وصل عليه — مش ثابت مكتوب. لو المكتب اشتغل
       // على منفذ تاني (3000 مشغول)، الـQR لازم يحمل الرقم اللي بيسمع عليه فعلًا.
@@ -6819,9 +6826,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   // آخر نتيجة حفظ: بتتعرض في /api/health عشان الواجهة تقولها للمستخدم بدل
   // ما الحفظ يفشل في صمت والبيانات تختفي بعد إعادة التشغيل.
-  let lastPersistOkAt = '';
-  let lastPersistError = '';
-
   /**
    * أرقام ملفات الموكلين: رقم لكل موكل، بيتاخد مرة واحدة، ما بيتغيّرش، وما
    * بيتعاد استخدامه — حتى لو الموكل اتحذف. الرقم هو هوية المجلد على القرص،
