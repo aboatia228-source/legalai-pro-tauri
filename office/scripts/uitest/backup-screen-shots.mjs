@@ -178,10 +178,10 @@ const openBackupScreen = async () => {
   await page.setExtraHTTPHeaders(office.officeUiSecret ? { 'x-legalai-office-ui': office.officeUiSecret } : {});
   await page.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(4500);
-  const more = page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/ }).first();
+  const more = page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/, exact: true }).first();
   await more.click({ timeout: 8000 });
   await page.waitForTimeout(700);
-  await page.getByRole('button', { name: 'النسخ الاحتياطي' }).first().click({ timeout: 8000 });
+  await page.getByRole('button', { name: 'النسخ الاحتياطي', exact: true }).first().click({ timeout: 8000 });
   await page.waitForTimeout(1200);
 };
 const restorePass = () => page.locator('input[type="password"]').last();
