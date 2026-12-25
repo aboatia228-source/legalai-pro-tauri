@@ -58,6 +58,8 @@ export interface SessionState {
   detail: string | null;
   /** يعمل محلياً بلا ربط: لا مزامنة ولا بانرات خطأ. */
   localOnly?: boolean;
+  /** جهاز المكتب نفسه (مش حساب مستخدم): معرّفه من سجل officeDevice. */
+  officeIdentity?: { deviceId: string } | null;
 }
 
 const PROFILE_CACHE_KEY = 'app_role_profile_cache';
@@ -372,6 +374,7 @@ export function useSession(): SessionController {
       setState({
         status: 'ready',
         profile: who.profile,
+        officeIdentity: who.officeIdentity || null,
         authUser: {
           uid: who.profile.uid,
           email: who.profile.email || null,

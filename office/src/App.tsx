@@ -111,8 +111,10 @@ export default function App() {
   // ميداني من الكمبيوتر، لازم يتنسب للمستخدم اللي على الجهاز نفسه — مش لكيان
   // «المكتب» — عشان يتحسب في مصروفاته هو وفي إجمالي المحامي الصح.
   const [deskUserProfile, setDeskUserProfile] = useState<RoleProfile | null>(null);
+  // جهاز المكتب بيتعرف من هويته اللي الهب رجّعها، مش من معرّف مستخدم ثابت.
+  const officeDeviceIdentity = session.state.officeIdentity || null;
   useEffect(() => {
-    if (!roleProfile || roleProfile.uid !== 'office') {
+    if (!officeDeviceIdentity) {
       setDeskUserProfile(null);
       return;
     }
@@ -1154,7 +1156,7 @@ export default function App() {
             {activeTab === 'field-expenses' && canAccess('field-expenses') && (
               <FieldExpensesTab
                 actor={deskUserProfile || roleProfile}
-                readOnly={roleProfile?.uid === 'office'}
+                readOnly={Boolean(officeDeviceIdentity)}
                 transactions={visibleFinance}
                 cases={visibleCases}
                 onSave={store.handleSaveTransaction}
