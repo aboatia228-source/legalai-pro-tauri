@@ -64,9 +64,17 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Start-Process -FilePath .\old-setup.exe -ArgumentList '/S' -Wait
-          $exe = Join-Path $env:LOCALAPPDATA 'Legal AI Pro T\Legal AI Pro T.exe'
-          if (-not (Test-Path $exe)) { Get-ChildItem $env:LOCALAPPDATA -Directory | ForEach-Object { Write-Host $_.Name }; Write-Error 'النسخة القديمة ما اتثبتتش'; exit 1 }
+          Start-Process -FilePath .\old-setup.exe -ArgumentList '/S' -PassThru -Wait | ForEach-Object { Write-Host "OLD_INSTALL_EXIT=$($_.ExitCode)" }
+          Start-Sleep -Seconds 5
+          # مسار التثبيت مش ثابت بين النسخ: بندوّر على البرنامج تحت مجلدات المستخدم.
+          $cands = @()
+          foreach ($root in @($env:LOCALAPPDATA, $env:APPDATA, (Join-Path $env:LOCALAPPDATA 'Programs'))) {
+            if (Test-Path $root) { $cands += Get-ChildItem $root -Recurse -Filter 'Legal AI Pro*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*setup*' } }
+          }
+          $cands | ForEach-Object { Write-Host "CANDIDATE $($_.FullName)" }
+          $exe = ($cands | Where-Object { $_.Name -like '*Legal AI Pro*' } | Select-Object -First 1).FullName
+          if (-not $exe) { Write-Error 'النسخة القديمة ما اتثبتتش (مفيش exe)'; exit 1 }
+          Write-Host "OLD_EXE=$exe"
           Start-Process -FilePath $exe
           Start-Sleep -Seconds 25
           $node = Get-Process node -ErrorAction SilentlyContinue
@@ -80,16 +88,16 @@ jobs:
           $p = Start-Process -FilePath .\new-setup.exe -ArgumentList '/S' -PassThru -Wait
           Write-Host "NEW_INSTALL_EXIT=$($p.ExitCode)"
           if ($p.ExitCode -ne 0) { Write-Error "المثبّت رجع $($p.ExitCode)"; exit 1 }
-          $exe = Join-Path $env:LOCALAPPDATA 'Legal AI Pro T\Legal AI Pro T.exe'
-          $node = Join-Path $env:LOCALAPPDATA 'Legal AI Pro T\node.exe'
-          if (-not (Test-Path $node)) { Write-Error 'node.exe مش موجود بعد التثبيت — تثبيت ناقص'; exit 1 }
-          Write-Host "NODE_SIZE=$((Get-Item $node).Length)"
+          $node = Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'node.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $node) { Write-Error 'node.exe مش موجود بعد التثبيت — تثبيت ناقص'; exit 1 }
+          Write-Host "NODE_SIZE=$($node.Length) PATH=$($node.FullName)"
 
       - name: تشغيل النسخة الجديدة والتحقق من /api/health
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $exe = Join-Path $env:LOCALAPPDATA 'Legal AI Pro T\Legal AI Pro T.exe'
+          $exe = (Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter 'Legal AI Pro*.exe' -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike '*setup*' } | Select-Object -First 1).FullName
+          if (-not $exe) { Write-Error 'البرنامج مش موجود بعد التثبيت'; exit 1 }
           Start-Process -FilePath $exe
           $ok = $false
           for ($i = 0; $i -lt 40; $i++) {
