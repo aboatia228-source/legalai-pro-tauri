@@ -5,9 +5,15 @@ name: Acceptance (server suites)
 # الحذف، الملفات الواردة، والمصروف الميداني.
 on:
   push:
-    # فرع واحد بيتبني منه: final/m110
+    # خط الإصدار الرئيسي + فروع الإصدار
     branches:
+      - main
       - final/m110
+      - 'release/**'
+  # الحماية على main بتحتاج فحص مطلوب، والفحص مش بيشتغل على PR من غير السطر ده.
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -76,6 +82,12 @@ jobs:
         env:
           UI_ROUNDS: '1'
         run: node scripts/uitest/run-ui.mjs
+
+      # بوابة «طلباتي» (١٥ فحص): مكتبة ٤٨١ قالب، بحث، تصفية، تعبئة، حفظ، ومنع الدور الممنوع
+      - name: بوابة «طلباتي» — ١٥ فحص
+        env:
+          MR_SHOTS_DIR: ${{ runner.temp }}
+        run: node scripts/uitest/my-requests.mjs
 
       # مصفوفة القواعد (٤٩ قاعدة): اتنقلت من ويندوز للينكس بقرار ٢٤ ديسمبر.
       # ١١ خلية كانت بتحمر على runner ويندوز وبتعدّي على نفس الكوميت على لينكس،

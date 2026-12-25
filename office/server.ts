@@ -65,6 +65,18 @@ import { makeNoticeFeed } from './src/server/noticeFeed';
 
 dotenv.config();
 
+/** خطأ HTTP يحمل status وerror مع stack حقيقي بدل رمي كائن عادي. */
+class HttpError extends Error {
+  readonly status: number;
+  readonly error: string;
+  constructor(status: number, error: string, message: string) {
+    super(message);
+    this.name = 'HttpError';
+    this.status = status;
+    this.error = error;
+  }
+}
+
 // Re-read a short window on delta pulls so equal-millisecond updates are not
 // skipped by strict cursor comparisons. Receivers merge by stable record ID.
 const SYNC_CURSOR_OVERLAP_MS = 2_000;
@@ -594,7 +606,7 @@ async function startServer() {
         const stat = fs.statSync(filePath);
         const sha256 = crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
         const doc = {
-          id: existingDoc?.id || `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          id: existingDoc?.id || `doc_${crypto.randomUUID()}`,
           title: safeName.replace(/\.[^.]+$/, ''),
           file_name: safeName,
           file_path: filePath,
@@ -2949,7 +2961,7 @@ async function startServer() {
         const manifest = readWebTransferManifest(id);
         const uuid = String(record.uuid || record.id || record.record_uuid || '');
         if (!manifest || !manifest.completed || manifest.device_id !== deviceId || manifest.record_uuid !== uuid || !fs.existsSync(manifest.completed_path)) {
-          throw { status: 409, error: 'FILE_TRANSFER_NOT_COMMITTED', message: 'لا يمكن اعتماد السجل قبل اكتمال نقل الملف والتحقق منه.' };
+          throw new HttpError(409, 'FILE_TRANSFER_NOT_COMMITTED', 'لا يمكن اعتماد السجل قبل اكتمال نقل الملف والتحقق منه.');
         }
         const safeCommittedPath = path.resolve(manifest.completed_path);
         let dataUrl = '';
@@ -5816,7 +5828,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
         return res.json({ success: true, alreadyRegistered: true, document: existing });
       }
       const doc = {
-        id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        id: `doc_${crypto.randomUUID()}`,
         title: fileName.replace(/\.[^.]+$/, ''),
         file_name: fileName,
         file_path: fullPath,
