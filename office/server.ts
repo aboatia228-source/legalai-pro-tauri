@@ -7320,7 +7320,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           const fullPath = path.join(dir, fileName);
           const stat = fs.statSync(fullPath);
           if (!stat.isFile()) return null;
-          const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
+          const parsed = readQuickBackup(fullPath);
           if (!parsed || !parsed.data) return null;
           const parsedMs = parsed.createdAt ? new Date(parsed.createdAt).getTime() : NaN;
           return {
@@ -7379,8 +7379,10 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       data: store,
     };
     const serialized = JSON.stringify(snapshot, null, 2);
+    // الملف بيتكتب مقفول: لو مفيش مفتاح جهاز، بنفشل باسمنا بدل ما نكتب نص مكشوف.
+    const sealedText = sealQuickBackup(serialized);
     const tempPath = `${filePath}.tmp-${Date.now()}`;
-    fs.writeFileSync(tempPath, serialized, 'utf-8');
+    fs.writeFileSync(tempPath, sealedText, { mode: 0o600 });
     fs.renameSync(tempPath, filePath);
     const prunedCount = options?.skipPrune ? 0 : pruneWebBackups(2, [fileName]);
     if (safeLabel === 'auto' && store.meshConfig) {
@@ -7395,7 +7397,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       prunedCount,
       label: safeLabel,
       createdAt: now.toISOString(),
-      sizeBytes: Buffer.byteLength(serialized, 'utf-8'),
+      sizeBytes: Buffer.byteLength(sealedText, 'utf-8'),
       counts: {
         cases: Array.isArray(store.cases) ? store.cases.filter((x: any) => !x?.isDeleted && !x?.is_deleted).length : 0,
         clients: Array.isArray(store.clients) ? store.clients.filter((x: any) => !x?.isDeleted && !x?.is_deleted).length : 0,
@@ -8534,6 +8536,79 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return res.json({ success: true, item: store.pendingApprovals[idx] });
   });
 
+  // ---- النسخة السريعة (JSON) بقت مقفولة ----
+  // الملف ده كان نص عادي فيه أسماء الموكلين والقضايا، وأي حد يفتحه من المستكشف
+  // كان بيقراه. دلوقتي بيتكتب مقفول بمفتاح الجهاز (نفس مفتاح قفل المخزن،
+  // AES-256-GCM)، والقفل بيتفتح على نفس الجهاز بس — وده كفاية لوظيفته: رجوع
+  // لحظي (Rollback) على نفس المكتب. النسخة اللي بتفتح على جهاز تاني هي
+  // النسخة الكاملة (.laip) بعبارة المرور.
+  const quickBackupKey = (): Buffer | null => {
+    const hex = String(process.env.LEGALAI_STORE_KEY || '').trim();
+    return /^[a-fA-F0-9]{64}$/.test(hex) ? Buffer.from(hex, 'hex') : null;
+  };
+  const isSealedQuickBackup = (raw: string) => raw.trimStart().startsWith('{"sealed-quick-backup"');
+  function sealQuickBackup(plain: string): string {
+    const key = quickBackupKey();
+    if (!key) {
+      throw new Error('QUICK_BACKUP_KEY_REQUIRED: مفيش مفتاح جهاز، ومش بنكتب نسخة سريعة مكشوفة. اقفل البرنامج وافتحه تاني.');
+    }
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+    return JSON.stringify({
+      'sealed-quick-backup': 'v1',
+      iv: iv.toString('base64'),
+      tag: cipher.getAuthTag().toString('base64'),
+      data: data.toString('base64'),
+    });
+  }
+  function openQuickBackup(raw: string): { text: string; sealed: boolean } {
+    if (!isSealedQuickBackup(raw)) return { text: raw, sealed: false };
+    const key = quickBackupKey();
+    if (!key) {
+      throw new Error('QUICK_BACKUP_KEY_MISSING: النسخة السريعة دي مقفولة بمفتاح الجهاز، والمفتاح مش موجود على الجهاز ده.');
+    }
+    const box = JSON.parse(raw);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(String(box.iv), 'base64'));
+    decipher.setAuthTag(Buffer.from(String(box.tag), 'base64'));
+    return {
+      text: Buffer.concat([decipher.update(Buffer.from(String(box.data), 'base64')), decipher.final()]).toString('utf8'),
+      sealed: true,
+    };
+  }
+  /** قراءة أي نسخة سريعة: مقفولة، أو قديمة مكشوفة بتتقفل في مكانها بعد قراءتها. */
+  function readQuickBackup(filePath: string): any {
+    const raw = fs.readFileSync(filePath, 'utf-8');
+    const opened = openQuickBackup(raw);
+    const parsed = JSON.parse(opened.text);
+    if (!opened.sealed && quickBackupKey()) {
+      try {
+        const tmp = `${filePath}.seal-${process.pid}`;
+        fs.writeFileSync(tmp, sealQuickBackup(opened.text), { mode: 0o600 });
+        fs.renameSync(tmp, filePath);
+      } catch { /* القراءة نجحت؛ الترحيل بيتكرر المرة الجاية */ }
+    }
+    return parsed;
+  }
+  /** ترحيل نسخ قديمة مكشوفة في أول تشغيل: الملف النصي بيتقفل في مكانه. */
+  function migratePlainQuickBackups(): void {
+    if (!quickBackupKey()) return;
+    for (const dir of webBackupDirs()) {
+      let names: string[] = [];
+      try { names = fs.readdirSync(dir).filter((f) => f.startsWith('backup_') && f.endsWith('.json')); } catch { continue; }
+      for (const name of names) {
+        const full = path.join(dir, name);
+        try {
+          const raw = fs.readFileSync(full, 'utf-8');
+          if (isSealedQuickBackup(raw)) continue;
+          const tmp = `${full}.seal-${process.pid}`;
+          fs.writeFileSync(tmp, sealQuickBackup(raw), { mode: 0o600 });
+          fs.renameSync(tmp, full);
+        } catch { /* ملف تالف أو مش مقروء: ما بنلمسوش */ }
+      }
+    }
+  }
+
   // النسخة السريعة بقت في المجلد اللي المستخدم اختاره، فالبحث والاستعادة
   // والحذف لازم يدوّروا فيه الأول، وبعدين في مجلد البرنامج (نسخ قديمة أو
   // نسخة ما قبل الاستعادة).
@@ -8542,6 +8617,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     const chosen = String(store?.meshConfig?.backupDirectory || '').trim();
     return chosen && fs.existsSync(chosen) ? [chosen, BACKUPS_DIR] : [BACKUPS_DIR];
   }
+  // أول ما السيرفر يقوم: أي نسخة سريعة قديمة مكشوفة بتتقفل في مكانها.
+  try { migratePlainQuickBackups(); } catch { /* مفيش مجلد نسخ لسه */ }
+
   function findWebBackup(name: string): string | null {
     for (const dir of webBackupDirs()) {
       const candidate = path.join(dir, name);
@@ -8567,7 +8645,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           try {
             const fullPath = path.join(dir, fileName);
             const stat = fs.statSync(fullPath);
-            const parsed = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
+            const parsed = readQuickBackup(fullPath);
             const d = parsed.data || {};
             return {
               id: fileName,
@@ -8614,7 +8692,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const cleanName = path.basename(String(req.params.id || ''));
       const targetPath = findWebBackup(cleanName);
       if (!targetPath) return res.status(404).json({ success: false, error: 'BACKUP_FILE_NOT_FOUND' });
-      const parsed = JSON.parse(fs.readFileSync(targetPath, 'utf-8'));
+      const parsed = readQuickBackup(targetPath);
       if (!parsed || !parsed.data) return res.status(400).json({ success: false, error: 'INVALID_BACKUP_FORMAT' });
       createWebLocalBackup('pre_restore', { skipPrune: true });
       officeDbStore = parsed.data;
