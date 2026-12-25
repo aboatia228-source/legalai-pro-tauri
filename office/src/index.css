@@ -185,13 +185,12 @@ html.theme-light body {
    الاستثناء: زر الذكاء القضائي في الشريط العلوي — خلفيته تمييز بشفافية 15%
    على أرضية الشريط، فنصه لازم يفضل فاتح. */
 [class*="from-[color:var(--app-accent)]"]:not(.topbar-ai),
-[class*="to-[color:var(--app-accent-strong)]"]:not(.topbar-ai) {
+[class*="to-[color:var(--app-accent-strong)]"]:not(.topbar-ai),
+[class*="from-[color:var(--app-accent-strong)]"]:not(.topbar-ai) {
   color: var(--app-accent-contrast) !important;
 }
-[class*="from-[color:var(--app-accent)]"] .text-white,
-[class*="from-[color:var(--app-accent)]"] span,
-[class*="from-[color:var(--app-accent)]"] svg,
-[class*="from-[color:var(--app-accent)]"] * {
+[class*="from-[color:var(--app-accent)]"] *:not(.topbar-ai *),
+[class*="from-[color:var(--app-accent-strong)]"] *:not(.topbar-ai *) {
   color: inherit !important;
 }
 .topbar-ai { color: var(--app-accent-text) !important; }

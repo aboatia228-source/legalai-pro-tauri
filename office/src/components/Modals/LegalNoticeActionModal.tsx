@@ -377,7 +377,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-[color:var(--app-accent-contrast)]">
+                <h3 className="text-base sm:text-lg font-black text-[color:var(--app-accent-contrast)]">
                   مركز إجراءات الإعلانات والإنذارات القانونية
                 </h3>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color:var(--app-accent-soft)] text-[color:var(--app-accent-text)] border border-[color:var(--app-accent-border)]">
@@ -595,7 +595,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
               <div className="p-4 rounded-xl bg-gradient-to-br from-[color:var(--app-accent)]/10 via-slate-950 to-slate-950 border border-[color:var(--app-accent-border)] space-y-3">
                 <div className="flex items-center gap-2">
                   <Calculator className="w-5 h-5 text-[color:var(--app-accent-text)]" />
-                  <h4 className="font-bold text-sm text-slate-900 dark:text-[color:var(--app-accent-contrast)]">
+                  <h4 className="font-bold text-sm text-[color:var(--app-accent-contrast)]">
                     حاسبة المواعيد القانونية لمأموريات المحضرين والإعلانات
                   </h4>
                 </div>
@@ -751,7 +751,7 @@ export const LegalNoticeActionModal: React.FC<Props> = ({
 
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-900 dark:text-[color:var(--app-accent-contrast)] font-semibold transition cursor-pointer"
+            className="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-[color:var(--app-accent-contrast)] font-semibold transition cursor-pointer"
           >
             إغلاق
           </button>
