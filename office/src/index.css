@@ -184,11 +184,13 @@ html.theme-light body {
 /* أي سطح مليان بالتمييز نصّه داكن: الأبيض على الذهبي كان 2.15:1 (غير مقروء).
    الاستثناء: زر الذكاء القضائي في الشريط العلوي — خلفيته تمييز بشفافية 15%
    على أرضية الشريط، فنصه لازم يفضل فاتح. */
+[class*="bg-[color:var(--app-accent)]"]:not(.topbar-ai),
 [class*="from-[color:var(--app-accent)]"]:not(.topbar-ai),
 [class*="to-[color:var(--app-accent-strong)]"]:not(.topbar-ai),
 [class*="from-[color:var(--app-accent-strong)]"]:not(.topbar-ai) {
   color: var(--app-accent-contrast) !important;
 }
+[class*="bg-[color:var(--app-accent)]"] *:not(.topbar-ai *),
 [class*="from-[color:var(--app-accent)]"] *:not(.topbar-ai *),
 [class*="from-[color:var(--app-accent-strong)]"] *:not(.topbar-ai *) {
   color: inherit !important;
@@ -531,11 +533,13 @@ html.theme-light body {
   color: #ffffff !important;
 }
 
-.theme-dark .text-black:not(.print-paper-sheet *),
-.theme-dark .text-slate-950:not(.print-paper-sheet *),
-.theme-dark .text-slate-900:not(.print-paper-sheet *),
-.theme-dark .text-gray-950:not(.print-paper-sheet *),
-.theme-dark .text-gray-900:not(.print-paper-sheet *) {
+/* في الوضع الغامق أي نص «داكن» بيتقلب أبيض — إلا على سطح مليان بالتمييز:
+   هناك الأبيض هو اللي مش مقروء (2.15:1 على #f59e0b)، والنص الداكن هو الصح. */
+.theme-dark .text-black:not(.print-paper-sheet *):not([class*="from-[color:var(--app-accent)]"]):not([class*="bg-[color:var(--app-accent)]"]),
+.theme-dark .text-slate-950:not(.print-paper-sheet *):not([class*="from-[color:var(--app-accent)]"]):not([class*="bg-[color:var(--app-accent)]"]),
+.theme-dark .text-slate-900:not(.print-paper-sheet *):not([class*="from-[color:var(--app-accent)]"]):not([class*="bg-[color:var(--app-accent)]"]),
+.theme-dark .text-gray-950:not(.print-paper-sheet *):not([class*="from-[color:var(--app-accent)]"]):not([class*="bg-[color:var(--app-accent)]"]),
+.theme-dark .text-gray-900:not(.print-paper-sheet *):not([class*="from-[color:var(--app-accent)]"]) {
   color: #ffffff !important;
 }
 

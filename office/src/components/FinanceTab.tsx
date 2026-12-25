@@ -328,7 +328,7 @@ export const FinanceTab: React.FC<Props> = ({
               <>
                 <button
                   onClick={() => handleOpenTransaction('income')}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-600 hover:to-emerald-700 text-[color:var(--app-accent-contrast)] font-extrabold rounded-xl text-xs transition-all shadow-[0_0_12px_rgba(16,185,129,0.3)] cursor-pointer whitespace-nowrap shrink-0"
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-emerald-700 to-emerald-800 hover:from-emerald-600 hover:to-emerald-700 text-white font-extrabold rounded-xl text-xs transition-all shadow-[0_0_12px_rgba(16,185,129,0.3)] cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <ArrowDownLeft className="w-4 h-4" />
                   <span>+ سند قبض / دخل (أتعاب)</span>
