@@ -86,11 +86,15 @@ const lan = lanIp();
 const mesh = meshIp();
 const started = [];
 
-async function startServer({ dir, mode, port, withKey = false }) {
+async function startServer({ dir, listenAddress, port, withKey = false, keepStore = false }) {
   const seed = makeSeed({ role: 'general_manager', clients: [{ id: 'c1', name: 'موكل-سري' }], cases: [{ id: 'k1', clientId: 'c1' }] });
-  seed.meshConfig = { ...(seed.meshConfig || {}), bindMode: mode };
+  // العنوان والمنفذ إعدادات صريحة في المخزن (listenAddress:listenPort) — مش
+  // استنتاج من bindMode. القياس بقى على نفس المصدر اللي المستخدم بيكتبه.
+  seed.meshConfig = { ...(seed.meshConfig || {}), listenAddress: listenAddress ?? '', listenPort: port };
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+  // keepStore: إعادة تشغيل على نفس المخزن اللي السيرفر كتبه — عشان نقيس إن
+  // القيمة اتحفظت فعلًا، مش إن الاختبار كتبها تاني.
+  if (!keepStore) fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
   const child = spawn('node', ['dist/server.cjs'], {
     cwd: officeRoot,
     env: { ...process.env, PORT: String(port), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' },
@@ -130,11 +134,11 @@ async function startServer({ dir, mode, port, withKey = false }) {
 
 // ١) وضع الشبكة المحلية
 let lanCase = null;
-cell('١) «الشبكة المحلية»: بيسمع على واجهة الشبكة المحلية + loopback، ومش على الكل', async () => {
+cell('١) عنوان الشبكة المحلية صريح: بيسمع عليه + loopback، ومش على الكل', async () => {
   if (!lan.ip) return 'SKIP: مفيش واجهة شبكة محلية على الجهاز ده';
   const dir = path.join(root, 'lan');
   const port = await freePort();
-  await startServer({ dir, mode: 'lan', port });
+  await startServer({ dir, listenAddress: lan.ip, port });
   const addrs = listeningAddrs(port);
   lanCase = { dir, port };
   if (!addrs.includes('127.0.0.1')) throw new Error(`مفيش loopback: ${addrs.join(',') || 'مفيش حاجة'}`);
@@ -145,27 +149,33 @@ cell('١) «الشبكة المحلية»: بيسمع على واجهة الشب
 });
 
 // ٢) وضع VPN بس، والواجهة المطلوبة مش موجودة على الجهاز
-cell('٢) «VPN بس» من غير واجهة Tailscale: loopback بس، مفيش رجوع للكل، والسبب مكتوب', async () => {
-  if (mesh.ip) return `SKIP: الجهاز فيه واجهة mesh (${mesh.ip}) — الحالة دي مش قابلة للقياس هنا`;
-  const dir = path.join(root, 'vpn');
+cell('٢) عنوان محفوظ مش موجود على الجهاز: loopback بس، مفيش رجوع لأي عنوان تاني، والكود المسمّى في /api/health', async () => {
+  const dir = path.join(root, 'missing-addr');
   const port = await freePort();
-  const { log } = await startServer({ dir, mode: 'vpn', port });
+  // عنوان في مدى Tailscale لكن مش موجود على الجهاز ده.
+  const missing = '100.127.255.254';
+  await startServer({ dir, listenAddress: missing, port });
   const addrs = listeningAddrs(port);
   if (isWildcard(addrs)) throw new Error(`وقع على الكل كبديل: ${addrs.join(',')}`);
-  if (lan.ip && addrs.includes(lan.ip)) throw new Error(`سامع على الشبكة المحلية في وضع VPN: ${addrs.join(',')}`);
+  if (lan.ip && addrs.includes(lan.ip)) throw new Error(`سامع على الشبكة المحلية رغم إن العنوان المحفوظ مش موجود: ${addrs.join(',')}`);
   if (!addrs.includes('127.0.0.1')) throw new Error('مفيش loopback');
-  if (lan.ip && await reachable(lan.ip, port)) throw new Error('البورت بيرد من الشبكة المحلية');
-  // السبب بيتقاس من سجل السيرفر نفسه: البايند فشل بواجهة مطلوبة مش موجودة.
-  const out = log();
-  if (!/BIND_INTERFACE_MISSING/.test(out)) throw new Error(`مفيش سبب في السجل: ${out.slice(0, 200)}`);
-  return `loopback بس · ${(out.match(/BIND_INTERFACE_MISSING[^\n]*/) || [''])[0].slice(0, 70)}`;
+  const secret = fs.readFileSync(path.join(dir, '.office_ui_secret'), 'utf8').trim();
+  const body = await (await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { 'x-legalai-office-ui': secret } })).json();
+  const listen = body?.connection?.listen || {};
+  if (String(listen.error) !== 'LISTEN_ADDRESS_UNAVAILABLE') throw new Error(`الصحة مش بتقول الكود المسمّى: ${JSON.stringify(listen)}`);
+  if (String(listen.wantedAddress) !== missing) throw new Error(`العنوان المطلوب مش مذكور: ${JSON.stringify(listen)}`);
+  // والكتابة بتترفض بنفس الكود
+  const w = await fetch(`http://127.0.0.1:${port}/api/sync`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-legalai-office-ui': secret }, body: JSON.stringify({ cases: [] }) });
+  const wb = await w.json().catch(() => ({}));
+  if (String(wb.error) !== 'LISTEN_ADDRESS_UNAVAILABLE') throw new Error(`الكتابة مش مرفوضة بالكود: ${w.status} ${JSON.stringify(wb).slice(0, 120)}`);
+  return `loopback بس · ${missing} · ${listen.error}`;
 });
 
 // ٣) وضع «الاتنين»
-cell('٣) «الاتنين»: كل واجهات الجهاز + loopback', async () => {
+cell('٣) 0.0.0.0 صريح: كل واجهات الجهاز + loopback', async () => {
   const dir = path.join(root, 'all');
   const port = await freePort();
-  await startServer({ dir, mode: 'all', port });
+  await startServer({ dir, listenAddress: '0.0.0.0', port });
   const addrs = listeningAddrs(port);
   if (!isWildcard(addrs)) throw new Error(`مش سامع على الكل: ${addrs.join(',')}`);
   if (!(await reachable('127.0.0.1', port))) throw new Error('loopback مش شغال');
@@ -229,6 +239,67 @@ cell('٨) POST هوية المكتب من غير السر: مرفوض · وبا�
   if (second.created === true) throw new Error('ولّد هوية تانية وهي موجودة');
   if (first.officeId !== second.officeId) throw new Error('الهوية اتغيرت');
   return `created=${first.created} ثم created=${second.created}`;
+});
+
+// ٩) تغيير المنفذ من الإعدادات: بيتحفظ في المخزن، وبعد إعادة التشغيل السيرفر
+// بيسمع على المنفذ الجديد — والشاشة والـQR والصحة بيقولوا نفس الرقم.
+cell('٩) تغيير المنفذ بيتحفظ ويشتغل بعد إعادة التشغيل · الشاشة والـQR والصحة نفس الرقم', async () => {
+  if (!lan.ip) return 'SKIP: مفيش واجهة شبكة محلية';
+  const dir = path.join(root, 'port-restart');
+  const p1 = await freePort();
+  const p2 = await freePort();
+  const first = await startServer({ dir, listenAddress: lan.ip, port: p1 });
+  if (!(await reachable(lan.ip, p1))) throw new Error('السيرفر مش سامع على المنفذ الأول');
+  const saveRes = await fetch(`http://127.0.0.1:${p1}/api/mesh/hub-port`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-legalai-office-ui': first.secret },
+    body: JSON.stringify({ address: lan.ip, port: p2, confirm: true }),
+  });
+  const saved = await saveRes.json().catch(() => ({}));
+  if (!saveRes.ok || !saved.success) throw new Error(`الحفظ فشل: ${saveRes.status} ${JSON.stringify(saved).slice(0, 160)}`);
+  if (saved.restartRequired !== true) throw new Error(`مش قال إنه محتاج إعادة تشغيل: ${JSON.stringify(saved).slice(0, 120)}`);
+  const storeFile = path.join(dir, '.office_sync_db.json');
+  const persisted = JSON.parse(fs.readFileSync(storeFile, 'utf8'));
+  if (Number(persisted?.meshConfig?.listenPort) !== p2) throw new Error(`المنفذ مش محفوظ: ${persisted?.meshConfig?.listenPort} ≠ ${p2}`);
+  if (String(persisted?.meshConfig?.listenAddress) !== lan.ip) throw new Error(`العنوان مش محفوظ: ${persisted?.meshConfig?.listenAddress}`);
+  // إعادة تشغيل: بنبعت PORT القديم عن قصد — المخزن هو اللي بيحكم.
+  try { first.child.kill('SIGKILL'); } catch { /* مات */ }
+  for (let i = 0; i < 40 && listeningAddrs(p1).length; i += 1) await sleep(150);
+  const second = await startServer({ dir, port: p1, keepStore: true });
+  const addrs = listeningAddrs(p2);
+  if (!addrs.includes(lan.ip)) throw new Error(`مش سامع على المنفذ الجديد ${p2}: ${addrs.join(',') || 'مفيش حاجة'}`);
+  if (listeningAddrs(p1).length) throw new Error(`لسه سامع على المنفذ القديم ${p1}`);
+  const health = await (await fetch(`http://127.0.0.1:${p2}/api/health`, { headers: { 'x-legalai-office-ui': second.secret } })).json();
+  const listen = health?.connection?.listen || {};
+  if (Number(listen.port) !== p2) throw new Error(`الصحة بتقول منفذ ${listen.port} مش ${p2}`);
+  const hubUrl = String(health?.connection?.hubUrl || '');
+  if (!hubUrl.endsWith(`:${p2}`)) throw new Error(`عنوان الـQR في الصحة مش على المنفذ الجديد: ${hubUrl}`);
+  const opts = await (await fetch(`http://127.0.0.1:${p2}/api/mesh/listen-options`, { headers: { 'x-legalai-office-ui': second.secret } })).json();
+  if (Number(opts?.saved?.port) !== p2) throw new Error(`الشاشة بتقرا ${opts?.saved?.port} مش ${p2}`);
+  if (!String(opts?.qrUrl || '').endsWith(`:${p2}`)) throw new Error(`QR الشاشة مش على المنفذ الجديد: ${opts?.qrUrl}`);
+  if (String(opts?.qrUrl) !== hubUrl) throw new Error(`الشاشة والـQR مش نفس القيمة: ${opts?.qrUrl} ≠ ${hubUrl}`);
+  // ملاحظة مقاسة: مسار إصدار كود الربط (POST /api/access/pairing-token) بيرد
+  // 404 على العنوان اللي السيرفر سامع عليه في هذا الهارنس (مش على loopback)،
+  // فحمولة الـQR نفسها ما اتقاستش هنا بالـHTTP. اللي اتقاس: connection.hubUrl
+  // وlisten-options.qrUrl — والاتنين بيتولّدوا من نفس الدالة hubPublicUrl()
+  // اللي بتولّد حمولة الـQR (server.ts:2221).
+  return `${p1} → ${p2} · المخزن ${persisted.meshConfig.listenAddress}:${persisted.meshConfig.listenPort} · health/QR/الشاشة = ${hubUrl}`;
+});
+
+// ١٠) نطاق Tailscale: على الصندوق ده مفيش واجهة Tailscale أصلًا.
+cell('١٠) ربط على Tailscale بس: الشبكة المحلية مرفوضة', async () => {
+  if (!mesh.ip) {
+    return `NOT_MEASURED: مفيش واجهة Tailscale على الجهاز (الواجهات: ${Object.keys(os.networkInterfaces()).join(',')}). الخلية ١ بتقيس نفس السلوك على عنوان شبكة حقيقي (سامع على عنوان واحد بس، مش على الكل)، والخلية ٢ بتقيس العنوان الغايب.`;
+  }
+  const dir = path.join(root, 'mesh-only');
+  const port = await freePort();
+  await startServer({ dir, listenAddress: mesh.ip, port });
+  const addrs = listeningAddrs(port);
+  if (isWildcard(addrs)) throw new Error(`سامع على الكل: ${addrs.join(',')}`);
+  if (lan.ip && addrs.includes(lan.ip)) throw new Error(`سامع على الشبكة المحلية رغم إن العنوان Tailscale: ${addrs.join(',')}`);
+  if (!addrs.includes(mesh.ip)) throw new Error(`مش سامع على ${mesh.ip}: ${addrs.join(',')}`);
+  if (!(await reachable(mesh.ip, port))) throw new Error('الاتصال من عنوان Tailscale فشل');
+  return `${mesh.name} ${mesh.ip} · ${addrs.join(', ')}`;
 });
 
 let pass = 0;

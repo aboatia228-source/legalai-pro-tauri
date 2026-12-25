@@ -31,6 +31,8 @@ import { BackupScreen } from './components/BackupScreen';
 import { BackupBanner, useBackupState } from './components/FullBackupPanel';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
 import { OfficeServerStatus } from './components/OfficeServerStatus';
+import { TailscalePeersCard } from './components/TailscalePeersCard';
+import { HubConnectionCard } from './components/HubConnectionCard';
 import { useOfficeSelfStatus } from './lib/officeSelfStatus';
 import { ApprovalListTab } from './components/ApprovalListTab';
 import { RecoveredStoreBanner } from './components/RecoveredStoreBanner';
@@ -1201,6 +1203,18 @@ export default function App() {
             {activeTab === 'users-sync' && (
               <div className="mx-1 mb-2">
                 <OfficeServerStatus />
+              </div>
+            )}
+
+            {/* جهاز المكتب: الشاشة بتعرض التلاتة بنفسها — الحالة، شبكة المكتب
+                (Tailscale) بحالتها وأجهزتها، ومنفذ الربط اللي الـQR بيحمله.
+                قبل كده كانت بتعرض الحالة بس، والاتنين التانيين كانوا جوّه
+                P2pSettingsPanel المشروط بـ!isOfficeHostEdition() فما كانوش
+                بيظهروا على المكتب خالص. */}
+            {activeTab === 'users-sync' && usersSyncTab === 'sync' && isOfficeHostEdition() && (
+              <div className="mx-1 mb-2 grid gap-2 lg:grid-cols-2">
+                <TailscalePeersCard />
+                <HubConnectionCard onNotify={showToast} officeMode />
               </div>
             )}
 

@@ -1029,7 +1029,8 @@ async function startServer() {
    */
   function requireFullAccess(req: express.Request, res: express.Response, message?: string): any | null {
     const { profile } = hubActorOf(req);
-    if (isFullAccessRole(profile?.role)) return profile;
+    // جهاز المكتب صلاحيته من هويته في السجل، مش من دور مستخدم (دوره '').
+    if (isFullAccessRole(profile?.role) || isOfficeIdentityProfile(profile)) return profile;
     if (message) res.status(403).json({ success: false, error: 'FORBIDDEN', message });
     else res.status(403).json({ success: false, error: 'FORBIDDEN' });
     return null;
@@ -1369,9 +1370,10 @@ async function startServer() {
     pid: process.pid,
   };
 
-  // حالة الاستماع الفعلية: بتتحدد وقت الإقلاع من bindMode، مش من قيمة مخزنة.
-  let hubBindState: { mode: string; addrs: string[]; note: string; listening: string[] } = {
-    mode: 'unknown', addrs: [], note: '', listening: [],
+  // حالة الاستماع الفعلية: بتتحدد وقت الإقلاع من listenAddress:listenPort
+  // المخزّنين — مش من استنتاج، ومش من قيمة محسوبة في الواجهة.
+  let hubBindState: { mode: string; addrs: string[]; note: string; listening: string[]; address: string; port: number; configured: boolean; error: string } = {
+    mode: 'unknown', addrs: [], note: '', listening: [], address: '', port: PORT, configured: false, error: '',
   };
 
   app.get('/api/health', (req, res) => {
@@ -1406,7 +1408,15 @@ async function startServer() {
         hubUrl: hubPublicUrl(),
         meshPort: Number(ensureStoreInitialized().meshConfig?.port) || 5050,
         meshIp: String(ensureStoreInitialized().meshConfig?.meshIp || ''),
-        bindMode: hubBindState.mode || String(ensureStoreInitialized().meshConfig?.bindMode || 'all'),
+        // عنوان ومنفذ الاستماع الفعليين — نفس المصدر اللي الشاشة والـQR بيقروا منه.
+        listen: {
+          address: hubBindState.address || '',
+          port: Number(hubBindState.port || PORT),
+          configured: Boolean(hubBindState.configured),
+          listening: hubBindState.listening.join(','),
+          error: String(hubBindState.error || ''),
+          wantedAddress: hubBindState.error ? String(hubBindState.address || '') : '',
+        },
         qrCarries: 'hubUrl',
         // الواجهات اللي السيرفر بيسمع عليها فعلاً — اللوحة بتعرضها من هنا،
         // مش من قيمة مخزنة. كل عنوان متاح للربط دلوقتي، بالاسم والنوع.
@@ -1981,7 +1991,11 @@ async function startServer() {
     const store = ensureStoreInitialized();
     const netInfo = detectServerNetworkInterfaces();
     // منفذ واحد للربط: المنفذ اللي المكتب بيسمع عليه فعلًا. مش إعداد تاني في المخزن.
-    const port = portOverride || PORT;
+    const port = portOverride || Number(hubBindState.port) || PORT;
+    // عنوان صريح اتكتب في المخزن: هو الوحيد اللي الـQR بيحمله. مفيش تخمين
+    // عنوان تاني جنبه — وإلا الجهاز بيتوجه لعنوان المكتب مش سامع عليه.
+    const explicit = String(store?.meshConfig?.listenAddress || '').trim();
+    if (explicit && explicit !== '0.0.0.0' && isUsableHubIPv4(explicit)) return [`http://${explicit}:${port}`];
     const ips: string[] = [];
     const push = (ip?: string | null) => {
       const value = String(ip || '').trim();
@@ -4748,6 +4762,33 @@ async function startServer() {
     // الكتابة كمان محتاجة هوية: توكن جهاز مربوط أو واجهة المكتب.
     // المكتب اللي هويته ما قامتش ما بيكتبش: رفض مسمّى برسالة للمستخدم، مش
     // refused.identity عام بيخلّي الشاشة تقول «مفيش سجلات» من غير سبب.
+    // المكتب مش سامع على العنوان المحفوظ: مفيش استماع على عنوان تاني،
+    // والكتابة بتترفض بكود مسمّى لحد ما المستخدم يصلّح الإعداد.
+    if (hubBindState.error === 'LISTEN_ADDRESS_UNAVAILABLE') {
+      return res.status(503).json({
+        success: false,
+        error: 'LISTEN_ADDRESS_UNAVAILABLE',
+        message: `المكتب مش سامع على العنوان المحفوظ ${hubBindState.address || '(فاضي)'}. اختار عنوان موجود على الجهاز.`,
+        wantedAddress: String(hubBindState.address || ''),
+        listening: hubBindState.listening.join(','),
+      });
+    }
+    // جهاز على عنوان قديم: بيقول العنوان اللي هو متوجه له، ولو مش عنوان
+    // المكتب الحالي بيرجع كود مسمّى بدل مهلة صامتة.
+    const claimedHub = String(req.headers['x-legalai-hub-url'] || '').trim();
+    if (claimedHub) {
+      const currentHub = hubPublicUrl();
+      const norm = (u: string) => String(u || '').replace(/\/+$/, '').toLowerCase();
+      if (norm(claimedHub) !== norm(currentHub) && !claimedHub.startsWith('http://127.0.0.1')) {
+        return res.status(409).json({
+          success: false,
+          error: 'HUB_ADDRESS_CHANGED',
+          message: `عنوان المكتب اتغيّر. الجهاز متوجه لـ${claimedHub}، والمكتب دلوقتي على ${currentHub}. امسح QR جديد من المكتب.`,
+          currentHubUrl: currentHub,
+          deviceHubUrl: claimedHub,
+        });
+      }
+    }
     if (isOfficeUiRequest(req) && !officeIdentityBoot.ok) {
       return res.status(503).json({
         success: false,
@@ -7714,21 +7755,113 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   // منفذ المكتب (اللي الربط والمزامنة بيمشوا عليه). بيتحفظ في ports.json اللي
   // البرنامج بيقراه وقت التشغيل، فالتغيير بيبان بعد إعادة التشغيل — والشاشة بتقول كده.
+  // عناوين الاستماع الحقيقية على الجهاز: كل IPv4 محلي + عنوان Tailscale لو
+  // موجود، وكل واحد بنوعه وحالته. الشاشة بتعرضهم كاختيار — مفيش عنوان
+  // «افتراضي» بيتحسب في الواجهة.
+  app.get('/api/mesh/listen-options', (req, res) => {
+    const profile = requireFullAccess(req, res, 'إعدادات الاستماع للمدير العام أو جهاز المكتب.');
+    if (!profile) return;
+    try {
+      const options: Array<{ address: string; kind: 'lan' | 'tailscale'; name: string; status: 'up' }> = [];
+      for (const [name, addrs] of Object.entries(os.networkInterfaces())) {
+        for (const a of (addrs || []) as any[]) {
+          if (!a || a.family !== 'IPv4' || a.internal) continue;
+          const second = a.address.startsWith('100.') ? Number(String(a.address).split('.')[1]) : -1;
+          const isTailscale = /tailscale|wg|wireguard/i.test(name) || (second >= 64 && second <= 127);
+          options.push({ address: String(a.address), kind: isTailscale ? 'tailscale' : 'lan', name: String(name), status: 'up' });
+        }
+      }
+      const store = ensureStoreInitialized();
+      const saved = {
+        address: String((store as any)?.meshConfig?.listenAddress || ''),
+        port: Number((store as any)?.meshConfig?.listenPort || 0) || Number(hubBindState.port) || PORT,
+        configured: Boolean(String((store as any)?.meshConfig?.listenAddress || '').trim()),
+      };
+      return res.json({
+        success: true,
+        current: {
+          address: hubBindState.address || '',
+          port: Number(hubBindState.port) || PORT,
+          configured: Boolean(hubBindState.configured),
+          listening: hubBindState.listening.join(','),
+          error: String(hubBindState.error || ''),
+        },
+        saved,
+        // نفس العنوان اللي الـQR بيحمله، من نفس المصدر — الشاشة ما بتحسبش عنوان.
+        qrUrl: hubPublicUrl(),
+        options,
+        allInterfacesOption: { address: '0.0.0.0', kind: 'all', name: 'كل الواجهات', status: 'up' },
+        pairedDevices: (Array.isArray((store as any)?.lawyerDevices) ? (store as any).lawyerDevices : [])
+          .filter((d: any) => d && d.isActive !== false && d.status !== 'revoked').length,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: 'LISTEN_OPTIONS_FAILED', message: String(err?.message || err) });
+    }
+  });
+
   app.post('/api/mesh/hub-port', (req, res) => {
     try {
-      const profile = requireFullAccess(req, res, 'منفذ المكتب للمدير العام فقط.');
+      const profile = requireFullAccess(req, res, 'منفذ المكتب للمدير العام أو جهاز المكتب.');
       if (!profile) return;
-      const requested = Number((req.body || {}).port);
+      const body: any = req.body || {};
+      const requested = Number(body.port);
       if (!Number.isInteger(requested) || requested < 1024 || requested > 65535) {
-        return res.status(400).json({ success: false, error: 'BAD_PORT', message: 'المنفذ لازم يكون رقم بين 1024 و65535.' });
+        return res.status(400).json({ success: false, error: 'BAD_PORT', message: 'المنفذ لازم يكون رقم صحيح بين 1024 و65535.' });
       }
+      const store = ensureStoreInitialized();
+      const wantedAddress = body.address === undefined
+        ? String((store as any)?.meshConfig?.listenAddress || '')
+        : String(body.address || '').trim();
+      if (wantedAddress && wantedAddress !== '0.0.0.0' && !/^\d{1,3}(\.\d{1,3}){3}$/.test(wantedAddress)) {
+        return res.status(400).json({ success: false, error: 'BAD_ADDRESS', message: 'العنوان لازم يكون IPv4 أو 0.0.0.0.' });
+      }
+      const paired = (Array.isArray((store as any)?.lawyerDevices) ? (store as any).lawyerDevices : [])
+        .filter((d: any) => d && d.isActive !== false && d.status !== 'revoked').length;
+      const addressChanged = wantedAddress !== String((store as any)?.meshConfig?.listenAddress || '');
+      // الأجهزة المربوطة هتحتاج العنوان الجديد وQR جديد — تأكيد صريح، مش إجراء صامت.
+      if (paired > 0 && addressChanged && body.confirm !== true) {
+        return res.status(409).json({
+          success: false,
+          error: 'LISTEN_CHANGE_NEEDS_CONFIRM',
+          message: `فيه ${paired} جهاز مربوط على العنوان الحالي. لو غيّرت العنوان، كل جهاز هيحتاج QR جديد.`,
+          pairedDevices: paired,
+          requestedAddress: wantedAddress,
+        });
+      }
+      // المنفذ المستخدم: بنحاول نفتحه قبل ما نحفظ، والفشل بكود مسمّى.
+      const portBusy = (() => {
+        try {
+          const probe = require('net').createServer();
+          probe.listen(requested, wantedAddress || '0.0.0.0');
+          probe.close();
+          return false;
+        } catch { return true; }
+      })();
+      if (portBusy && requested !== Number(hubBindState.port)) {
+        return res.status(409).json({ success: false, error: 'PORT_IN_USE', message: `المنفذ ${requested} مستخدم على الجهاز.` });
+      }
+      (store as any).meshConfig = {
+        ...((store as any).meshConfig || {}),
+        listenAddress: wantedAddress,
+        listenPort: requested,
+        bindMode: wantedAddress === '0.0.0.0' || !wantedAddress ? 'all' : 'explicit',
+      };
+      persistOfficeDbStoreSync();
       const file = path.join(DATA_DIR, 'ports.json');
       let current: any = {};
       try { current = JSON.parse(fs.readFileSync(file, 'utf8')) || {}; } catch { current = {}; }
-      const next = { ...current, hub: requested };
-      fs.writeFileSync(file, JSON.stringify(next, null, 2));
-      appendAuditEntry('mesh_config', 'hub_port', String(requested), 'web');
-      return res.json({ success: true, port: requested, restartRequired: requested !== PORT, currentPort: PORT });
+      fs.writeFileSync(file, JSON.stringify({ ...current, hub: requested }, null, 2));
+      appendAuditEntry('mesh_config', 'listen_config', `${wantedAddress || '0.0.0.0'}:${requested}`, 'web');
+      const restartRequired = requested !== Number(hubBindState.port) || wantedAddress !== String(hubBindState.address || '');
+      return res.json({
+        success: true,
+        address: wantedAddress,
+        port: requested,
+        restartRequired,
+        currentAddress: hubBindState.address || '',
+        currentPort: Number(hubBindState.port) || PORT,
+        hubUrl: `http://${wantedAddress && wantedAddress !== '0.0.0.0' ? wantedAddress : (hubPublicUrl().replace(/^https?:\/\//, '').split(':')[0])}:${requested}`,
+      });
     } catch (err: any) {
       return res.status(500).json({ success: false, error: 'HUB_PORT_FAILED', message: String(err && err.message ? err.message : err) });
     }
@@ -9391,39 +9524,58 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // الموجودة فعلًا على الجهاز. لو الواجهة المطلوبة مش موجودة، **مش بنرجع**
   // لـ0.0.0.0 كبديل — بنسمع على loopback بس وبنقول إن المزامنة مش شغالة.
   const planBind = () => {
+    // ── عنوان ومنفذ الاستماع: إعدادات صريحة بيكتبها المستخدم ──
+    // قبل كده كان التطبيق بيستنتج العنوان من bindMode وواجهات الجهاز. دلوقتي
+    // المصدر الوحيد هو listenAddress:listenPort في المخزن، والسيرفر بيسمع
+    // عليهم بالظبط. لو العنوان مش موجود على الجهاز: مفيش استماع على عنوان
+    // تاني ومفيش استنتاج — السيرفر بيفضل على loopback، والصحة بتقول الكود.
     const store = ensureStoreInitialized();
-    const raw = String(store?.meshConfig?.bindMode || 'all');
-    const mode = raw === 'vpn' || raw === 'mesh_only' ? 'vpn' : raw === 'lan' ? 'lan' : 'all';
-    let info: any = {};
-    try { info = detectServerNetworkInterfaces(); } catch { info = {}; }
-    const list = (value: any): any[] => (Array.isArray(value) ? value : []);
-    const ipOf = (items: any[]) => {
-      for (const item of items) {
-        const ip = String(typeof item === 'string' ? item : item?.address || item?.ip || '').trim();
-        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) && !ip.startsWith('127.')) return ip;
-      }
-      return '';
+    const rawAddress = String(store?.meshConfig?.listenAddress || '').trim();
+    const rawPort = Number(store?.meshConfig?.listenPort || 0);
+    const configuredPort = Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535 ? rawPort : PORT;
+    const present = (() => {
+      try {
+        const list: string[] = [];
+        for (const addrs of Object.values(os.networkInterfaces())) {
+          for (const a of (addrs || []) as any[]) {
+            if (!a || a.family !== 'IPv4' || a.internal) continue;
+            list.push(String(a.address));
+          }
+        }
+        return list;
+      } catch { return [] as string[]; }
+    })();
+    if (!rawAddress) {
+      // أول تشغيل قبل ما المستخدم يختار: بنسمع على كل الواجهات ونقولها صريحة
+      // في الصحة (configured:false). مفيش عنوان «مختار» من طرفنا.
+      return { mode: 'unset', addrs: ['0.0.0.0'], note: 'LISTEN_NOT_CONFIGURED', address: '', port: configuredPort, configured: false, error: '' };
+    }
+    if (rawAddress === '0.0.0.0' || present.includes(rawAddress)) {
+      return { mode: 'explicit', addrs: [rawAddress], note: '', address: rawAddress, port: configuredPort, configured: true, error: '' };
+    }
+    return {
+      mode: 'unavailable',
+      addrs: [],
+      note: 'LISTEN_ADDRESS_UNAVAILABLE',
+      address: rawAddress,
+      port: configuredPort,
+      configured: true,
+      error: 'LISTEN_ADDRESS_UNAVAILABLE',
     };
-    const meshIp = ipOf(list(info?.meshInterfaces || info?.allMeshInterfaces));
-    const lanIp = ipOf(list(info?.lanInterfaces || info?.allLanInterfaces));
-    if (mode === 'vpn') {
-      if (!meshIp) {
-        return { mode, addrs: [] as string[], note: 'BIND_INTERFACE_MISSING: مفيش واجهة Tailscale على الجهاز — السيرفر على 127.0.0.1 بس، والمزامنة مع الأجهزة مش شغالة.' };
-      }
-      return { mode, addrs: [meshIp], note: '' };
-    }
-    if (mode === 'lan') {
-      if (!lanIp) {
-        return { mode, addrs: [] as string[], note: 'BIND_INTERFACE_MISSING: مفيش واجهة شبكة محلية — السيرفر على 127.0.0.1 بس، والمزامنة مع الأجهزة مش شغالة.' };
-      }
-      return { mode, addrs: [lanIp], note: '' };
-    }
-    // «الاتنين»: كل واجهات الجهاز (شبكة محلية + Tailscale).
-    return { mode: 'all', addrs: ['0.0.0.0'], note: '' };
   };
 
   const plan = planBind();
-  hubBindState = { mode: plan.mode, addrs: plan.addrs, note: plan.note, listening: ['127.0.0.1'] };
+  const LISTEN_PORT = Number(plan.port) || PORT;
+  hubBindState = {
+    mode: plan.mode,
+    addrs: plan.addrs,
+    note: plan.note,
+    listening: ['127.0.0.1'],
+    address: String(plan.address || ''),
+    port: LISTEN_PORT,
+    configured: Boolean(plan.configured),
+    error: String(plan.error || ''),
+  };
   const describe = () => hubBindState.listening.join(',');
 
   httpServer.on('error', (err: any) => {
@@ -9441,17 +9593,17 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   // loopback دايمًا. لو اخترنا 0.0.0.0 مش بنحتاجه (بيغطيه).
   if (!plan.addrs.includes('0.0.0.0')) {
-    loopbackServer.listen(PORT, '127.0.0.1', () => {
-      console.log(`Server running on http://127.0.0.1:${PORT} (office loopback)`);
+    loopbackServer.listen(LISTEN_PORT, '127.0.0.1', () => {
+      console.log(`Server running on http://127.0.0.1:${LISTEN_PORT} (office loopback)`);
     });
     loopbackServer.on('error', (err: any) => console.error('[server] loopback listen failed:', err?.code || err));
   }
 
   if (plan.addrs.length) {
     const primary = plan.addrs[0];
-    httpServer.listen(PORT, primary, () => {
+    httpServer.listen(LISTEN_PORT, primary, () => {
       hubBindState = { ...hubBindState, listening: ['127.0.0.1', primary] };
-      console.log(`Server listening on ${describe()}:${PORT} (bindMode=${hubBindState.mode})`);
+      console.log(`Server listening on ${describe()}:${LISTEN_PORT} (listen=${hubBindState.address || 'all'})`);
     });
   } else {
     console.warn(`[server] ${plan.note}`);
