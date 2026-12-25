@@ -60,19 +60,23 @@
 | ٣٤ | شريط الحالة على المكتب بقى تلات حالات: «متصل» · «المكتب شغال» (شبكة Tailscale واقفة) · «فيه مشكلة» | `acc216d` |
 | ٣٥ | نصوص صغيرة: `metadata.json` اسمه `Legal AI Pro` بدل `" Lagal Pro  0.0.1"` · `README.md` بيشير لـ`tauri-windows.yml` بدل ملف مش موجود · تنزيل كروميوم مرة واحدة في `acceptance.yml` بدل مرتين · توثيق نطاق مجلدَي `equivalence` | `f9a2a55` |
 | ٣٦ | المكتب بيفتح واجهته بهويته الجديدة (بلا شاشة دخول أجهزة، وبلا فورم ربط) — بوابة الواجهة كاملة | `dfb0ada` |
+| ٣٧ | **عنوان ومنفذ الاستماع بقوا إعدادات صريحة** يكتبها المستخدم: السيرفر بيسمع على `listenAddress:listenPort` من المخزن بالظبط، مفيش `0.0.0.0` كبديل ومفيش استنتاج «أحسن عنوان». عنوان محفوظ مش موجود على الجهاز = مفيش سماع على عنوان تاني، و`/api/health` بيرجّع `LISTEN_ADDRESS_UNAVAILABLE` مع العنوان المطلوب، والكتابة بترفض بنفس الكود، والجهاز اللي على العنوان القديم بياخد `HUB_ADDRESS_CHANGED` | `04ce2f7` |
+| ٣٨ | **شاشة المكتب فيها التلاتة مع بعض** في تبويب «الربط والمزامنة»: الحالة + أجهزة Tailscale + عنوان/منفذ الاستماع (قايمة عناوين حقيقية بأنواعها، منفذ 1024–65535 بأخطاء مسمّاة، تأكيد قبل تغيير العنوان لأن الأجهزة المربوطة محتاجة QR جديد، و«محتاج إعادة تشغيل» بعده). `5050` مش ظاهر على المكتب | `04ce2f7`, `d176ba3` |
+| ٣٩ | **الربط من البركود بياخد المنفذ من البركود**: بركود من غير منفذ بيترفض بالكود المسمّى `MISSING_PORT` بدل منفذ افتراضي، والعميل بيتصل بالمنفذ اللي في البركود بالظبط، والاتصال المحفوظ بيستخدم العنوان+المنفذ المحفوظين | `04ce2f7` |
 
 ---
 
-## الأرقام على `acc216d`
+## الأرقام على `d176ba3`
 
 `EIGHT_DEVICE_ACCEPTANCE 39/39` · `PERMISSION_MATRIX_OK` · `APPROVALS_CHAIN_OK` ·
 `APPROVALS_ROLE_GUARD_OK` · `OFFICE_WHOAMI 6/6` · `OFFICE_IDENTITY_RECORD 4/4` ·
 `OFFICE_IDENTITY_BOOT 17/17` · `OFFICE_IDENTITY_CLI 22/22` ·
 `BACKUP_IDENTITY_CONFLICT 21/21` · `OFFICE_IDENTITY_AUTHORITY 24/24` ·
 `OFFICE_RUNTIME_IDENTITY (UI) 12/12` · `PORTABLE_BACKUP 10/10` ·
-`RESTORE_NEW_DEVICE 6/6` · `QUICK_BACKUP 6/6` · `BIND_AND_HEALTH 8/8` ·
-`OLDER_VERSION_SINGLE_DEVICE 4/4` · `PENDING_SURVIVES_RESTART_OK` ·
-`RULES_PROVE_THEMSELVES_OK` · `BRANCH_PUSHED_OK` · `tsc` نضيف · `npm run build` تمام.
+`RESTORE_NEW_DEVICE 6/6` · `QUICK_BACKUP 6/6` · `BIND_AND_HEALTH 10/10` ·
+`PAIRING_PORT_FROM_QR 13/13` · `OLDER_VERSION_SINGLE_DEVICE 4/4` ·
+`PENDING_SURVIVES_RESTART_OK` · `RULES_PROVE_THEMSELVES_OK` · `BRANCH_PUSHED_OK` ·
+`tsc` نضيف · `npm run build` تمام.
 
 ## اللي مش متقاس هنا
 
@@ -82,5 +86,13 @@
   (عنوان «مراجعة مصروفات العمل الميداني» ومفيش زرار إضافة).
 - **وضع الشبكة الحقيقي مع Tailscale شغال** — جهاز الاختبار مفيش عليه Tailscale، فحالة
   «متصل» بالشبكة ما اتقاستش على شبكة حقيقية.
-- **بناء ويندوز (NSIS) على `acc216d`** — اتعمل dispatch ومحتاج نتيجة الـCI.
+- **ربط على Tailscale بس (Tailscale-only)** — جهاز الاختبار مفيهوش واجهة Tailscale
+  (الواجهات: `lo, eth0`)، فالخلية بتطلع `NOT_MEASURED` بنص صريح. اللي اتقاس: نفس السلوك
+  على عنوان شبكة حقيقي (سامع على عنوان واحد بس، مش wildcard) وعلى عنوان غايب.
+- **شكل تبويب «الربط والمزامنة» على التليفون** — محاولة فتحه في سياق تليفون بتوصل
+  لداشبورد المكتب، فمفيش لقطة. الكارتين مقصورين على `isOfficeHostEdition()`.
+- **حمولة الـQR بالـHTTP** — `POST /api/access/pairing-token` بيرد 404 على عنوان
+  السيرفر في الهارنس؛ اللي اتقاس إن `connection.hubUrl` و`listen-options.qrUrl`
+  (نفس دالة `hubPublicUrl()` اللي بتولّد حمولة الـQR) على المنفذ الجديد بعد إعادة التشغيل.
+- **بناء ويندوز (NSIS) على `d176ba3`** — اتعمل dispatch ومحتاج نتيجة الـCI.
 - **إعداد Tailscale/VPN مع أجهزة حقيقية** — بيئة الاختبار كلها لوب-باك.
