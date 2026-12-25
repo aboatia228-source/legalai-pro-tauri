@@ -740,6 +740,24 @@ fn pick_backup_folder(app: tauri::AppHandle, suggested: Option<String>) -> Resul
     }
 }
 
+/// اختيار ملف نسخة للاستعادة من مربع حوار الغلاف. الشاشة ما بتكتبش مسار
+/// بإيدها، والمسار اللي بيرجع هو اللي بيتفحص قبل أي استعادة.
+#[tauri::command]
+fn pick_backup_file(app: tauri::AppHandle, suggested: Option<String>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut dialog = app.dialog().file();
+    dialog = dialog
+        .set_title("اختار ملف النسخة الاحتياطية")
+        .add_filter("نسخة LegalAI Pro", &["laip", "zip"]);
+    if let Some(dir) = suggested.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+        dialog = dialog.set_directory(dir);
+    }
+    match dialog.blocking_pick_file() {
+        Some(path) => Ok(path.into_path().ok().map(|p| p.display().to_string())),
+        None => Ok(None),
+    }
+}
+
 #[tauri::command]
 fn ui_ready(app: tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -1411,6 +1429,8 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
   window.appRuntime = {{ kind: 'office', platform: 'win32', edition: 'main' }};
   // الاسم الحقيقي للجسر: hostApi. الاسم القديم electronAPI بيفضل موجود كاسم
   // تاني لنفس الكائن لحد ما كل الواجهة تتحوّل، عشان مفيش حاجة تتكسر.
+{backup_bridge}
+  const backupApi = window.__installLegalaiBackupBridge ? window.__installLegalaiBackupBridge(invoke) : undefined;
   window.hostApi = window.electronAPI = {{
     isElectron: true,
     platform: 'win32',
@@ -1421,37 +1441,10 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
       if (!invoke) throw new Error('الغلاف مش جاهز');
       return invoke('backup_snapshot', {{ job: typeof job === 'string' ? job : JSON.stringify(job) }});
     }},
-    // النسخة الاحتياطية: العبارة بتتكتب في الشاشة وبتتبعت للطلب بس.
-    backup: {{
-      chooseFolder: async (suggested) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        return invoke('pick_backup_folder', {{ suggested: String(suggested || '') }});
-      }},
-      state: async (folder) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'state', folder: folder || '' }}) }}));
-      }},
-      // نفس اللي الشاشة بتناديه للنسخة الكاملة: العبارة بتيجي مع الطلب.
-      runPortable: async (job) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'runPortable', ...(job || {{}}) }}) }}));
-      }},
-      // الغلاف مش بيحفظ عبارة مرور — النداء ده مقفول بالاسم مش بالنسيان.
-      passphrase: async () => ({{ ok: false, error: 'النسخة دي مش بتحفظ عبارة المرور.' }}),
-      inspect: async (job) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        return JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'inspect', ...(job || {{}}) }}) }}));
-      }},
-      restore: async (job) => {{
-        if (!invoke) throw new Error('الغلاف مش جاهز');
-        const result = JSON.parse(await invoke('backup_job', {{ job: JSON.stringify({{ op: 'restore', ...(job || {{}}) }}) }}));
-        // الاستعادة نجحت والسيرفر واقف: البرنامج بيعيد التشغيل عشان الهب
-        // الجديد يقفل المخزن المستعاد بمفتاح الجهاز ده. المهلة بتخلي الشاشة
-        // تعرض النتيجة الأول.
-        if (result && result.ok) setTimeout(() => {{ invoke('restart_app').catch(() => {{}}); }}, 1500);
-        return result;
-      }},
-    }},
+    // النسخة الاحتياطية: الشكل اللي الشاشة بتناديه (FullBackupAPI) جاي من
+    // ملف JS واحد (bridge/backup-bridge.js) بيتحقن هنا وبيتحاكى في اختبار
+    // الشاشة — منطق واحد، مش نسختين.
+    backup: backupApi,
     // لون شريط عنوان النافذة نفسه حسب الثيم.
     setTitlebarTheme: async (args) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
@@ -1544,7 +1537,8 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
 }})();"#,
         secret = secret,
         version = version,
-        port = port
+        port = port,
+        backup_bridge = include_str!("../bridge/backup-bridge.js")
     )
 }
 
@@ -2023,7 +2017,7 @@ fn main() {
             });
         })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job, restart_app])
+        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, open_gov_window, gov_embed_open, gov_embed_bounds, gov_embed_navigate, gov_embed_action, gov_embed_close, backup_snapshot, open_external, backup_job, restart_app, pick_backup_file])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();

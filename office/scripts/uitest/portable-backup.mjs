@@ -203,6 +203,17 @@ cell('٨) الأرشيف مش مقروء من غير عبارة المرور', a
   return 'مقفول بعبارة المرور';
 });
 
+cell('١٠) الفحص نفسه بيرفض الأرشيف القديم (الشاشة ما تعرضش زرار استعادة لملف مش محمول)', async () => {
+  const legacy = path.join(root, 'legacy.laip');
+  let message = '';
+  try { await backup.inspect({ archivePath: legacy, password: PASS }); }
+  catch (err) { message = String(err.message || err); }
+  if (!/مش محمولة/.test(message)) throw new Error(`الفحص ما رفضش: ${message || 'نجح'}`);
+  const ok = await backup.inspect({ archivePath: legacy, password: PASS, allowLegacyMachineKeys: true });
+  if (!ok.ok) throw new Error('الفحص على نفس الجهاز رفض كمان');
+  return 'مرفوض على جهاز تاني، مقبول على نفس الجهاز';
+});
+
 cell('٩) مجلد النسخ ما فيهوش أي أثر مكشوف', async () => {
   const leftovers = fs.readdirSync(archiveDir).filter((n) => !n.toLowerCase().endsWith('.laip'));
   if (leftovers.length) throw new Error(`مخلفات في مجلد النسخ: ${leftovers.join(', ')}`);

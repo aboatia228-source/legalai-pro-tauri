@@ -148,8 +148,34 @@ async function backup({ dataDir, folder, password, storeKeyHex, onProgress }) {
   }
 }
 
+/** أعداد اللي في المخزن جوه الأرشيف — اللي شاشة الاستعادة بتعرضه للمعاينة. */
+function storeCounts(stage) {
+  try {
+    const file = path.join(stage, STORE_FILE);
+    if (!fs.existsSync(file)) return null;
+    const raw = fs.readFileSync(file, 'utf-8');
+    if (isSealedStoreText(raw)) return null;
+    const db = JSON.parse(raw);
+    const len = (key) => (Array.isArray(db[key]) ? db[key].length : 0);
+    let documents = 0;
+    const docsDir = path.join(stage, 'documents');
+    if (fs.existsSync(docsDir)) {
+      const walk = (dir) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (entry.isDirectory()) walk(path.join(dir, entry.name));
+          else documents += 1;
+        }
+      };
+      walk(docsDir);
+    }
+    return { clients: len('clients'), cases: len('cases'), sessions: len('sessions'), finance: len('finance'), documents };
+  } catch {
+    return null;
+  }
+}
+
 /** فتح الملف والتحقق منه من غير ما نلمس المخزن الحالي. */
-async function inspect({ archivePath, password, keep = false }) {
+async function inspect({ archivePath, password, keep = false, allowLegacyMachineKeys = false }) {
   checkPassword(password);
   if (!archivePath || !fs.existsSync(archivePath)) throw new Error('ملف النسخة مش موجود.');
   const work = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'laip-inspect-'));
@@ -157,7 +183,8 @@ async function inspect({ archivePath, password, keep = false }) {
     const plain = path.join(work, 'plain.zip');
     try {
       await portable.open({ archivePath, outPath: plain, passphrase: password });
-    } catch {
+    } catch (err) {
+      if (process.env.LEGALAI_DEBUG_INSPECT) throw err;
       throw new Error('عبارة المرور مش صح، أو الملف اتغيّر بعد ما اتعمل. مفيش حاجة اتلمست في المكتب.');
     }
     const stage = path.join(work, 'stage');
@@ -177,6 +204,15 @@ async function inspect({ archivePath, password, keep = false }) {
     const containsMachineKeys = all.some((rel) => isMachineKeyFile(path.basename(rel)));
     const storeRaw = fs.existsSync(path.join(stage, STORE_FILE)) ? fs.readFileSync(path.join(stage, STORE_FILE), 'utf-8') : '';
     const storeSealed = isSealedStoreText(storeRaw);
+    const isPortable = !containsMachineKeys && !storeSealed;
+    // الأرشيف القديم بيتوقف هنا مش عند الاستعادة: الشاشة ما تعرضش «استعادة»
+    // لملف مش هيفتح على جهاز تاني، والرسالة تقول السبب.
+    if (!isPortable && !allowLegacyMachineKeys) {
+      throw new Error(
+        'النسخة دي مش محمولة: فيها مفتاح جهاز قديم (أو مخزن مقفول بمفتاحه)، ومش هتفتح على جهاز تاني. ' +
+        'اعمل نسخة جديدة من النسخة الحالية — النسخ الجديدة بتتفتح بعبارة المرور على أي جهاز. مفيش حاجة اتلمست في المكتب.'
+      );
+    }
     return {
       ok: true,
       createdAt: manifest.createdAt,
@@ -186,7 +222,8 @@ async function inspect({ archivePath, password, keep = false }) {
       schema: String(manifest.schema || 'legalai-tauri-backup-v1'),
       containsMachineKeys,
       storeSealed,
-      portable: !containsMachineKeys && !storeSealed,
+      counts: storeCounts(stage),
+      portable: isPortable,
     };
   } finally {
     if (!keep && !process.env.LEGALAI_KEEP_INSPECT) fs.rmSync(work, { recursive: true, force: true });
@@ -199,7 +236,7 @@ async function inspect({ archivePath, password, keep = false }) {
  * أكّد إنه على نفس الجهاز (allowLegacyMachineKeys).
  */
 async function restore({ archivePath, password, dataDir, allowLegacyMachineKeys = false }) {
-  const check = await inspect({ archivePath, password, keep: true });
+  const check = await inspect({ archivePath, password, keep: true, allowLegacyMachineKeys });
   try {
     if (!check.portable && !allowLegacyMachineKeys) {
       throw new Error(
@@ -243,4 +280,4 @@ function swapIn(check, dataDir) {
   }
 }
 
-module.exports = { state, backup, inspect, restore, MANIFEST, SCHEMA, isMachineKeyFile };
+module.exports = { state, backup, inspect, restore, storeCounts, MANIFEST, SCHEMA, isMachineKeyFile };

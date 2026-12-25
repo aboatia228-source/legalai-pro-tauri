@@ -92,6 +92,17 @@ jobs:
       - name: بوابة هوية نسخة المكتب
         run: node scripts/uitest/office-runtime-identity.mjs
 
+      # النسخة الاحتياطية: الأرشيف بلا مفاتيح جهاز، والاستعادة على جهاز تاني
+      # بتفتح المخزن بمفتاح جديد. أي خلية حمرا هنا بتوقف النشر.
+      - name: النسخة الاحتياطية المحمولة
+        run: node scripts/uitest/portable-backup.mjs
+
+      - name: الاستعادة على جهاز جديد
+        run: node scripts/uitest/restore-opens-on-new-device.mjs
+
+      - name: الطابور المعلّق بيفضل بعد إعادة التشغيل
+        run: node scripts/uitest/pending-survives-restart.mjs
+
       # مصفوفة القواعد (٤٩ قاعدة): اتنقلت من ويندوز للينكس بقرار ٢٤ ديسمبر.
       # ١١ خلية كانت بتحمر على runner ويندوز وبتعدّي على نفس الكوميت على لينكس،
       # فاللي بيحكم هو نتيجة لينكس. مفيش allowlist ومفيش skip: أي خلية حمرا هنا
