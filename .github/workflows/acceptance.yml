@@ -89,6 +89,9 @@ jobs:
           MR_SHOTS_DIR: ${{ runner.temp }}
         run: node scripts/uitest/my-requests.mjs
 
+      - name: بوابة هوية نسخة المكتب
+        run: node scripts/uitest/office-runtime-identity.mjs
+
       # مصفوفة القواعد (٤٩ قاعدة): اتنقلت من ويندوز للينكس بقرار ٢٤ ديسمبر.
       # ١١ خلية كانت بتحمر على runner ويندوز وبتعدّي على نفس الكوميت على لينكس،
       # فاللي بيحكم هو نتيجة لينكس. مفيش allowlist ومفيش skip: أي خلية حمرا هنا

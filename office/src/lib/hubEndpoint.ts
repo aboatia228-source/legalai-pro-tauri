@@ -35,8 +35,14 @@ let officeHostEditionFact: boolean | null = null;
 export function isOfficeHostEdition(): boolean {
   if (typeof window === 'undefined') return false;
   if (officeHostEditionFact !== null) return officeHostEditionFact;
+  // الهوية الصريحة اللي بتضبطها قشرة سطح المكتب هي المصدر الأول.
+  const runtime = (window as any).appRuntime;
+  if (runtime && typeof runtime.kind === 'string') {
+    officeHostEditionFact = runtime.kind === 'office';
+    return officeHostEditionFact;
+  }
+  // توافق مع القشرة/الاختبارات القديمة لحد ما كل القراءات تتحوّل لطبقة الهوية.
   const api = (window as any).hostApi;
-  // أي علامة من قشرة سطح المكتب معناها «أنا النسخة اللي بتشغّل المخزن».
   officeHostEditionFact = Boolean(api && (api.isElectron === true || api.getAllData || api.openPdf));
   return officeHostEditionFact;
 }

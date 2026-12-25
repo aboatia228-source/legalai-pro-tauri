@@ -1301,6 +1301,8 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     }} catch (e) {{}}
   }};
   reportReady();
+  // هوية صريحة لنسخة المكتب: طبقة واحدة يقراها الكود بدل استنتاجها من علم إلكترون.
+  window.appRuntime = {{ kind: 'office', platform: 'win32', edition: 'main' }};
   // الاسم الحقيقي للجسر: hostApi. الاسم القديم electronAPI بيفضل موجود كاسم
   // تاني لنفس الكائن لحد ما كل الواجهة تتحوّل، عشان مفيش حاجة تتكسر.
   window.hostApi = window.electronAPI = {{

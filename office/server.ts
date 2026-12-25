@@ -8458,7 +8458,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       };
       const collection = collectionByType[String(item.entityType || '')] || '';
       if (item.operation === 'delete') {
-        const { store: afterDelete } = authorityMergeStore(store, { deletedIds: { [item.recordId]: item.entityType } }, { deviceId: 'pc_local', isOffice: true, at });
+        const { store: afterDelete } = authorityMergeStore(store, { deletedIds: { [item.recordId]: item.entityType } }, { deviceId: 'office', isOffice: true, at });
         officeDbStore = afterDelete;
       } else if (collection && item.record) {
         // السجل المعتمد لازم يتطبع «approved» قبل الدمج: الطلب نفسه محفوظ
@@ -8473,7 +8473,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           updatedAt: Math.max(Date.now(), toEpochMs(item.record.updatedAt ?? item.record.updated_at, 0)),
           updated_at: at,
         };
-        const { store: afterApprove } = authorityMergeStore(store, { [collection]: [approvedRecord] }, { deviceId: 'pc_local', isOffice: true, at });
+        const { store: afterApprove } = authorityMergeStore(store, { [collection]: [approvedRecord] }, { deviceId: 'office', isOffice: true, at });
         officeDbStore = afterApprove;
       }
       const targetIdx = officeDbStore.pendingApprovals.findIndex((i: any) => i.id === req.params.id);
