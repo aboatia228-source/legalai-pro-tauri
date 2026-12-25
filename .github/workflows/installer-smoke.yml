@@ -5,11 +5,17 @@ name: Installer smoke (Windows)
 # وبعدها تثبيت النسخة الجديدة فوقها. لازم التثبيت يقفل القديمة، يكتب كامل،
 # يقلع، و/api/health يرد.
 on:
+  # GitHub ما بيسمحش بتشغيل workflow_dispatch لـworkflow مش على الفرع الافتراضي،
+  # فالدفع على الملف نفسه بيشغّله (نفس اللي اتعمل في android-test-apk.yml).
+  push:
+    paths:
+      - '.github/workflows/installer-smoke.yml'
   workflow_dispatch:
     inputs:
       run_id:
-        description: 'رقم تشغيل tauri-windows اللي فيه مثبّت النسخة الجديدة'
-        required: true
+        description: 'رقم تشغيل tauri-windows اللي فيه مثبّت النسخة الجديدة (فاضي = آخر تشغيل ناجح)'
+        required: false
+        default: ''
       old_url:
         description: 'رابط مثبّت النسخة القديمة (اللي هيتم التثبيت فوقها)'
         required: true
@@ -31,7 +37,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $ErrorActionPreference = 'Stop'
-          gh run download ${{ inputs.run_id }} --repo ${{ github.repository }} -n LegalAI-Pro-T-windows -D new
+          $rid = '${{ inputs.run_id }}'
+          if (-not $rid) {
+            $rid = gh run list --repo ${{ github.repository }} --workflow tauri-windows.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId'
+            Write-Host "RUN_ID_RESOLVED=$rid"
+          }
+          if (-not $rid) { Write-Error 'مفيش تشغيل ناجح لـtauri-windows'; exit 1 }
+          gh run download $rid --repo ${{ github.repository }} -n LegalAI-Pro-T-windows -D new
           $setup = Get-ChildItem -Path new -Recurse -Filter '*-setup.exe' | Select-Object -First 1
           if (-not $setup) { Write-Error 'مفيش مثبّت في الأرتيفاكت'; exit 1 }
           Copy-Item $setup.FullName new-setup.exe
