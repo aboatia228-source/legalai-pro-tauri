@@ -1235,7 +1235,7 @@ async function startServer() {
     }
     if (!presented) {
       auditOfficeIdentity('whoami_denied', 'office_secret_missing');
-      return { ok: false, status: 401, code: 'office_secret_missing', message: 'الطلب مش حامل سر واجهة المكتب.' };
+      return { ok: false, status: 401, code: 'office_secret_missing', message: 'الطلب مش حامل سر واجهة المكتب (x-legalai-office-ui).' };
     }
     if (!fromThisDevice) {
       auditOfficeIdentity('whoami_denied', 'office_identity_elsewhere');

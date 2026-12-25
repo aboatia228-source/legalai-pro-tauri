@@ -207,14 +207,28 @@ try {
     { timeout: 5000 },
   ).catch(() => {});
   const deviceText = await screenText(devicePage);
+  // القياس المباشر من المتصفح: جهاز غير مربوط ما بياخدش هوية المكتب ولا
+  // هوية موثّقة — الرد إما رفض مسمّى (401) أو بروفايل غير موثّق، ومفيش
+  // kind='office' ولا دور.
+  const deviceProbe = await devicePage.evaluate(async () => {
+    const res = await fetch('/api/access/whoami', { headers: { 'Cache-Control': 'no-store' } });
+    const body = await res.json().catch(() => ({}));
+    return {
+      status: res.status,
+      error: String(body.error || ''),
+      kind: String(body.kind || ''),
+      role: body.role ?? null,
+      deviceId: String(body.deviceId || ''),
+      authenticated: body.authenticated === true,
+    };
+  }).catch(() => ({ status: 0, error: '', kind: '', role: null, authenticated: false }));
   check(
     '3.1 whoami للجهاز غير المربوط يعيد غير موثّق',
-    Boolean(deviceWhoami && deviceWhoami.authenticated === false && deviceWhoami.source === 'none' && deviceWhoami.role === 'none'),
-    JSON.stringify({
-      authenticated: deviceWhoami?.authenticated,
-      source: deviceWhoami?.source,
-      role: deviceWhoami?.role,
-    }),
+    // الطلب ده محلي بلا سر، فالسيرفر بيرد رفض مسمّى (401) — والمهم إن الرفض
+    // ما بيديش هوية: مفيش deviceId، مفيش دور، ومش authenticated. (المكتب
+    // الحقيقي بياخد deviceId='office_main' — الحالة ١ بتقيس ده.)
+    deviceProbe.status === 401 && deviceProbe.authenticated === false && !deviceProbe.role && !deviceProbe.deviceId,
+    JSON.stringify(deviceProbe),
   );
   check('3.2 يظهر نموذج ربط/دخول الجهاز الصحيح', deviceText.includes('اربط الجهاز بالمكتب') && deviceText.includes('الدخول بمسح رمز الربط من جهاز المكتب'), deviceText.slice(0, 180));
   check(

@@ -42,6 +42,8 @@ export interface HubWhoami {
    * «أنا جهاز المكتب».
    */
   officeIdentity?: { deviceId: string } | null;
+  /** سبب الرفض من الخادم (كود + رسالة) — للعرض بس، مش لقرار. */
+  refusal?: { status: number; error: string; message: string } | null;
 }
 
 function safeStorage(): Storage | null {
@@ -266,7 +268,14 @@ async function requestOnce(path: string, init: RequestInit | undefined, timeoutM
       signal: controller ? controller.signal : undefined,
       headers: { ...hubHeaders(readHubIdentity()), ...(init?.headers as Record<string, string> | undefined) },
     });
-    if (!res.ok) return { __status: res.status };
+    if (!res.ok) {
+      // __status زي ما هو (كل الفروع اللي بتقراه ما بتتغيّرش)، وزيادة __error
+      // فيه جسم الرد للعرض بس: الشاشة تقدر تقول الكود والسبب، ومحدش يبني
+      // عليه قرار.
+      let body: any = null;
+      try { body = await res.json(); } catch { body = null; }
+      return { __status: res.status, __error: body && typeof body === 'object' ? body : null };
+    }
     // لو الخادم رد بصفحة HTML بدل JSON، الجهاز بيكلم حاجة مش الـAPI (نسخة مكتب
     // قديمة أو عنوان غلط) — منرجّع علامة واضحة بدل ما نكسر JSON.
     const type = String(res.headers.get('content-type') || '').toLowerCase();
@@ -326,7 +335,18 @@ export async function hubWhoami(): Promise<HubWhoami> {
     body = await request('/api/access/whoami', undefined, 8000);
   }
   if (!body || body.__status) {
-    return { available: false, authenticated: false, claimed: false, mode: 'off', profile: null, modules: [], revoked: false, disabled: false };
+    return {
+      available: false,
+      authenticated: false,
+      claimed: false,
+      mode: 'off',
+      profile: null,
+      modules: [],
+      revoked: false,
+      disabled: false,
+      // للعرض: سبب الرفض اللي الخادم قاله، لو قال.
+      refusal: body?.__error ? { status: Number(body.__status || 0), error: String(body.__error.error || ''), message: String(body.__error.message || '') } : null,
+    };
   }
   const role = normalizeRole(body.role);
   if (role) rememberDeviceRole(role);
