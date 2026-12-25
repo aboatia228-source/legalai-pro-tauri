@@ -1227,6 +1227,17 @@ async function startServer() {
     const record = store?.officeDevice;
     const presented = presentedOfficeSecret(req);
     const fromThisDevice = isLoopbackRequest(req);
+    // الطلب اللي معاه توكن جهاز أو معرّف جهاز هو جهاز، مش المكتب — حتى لو جاي
+    // من نفس الجهاز (لوب-باك). قبل كده أي طلب محلي من غير السر كان بيتحسب
+    // «مكتب بلا سر» ويترفض 401، فتليفون مربوط (أو محاكي على نفس الجهاز)
+    // ما كانش يقدر ياخد هويته خالص.
+    // السر بيسبق: واجهة المكتب بتبعت توكن جهاز قديم كمان، والسر هو اللي
+    // بيقول إن الطلب ده المكتب. الجهاز اللي معاه توكن وبدون سر بيمشي مسار
+    // الجهاز العادي (قبل كده كان بيترفض 401 لأنه جاي من لوب-باك).
+    // التوكن هو الدليل، مش معرّف الجهاز: واجهة المكتب نفسها بتولّد معرّف
+    // جهاز محلي، فمعرّف لوحده ما بيفرّقش جهاز عن مكتب.
+    const deviceClaim = Boolean(extractBearerTokenFromReq(req));
+    if (!presented && deviceClaim) return { ok: true, body: {} };
     // الطلب مش بيدّعي إنه المكتب: مفيش سر ومش من الجهاز → مسار الجهاز العادي.
     if (!presented && !fromThisDevice) return { ok: true, body: {} };
     if (!record) {
