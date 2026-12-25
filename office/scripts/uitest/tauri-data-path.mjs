@@ -61,29 +61,35 @@ try {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 160)));
-  await page.addInitScript(() => {
-    // نفس شكل جسر Tauri بالحرف: مفيش getAllData ولا أي IPC للبيانات.
-    window.electronAPI = {
+  // الجسر الحقيقي في غلاف Tauri اسمه hostApi (main.rs:1435 بيحط
+  // window.hostApi = window.electronAPI = {...}). الواجهة بتقرا السر من
+  // hostApi.getOfficeUiSecret — من غيره كل قراءة بترجع 403 والشاشات فاضية.
+  // السر بيتقرا من المخزن اللي السيرفر كتبه، وبيتبعت للصفحة زي ما الغلاف بيعمل.
+  await page.addInitScript((officeSecret) => {
+    const bridge = {
       isElectron: true,
       platform: 'win32',
       edition: 'main',
       openGovWindow: async () => {},
-      getOfficeUiSecret: async () => '',
+      getOfficeUiSecret: async () => officeSecret,
       getAppVersion: async () => ({ version: '1.0.2T' }),
       getPorts: async () => ({ hub: 0, ui: 0 }),
       p2p: { getDevices: async () => [] },
     };
-  });
+    window.hostApi = bridge;
+    window.electronAPI = bridge;
+  }, secret);
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(9000);
 
   const first = await bodyText(page);
-  check('١ البرنامج بيفتح ويعرض قوايمه بجسر Tauri', /الموكلون والملفات الشاملة|ملفات القضايا والدعاوى/.test(first), first.slice(0, 120));
+  // أسماء القوايم من التصميم الحالي (الشريط الجانبي): القضايا/الموكلون.
+  check('١ البرنامج بيفتح ويعرض قوايمه بجسر Tauri', /الرئيسية/.test(first) && /القضايا/.test(first) && /الموكلون/.test(first), first.slice(0, 120));
   check('٢ مفيش بانر فشل قراءة المخزن', !/تعذر قراءة|ما قدرناش نقرا|مخزن فاضي/.test(first), '');
   check('٣ مفيش أخطاء JavaScript في الصفحة', errors.length === 0, errors.slice(0, 2).join(' | '));
 
   // القراءة: الموكل والقضية اللي في مخزن المكتب
-  const casesEntry = page.getByRole('button', { name: 'ملفات القضايا والدعاوى', exact: false }).first();
+  const casesEntry = page.getByRole('button', { name: 'القضايا', exact: true }).first();
   if (await casesEntry.count().catch(() => 0)) { await casesEntry.click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(3000); }
   const casesText = await bodyText(page);
   check('٤ القضية اللي في المخزن ظاهرة', casesText.includes('7777'), '');
@@ -100,7 +106,7 @@ try {
   }).catch(() => null);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(8000);
-  const casesEntry2 = page.getByRole('button', { name: 'ملفات القضايا والدعاوى', exact: false }).first();
+  const casesEntry2 = page.getByRole('button', { name: 'القضايا', exact: true }).first();
   if (await casesEntry2.count().catch(() => 0)) { await casesEntry2.click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(3000); }
   const afterText = await bodyText(page);
   check('٦ سجل جديد في المخزن ظهر بعد إعادة التحميل', afterText.includes('8888'), '');
