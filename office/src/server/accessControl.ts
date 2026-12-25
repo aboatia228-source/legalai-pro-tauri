@@ -66,14 +66,32 @@ export interface AccessControllerOptions {
 /**
  * The office machine acting as itself. It is not a row in the users table and it
  * is not a device: nothing can revoke it, and no account has to exist for it.
+ *
+ * القيم اللي تحت **احتياطي لأول تشغيل بس**. المصدر الحقيقي للهوية هو سجل
+ * `officeDevice` في المخزن، وبيتغذّى هنا وقت الإقلاع عبر
+ * `setOfficeAuthorityIdentity` — عشان الصلاحية تيجي من البيانات مش من ثابت.
  */
-export const OFFICE_AUTHORITY_PROFILE: RoleProfile = {
+let officeAuthorityProfile: RoleProfile = {
   uid: 'office',
   email: '',
   displayName: 'جهاز المكتب',
   role: 'office',
   branchId: 'main',
 };
+
+/** السجل هو اللي بيسمّي المكتب وبيعطيه معرّفه. */
+export function setOfficeAuthorityIdentity(identity: { id: string; displayName?: string }): void {
+  officeAuthorityProfile = {
+    ...officeAuthorityProfile,
+    uid: String(identity.id || officeAuthorityProfile.uid),
+    displayName: String(identity.displayName || officeAuthorityProfile.displayName),
+  };
+}
+
+export const officeAuthorityProfileOf = (): RoleProfile => officeAuthorityProfile;
+
+/** للتوافق: أي كود لسه بيقرا الاسم القديم بياخد القيمة الحالية للسجل. */
+export const OFFICE_AUTHORITY_PROFILE: RoleProfile = officeAuthorityProfile;
 
 /** أسباب رفض السجلات عند المصدر — كل سبب بعدّده ومسمّى. */
 export interface PushRefusals {
@@ -198,7 +216,7 @@ export function createAccessController(options: AccessControllerOptions): Access
     // من غير ده، تطبيق المكتب اللي عنده صف جهاز قديم بياخد نطاق الجهاز بدل المكتب،
     // فبيقرا صفر سجلات والمخزن فيه 141 صف. السر دليل هوية الواجهة، والجهاز لأ.
     if (options.isOfficeRequest && options.isOfficeRequest(req)) {
-      return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
+      return { profile: officeAuthorityProfileOf(), source: 'office', deviceId: '', uid: officeAuthorityProfileOf().uid };
     }
 
     // جهاز مربوط بيقول هويته: هويته هي اللي تمشي، حتى لو الطلب جاي من نفس جهاز المكتب.
@@ -219,7 +237,7 @@ export function createAccessController(options: AccessControllerOptions): Access
 
     // مفيش جهاز معروف: لو الطلب من جهاز المكتب نفسه، دي هوية المكتب.
     if (options.isOfficeRequest && options.isOfficeRequest(req)) {
-      return { profile: OFFICE_AUTHORITY_PROFILE, source: 'office', deviceId: '', uid: 'office' };
+      return { profile: officeAuthorityProfileOf(), source: 'office', deviceId: '', uid: officeAuthorityProfileOf().uid };
     }
 
     if (uid && options.trustUidHeader) {

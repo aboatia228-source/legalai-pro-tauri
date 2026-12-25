@@ -1,0 +1,145 @@
+/**
+ * هوية جهاز المكتب: سجل واحد في مخزن المزامنة (`officeDevice`).
+ *
+ * المكتب مش دور مستخدم ومش صف في `users` ولا في `lawyerDevices`. هو **جهاز**:
+ * ليه `id` ثابت، وبصمة مفتاح المخزن، وهاش السر اللي الواجهة بتتحقق بيه، ووقت
+ * آخر تدوير للسر. أي صلاحية للمكتب لازم تيجي من السجل ده — مش من ثابت في الكود.
+ *
+ * التهيئة ذرّية: قفل → سر (من غير توليد جديد لو موجود) → سجل → علامة اكتمال.
+ * التثبيتات القائمة عندها `.office_ui_secret` بالفعل؛ السجل بيتبنّى السر الموجود
+ * **من غير ما يتغيّر** — لو اتغيّر، كل جهاز مربوط بالواجهة هيتفصل.
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const OFFICE_DEVICE_ID = 'office_main';
+export const OFFICE_DEVICE_SCHEMA = 1 as const;
+
+export interface OfficeDeviceRecord {
+  id: string;
+  kind: 'office_main';
+  officeName: string;
+  storeInstanceId: string;
+  keyFingerprint: string;
+  secretHash: string;
+  secretRotatedAt: string;
+  createdAt: string;
+  schemaVersion: number;
+}
+
+const sha256 = (value: string) => crypto.createHash('sha256').update(String(value), 'utf8').digest('hex');
+
+/** بصمة السر: الهاش بس هو اللي بيتخزن، السر نفسه ما بيتكتبش في المخزن. */
+export const officeSecretHash = (secret: string) => sha256(`office-secret:${String(secret || '')}`);
+
+/** بصمة مفتاح قفل المخزن: بتربط السجل بالمفتاح اللي الجهاز بيقفل بيه. */
+export const officeKeyFingerprint = (keyHex: string) => {
+  const key = String(keyHex || '').trim();
+  return /^[a-fA-F0-9]{64}$/.test(key) ? sha256(`store-key:${key.toLowerCase()}`) : '';
+};
+
+const secretFile = (dataDir: string) => path.join(dataDir, '.office_ui_secret');
+const lockFile = (dataDir: string) => path.join(dataDir, '.office_identity.lock');
+const readyFile = (dataDir: string) => path.join(dataDir, '.office_identity.ready');
+
+const isRecord = (value: any): value is OfficeDeviceRecord =>
+  Boolean(value && typeof value === 'object'
+    && value.kind === 'office_main'
+    && typeof value.id === 'string' && value.id
+    && typeof value.secretHash === 'string' && /^[a-f0-9]{64}$/.test(value.secretHash)
+    && typeof value.storeInstanceId === 'string' && value.storeInstanceId
+    && Number(value.schemaVersion) === OFFICE_DEVICE_SCHEMA);
+
+export interface OfficeIdentityResult {
+  record: OfficeDeviceRecord | null;
+  secret: string;
+  adoptedSecret: boolean;
+  created: boolean;
+  error: string;
+}
+
+/**
+ * بيقرا السجل، ولو مش موجود بيبنيه من السر الموجود. مش بيولّد سر جديد لو
+ * السجل موجود، ومش بيولّد سر جديد لو فيه سر على القرص.
+ */
+export function ensureOfficeDevice(options: {
+  dataDir: string;
+  store: any;
+  officeName?: string;
+  storeKeyHex?: string;
+  now?: () => string;
+}): OfficeIdentityResult {
+  const dataDir = String(options.dataDir || '');
+  const now = options.now || (() => new Date().toISOString());
+  const store = options.store || {};
+  const existingRecord = (store as any).officeDevice;
+  if (isRecord(existingRecord)) {
+    let secret = '';
+    try { secret = String(fs.readFileSync(secretFile(dataDir), 'utf8')).trim(); } catch { /* مش موجود */ }
+    // السجل موجود والسر ضاع: مفيش سر جديد تلقائي — السجل هو المرجع.
+    if (!secret) return { record: existingRecord, secret: '', adoptedSecret: false, created: false, error: 'office_secret_missing' };
+    if (officeSecretHash(secret) !== existingRecord.secretHash) {
+      return { record: existingRecord, secret, adoptedSecret: false, created: false, error: 'office_identity_mismatch' };
+    }
+    return { record: existingRecord, secret, adoptedSecret: false, created: false, error: '' };
+  }
+
+  // مفيش سجل: بنبنيه. القفل بيمنع عمليتين يكتبوا سجلين مختلفين.
+  let lockFd: number | null = null;
+  try {
+    fs.mkdirSync(dataDir, { recursive: true });
+    lockFd = fs.openSync(lockFile(dataDir), 'wx', 0o600);
+  } catch {
+    return { record: null, secret: '', adoptedSecret: false, created: false, error: 'office_identity_locked' };
+  }
+  try {
+    let secret = '';
+    let adoptedSecret = false;
+    try {
+      const onDisk = String(fs.readFileSync(secretFile(dataDir), 'utf8')).trim();
+      if (/^[a-f0-9]{48}$/.test(onDisk)) { secret = onDisk; adoptedSecret = true; }
+    } catch { /* أول مرة */ }
+    if (!secret) {
+      secret = crypto.randomBytes(24).toString('hex');
+      fs.writeFileSync(secretFile(dataDir), secret, { mode: 0o600 });
+    }
+    const createdAt = now();
+    const record: OfficeDeviceRecord = {
+      id: OFFICE_DEVICE_ID,
+      kind: 'office_main',
+      officeName: String(options.officeName || store?.meshConfig?.officeName || '').trim() || 'مكتب',
+      // نفس معرّف المكتب اللي في المخزن لو موجود — الاستعادة بتقارن بيه.
+      storeInstanceId: String((store as any).officeId || '') || `office_${crypto.randomBytes(6).toString('hex')}`,
+      keyFingerprint: officeKeyFingerprint(String(options.storeKeyHex || '')),
+      secretHash: officeSecretHash(secret),
+      secretRotatedAt: createdAt,
+      createdAt,
+      schemaVersion: OFFICE_DEVICE_SCHEMA,
+    };
+    (store as any).officeDevice = record;
+    if (!(store as any).officeId) (store as any).officeId = record.storeInstanceId;
+    fs.writeFileSync(readyFile(dataDir), JSON.stringify({ id: record.id, at: createdAt, schemaVersion: OFFICE_DEVICE_SCHEMA }), { mode: 0o600 });
+    return { record, secret, adoptedSecret, created: true, error: '' };
+  } finally {
+    try { if (lockFd !== null) fs.closeSync(lockFd); } catch { /* مقفول */ }
+    try { fs.rmSync(lockFile(dataDir), { force: true }); } catch { /* اتمسح */ }
+  }
+}
+
+/** فحص السجل زي ما هو في المخزن — بتستخدمه الأداة والبوابة. */
+export function inspectOfficeDevice(store: any, secret: string, storeKeyHex?: string): {
+  ok: boolean; problems: string[]; record: OfficeDeviceRecord | null;
+} {
+  const record = (store as any)?.officeDevice;
+  const problems: string[] = [];
+  if (!isRecord(record)) {
+    return { ok: false, problems: ['office_not_initialized'], record: null };
+  }
+  if (!secret) problems.push('office_secret_missing');
+  else if (officeSecretHash(secret) !== record.secretHash) problems.push('office_identity_mismatch');
+  const fingerprint = officeKeyFingerprint(String(storeKeyHex || ''));
+  if (fingerprint && record.keyFingerprint && fingerprint !== record.keyFingerprint) problems.push('office_identity_elsewhere');
+  if (!fs.existsSync(readyFile(String(process.env.LEGALAI_DATA_DIR || '')))) problems.push('office_identity_incomplete');
+  return { ok: problems.length === 0, problems, record: record as OfficeDeviceRecord };
+}

@@ -36,7 +36,9 @@ import {
   createAccessController,
   createStoreRoleDirectory,
   type AccessMode,
+  setOfficeAuthorityIdentity,
 } from './src/server/accessControl';
+import { ensureOfficeDevice } from './src/server/officeIdentity';
 import {
   applyVersionGuard,
   appendAuditLog,
@@ -2664,6 +2666,28 @@ async function startServer() {
   } catch {
     /* اللوج مايكسرش التشغيل */
   }
+
+  // هوية جهاز المكتب: سجل واحد في المخزن (`officeDevice`). بيتبنّى السر الموجود
+  // على القرص من غير ما يتغيّر، والسجل هو اللي بيسمّي المكتب — مش ثابت في الكود.
+  try {
+    const officeIdentity = ensureOfficeDevice({
+      dataDir: DATA_DIR,
+      store: ensureStoreInitialized(),
+      officeName: String((ensureStoreInitialized() as any)?.meshConfig?.officeName || ''),
+      storeKeyHex: String(process.env.LEGALAI_STORE_KEY || ''),
+    });
+    if (officeIdentity.created) {
+      persistOfficeDbStoreSync();
+      console.log('[office] identity record created:', officeIdentity.record?.id, 'adoptedSecret:', officeIdentity.adoptedSecret);
+    }
+    if (officeIdentity.error) console.warn('[office] identity init:', officeIdentity.error);
+    if (officeIdentity.record) {
+      setOfficeAuthorityIdentity({ id: officeIdentity.record.id, displayName: officeIdentity.record.officeName });
+    }
+  } catch (err) {
+    console.warn('[office] identity init failed:', String(err));
+  }
+
 
   // طابور الاعتماد بيفضل زي ما هو بعد إعادة التشغيل.
   // كان هنا تحويل تلقائي لأي صف `pending_review` لـ«معتمد» + مسح كامل
