@@ -39,6 +39,7 @@ import {
   setOfficeAuthorityIdentity,
 } from './src/server/accessControl';
 import { ensureOfficeDevice, officeKeyFingerprint, officeSecretHash, OFFICE_DEVICE_ID } from './src/server/officeIdentity';
+import { sealStorePayload as sealStorePayloadShared, openStoreText as openStoreTextShared, isSealedStoreText as isSealedStoreTextShared } from './src/server/storeSeal';
 import {
   applyVersionGuard,
   appendAuditLog,
@@ -2660,38 +2661,11 @@ async function startServer() {
   if (STORE_SEAL_REQUIRED && !STORE_SEAL_KEY) {
     throw new Error('الغلاف ما بعتش مفتاح قفل المخزن — مش بنفتح مخزن مكشوف.');
   }
-  const isSealedStoreText = (raw: string) => raw.trimStart().startsWith('{"sealed"');
-  function sealStorePayload(plain: string): string {
-    if (!STORE_SEAL_KEY) return plain;
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', STORE_SEAL_KEY, iv);
-    const data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-    return JSON.stringify({
-      sealed: 'v1',
-      iv: iv.toString('base64'),
-      tag: cipher.getAuthTag().toString('base64'),
-      data: data.toString('base64'),
-    });
-  }
-  function openStoreText(raw: string): string {
-    if (!isSealedStoreText(raw)) {
-      if (STORE_SEAL_REQUIRED) throw new Error('المخزن اللي على القرص مش مقفول.');
-      return raw;
-    }
-    if (!STORE_SEAL_KEY) throw new Error('المخزن مقفول ومفتاحه مش موجود على الجهاز.');
-    let box: any;
-    try {
-      box = JSON.parse(raw);
-    } catch {
-      throw new Error('المخزن المقفول تالف: مش قادر أقرا محتواه.');
-    }
-    const decipher = crypto.createDecipheriv('aes-256-gcm', STORE_SEAL_KEY, Buffer.from(String(box.iv), 'base64'));
-    decipher.setAuthTag(Buffer.from(String(box.tag), 'base64'));
-    return Buffer.concat([
-      decipher.update(Buffer.from(String(box.data), 'base64')),
-      decipher.final(),
-    ]).toString('utf8');
-  }
+  // الفك والقفل في `src/server/storeSeal.ts` — نفس الكود بيستخدمه السيرفر
+  // وأداة إصلاح الهوية، عشان ما يبقاش فيه نسختين من قواعد الفك.
+  const sealStorePayload = (plain: string) => sealStorePayloadShared(plain, STORE_SEAL_KEY);
+  const openStoreText = (raw: string) => openStoreTextShared(raw, STORE_SEAL_KEY, STORE_SEAL_REQUIRED);
+  const isSealedStoreText = isSealedStoreTextShared;
 
   // قفل المخزن اللي كان مكشوف: لو الملف موجود مش مقفول والمفتاح إلزامي،
   // بنقفله في مكانه بالترتيب ده بالظبط — قفل، قراءة تانية من نفس القارئ،
