@@ -1213,8 +1213,11 @@ export default function App() {
                 بيظهروا على المكتب خالص. */}
             {activeTab === 'users-sync' && usersSyncTab === 'sync' && isOfficeHostEdition() && (
               <div className="mx-1 mb-2 grid gap-2 lg:grid-cols-2">
-                <TailscalePeersCard />
-                <HubConnectionCard onNotify={showToast} officeMode />
+                {/* min-w-0 على كل عمود: نص إنجليزي طويل جوّه الكارت (رابط
+                    تنزيل Tailscale) كان بيوسّع عموده ويعمل تراكب على الكارت
+                    اللي جنبه. الاتنين بيقعدوا في عمودهم بالظبط. */}
+                <div className="min-w-0"><TailscalePeersCard /></div>
+                <div className="min-w-0"><HubConnectionCard onNotify={showToast} officeMode /></div>
               </div>
             )}
 

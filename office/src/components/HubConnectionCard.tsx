@@ -74,7 +74,7 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void;
   const options: Option[] = Array.isArray(data?.options) ? data.options : [];
 
   return (
-    <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/[0.03] p-3 space-y-3">
+    <div className="min-w-0 overflow-hidden rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/[0.03] p-3 space-y-3">
       <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
         <Network className="w-4 h-4 text-sky-400" />
         <span>عنوان ومنفذ الاستماع (اللي الـQR بيحمله)</span>
@@ -107,7 +107,7 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void;
                     onChange={() => setAddress(opt.address)}
                     className="accent-sky-400"
                   />
-                  <bdi className="font-mono text-slate-100" dir="ltr">{opt.address}</bdi>
+                  <bdi className="font-mono text-slate-100 break-all" dir="ltr">{opt.address}</bdi>
                   <span className="text-slate-500">— {opt.kind === 'tailscale' ? 'Tailscale' : 'شبكة محلية'} · {opt.name}</span>
                 </label>
               ))}
@@ -178,7 +178,7 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void;
             <p className="text-[11px] text-slate-400">
               سامع على <bdi className="font-mono text-slate-200" dir="ltr">{listen.listening || '127.0.0.1'}</bdi> بمنفذ{' '}
               <bdi className="font-mono text-slate-200" dir="ltr">{listen.port}</bdi>
-              {' '}· الـQR بيحمل <bdi className="font-mono text-slate-200" dir="ltr">{data?.qrUrl || `http://${listen.address || '127.0.0.1'}:${listen.port}`}</bdi>
+              {' '}· الـQR بيحمل <bdi className="font-mono text-slate-200 break-all" dir="ltr">{data?.qrUrl || `http://${listen.address || '127.0.0.1'}:${listen.port}`}</bdi>
             </p>
           </div>
         </>
