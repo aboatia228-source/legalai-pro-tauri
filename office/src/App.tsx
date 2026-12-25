@@ -651,11 +651,11 @@ export default function App() {
          بتنتهي عندهم بدل ما تمتد تحتهم. */
       /* الارتفاع من #root (عنده height:100% وبديل dvh)، مش من dvh هنا:
          التعريف بـdvh على عنصر واحد مالوش بديل — WebView أقدم بيرميه كله
-         فيبقى الجذر بلا ارتفاع والشريطين بره الشاشة (عيب الأندرويد ٢٥ ديسمبر). */
+         فيبقى الجذر بلا ارتفاع والشريطين بره الشاشة (عيب الأندرويد 25 ديسمبر). */
       /* النسبة المئوية بتتحسب بوحدات الـlayout قبل الـzoom، والشريطان
          بيتقاسوا بالبكسل الحقيقي — فبنقسم ارتفاعهم على الـzoom بدل ما نقسم
          الارتفاع كله. القسمة القديمة كانت بتخلي الجذر أطول من الشاشة
-         (قياس ٣٩٠×٨٤٤: الجذر 903 والمحتوى بينزل تحت الشريط). */
+         (قياس 390×844: الجذر 903 والمحتوى بينزل تحت الشريط). */
       style={{ height: 'calc(100% - (var(--app-bottombar-h) + var(--bottom-strip-h, 0px)) / var(--ui-zoom, 1))' }}
       className={`app-zoom-root relative overflow-hidden flex flex-col antialiased text-right theme-${settings.themeMode} palette-${settings.palette} ${
         settings.themeMode === 'light'
@@ -1413,8 +1413,8 @@ export default function App() {
           className={`theme-${settings.themeMode} palette-${settings.palette}`}
           dir="rtl"
           /* الحاوية كانت div عادي في تدفّق body: الشريط السفلي (position
-             relative) كان بيتحط بعد #root اللي ارتفاعه ١٠٠٪، فبيقع تحت
-             الشاشة (قياس ٤١٢×٩١٥: top=915 في شاشة 915 — البار مش موجود).
+             relative) كان بيتحط بعد #root اللي ارتفاعه 100٪، فبيقع تحت
+             الشاشة (قياس 412×915: top=915 في شاشة 915 — البار مش موجود).
              الحاوية بقت مثبّتة على قاع الشاشة الحقيقي وعمود flex، فالشريطين
              فوق بعض جوه الشاشة على أي WebView. الـportal نفسه سايب زي ما هو
              لأن الجذر عليه zoom، وأي عنصر جوّه بيتصغّر معاه. */

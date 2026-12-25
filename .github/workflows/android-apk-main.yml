@@ -78,7 +78,7 @@ jobs:
 
       - name: فحص الأرقام على الشاشات المرسومة
         working-directory: office
-        run: node scripts/verify-digits.mjs || true
+        run: node scripts/verify-digits.mjs
 
       - name: فحص النسخة من مصدر واحد — package.json
         working-directory: office

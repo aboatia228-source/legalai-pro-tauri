@@ -82,7 +82,7 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
   const [draftStatus, setDraftStatus] = useState<RequestStatus>('draft');
   const [showVersions, setShowVersions] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  // صفحة القوالب: ٦٠ في المرة، والبحث والتصفية بيشتغلوا على المكتبة كلها.
+  // صفحة القوالب: 60 في المرة، والبحث والتصفية بيشتغلوا على المكتبة كلها.
   const PAGE_SIZE = 60;
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
 

@@ -123,7 +123,7 @@ export async function openScreen(page, label) {
     'button, a',
   ];
   for (const zone of zones) {
-    const loc = page.locator(zone).filter({ hasText: exact });
+    const loc = page.locator(zone).filter({ hasText: exact, exact: true });
     const count = await loc.count().catch(() => 0);
     for (let i = 0; i < count; i += 1) {
       const item = loc.nth(i);
@@ -136,12 +136,12 @@ export async function openScreen(page, label) {
     }
   }
   // الدرج: شاشات كتير جوه «المزيد» — بنفتحه ونحاول تاني قبل ما نحكم.
-  const more = page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/ });
+  const more = page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/, exact: true });
   if (await more.count().catch(() => 0)) {
     await more.first().click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(1000);
     for (const zone of zones) {
-      const loc = page.locator(zone).filter({ hasText: exact });
+      const loc = page.locator(zone).filter({ hasText: exact, exact: true });
       const count = await loc.count().catch(() => 0);
       for (let i = 0; i < count; i += 1) {
         const item = loc.nth(i);

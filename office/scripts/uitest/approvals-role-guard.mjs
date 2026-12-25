@@ -74,7 +74,7 @@ try {
   check('المحامي: قراءة القائمة مرفوضة', lawyerRead.status === 403, `status=${lawyerRead.status}`);
 
   const gmRead = await call(tokens.general_manager, 'pc_gm3', 'GET', '/api/sync/reviews');
-  check('المدير العام: بيقرأ القائمة', gmRead.status === 200 && Array.isArray(gmRead.json.reviews), `status=${gmRead.status} open=${gmRead.json.reviews?.length}`);
+  check('المدير العام: بيقرأ القائمة', gmRead.status === 200 && Array.isArray(gmRead.json.reviews), `status=${gmRead.status} open=${gmRead.json.reviews?.length} keys=${Object.keys(gmRead.json).join(',')} decided=${gmRead.json.decided?.length}`);
 
   const gmDecide = await call(tokens.general_manager, 'pc_gm3', 'POST', '/api/sync/reviews/decide', { collection: 'cases', id: 'case_rev_1', approveDeviceId: 'ph_law3' });
   check('المدير العام: بيعتمد', gmDecide.status === 200 && gmDecide.json.status === 'approved', `status=${gmDecide.status} decision=${gmDecide.json.status}`);

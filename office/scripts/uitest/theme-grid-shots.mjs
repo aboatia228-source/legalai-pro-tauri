@@ -29,7 +29,7 @@ for (const palette of ['rgold', 'lgreen', 'cblue', 'rburgundy']) {
 }
 // الذكاء القضائي: تمرير فعلي لآخر عنصر
 await setTheme('rgold', 'light');
-const nav = page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^الذكاء القضائي$/ }).first();
+const nav = page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^الذكاء القضائي$/, exact: true }).first();
 const navCount = await nav.count().catch(() => 0);
 if (navCount) await nav.click({ timeout: 5000 }).catch(() => {});
 await page.waitForTimeout(4000);

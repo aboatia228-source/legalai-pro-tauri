@@ -4,7 +4,7 @@ import { Network, RefreshCw } from 'lucide-react';
 /**
  * أجهزة Tailscale: قايمة الأجهزة اللي على نفس الشبكة الخاصة بالمكتب.
  * المصدر سيرفر المكتب (`/api/mesh/tailscale` → `tailscale status --json`)،
- * والتحديث كل ١٠ ثواني. لو Tailscale مش مسطّب أو مش شغال، بنقول السبب
+ * والتحديث كل 10 ثواني. لو Tailscale مش مسطّب أو مش شغال، بنقول السبب
  * بالعربي بدل قايمة فاضية.
  */
 type Peer = {

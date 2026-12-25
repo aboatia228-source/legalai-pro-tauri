@@ -1063,6 +1063,11 @@ async function startServer() {
     return { profile: actor.profile || null, deviceId: actor.deviceId || '' };
   }
 
+  /// مين بيحكم في قائمة الاعتماد: المدير العام بس. دور «المكتب» (فرع) طرف.
+  function isApprovalsJudge(role: string): boolean {
+    return role === 'general_manager' || role === 'owner' || role === 'main_office';
+  }
+
   function isMainOfficeActor(req: express.Request): boolean {
     return (req as any).legalaiActor?.source === 'office';
   }
@@ -4480,7 +4485,9 @@ async function startServer() {
       // القائمة للمكتب وللمدير العام بس. مدير الفرع طرف في الخلاف، مش الحكم.
       const actor = hubActorOf(req);
       const readerRole = callerRoleOf(req);
-      if (!actor.profile || (actor.profile && !isMainOfficeActor(req) && !isFullAccessRole(readerRole))) {
+      // القائمة للمدير العام على جهاز المكتب بس. دور «المكتب» (فرع) طرف في
+      // الخلاف اللي بيتحسم، مش الحكم — حتى لو الجهاز على الفرع الرئيسي.
+      if (!actor.profile || !isApprovalsJudge(readerRole)) {
         return res.status(403).json({
           success: false,
           error: 'APPROVALS_OFFICE_ONLY',
@@ -4529,8 +4536,9 @@ async function startServer() {
       if (!collection || !id) return res.status(400).json({ success: false, error: 'ناقص' });
       // الاعتماد للمدير العام أو للمكتب نفسه بس. مدير الفرع ما بيعتمدش.
       const deciderRole = callerRoleOf(req);
-      const deciderIsOffice = isLoopbackRequest(req);
-      if (!deciderIsOffice && !isFullAccessRole(deciderRole)) {
+      // الاعتماد للمدير العام بس (أو واجهة المكتب اللي بتحمل سرها). الاتصال
+      // المحلي لوحده مش هوية.
+      if (!isApprovalsJudge(deciderRole) && !isOfficeUiRequest(req)) {
         return res.status(403).json({
           success: false,
           error: 'APPROVAL_REQUIRES_GENERAL_MANAGER',

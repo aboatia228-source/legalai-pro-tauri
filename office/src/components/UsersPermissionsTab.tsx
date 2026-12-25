@@ -172,7 +172,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       return;
     }
     try {
-      // مفيش اختيار فرع في الواجهة (قرار المستخدم ٢٤ ديسمبر: «شيله خالص»).
+      // مفيش اختيار فرع في الواجهة (قرار المستخدم 24 ديسمبر: «شيله خالص»).
       // القيمة بتتاخد من الحساب اللي بيعمل الإنشاء كبيان على الصف، ومفيش
       // فلترة بيها في أي مكان.
       await addUser({ username, displayName: newName, role: newRole, branchId: actor.branchId || 'main' }, actor);

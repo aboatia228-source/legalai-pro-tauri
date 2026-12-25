@@ -186,7 +186,7 @@ async function clickNavRequests(p) {
   if (more) {
     await more.click();
     await p.waitForTimeout(900);
-    const inSheet = p.locator('[role="dialog"] button', { hasText: 'طلباتي' }).first();
+    const inSheet = p.locator('[role="dialog"] button', { hasText: 'طلباتي', exact: true }).first();
     if (await inSheet.count()) {
       await inSheet.click();
       await p.waitForTimeout(1200);

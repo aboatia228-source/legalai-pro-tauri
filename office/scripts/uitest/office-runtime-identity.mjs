@@ -19,7 +19,7 @@ async function openSyncTab(page) {
   if (more) {
     await more.click();
     await page.waitForTimeout(900);
-    const inSheet = page.locator('[role="dialog"] button', { hasText: 'المستخدمون والمزامنة' }).first();
+    const inSheet = page.locator('[role="dialog"] button', { hasText: 'المستخدمون والمزامنة', exact: true }).first();
     if (await inSheet.count()) {
       await inSheet.click();
       await page.waitForTimeout(1500);
