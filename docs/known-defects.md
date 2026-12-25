@@ -80,7 +80,7 @@
     إعادة تشغيل. اتصلح.
   - **الإثبات:** `OLDER_VERSION_SINGLE_DEVICE_OK 4/4` + `EIGHT_DEVICE_ACCEPTANCE_OK 39/39`
     + `APPROVALS_CHAIN_OK` + `APPROVALS_ROLE_GUARD_OK`.
-  - **الكوميت:** `_COMMIT_`.
+  - **الكوميت:** `0fdcbee`.
 
 ## اتصلح في دفعة «البوابات اللي بتكدب» (٢٥ ديسمبر)
 
