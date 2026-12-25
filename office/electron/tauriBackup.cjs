@@ -244,14 +244,69 @@ async function restore({ archivePath, password, dataDir, allowLegacyMachineKeys 
         'اعمل نسخة جديدة من النسخة الحالية — النسخ الجديدة بتتفتح بعبارة المرور على أي جهاز. مفيش حاجة اتلمست في المكتب.'
       );
     }
-    return swapIn(check, dataDir);
+    return await swapIn(check, dataDir, password);
   } finally {
     fs.rmSync(check.workDir, { recursive: true, force: true });
   }
 }
 
+/**
+ * الحالة القديمة بتتحفظ **مقفولة** بعبارة المرور اللي المستخدم كتبها للتو،
+ * وبعد التحقق (فتح الأرشيف ومطابقة بصمات كل ملف) بنشيل المجلد المكشوف.
+ * السبب: المجلد الجانبي كان نسخة كاملة من بيانات المكتب ومعاها مفتاح جهازها،
+ * فأي حد على نفس حساب ويندوز كان يقدر يفتحها. الـRollback نفسه لسه موجود:
+ * نفس الملف بيتسترجع بنفس العبارة.
+ */
+async function sealAside(asideDir, passphrase) {
+  const outPath = `${asideDir}.laip`;
+  const work = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'laip-aside-'));
+  try {
+    const stage = path.join(work, 'stage');
+    fs.mkdirSync(stage, { recursive: true });
+    const files = listAllFiles(asideDir);
+    for (const rel of files) {
+      const target = path.join(stage, ...rel.split('/'));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.copyFileSync(path.join(asideDir, ...rel.split('/')), target);
+    }
+    const manifest = {
+      schema: 'legalai-tauri-rollback-v1',
+      createdAt: new Date().toISOString(),
+      storePlain: false,
+      machineKeysIncluded: true,
+      files: files.map((rel) => ({ path: rel, sha256: digestFile(path.join(stage, ...rel.split('/'))) })),
+    };
+    fs.writeFileSync(path.join(stage, MANIFEST), JSON.stringify(manifest, null, 2), 'utf-8');
+    const plainZip = path.join(work, 'aside.zip');
+    await zip.zipFromDirectory(stage, plainZip);
+    await portable.seal({ zipPath: plainZip, outPath, passphrase });
+    // التحقق قبل أي حذف: الملف بيتفتح بالعبارة وكل بصمة مطابقة.
+    const verify = path.join(work, 'verify');
+    fs.mkdirSync(verify, { recursive: true });
+    const reopened = path.join(work, 'reopened.zip');
+    await portable.open({ archivePath: outPath, outPath: reopened, passphrase });
+    await zip.expandZipSafely(reopened, verify);
+    const backManifest = JSON.parse(fs.readFileSync(path.join(verify, MANIFEST), 'utf-8'));
+    const listed = new Set((backManifest.files || []).map((e) => String(e.path)));
+    if (listed.size !== files.length) throw new Error('الأرشيف المقفول للحالة القديمة مش كامل');
+    for (const entry of backManifest.files || []) {
+      const full = path.join(verify, ...String(entry.path).split('/'));
+      if (!fs.existsSync(full) || digestFile(full) !== entry.sha256) {
+        throw new Error(`ملف مش مطابق في أرشيف الحالة القديمة: ${entry.path}`);
+      }
+    }
+    fs.rmSync(asideDir, { recursive: true, force: true });
+    return outPath;
+  } catch (err) {
+    fs.rmSync(outPath, { force: true });
+    throw err;
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
 /** استبدال ذري: تجهيز مجلد كامل جانبًا، وبعدين رينيم مزدوج مع رجوع عند الفشل. */
-function swapIn(check, dataDir) {
+async function swapIn(check, dataDir, passphrase) {
   if (!dataDir) throw new Error('مسار بيانات المكتب مش معروف.');
   const parent = path.dirname(dataDir);
   fs.mkdirSync(parent, { recursive: true });
@@ -274,7 +329,10 @@ function swapIn(check, dataDir) {
       if (hadStore && !fs.existsSync(dataDir)) fs.renameSync(aside, dataDir);
       throw err;
     }
-    return { ok: true, files: check.files, previousStoreKeptAt: hadStore ? aside : '', portable: check.portable };
+    if (!hadStore) return { ok: true, files: check.files, previousStoreKeptAt: '', previousStoreSealed: false, portable: check.portable };
+    // الحالة القديمة بتتقفل قبل ما نرجع: مفيش مجلد مكشوف بيفضل على القرص.
+    const sealedAside = await sealAside(aside, passphrase);
+    return { ok: true, files: check.files, previousStoreKeptAt: sealedAside, previousStoreSealed: true, portable: check.portable };
   } finally {
     fs.rmSync(staged, { recursive: true, force: true });
   }

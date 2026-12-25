@@ -124,15 +124,27 @@ cell('٣) الاستعادة على جهاز تاني (مجلد فاضي) بتف
   return `الموكلين ${parsed.clients.length} · القضايا ${parsed.cases.length} · مفتاح جديد ${keyB.slice(0, 8)}… · المفتاح القديم مش موجود`;
 });
 
-cell('٤) النسخة السابقة اتحفظت جانبًا مش اتمسحت', async () => {
+cell('٤) الحالة القديمة بتتحفظ مقفولة بعبارة المرور، ومفيش مجلد مكشوف', async () => {
   fs.writeFileSync(path.join(deviceB, 'extra.txt'), 'x');
   const res = await backup.restore({ archivePath, password: PASS, dataDir: deviceB });
-  if (!res.previousStoreKeptAt) throw new Error('مفيش مجلد جانبي');
-  if (!fs.existsSync(res.previousStoreKeptAt)) throw new Error('المجلد الجانبي مش موجود');
-  if (!fs.existsSync(path.join(res.previousStoreKeptAt, 'extra.txt'))) throw new Error('النسخة السابقة مش كاملة');
+  if (!res.previousStoreKeptAt) throw new Error('مفيش أرشيف للحالة القديمة');
+  if (!/\.laip$/.test(res.previousStoreKeptAt)) throw new Error(`مش ملف مقفول: ${res.previousStoreKeptAt}`);
+  if (!fs.existsSync(res.previousStoreKeptAt)) throw new Error('أرشيف الحالة القديمة مش موجود');
+  const leftovers = fs.readdirSync(root).filter((n) => /^store-before-restore-/.test(n) && !n.endsWith('.laip'));
+  if (leftovers.length) throw new Error(`مجلد مكشوف لسه موجود: ${leftovers.join(', ')}`);
   if (fs.existsSync(path.join(deviceB, 'extra.txt'))) throw new Error('ملف من الحالة القديمة فضل في المجلد المستعاد');
-
-  return `محفوظ في ${path.basename(res.previousStoreKeptAt)}`;
+  // الملف المقفول بيتفتح بالعبارة، وجواه اللي كان في المجلد القديم.
+  const inside = await backup.inspect({ archivePath: res.previousStoreKeptAt, password: PASS, keep: true, allowLegacyMachineKeys: true });
+  try {
+    if (!fs.existsSync(path.join(inside.stage, 'extra.txt'))) throw new Error('محتوى الحالة القديمة مش جوه الأرشيف');
+    if (!fs.existsSync(path.join(inside.stage, '.office_sync_db.json'))) throw new Error('المخزن القديم مش جوه الأرشيف');
+    let openedWithoutPass = false;
+    try { await portable.open({ archivePath: res.previousStoreKeptAt, outPath: path.join(root, 'nope.zip'), passphrase: 'غلط-غلط-غلط-غلط' }); } catch { openedWithoutPass = true; }
+    if (!openedWithoutPass) throw new Error('أرشيف الحالة القديمة اتفتح بعبارة غلط');
+  } finally {
+    fs.rmSync(inside.workDir, { recursive: true, force: true });
+  }
+  return `مقفول في ${path.basename(res.previousStoreKeptAt)}`;
 });
 
 cell('٥) عبارة مرور غلط: بتفشل والبيانات ما بتتلمسش', async () => {
