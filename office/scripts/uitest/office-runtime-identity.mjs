@@ -6,6 +6,49 @@ import { chromium } from 'playwright';
 import { startOffice, screenText } from './harness.mjs';
 
 const office = await startOffice({ role: 'general_manager', port: 4261 });
+
+/** يفتح شاشة «المستخدمون والمزامنة» من الشريط السفلي أو من لوحة «المزيد». */
+async function openSyncTab(page) {
+  const direct = await page.$('.app-bottombar button:has-text("المستخدمون والمزامنة")');
+  if (direct) {
+    await direct.click();
+    await page.waitForTimeout(1500);
+    return;
+  }
+  const more = await page.$('.app-bottombar button:has-text("المزيد")');
+  if (more) {
+    await more.click();
+    await page.waitForTimeout(900);
+    const inSheet = page.locator('[role="dialog"] button', { hasText: 'المستخدمون والمزامنة' }).first();
+    if (await inSheet.count()) {
+      await inSheet.click();
+      await page.waitForTimeout(1500);
+    }
+  }
+}
+
+/** يقرا حالة كارت «سيرفر المكتب» من النص اللي على الشاشة. */
+async function waitForOfficeServerState(page, tries = 24) {
+  const labels = ['شغال', 'فيه مشكلة', 'بيجهّز'];
+  for (let i = 0; i < tries; i += 1) {
+    const found = await page.evaluate((cands) => {
+      const nodes = [...document.querySelectorAll('div,section,span')];
+      const card = nodes.find((el) => (el.textContent || '').includes('سيرفر المكتب:'));
+      if (!card) return null;
+      const text = (card.textContent || '').replace(/\s+/g, ' ').trim();
+      const label = cands.find((c) => text.includes(c)) || '';
+      return { text: text.slice(0, 120), label };
+    }, labels);
+    if (found && found.label && found.label !== 'بيجهّز') return found;
+    await page.waitForTimeout(500);
+  }
+  const last = await page.evaluate(() => {
+    const nodes = [...document.querySelectorAll('div,section,span')];
+    const card = nodes.find((el) => (el.textContent || '').includes('سيرفر المكتب:'));
+    return card ? (card.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  });
+  return { text: last, label: '' };
+}
 let failures = 0;
 const check = (name, ok, extra = '') => {
   if (!ok) failures += 1;
@@ -25,7 +68,18 @@ try {
   check('نسخة المكتب مفيهاش شاشة تسجيل الدخول', !officeText.includes('تسجيل الدخول'));
   check('نسخة المكتب مفيهاش فورم ربط الجهاز', !officeText.includes('ربط الجهاز بالمكتب'));
   check('نسخة المكتب بتفتح الرئيسية', officeText.includes('الرئيسية') || officeText.includes('الرول'));
-  check('شارة حالة المكتب موجودة', (await officePage.locator('[data-office-store-state]').count()) > 0);
+
+  // حالة سيرفر المكتب: البوابة القديمة كانت بتدوّر على [data-office-store-state]
+  // وده مش موجود في التطبيق، فكانت بتفشل على كل run. بنقيس اللي المستخدم بيشوفه:
+  // كارت «سيرفر المكتب» في شاشة «المستخدمون والمزامنة» لازم يوصل لحالة مفهومة
+  // (شغال / فيه مشكلة) بدل ما يفضل «بيجهّز».
+  await openSyncTab(officePage);
+  const status = await waitForOfficeServerState(officePage);
+  check(
+    'كارت «سيرفر المكتب» بيقول حالة حقيقية',
+    status.label === 'شغال' || status.label === 'فيه مشكلة',
+    JSON.stringify(status),
+  );
   await officeCtx.close();
 
   // ٢) نسخة جهاز بلا ربط: لازم تفضل على شاشة الدخول

@@ -17,6 +17,10 @@ permissions:
 jobs:
   apk-test:
     name: حزمة اختبار للتليفون (debug)
+    # فلاتر المسارات في `push` مش بتتطبق على دفعات التاجات، فأي تاج كان بيشغّل
+    # الـworkflow ده وينشر APK اختبار. ممنوع يشتغل غير يدوي أو على تاج أندرويد
+    # صريح (android-*).
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/android-')
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     steps:
