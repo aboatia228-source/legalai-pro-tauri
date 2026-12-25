@@ -26,7 +26,32 @@ export function makeSeed({ role = 'general_manager', branchId = 'main', extraUse
   };
 }
 
+
+/**
+ * قتل أي سيرفر قديم سامع على نفس المنفذ قبل ما الاختبار يبدأ.
+ * من غير الخطوة دي الاختبار بيكلّم سيرفر من جلسة قديمة بمجلد بيانات وسر
+ * تانيين، والرقم اللي بيطلع مش رقم الكود اللي اتغيّر (حصل فعلًا: 31/39
+ * مكان 38/39 على نفس الشجرة).
+ */
+function killStaleServersOnPort(port) {
+  if (!port) return;
+  try {
+    for (const pid of fs.readdirSync('/proc')) {
+      if (!/^\d+$/.test(pid)) continue;
+      let cmd = '';
+      try { cmd = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'); } catch { continue; }
+      if (!cmd.includes('dist/server.cjs')) continue;
+      let env = '';
+      try { env = fs.readFileSync(`/proc/${pid}/environ`, 'utf8'); } catch { env = ''; }
+      const m = /(?:^|\0)PORT=(\d+)/.exec(env);
+      if (!m || Number(m[1]) !== Number(port)) continue;
+      try { process.kill(Number(pid), 'SIGKILL'); } catch { /* راح خلاص */ }
+    }
+  } catch { /* مش لينكس */ }
+}
+
 export async function startOffice({ role = 'general_manager', branchId = 'main', port, extraUsers = [], devices = [], clients = [], cases = [], sessions = [], branches = null, env = {} }) {
+  killStaleServersOnPort(port);
   const dataDir = `/tmp/uiOffice-${role}-${Date.now()}`;
   fs.rmSync(dataDir, { recursive: true, force: true });
   fs.mkdirSync(dataDir, { recursive: true });
@@ -238,6 +263,7 @@ export async function readOfficeSnapshot(office) {
  * نفس الخمسة والعشرين سطر اللي كانت مكتوبة في كل سكربت إثبات على حدة.
  */
 export async function startSeededOffice({ seed, port, dataDir, captureLog = false } = {}) {
+  killStaleServersOnPort(port);
   const dir = dataDir || `/tmp/office-seed-${port}-${Date.now()}`;
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed || makeSeed(), null, 2));

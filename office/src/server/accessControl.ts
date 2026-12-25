@@ -104,6 +104,8 @@ export interface PushRefusals {
   identity: number;
   /** المحامي المساعد ما بيكتبش على بيانات الموكلين خالص. */
   clientData?: number;
+  /** سبب رفض الهوية: نص مسمّى بيوصله الجهاز/الواجهة. */
+  identityReason?: string;
   /** تغيير في بيانات القضية الأساسية (رقم، محكمة، نوع، خصم). */
   caseCore?: number;
   /** تعديل سجل مش هو اللي دخلّه. */
@@ -347,7 +349,17 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
       return {
         data: {},
         dropped,
-        refused: { module: 0, branch: 0, managerOnly: 0, finance: 0, financeIds: [], identity: dropped },
+        refused: {
+          module: 0,
+          branch: 0,
+          managerOnly: 0,
+          finance: 0,
+          financeIds: [],
+          identity: dropped,
+          // السبب مكتوب: المكتب اللي هويته ما قامتش بيرفض كل صفوفه، والرسالة
+          // لازم تقول كده بدل رقم صامت.
+          identityReason: actor?.source === 'office' ? 'office_identity_unavailable' : 'profile_not_active',
+        },
       };
     }
     // المصروف الميداني بيتسجل من المحامي بس — القاعدة تتبع هوية صاحب الحساب،

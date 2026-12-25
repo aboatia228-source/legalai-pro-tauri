@@ -61,6 +61,8 @@ import {
   isActiveProfile,
   isFullAccessRole,
   roleDefaultModules,
+  officeIdentityUidOf,
+  isOfficeIdentityProfile,
   ALL_MODULES,
 } from './src/auth/roles';
 import { canReadOfficeFinance } from './src/lib/financeVisibility';
@@ -269,6 +271,15 @@ async function startServer() {
   // ReferenceError في أول تشغيل على جهاز جديد، فالهوية ما بتتقريش أصلاً.
   let lastPersistOkAt = '';
   let lastPersistError = '';
+  // حالة إقلاع هوية المكتب: لو ما قامتش، البرنامج بيقولها للمستخدم ويمنع
+  // الكتابة بكود مسمّى. سطر في اللوج مش كفاية — النسخة اللي هويتها ما قامتش
+  // ما كانتش بتكتب أي حاجة، وكانت بترفض الدفع بـrefused.identity من غير تفسير.
+  let officeIdentityBoot: { ok: boolean; error: string; at: string; deviceId: string } = {
+    ok: false,
+    error: 'office_identity_not_started',
+    at: '',
+    deviceId: '',
+  };
   // مجلد البيانات أول حاجة: مسار المنافذ والمخزن والنسخ كلهم بيتبنوا عليه.
   // (كان معرّف تحت أول استخدام بيه، فكان بيرمي ReferenceError في أول تشغيل
   // على جهاز جديد وملف المنافذ ما بيتكتبش.)
@@ -780,7 +791,7 @@ async function startServer() {
     // الاعتمادات: المدير العام ومدير الفرع (الموديل: المدير أو المكتب يعتمد).
     const approvalPath = String(req.originalUrl || req.url || req.path || '');
     if (/\/api\/mesh\/approvals\b/.test(approvalPath) || /^\/mesh\/approvals\b/.test(approvalPath)) {
-      if (isFullAccessRole(profile.role)) return next();
+      if (isFullAccessRole(profile.role) || isOfficeIdentityProfile(profile)) return next();
       return res.status(403).json({
         success: false,
         error: 'APPROVAL_REQUIRES_MANAGER',
@@ -789,7 +800,8 @@ async function startServer() {
     }
     // عمليات الإدارة (المفاتيح، النسخ الاحتياطية، السجل، المستمع، كتابة
     // الإعدادات) للمدير العام فقط. مدير الفرع له مسار الربط وحده أدناه.
-    if (isFullAccessRole(profile.role)) return next();
+    // وجهاز المكتب بصلاحيته من هويته (دوره '' بعد ما اتشال)، مش من دوره.
+    if (isFullAccessRole(profile.role) || isOfficeIdentityProfile(profile)) return next();
     return res.status(403).json({
       success: false,
       error: 'FORBIDDEN',
@@ -1400,6 +1412,15 @@ async function startServer() {
         // اللي السيرفر سامع عليه فعلًا، مش النية المخزنة.
         listening: hubBindState.listening.length ? hubBindState.listening.join(',') : 'loopback',
         bindNote: hubBindState.note || '',
+      },
+      // هوية المكتب: الشاشة بتقرا منها وتقول «المكتب مش قادر يثبت هويته» لو
+      // ما قامتش، بدل ما الكتابة ترفض من غير سبب ظاهر.
+      officeIdentity: {
+        ok: officeIdentityBoot.ok && Boolean(officeIdentityUidOf()),
+        error: officeIdentityBoot.error,
+        deviceId: officeIdentityBoot.deviceId,
+        authoritySet: Boolean(officeIdentityUidOf()),
+        at: officeIdentityBoot.at,
       },
       // حالة الحفظ على القرص: لو فشل، الواجهة بتقولها للمستخدم بالمسار والسبب.
       storeRevision: STORE_REVISION,
@@ -2787,8 +2808,17 @@ async function startServer() {
     if (officeIdentity.record) {
       setOfficeAuthorityIdentity({ id: officeIdentity.record.id, displayName: officeIdentity.record.officeName });
     }
+    const authoritySet = Boolean(officeIdentity.record) && officeIdentityUidOf() === String(officeIdentity.record?.id || '');
+    officeIdentityBoot = {
+      ok: Boolean(officeIdentity.record) && authoritySet && !officeIdentity.error,
+      error: officeIdentity.error || (authoritySet ? '' : 'office_authority_not_set'),
+      at: new Date().toISOString(),
+      deviceId: String(officeIdentity.record?.id || ''),
+    };
+    if (!officeIdentityBoot.ok) console.error('[office] identity NOT established:', officeIdentityBoot.error);
   } catch (err) {
-    console.warn('[office] identity init failed:', String(err));
+    officeIdentityBoot = { ok: false, error: `office_identity_init_failed: ${String(err)}`, at: new Date().toISOString(), deviceId: '' };
+    console.error('[office] identity init failed:', String(err));
   }
 
 
@@ -2858,6 +2888,8 @@ async function startServer() {
   // القاعدة، مش بملكية التحويل بس.
   function deviceMaySeeDocument(profile: any, deviceRow: any, docRow: any): boolean {
     if (!docRow) return false;
+    // جهاز المكتب: هوية، مش دور.
+    if (isOfficeIdentityProfile(profile)) return true;
     const role = String(profile?.role || deviceRow?.role || '');
     if (isFullAccessRole(role)) return true;
     const docBranch = String(docRow.branchId || 'main');
@@ -3626,7 +3658,11 @@ async function startServer() {
     // المستندات: ملكية المستند بتتحسب على السيرفر قبل الإرسال.
     const documentReaderProfile: any = (req as any).legalaiActor?.profile || null;
     const documentReaderDevice: any = (req as any).legalaiActor?.device || null;
-    const documentReaderSeesAll = !documentReaderProfile || isFullAccessRole(documentReaderProfile.role);
+    // المكتب بيشوف كل المستندات بهويته، مش بدور: دوره بقى '' لما الدور اتشال،
+    // وكانت المستندات بتتشال من رد المكتب (صفر مستندات في الشاشة والملف موجود).
+    const documentReaderSeesAll = !documentReaderProfile
+      || isFullAccessRole(documentReaderProfile.role)
+      || isOfficeIdentityProfile(documentReaderProfile);
     const documentsList = filterSince(
       sortByUpdatedDesc(
         (Array.isArray(store.documents) ? store.documents : [])
@@ -4721,6 +4757,17 @@ async function startServer() {
   app.post(['/api/sync', '/api/sync/channel/:channel'], (req, res) => {
     // مسار واحد للكتابة على المكتب. مفيش مسار تاني ومفيش نواة تانية.
     // الكتابة كمان محتاجة هوية: توكن جهاز مربوط أو واجهة المكتب.
+    // المكتب اللي هويته ما قامتش ما بيكتبش: رفض مسمّى برسالة للمستخدم، مش
+    // refused.identity عام بيخلّي الشاشة تقول «مفيش سجلات» من غير سبب.
+    if (isOfficeUiRequest(req) && !officeIdentityBoot.ok) {
+      return res.status(503).json({
+        success: false,
+        error: 'OFFICE_IDENTITY_UNAVAILABLE',
+        message: 'المكتب مش قادر يثبت هويته، فمفيش كتابة على البيانات.',
+        detail: officeIdentityBoot.error,
+        storeUntouched: true,
+      });
+    }
     const callerAuth = checkSyncCallerAuth(req);
     if (!callerAuth) {
       const actor = (req as any).legalaiActor;
