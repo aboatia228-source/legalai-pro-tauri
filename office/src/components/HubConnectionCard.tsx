@@ -70,6 +70,22 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void;
     }
   };
 
+  // جملة واحدة مفهومة للحالة الشغالة دلوقتي — بدل «سامع على أ:ب (المنفذ ج:د)».
+  const listeningSentence = () => {
+    const portNow = Number(listen.port) || 0;
+    const addr = String(listen.address || '').trim();
+    if (listen.error === 'LISTEN_ADDRESS_UNAVAILABLE') {
+      return `المكتب مش سامع على ${addr || '(فاضي)'} — العنوان مش موجود على الجهاز.`;
+    }
+    if (!addr) {
+      return `المكتب سامع على كل الشبكات بمنفذ ${portNow} — مفيش عنوان مختار لسه.`;
+    }
+    if (addr === '0.0.0.0') return `سامع على 0.0.0.0:${portNow} — متاح من كل الشبكات.`;
+    const kind = options.find((o) => o.address === addr)?.kind;
+    if (kind === 'tailscale') return `سامع على ${addr}:${portNow} — Tailscale بس.`;
+    return `سامع على ${addr}:${portNow} — الشبكة المحلية بس.`;
+  };
+
   const listen = data?.current || {};
   const options: Option[] = Array.isArray(data?.options) ? data.options : [];
 
@@ -98,30 +114,61 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void;
           <div className="space-y-1">
             <p className="text-[11px] font-bold text-slate-300">العنوان اللي المكتب يسمع عليه</p>
             <div className="grid gap-1">
-              {options.map((opt) => (
-                <label key={`${opt.kind}-${opt.address}`} className="flex items-center gap-2 text-[11px] text-slate-300">
-                  <input
-                    type="radio"
-                    name="listen-address"
-                    checked={address === opt.address}
-                    onChange={() => setAddress(opt.address)}
-                    className="accent-sky-400"
-                  />
-                  <bdi className="font-mono text-slate-100 break-all" dir="ltr">{opt.address}</bdi>
-                  <span className="text-slate-500">— {opt.kind === 'tailscale' ? 'Tailscale' : 'شبكة محلية'} · {opt.name}</span>
-                </label>
-              ))}
-              <label className="flex items-center gap-2 text-[11px] text-slate-300">
-                <input
-                  type="radio"
-                  name="listen-address"
-                  checked={address === '0.0.0.0'}
-                  onChange={() => setAddress('0.0.0.0')}
-                  className="accent-sky-400"
-                />
-                <bdi className="font-mono text-slate-100" dir="ltr">0.0.0.0</bdi>
-                <span className="text-slate-500">— كل الواجهات</span>
-              </label>
+              {options.map((opt) => {
+                const on = address === opt.address;
+                const kindLabel = opt.kind === 'tailscale' ? 'Tailscale' : 'شبكة محلية';
+                return (
+                  <label
+                    key={`${opt.kind}-${opt.address}`}
+                    data-listen-row={opt.address}
+                    data-selected={on ? '1' : '0'}
+                    className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 cursor-pointer transition ${
+                      on
+                        ? 'border-sky-400/70 bg-sky-500/15 ring-1 ring-sky-400/40'
+                        : 'border-transparent hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="listen-address"
+                      checked={on}
+                      onChange={() => setAddress(opt.address)}
+                      className="accent-sky-400"
+                    />
+                    <bdi className="font-mono text-slate-100 break-all" dir="ltr">{opt.address}</bdi>
+                    <span className="text-slate-400">— {kindLabel} · {opt.name}</span>
+                    {on && <span className="ms-auto text-[10px] font-bold text-sky-300">✓ المختار</span>}
+                  </label>
+                );
+              })}
+              {(() => {
+                const on = address === '0.0.0.0';
+                return (
+                  <label
+                    data-listen-row="0.0.0.0"
+                    data-selected={on ? '1' : '0'}
+                    className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 cursor-pointer transition ${
+                      on ? 'border-sky-400/70 bg-sky-500/15 ring-1 ring-sky-400/40' : 'border-transparent hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="listen-address"
+                      checked={on}
+                      onChange={() => setAddress('0.0.0.0')}
+                      className="accent-sky-400"
+                    />
+                    <bdi className="font-mono text-slate-100" dir="ltr">0.0.0.0</bdi>
+                    <span className="text-slate-400">— كل الواجهات</span>
+                    {on && <span className="ms-auto text-[10px] font-bold text-sky-300">✓ المختار</span>}
+                  </label>
+                );
+              })()}
+              {address === '0.0.0.0' && (
+                <p data-listen-warning="all-interfaces" className="rounded-lg border border-amber-400/70 bg-amber-400/20 px-2.5 py-2 text-[11.5px] font-semibold leading-relaxed text-amber-100">
+                  تحذير: البرنامج هيبقى متاح لأي جهاز على الشبكة، مش Tailscale بس.
+                </p>
+              )}
               {options.length === 0 && (
                 <p className="text-[11px] text-amber-200">مفيش عنوان شبكة ظاهر على الجهاز غير 127.0.0.1 — الربط من جهاز تاني مش هينفع دلوقتي.</p>
               )}
@@ -173,12 +220,11 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void;
 
           {saved && <p className="text-[11px] text-amber-200">{saved}</p>}
 
-          <div className="rounded-lg border border-slate-200/60 dark:border-white/10 px-2.5 py-2 space-y-1">
+          <div data-listen-state="1" className="rounded-lg border border-slate-200/60 dark:border-white/10 px-2.5 py-2 space-y-1">
             <p className="text-[11px] font-bold text-slate-300">الحالة الفعلية دلوقتي</p>
+            <p className="text-[11.5px] text-slate-200">{listeningSentence()}</p>
             <p className="text-[11px] text-slate-400">
-              سامع على <bdi className="font-mono text-slate-200" dir="ltr">{listen.listening || '127.0.0.1'}</bdi> بمنفذ{' '}
-              <bdi className="font-mono text-slate-200" dir="ltr">{listen.port}</bdi>
-              {' '}· الـQR بيحمل <bdi className="font-mono text-slate-200 break-all" dir="ltr">{data?.qrUrl || `http://${listen.address || '127.0.0.1'}:${listen.port}`}</bdi>
+              الـQR بيحمل <bdi className="font-mono text-slate-200 break-all" dir="ltr">{data?.qrUrl || `http://${listen.address || '127.0.0.1'}:${listen.port}`}</bdi>
             </p>
           </div>
         </>
