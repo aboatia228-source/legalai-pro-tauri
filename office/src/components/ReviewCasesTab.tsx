@@ -50,7 +50,7 @@ interface Props {
   onNotify?: (msg: string) => void;
   /** هل الدور ده يقدر يحذف؟ المحامي ما بيحذفش — الزرار ما يتـرسمش له أصلاً. */
   canDelete?: boolean;
-  /** هل الدور ده بيسند قضايا لمحامين؟ المدير العام ومدير الفرع بس. */
+  /** هل الدور ده بيسند قضايا لمحامين؟ المدير العام بس. */
   canAssign?: boolean;
 }
 
@@ -73,7 +73,7 @@ export const ReviewCasesTab: React.FC<Props> = ({
   // صفوف لسه مستنية قرار المكتب: بتتعلم على الشاشة بدل ما تختفي.
   const pendingApprovalIds = usePendingApprovalRows();
   // الإسناد: مين مسؤول عن القضية. السيرفر بيفلتر على `assigned_to`، فالشاشة
-  // لازم تكتب نفس الشكل. المدير العام ومدير الفرع بس هما اللي بيسندوا.
+  // لازم تكتب نفس الشكل. المدير العام بس هما اللي بيسندوا.
   const canAssign =
     canAssignProp !== undefined
       ? canAssignProp

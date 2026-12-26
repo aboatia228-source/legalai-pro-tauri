@@ -13,7 +13,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const requireCjs = createRequire(import.meta.url);
-const shadow = requireCjs('../electron/storeShadow.cjs');
+const shadow = requireCjs('../node-services/storeShadow.cjs');
 
 const args = process.argv.slice(2);
 function arg(name, fallback) {

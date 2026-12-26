@@ -99,7 +99,7 @@ interface Props {
   viewerBranchId?: string;
   /** الهاتف نسخة فرعية: الشاشة كلها مسح كود + حالة + فصل الربط فقط. */
   isPhone?: boolean;
-  /** طابور الاعتماد على التليفون: المدير العام ومدير الفرع بس. */
+  /** طابور الاعتماد على التليفون: المدير العام بس. */
   phoneApprovals?: PendingApprovalItem[];
   onQuickApprove?: (item: PendingApprovalItem) => Promise<void> | void;
   onQuickReject?: (item: PendingApprovalItem) => Promise<void> | void;
@@ -116,7 +116,7 @@ interface Props {
 
 
 /**
- * شاشة الربط لغير المدير العام: قراءة حالة الاتصال واختبارها، ومدير الفرع
+ * شاشة الربط لغير المدير العام: قراءة حالة الاتصال واختبارها
  * يربط أجهزة فرعه. لا نداءات إدارة إطلاقاً، ولا بانرات حمراء — كل شيء هادئ.
  */
 const MeshLimitedView: React.FC<{
@@ -133,7 +133,7 @@ const MeshLimitedView: React.FC<{
   const [pairing, setPairing] = React.useState<{ code: string; qrDataUrl: string; expiresAt: string } | null>(null);
   const [note, setNote] = React.useState<string>('');
 
-  const canPair = false; // مدير الفرع اتشال؛ إصدار الرموز للمكتب والمدير العام.
+  const canPair = false; // إصدار الرموز للمكتب والمدير العام بس.
 
   const loadState = React.useCallback(async () => {
     try {

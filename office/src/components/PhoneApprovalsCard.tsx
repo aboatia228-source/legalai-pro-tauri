@@ -4,7 +4,7 @@ import type { PendingApprovalItem } from '../types';
 import { syncChannelLabel } from '../config/syncChannels';
 
 /**
- * طابور الاعتماد على التليفون: المدير العام ومدير الفرع بس.
+ * طابور الاعتماد على التليفون: المدير العام بس.
  * نفس دالة الاعتماد اللي على المكتب (approvePendingSubmission / reject) —
  * هنا الشكل بس، والقرار نفسه في محرك المزامنة والنواة.
  */

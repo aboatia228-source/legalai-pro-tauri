@@ -1,5 +1,5 @@
 // فحص الحزمة: كل ملف بيُقرأ وقت التشغيل لازم يكون جوه اللي الحزمة بتحمله.
-// الحزمة النهارده Tauri: الوركفلو بينسخ office/electron/*.cjs لـ
+// الحزمة النهارده Tauri: الوركفلو بينسخ office/node-services/*.cjs لـ
 // tauri/src-tauri/resources/electron، والغلاف بيشغّل منه
 // backupChild.cjs وtauriBackupHost.cjs (main.rs:141 و183)، وبينسخ office/dist
 // لـ resources/dist. الفحص ده بيمنع تكرار عيب «Cannot find module» جوه الحزمة.
@@ -15,7 +15,7 @@ if (!resources.some((r) => String(r).startsWith('resources/'))) {
   process.exit(1);
 }
 // الوركفلو بينسخ الدليل كله، فالمكافئ لمصفوفة electron-builder هو المجلد ده.
-const patterns = ['electron/**/*'];
+const patterns = ['node-services/**/*'];
 
 // نفس اختصار globs اللي مستخدمة: electron/**/*, shared/**/*, dist/**/*، مع ! للاستثناء.
 const toRegex = (glob) => {

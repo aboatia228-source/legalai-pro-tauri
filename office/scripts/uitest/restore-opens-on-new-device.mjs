@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const backup = require('../../electron/tauriBackup.cjs');
+const backup = require('../../node-services/tauriBackup.cjs');
 const officeRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const PASS = 'عبارة-مرور-للاستعادة-2026';
 const cells = [];

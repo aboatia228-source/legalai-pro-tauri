@@ -10,7 +10,7 @@
  * Nothing here imports React, Firebase or Node, so the module can be reused by
  * a future sync backend (Firestore, embedded server, or anything else) without
  * rewriting the rules. To move enforcement to another backend, implement the
- * two adapters described in PERMISSIONS.md and keep calling `decideAccess`.
+ * two adapters described in دليل الصلاحيات and keep calling `decideAccess`.
  */
 import { isFullAccessRole } from './roles';
 import {

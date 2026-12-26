@@ -11,7 +11,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { downloadFile, partialBytes } = require('../electron/aiDownload.cjs');
+const { downloadFile, partialBytes } = require('../node-services/aiDownload.cjs');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-download-'));
 const target = path.join(dir, 'model.gguf');

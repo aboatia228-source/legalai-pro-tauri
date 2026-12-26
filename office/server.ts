@@ -780,7 +780,7 @@ async function startServer() {
         message: 'هذا الجهاز غير مربوط. اربطه من جهاز المكتب أولاً (رمز QR أو الكود)، ثم أعد المحاولة.',
       });
     }
-    // الاعتمادات: المدير العام ومدير الفرع (الموديل: المدير أو المكتب يعتمد).
+    // الاعتمادات: المدير العام (الموديل: المدير أو المكتب يعتمد).
     const approvalPath = String(req.originalUrl || req.url || req.path || '');
     if (/\/api\/mesh\/approvals\b/.test(approvalPath) || /^\/mesh\/approvals\b/.test(approvalPath)) {
       if (isFullAccessRole(profile.role) || isOfficeIdentityProfile(profile)) return next();
@@ -791,7 +791,7 @@ async function startServer() {
       });
     }
     // عمليات الإدارة (المفاتيح، النسخ الاحتياطية، السجل، المستمع، كتابة
-    // الإعدادات) للمدير العام فقط. مدير الفرع له مسار الربط وحده أدناه.
+    // الإعدادات) للمدير العام فقط.
     // وجهاز المكتب بصلاحيته من هويته (دوره '' بعد ما اتشال)، مش من دوره.
     if (isFullAccessRole(profile.role) || isOfficeIdentityProfile(profile)) return next();
     return res.status(403).json({
@@ -2159,7 +2159,7 @@ async function startServer() {
     try {
       const { profile } = hubActorOf(req);
       // ترتيب السلطة: رموز الربط للمكتب الرئيسي أو جهاز المدير العام بس.
-      // مدير الفرع والمحامي المساعد مالهمش رموز ربط خالص.
+      // المحامي المساعد مالهش رموز ربط خالص.
       const isPairingIssuer = Boolean(profile && isFullAccessRole(profile.role));
       // الاستثناء هو هوية واجهة المكتب، مش أي اتصال محلي.
       if (!isPairingIssuer && !isOfficeUiRequest(req)) {
@@ -2516,7 +2516,7 @@ async function startServer() {
     const { profile } = hubActorOf(req);
     const canPair = Boolean(profile && isFullAccessRole(profile.role));
     // الجهاز نفسه يقدر يفصل ربطه (المستخدم بيضغط «فصل الربط» على التليفون)،
-    // مش بس المدير العام ومدير الفرع.
+    // مش بس المدير العام.
     const isSelfUnpair =
       Boolean(profile) && reqDeviceId(req) === String(req.params.deviceId || '').trim();
     if (!canPair && !isSelfUnpair) {
@@ -2885,7 +2885,7 @@ async function startServer() {
   const webDownloadTransfers = new Map<string, any>();
 
   // ── المستندات: من يقدر يشوف مستند معين؟ ────────────────────────────
-  // نفس قاعدة الصف: المكتب والمدير العام بيشوفوا كل حاجة، مدير الفرع فرعه،
+  // نفس قاعدة الصف: المكتب والمدير العام بيشوفوا كل حاجة،
   // والمحامي المساعد مستنده هو أو مستند قضية مسندة له. البايتات بتتحمي بنفس
   // القاعدة، مش بملكية التحويل بس.
   function deviceMaySeeDocument(profile: any, deviceRow: any, docRow: any): boolean {
@@ -3715,7 +3715,7 @@ async function startServer() {
 
     // قضايا قيد الاطلاع بتتوزّع بالاسم: المحامي بياخد القضايا المخصصة له بس،
     // والفلترة هنا على السيرفر — يعني ملفات زميله مش بتوصل جهازه أصلاً، مش
-    // إنها بتوصل وتتخفي في الشاشة. المدير العام ومدير الفرع بيشوفوا الكل
+    // إنها بتوصل وتتخفي في الشاشة. المدير العام بيشوفوا الكل
     // (مدير الفرع جوه نطاق فرعه زي باقي السجلات).
     const reviewCaseReaderRole = String((hubActorOf(req).profile as any)?.role || callerRoleOf(req) || '');
     const reviewCaseReaderUid = callerUidOf(req);

@@ -165,7 +165,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // الأداة القديمة (backupSnapshot) كانت بتقرا legal_office_database.json — اسم
 // مخزن إلكترون — فما كانتش بتشوف مخزن Tauri خالص وتقول «مفيش قاعدة بيانات».
 async function runRestoreDrill() {
-  const tauriBackup = (await import('../../electron/tauriBackup.cjs')).default;
+  const tauriBackup = (await import('../../node-services/tauriBackup.cjs')).default;
   const source = path.join(restoreSandbox, 'source');
   const sourceFile = seedStore(source);
   const contents = fs.readFileSync(sourceFile);

@@ -102,7 +102,7 @@ module.exports = async function prepareAiRuntime() {
   if (zipSize !== RUNTIME_ZIP_BYTES) {
     throw new Error(`حجم أرشيف المحرك مش متوقع: ${zipSize} بايت بدل ${RUNTIME_ZIP_BYTES}`);
   }
-  const { sha256File } = require('../electron/fileDigest.cjs');
+  const { sha256File } = require('../node-services/fileDigest.cjs');
   const zipHash = await sha256File(zipFile);
   if (zipHash !== RUNTIME_ZIP_SHA256) {
     try {

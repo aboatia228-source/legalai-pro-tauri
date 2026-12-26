@@ -39,8 +39,6 @@
     "@types/qrcode": "^1.5.6",
     "@vitejs/plugin-react": "^5.0.4",
     "autoprefixer": "^10.4.21",
-    "electron": "^45.5.0",
-    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "jspdf": "^4.2.1",
     "jsqr": "^1.4.0",
@@ -62,12 +60,6 @@
   },
   "description": "المحامي الرقمي - LegalAI Pro: نظام إدارة مكاتب المحاماة",
   "author": "Counselor Mohamed Attia",
-  "overrides": {
-    "app-builder-lib": {
-      "@electron/asar": "4.3.4",
-      "@electron/universal": "3.0.6"
-    }
-  },
   "edition": "main",
   "repository": {
     "type": "git",

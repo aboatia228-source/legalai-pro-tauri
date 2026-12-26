@@ -2,8 +2,8 @@
 /**
  * لقطات شاشة النسخة الاحتياطية والاستعادة — المسار كامل: الشاشة الحقيقية
  * بتنادي طبقة الجسر الحقيقية (tauri/src-tauri/bridge/backup-bridge.js)
- * اللي بتنادي منفّذ النسخة الحقيقي (electron/tauriBackupHost.cjs) والمحرك
- * (electron/tauriBackup.cjs). اللي متحاكى هنا هو أوامر Rust بس (تشغيل
+ * اللي بتنادي منفّذ النسخة الحقيقي (node-services/tauriBackupHost.cjs) والمحرك
+ * (node-services/tauriBackup.cjs). اللي متحاكى هنا هو أوامر Rust بس (تشغيل
  * العملية ومربعات الحوار وإعادة التشغيل)، وبنفس شكل الطلب اللي الغلاف بيبعته.
  *
  * node office/scripts/uitest/backup-screen-shots.mjs
@@ -25,7 +25,7 @@ const PASS = 'عبارة-مرور-قوية-2026';
 const WRONG = 'عبارة-غلط-غلط-غلط';
 fs.mkdirSync(OUT, { recursive: true });
 
-const hostScript = path.join(officeRoot, 'electron/tauriBackupHost.cjs');
+const hostScript = path.join(officeRoot, 'node-services/tauriBackupHost.cjs');
 const bridgeScript = path.join(officeRoot, '../tauri/src-tauri/bridge/backup-bridge.js');
 const bridgeSrc = fs.readFileSync(bridgeScript, 'utf8');
 
@@ -92,8 +92,8 @@ const goodArchive = await (async () => {
   return parsed.result.file;
 })();
 const legacyArchive = await (async () => {
-  const zip = require_(path.join(officeRoot, 'electron/backupZip.cjs'));
-  const portable = require_(path.join(officeRoot, 'electron/portableArchive.cjs'));
+  const zip = require_(path.join(officeRoot, 'node-services/backupZip.cjs'));
+  const portable = require_(path.join(officeRoot, 'node-services/portableArchive.cjs'));
   const stage = path.join(root, 'legacy-stage');
   fs.mkdirSync(stage, { recursive: true });
   fs.writeFileSync(path.join(stage, '.office_sync_db.json'), JSON.stringify(seed, null, 2));

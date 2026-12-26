@@ -115,7 +115,7 @@ export const PERMISSION_MATRIX = {
   // في النسخة القديمة. ده ما بيفتحش مالية المكتب للمساعد: مالية المكتب لسه
   // مقفولة عليه نهائياً (finance)، وكل واحد بيشوف مصروفاته هو.
   'field-expenses': ['assistant_lawyer', 'general_manager'],
-  // الأتعاب والدخل وحسابات الموكلين: المدير العام ومدير الفرع. المحامي المساعد
+  // الأتعاب والدخل وحسابات الموكلين: المدير العام. المحامي المساعد
   // ما يوصلش لحسابات المكتب خالص — ولا حتى لو المكتب فتحله صلاحية المالية.
   // اللي ليه عنده: المصروفات الميدانية بس.
   finance: ['general_manager'],
@@ -123,13 +123,13 @@ export const PERMISSION_MATRIX = {
   borrowing: ['general_manager', 'assistant_lawyer'],
   ...(JUDICIAL_AI_TAB_ID ? { [JUDICIAL_AI_TAB_ID]: ['general_manager', 'assistant_lawyer'] as UserRole[] } : {}),
   'gov-browser': ['general_manager', 'assistant_lawyer'],
-  // «طلباتي»: مدير عام ومحامي مساعد والمكتب. مدير الفرع ممنوع (مفيش branch scope).
+  // «طلباتي»: مدير عام ومحامي مساعد والمكتب. مفيش branch scope خالص.
   'my-requests': ['general_manager', 'assistant_lawyer'],
   encyclopedia: ['general_manager', 'assistant_lawyer'],
   // الشاشة تظهر للجميع، لكن عمليات الإدارة داخلها للمدير العام فقط:
-  // مدير الفرع يربط أجهزة فرعه، والمساعد يشوف الحالة ويختبر الاتصال.
+  // المدير العام بيربط الأجهزة، والمساعد بيشوف الحالة ويختبر الاتصال.
   'mesh-sync': ['general_manager'],
-  // قائمة الاعتماد: قرار المكتب في خلاف بين الأجهزة. مدير الفرع طرف في
+  // قائمة الاعتماد: قرار المكتب في خلاف بين الأجهزة. المحامي المساعد مش طرف في
   // الخلاف اللي بيتحسم، مش القاضي فيه — فمش بتتفتح له ولا للمحامي المساعد.
   'approvals': ['general_manager'],
   settings: ['general_manager', 'assistant_lawyer'],

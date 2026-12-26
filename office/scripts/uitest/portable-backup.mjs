@@ -13,9 +13,9 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const backup = require('../../electron/tauriBackup.cjs');
-const zip = require('../../electron/backupZip.cjs');
-const portable = require('../../electron/portableArchive.cjs');
+const backup = require('../../node-services/tauriBackup.cjs');
+const zip = require('../../node-services/backupZip.cjs');
+const portable = require('../../node-services/portableArchive.cjs');
 
 const PASS = 'عبارة-مرور-قوية-2026';
 const cells = [];

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 
 const requireCjs = createRequire(import.meta.url);
-const shadow = requireCjs('../../electron/storeShadow.cjs');
+const shadow = requireCjs('../../node-services/storeShadow.cjs');
 
 let failures = 0;
 function check(name: string, actual: unknown, expected: unknown) {

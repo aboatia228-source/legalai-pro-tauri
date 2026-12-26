@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const backup = require('../../electron/tauriBackup.cjs');
+const backup = require('../../node-services/tauriBackup.cjs');
 
 let failures = 0;
 const check = (label, ok, detail = '') => {

@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { downloadFile } = require('../../electron/aiDownload.cjs');
+const { downloadFile } = require('../../node-services/aiDownload.cjs');
 
 const SIZE = 2 * 1024 * 1024;
 const payload = crypto.randomBytes(SIZE);
@@ -93,7 +93,7 @@ const wrong = crypto.createHash('sha256').update(Buffer.from('not the model')).d
 check('البصمة الغلط مش بتتقرا كإنها صح', hash !== wrong);
 
 // ٤) الثابت اللي بيحكم أول تشغيل: الموديل المسجّل هو Jais وحجمه وبصمته متطابقين.
-const runtimeSrc = fs.readFileSync(path.join(process.cwd(), 'electron', 'aiRuntime.cjs'), 'utf-8');
+const runtimeSrc = fs.readFileSync(path.join(process.cwd(), 'node-services', 'aiRuntime.cjs'), 'utf-8');
 const modelBlock = runtimeSrc.slice(runtimeSrc.indexOf('const MODEL = {'), runtimeSrc.indexOf('};', runtimeSrc.indexOf('const MODEL = {')));
 check('الموديل المسجّل Jais-3-3.7B', /Jais-3-3\.7B-Q4_K_M\.gguf/.test(modelBlock) && /id: 'jais3-3\.7b'/.test(modelBlock));
 check('الحجم مثبّت على 3.16 جيجا', /sizeBytes: 3156606176/.test(modelBlock));
@@ -109,7 +109,7 @@ check('فيه مسار لإعادة المحاولة', /app\.post\('\/api\/ai\/r
 // ٦) نسخة Tauri: المحرك جوّا الحزمة، التثبيت للمستخدم الحالي، والسكربت موجود.
 const tauriConf = JSON.parse(fs.readFileSync(path.join(process.cwd(), '..', 'tauri', 'src-tauri', 'tauri.conf.json'), 'utf-8'));
 check('التثبيت للمستخدم الحالي (من غير صلاحيات مدير)', tauriConf?.bundle?.windows?.nsis?.installMode === 'currentUser');
-const cliSrc = fs.readFileSync(path.join(process.cwd(), 'electron', 'aiRuntimeCli.cjs'), 'utf-8');
+const cliSrc = fs.readFileSync(path.join(process.cwd(), 'node-services', 'aiRuntimeCli.cjs'), 'utf-8');
 check('سكربت تشغيل المحرك لنسخة Tauri موجود', /ensureModel/.test(cliSrc) && /llama-server\.exe/.test(cliSrc));
 check('السكربت بيتأكد من المساحة قبل التنزيل', /statfsSync/.test(cliSrc));
 const rustSrc = fs.readFileSync(path.join(process.cwd(), '..', 'tauri', 'src-tauri', 'src', 'main.rs'), 'utf-8');

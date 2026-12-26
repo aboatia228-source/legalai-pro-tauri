@@ -6,7 +6,7 @@
  * تالف» وهو سليم، أو أسوأ: تقرا حاجة غير اللي السيرفر بيقراه.
  */
 import crypto from 'crypto';
-// مكان واحد للتعريف: نفس الملف اللي الغلاف (electron/tauriBackup.cjs) بيقرا منه.
+// مكان واحد للتعريف: نفس الملف اللي الغلاف (node-services/tauriBackup.cjs) بيقرا منه.
 import { isSealedStoreText } from '../../server/sealedText.cjs';
 
 export type StoreSealKey = Buffer | null;

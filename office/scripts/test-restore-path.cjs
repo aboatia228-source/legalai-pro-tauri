@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const cm = require('/downloads/legalai-pro/electron/p2p/cryptoManager.cjs');
+const cm = require('/downloads/legalai-pro/node-services/p2p/cryptoManager.cjs');
 const fakeSafeStorage = {
   encryptString: (value) => Buffer.from(`SEALED:${value}`, 'utf8'),
   decryptString: (buf) => {
@@ -20,7 +20,7 @@ const fakeSafeStorage = {
 };
 cm.getSafeStorage = () => fakeSafeStorage;
 
-const { RealDatabaseEngine } = require('/downloads/legalai-pro/electron/p2p/db.cjs');
+const { RealDatabaseEngine } = require('/downloads/legalai-pro/node-services/p2p/db.cjs');
 
 const results = [];
 function check(name, ok, detail) {

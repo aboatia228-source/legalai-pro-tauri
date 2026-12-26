@@ -4,7 +4,7 @@
  * وبس، والإجابة لازم تقول الشاشة اللي المستخدم يروحها.
  *
  * المصادر: src/config/navigation.ts (أسماء الوحدات)، src/auth/access.ts و
- * src/auth/roles.ts (الصلاحيات)، PERMISSIONS.md، وسيناريو إضافة مستخدم وربط تليفون.
+ * src/auth/roles.ts (الصلاحيات)، دليل الصلاحيات، وسيناريو إضافة مستخدم وربط تليفون.
  */
 import { BACKUP_TAB_ID } from 'virtual:legalai-backup';
 
