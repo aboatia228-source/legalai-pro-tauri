@@ -41,22 +41,12 @@ html.theme-dark #app-main {
     background-position: center 52%;
   }
 }
-html.theme-light body {
-  background-color: #f6f7f9 !important;
-}
 
 /* ============================================================================
    حارس التباين: أي سطح فاتح (قائمة/بطاقة/زر/شيب أبيض) ما ينفعش ياخد نص فاتح،
    وأي سطح غامق ما ينفعش ياخد نص غامق. القاعدة بتشتغل على مستوى الثيم كله،
    فبتغطي القوائم والجداول والأزرار والحوارات وقائمة الجانب مرة واحدة.
    ============================================================================ */
-.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-white,
-.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-slate-50,
-.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-slate-100,
-.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-slate-200,
-.theme-light :is(.bg-white, .bg-slate-50, .bg-slate-100).text-slate-300 {
-  color: #0f172a !important;
-}
 
 .theme-dark :is(.bg-slate-900, .bg-slate-950, .bg-black).text-slate-700,
 .theme-dark :is(.bg-slate-900, .bg-slate-950, .bg-black).text-slate-800,
@@ -169,14 +159,6 @@ html.theme-light body {
 .palette-blue .text-amber-300 {
   color: #38bdf8 !important;
 }
-.theme-light.palette-blue .text-amber-200,
-.theme-light.palette-blue .text-amber-300,
-.theme-light.palette-blue .text-amber-400,
-.theme-light.palette-blue .text-amber-500,
-.theme-light.palette-blue [class*="text-amber-300/"]:not(.print-paper-sheet *),
-.theme-light.palette-blue [class*="text-amber-400/"]:not(.print-paper-sheet *) {
-  color: #0369a1 !important;
-}
 .palette-blue .bg-amber-400,
 .palette-blue .bg-amber-500 {
   background-color: #0ea5e9 !important;
@@ -216,14 +198,6 @@ html.theme-light body {
 .palette-emerald .text-amber-300 {
   color: #34d399 !important;
 }
-.theme-light.palette-emerald .text-amber-200,
-.theme-light.palette-emerald .text-amber-300,
-.theme-light.palette-emerald .text-amber-400,
-.theme-light.palette-emerald .text-amber-500,
-.theme-light.palette-emerald [class*="text-amber-300/"]:not(.print-paper-sheet *),
-.theme-light.palette-emerald [class*="text-amber-400/"]:not(.print-paper-sheet *) {
-  color: #047857 !important;
-}
 .palette-emerald .bg-amber-400,
 .palette-emerald .bg-amber-500 {
   background-color: #10b981 !important;
@@ -262,14 +236,6 @@ html.theme-light body {
 .palette-crimson .text-amber-500,
 .palette-crimson .text-amber-300 {
   color: #fb7185 !important;
-}
-.theme-light.palette-crimson .text-amber-200,
-.theme-light.palette-crimson .text-amber-300,
-.theme-light.palette-crimson .text-amber-400,
-.theme-light.palette-crimson .text-amber-500,
-.theme-light.palette-crimson [class*="text-amber-300/"]:not(.print-paper-sheet *),
-.theme-light.palette-crimson [class*="text-amber-400/"]:not(.print-paper-sheet *) {
-  color: #be123c !important;
 }
 .palette-crimson .bg-amber-400,
 .palette-crimson .bg-amber-500 {
@@ -585,239 +551,19 @@ html.theme-light body {
    LIGHT MODE CONTRAST & TYPOGRAPHY REFINEMENTS
    ========================================================================== */
 
-.theme-light h1:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *),
-.theme-light h2:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *),
-.theme-light h3:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *),
-.theme-light h4:not(:is([class~="bg-amber-400"], [class~="bg-amber-500"], [class~="bg-amber-600"], [class~="bg-orange-400"], [class~="bg-orange-500"], [class~="bg-orange-600"], [class~="from-amber-400"], [class~="from-amber-500"], [class~="from-amber-600"], [class~="from-orange-400"], [class~="from-orange-500"], [class~="from-orange-600"], [class~="via-amber-500"], [class~="via-amber-600"]) *) {
-  color: #0f172a !important;
-}
-
-.theme-light .text-slate-100,
-.theme-light [class*="text-slate-100/"]:not(.print-paper-sheet *) {
-  color: #0f172a !important;
-}
-
-.theme-light .text-slate-200,
-.theme-light [class*="text-slate-200/"]:not(.print-paper-sheet *) {
-  color: #0f172a !important;
-}
-
-.theme-light .text-slate-300,
-.theme-light [class*="text-slate-300/"]:not(.print-paper-sheet *),
-.theme-light .text-gray-300 {
-  color: #1e293b !important;
-}
-
-.theme-light .text-slate-400,
-.theme-light [class*="text-slate-400/"]:not(.print-paper-sheet *),
-.theme-light .text-gray-400 {
-  color: #1e293b !important;
-}
-
-.theme-light .text-slate-500,
-.theme-light .text-gray-500 {
-  color: #334155 !important;
-}
-
-.theme-light .text-white\/20 {
-  color: rgba(15, 23, 42, 0.35) !important;
-}
-
-.theme-light .placeholder\:text-slate-400::placeholder,
-.theme-light .placeholder\:text-slate-500::placeholder {
-  color: #475569 !important;
-}
-
 /* Light Mode Accent Color High-Contrast Overrides (Fixes light/low-contrast colors on light glass) */
-.theme-light .text-amber-200,
-.theme-light [class*="text-amber-200/"]:not(.print-paper-sheet *) {
-  color: var(--accent-text) !important;
-}
-
-.theme-light .text-amber-300,
-.theme-light [class*="text-amber-300/"]:not(.print-paper-sheet *) {
-  color: var(--accent-text) !important;
-}
-
-.theme-light .text-amber-400,
-.theme-light [class*="text-amber-400/"]:not(.print-paper-sheet *),
-.theme-light .text-amber-500,
-.theme-light [class*="text-amber-500/"]:not(.print-paper-sheet *) {
-  color: var(--accent-text) !important;
-}
-
-.theme-light .text-sky-200,
-.theme-light .text-sky-300,
-.theme-light [class*="text-sky-300/"]:not(.print-paper-sheet *) {
-  color: #075985 !important;
-}
-
-.theme-light .text-sky-400,
-.theme-light .text-sky-500 {
-  color: #0369a1 !important;
-}
-
-.theme-light .text-blue-300,
-.theme-light .text-blue-400 {
-  color: #1d4ed8 !important;
-}
-
-.theme-light .text-emerald-200,
-.theme-light .text-emerald-300,
-.theme-light [class*="text-emerald-300/"]:not(.print-paper-sheet *) {
-  color: #065f46 !important;
-}
-
-.theme-light .text-emerald-400,
-.theme-light .text-emerald-500 {
-  color: #047857 !important;
-}
-
-.theme-light .text-teal-300,
-.theme-light .text-teal-400 {
-  color: #0f766e !important;
-}
-
-.theme-light .text-rose-200,
-.theme-light .text-rose-300,
-.theme-light [class*="text-rose-300/"]:not(.print-paper-sheet *) {
-  color: #9f1239 !important;
-}
-
-.theme-light .text-rose-400,
-.theme-light .text-rose-500,
-.theme-light [class*="text-rose-500/"]:not(.print-paper-sheet *),
-.theme-light .text-red-300,
-.theme-light .text-red-400 {
-  color: #be123c !important;
-}
-
-.theme-light .text-purple-300,
-.theme-light .text-purple-400,
-.theme-light .text-violet-300,
-.theme-light .text-indigo-300,
-.theme-light .text-indigo-400 {
-  color: #6d28d9 !important;
-}
 
 /* Light Mode Table Headers - Eliminates Pitch-Black Bars */
-.theme-light thead,
-.theme-light thead.bg-slate-900\/90,
-.theme-light thead.bg-slate-900,
-.theme-light thead.bg-slate-950,
-.theme-light thead.bg-white\/\[0\.05\],
-.theme-light thead.bg-white\/\[0\.06\] {
-  background-color: #f1f5f9 !important;
-  color: #0f172a !important;
-  border-bottom: 2px solid #cbd5e1 !important;
-}
-
-.theme-light thead th {
-  color: #0f172a !important;
-  font-weight: 700 !important;
-}
 
 /* Light Mode Hardcoded Dark Background Bars Overrides */
-.theme-light .bg-slate-950,
-.theme-light .bg-slate-950\/98,
-.theme-light .bg-slate-950\/95,
-.theme-light .bg-slate-950\/90,
-.theme-light .bg-slate-950\/85,
-.theme-light .bg-slate-950\/80,
-.theme-light .bg-slate-950\/75,
-.theme-light .bg-slate-950\/70,
-.theme-light .bg-slate-950\/60,
-.theme-light .bg-slate-950\/50,
-.theme-light .bg-slate-950\/40,
-.theme-light .bg-slate-900,
-.theme-light .bg-slate-900\/95,
-.theme-light .bg-slate-900\/90,
-.theme-light .bg-slate-900\/85,
-.theme-light .bg-slate-900\/80,
-.theme-light .bg-slate-900\/75,
-.theme-light .bg-slate-900\/70,
-.theme-light .bg-slate-900\/60,
-.theme-light .bg-slate-900\/50,
-.theme-light .bg-slate-800,
-.theme-light .bg-slate-800\/90,
-.theme-light .bg-slate-800\/80 {
-  background: linear-gradient(135deg, rgba(255, 255, 255, var(--glass-alpha, 0.29)) 0%, rgba(241, 245, 249, var(--glass-alpha-secondary, 0.21)) 55%, rgba(226, 232, 240, var(--glass-alpha-secondary, 0.21)) 100%) !important;
-  color: #0f172a !important;
-  border-color: rgba(241, 252, 252, 0.72) !important;
-}
 
 /* Light Mode Buttons - Crisp, Clear, Visible Borders and Icons */
-.theme-light .liquid-glass-btn {
-  background-color: rgba(255, 255, 255, calc(var(--glass-alpha, 0.29) + 0.14)) !important;
-  border: 1px solid rgba(203, 213, 225, 0.72) !important;
-  color: #1e293b !important;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04), inset 0 1px 0 0 rgba(255, 255, 255, 0.85) !important;
-}
-
-.theme-light .liquid-glass-btn:hover {
-  background-color: rgba(248, 250, 252, calc(var(--glass-alpha, 0.29) + 0.28)) !important;
-  border-color: #94a3b8 !important;
-  color: #0f172a !important;
-  box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.08) !important;
-}
-
-.theme-light .liquid-glass-btn svg {
-  color: inherit;
-}
 
 /* Specific button opacity classes on light mode */
-.theme-light button.bg-white\/\[0\.03\],
-.theme-light button.bg-white\/\[0\.04\],
-.theme-light button.bg-white\/\[0\.05\],
-.theme-light button.bg-white\/\[0\.06\],
-.theme-light button.bg-white\/\[0\.08\],
-.theme-light button.bg-white\/5,
-.theme-light button.bg-white\/10 {
-  background-color: rgba(255, 255, 255, calc(var(--glass-alpha, 0.29) + 0.12)) !important;
-  border: 1px solid rgba(203, 213, 225, 0.7) !important;
-  color: #1e293b !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
-.theme-light button.bg-white\/\[0\.03\]:hover,
-.theme-light button.bg-white\/\[0\.04\]:hover,
-.theme-light button.bg-white\/\[0\.05\]:hover,
-.theme-light button.bg-white\/\[0\.06\]:hover,
-.theme-light button.bg-white\/\[0\.08\]:hover,
-.theme-light button.bg-white\/5:hover,
-.theme-light button.bg-white\/10:hover {
-  background-color: rgba(241, 245, 249, calc(var(--glass-alpha, 0.29) + 0.25)) !important;
-  border-color: #94a3b8 !important;
-  color: #0f172a !important;
-}
 
 /* Light Mode Borders */
-.theme-light .border-white\/10,
-.theme-light .border-white\/15,
-.theme-light .border-white\/20,
-.theme-light .border-white\/5 {
-  border-color: rgba(226, 232, 240, 0.75) !important;
-}
 
 /* Light Mode Input Elements */
-.theme-light .liquid-glass-input {
-  background: rgba(255, 255, 255, var(--glass-alpha-input, 0.34)) !important;
-  border: 1px solid rgba(203, 213, 225, 0.78) !important;
-  color: #0f172a !important;
-}
-
-.theme-light .liquid-glass-input:focus {
-  background: rgba(255, 255, 255, calc(var(--glass-alpha-input, 0.34) + 0.22)) !important;
-  border-color: var(--accent-primary-hover) !important;
-  color: #0f172a !important;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2) !important;
-}
-
-.theme-light select,
-.theme-light option {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-}
 
 /* Fast GPU acceleration */
 .fast-gpu {
@@ -923,10 +669,6 @@ html.theme-dark .notice-sheet {
 .theme-dark {
   --app-bg: #030712;
   --app-text: #e2e8f0;
-}
-.theme-light {
-  --app-bg: #F5F9FC;
-  --app-text: #1d2430;
 }
 .app-zoom-root {
   background-color: var(--app-bg, #f6f7f9);
@@ -1241,16 +983,6 @@ html.native-shell .mobile-bottomnav .nav-item svg {
 }
 
 /* على الأسطح الفاتحة، الأكسنت نفسه بيبقى فاتح جدًا للنص — نستخدم نسخته المقروءة */
-.theme-light {
-  --color-amber-200: var(--accent-text);
-  --color-amber-300: var(--accent-text);
-  --color-amber-400: var(--accent-text);
-  --color-amber-500: var(--accent-primary-hover);
-  --color-orange-200: var(--accent-text);
-  --color-orange-300: var(--accent-text);
-  --color-orange-400: var(--accent-text);
-  --color-orange-500: var(--accent-primary-hover);
-}
 
 /* أي سطح معمول بلون الأكسنت: النص عليه من لون اللوحة المخصص للنص على الأكسنت.
    بنطابق اسم الكلاس بالظبط (class~=) عشان الشرائح الشفافة زي bg-amber-500/15 ما تتأثرش. */
@@ -1309,14 +1041,6 @@ html.theme-dark {
 }
 
 /* أسطح عامة حسب الوضع: فاتح = فاتح، غامق = غامق (نفس قاعدة useThemeAndSettings) */
-html.theme-light {
-  /* أبيض تلجي بلمسة باردة — خلفية الثيم الفاتح (اختيار المستخدم 24 ديسمبر 2026). */
-  --app-bg: #F5F9FC;
-  --app-surface: #FFFFFF;
-  --app-text: #101828;
-  --app-muted: #5C6472;
-  --app-border: #E6E6E0;
-}
 html.theme-dark {
   /* الشريطان بلون الثيم المؤسسي الأزرق (نفس درجة شريط المكتب في اللوحة). */
   --bar-theme-bg: #14243B;
@@ -1489,23 +1213,19 @@ html.native-shell .app-topbar .topbar-label { display: inline !important; }
    ============================================================================ */
 
 /* 1) مقياس الخط العربي ------------------------------------------------------ */
-.theme-light table,
 .theme-dark table {
   font-size: 12.5px;
   line-height: 1.65;
 }
-.theme-light thead,
 .theme-dark thead {
   font-size: 12px;
   letter-spacing: 0;
 }
-.theme-light th,
 .theme-dark th {
   padding-top: 10px;
   padding-bottom: 10px;
   font-weight: 700;
 }
-.theme-light td,
 .theme-dark td {
   padding-top: 9px;
   padding-bottom: 9px;
@@ -1517,23 +1237,15 @@ html.native-shell .app-topbar .topbar-label { display: inline !important; }
   font-variant-numeric: tabular-nums;
 }
 /* أصغر مقاسين كانوا 10 و10.5px — أصغر من حد القراية على عربي Cairo */
-.theme-light .text-\[10px\],
 .theme-dark .text-\[10px\] {
   font-size: 11px;
 }
-.theme-light .text-\[10\.5px\],
 .theme-dark .text-\[10\.5px\] {
   font-size: 11.5px;
 }
 
 /* 2) تباين النص الثانوي ----------------------------------------------------- */
 /* في الفاتح: slate-400/500 على أبيض كان 3.4–4.4:1 — تحت حد 4.5 */
-.theme-light :is(.text-slate-400, .text-slate-500) {
-  color: #4b5563;
-}
-.theme-light .text-slate-600 {
-  color: #374151;
-}
 /* في الغامق: slate-500 على #030712 كان ~4:1 */
 .theme-dark :is(.text-slate-400, .text-slate-500) {
   color: #a8b3c4;
@@ -1838,8 +1550,8 @@ nav.mobile-bottomnav .nav-item svg {
 @media (max-width: 767px) {
   body { font-size: 14px; }
   .text-xs { font-size: 13px; line-height: 1.6; }
-  .theme-light .text-\[11px\], .theme-dark .text-\[11px\] { font-size: 12px; }
-  .theme-light table, .theme-dark table { font-size: 12.5px; }
+  .theme-dark .text-\[11px\] { font-size: 12px; }
+  .theme-dark table { font-size: 12.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1914,11 +1626,11 @@ nav.mobile-bottomnav .nav-item svg {
   body { line-height: 1.6; }
   .text-xs { font-size: 14px; line-height: 1.6; }
   .text-sm { font-size: 15px; line-height: 1.6; }
-  .theme-light .text-\[11px\], .theme-dark .text-\[11px\] { font-size: 12.5px; }
-  .theme-light .text-\[11\.5px\], .theme-dark .text-\[11\.5px\] { font-size: 13px; }
+  .theme-dark .text-\[11px\] { font-size: 12.5px; }
+  .theme-dark .text-\[11\.5px\] { font-size: 13px; }
   /* الجداول الكثيفة على التليفون: 13px أدنى حد، وأي ضيق بيتحل بسكرول أفقي
      للجدول نفسه — مش بتصغير الخط تاني. */
-  .theme-light table, .theme-dark table { font-size: 13px; min-width: 560px; }
+  .theme-dark table { font-size: 13px; min-width: 560px; }
   div:has(> table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
 
@@ -1966,7 +1678,6 @@ nav.mobile-bottomnav .nav-item svg {
   white-space: nowrap;
 }
 :root.theme-dark .app-status-strip { color: var(--app-text, #d4cbc4); }
-:root.theme-light .app-status-strip { color: var(--app-text, #1f2937); }
 .app-status-strip > div { min-width: 0; }
 .app-status-strip__credit { justify-content: flex-end; }
 
@@ -2796,6 +2507,17 @@ html.floor-tint-soft .app-zoom-root {
   -webkit-backdrop-filter: blur(var(--card-blur, 4px));
   backdrop-filter: blur(var(--card-blur, 4px));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10) !important;
+}
+
+/* القوايم المنسدلة جوه #app-main: معتمة دايمًا.
+   السبب: قايمة الطباعة كانت `dark:bg-slate-900` جوه أب بيحدد --tw-bg-opacity
+   بقيمة ٠٫١٥، فطلعت ١٥٪ شفافة — الصف اللي تحتها كان بيتقري من جواها. أي قايمة
+   منسدلة جوه الشاشة تاخد السطح الغامق الكامل، مش درجة شفافية موروثة. */
+#app-main [data-print-menu],
+#app-main [role="menu"],
+#app-main [role="listbox"] {
+  background-color: #0f172a !important;
+  background-image: none !important;
 }
 
 /* الظل على نص الكروت وعناوينها. الأيقونات SVG مش بتاخده، والشريط السفلي بره. */
