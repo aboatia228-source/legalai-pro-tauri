@@ -2,7 +2,7 @@
   "name": "legalai-office",
   "private": true,
   "version": "1.1.11",
-  "displayVersion": "T-1.1.11-test.1",
+  "displayVersion": "M-1.1.11",
   "androidVersionCode": 172,
   "type": "module",
   "scripts": {
