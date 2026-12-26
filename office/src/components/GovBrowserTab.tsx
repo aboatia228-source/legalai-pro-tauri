@@ -57,15 +57,14 @@ export const GovBrowserTab: React.FC<{
   onNotify?: (msg: string) => void;
 }> = ({ onNotify }) => (
   <section className="p-4 space-y-3" dir="rtl">
-    <div className="p-5 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-xl space-y-1">
-      <div className="flex items-center gap-2 text-amber-400">
-        <Globe className="w-5 h-5" />
-        <span className="text-xs font-bold tracking-wide uppercase">المواقع الحكومية والقانونية</span>
-      </div>
-      <h2 className="text-xl font-black text-slate-100">افتح الموقع في متصفح جهازك</h2>
-      <p className="text-xs text-slate-500 dark:text-slate-300/80 max-w-2xl leading-relaxed">
-        مفيش تصفح جوه البرنامج. كل زرار تحت بيفتح الموقع الرسمي في متصفح النظام — بنفس حسابك ومتصفحك.
-      </p>
+    <div className="px-4 py-3 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+      <span className="flex items-center gap-2 text-sm font-bold text-slate-100">
+        <Globe className="w-4 h-4 text-amber-400" />
+        المواقع الحكومية
+      </span>
+      <span className="text-[11px] text-slate-500 dark:text-slate-300/80">
+        كل زرار بيفتح الموقع الرسمي في متصفح جهازك.
+      </span>
     </div>
 
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">

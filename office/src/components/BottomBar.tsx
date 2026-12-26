@@ -39,7 +39,8 @@ const BAR_LABELS: Partial<Record<TabId, string>> = {
   finance: 'المالية',
   'field-expenses': 'مصروفاتي',
   'review-cases': 'قيد الاطلاع',
-  'gov-browser': 'المتصفح',
+  // مفيش متصفح جوه التطبيق: القسم بقى أزرار مواقع بتفتح في متصفح النظام.
+  'gov-browser': 'المواقع',
   ...(JUDICIAL_AI_TAB_ID ? { [JUDICIAL_AI_TAB_ID]: JUDICIAL_AI_BAR.label } : {}),
 };
 
