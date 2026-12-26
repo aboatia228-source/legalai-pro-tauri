@@ -8,11 +8,20 @@
  * على المكتب:
  *  ٤) الذكاء القضائي موجود في الشريط (مفيش ريجريشن).
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { makeSeed, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
 
-const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
+// جهاز مربوط: عشان نقيس إن خدمات إدارة النماذج مرفوضة على الجهاز.
+const TOKEN_KEY = crypto.randomBytes(32).toString('hex');
+const device = { deviceId: 'ph_ai', uid: 'u_law', role: 'assistant_lawyer', branchId: 'main', lawyerId: 'u_law', lawyerName: 'محامي', deviceName: 'تليفون', authToken: '', isActive: true, status: 'active' };
+const tokenPayload = { v: 1, d: device.deviceId, u: device.uid, r: device.role, b: device.branchId, c: 2, iat: Date.now(), n: crypto.randomBytes(9).toString('hex') };
+const tokenBody = Buffer.from(JSON.stringify(tokenPayload), 'utf8').toString('base64url');
+device.authToken = `lai1.${tokenBody}.${crypto.createHmac('sha256', TOKEN_KEY).update(tokenBody).digest('base64url')}`;
+const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [], devices: [device], extraUsers: [{ uid: 'u_law', username: 'law', displayName: 'محامي', role: 'assistant_lawyer', branchId: 'main', isActive: true }] });
+seed.deviceTokenKey = TOKEN_KEY;
+seed.lawyerDevices = (seed.lawyerDevices || []).map((d) => (d.deviceId === device.deviceId ? { ...d, authToken: device.authToken } : d));
 const dir = `/tmp/aiOff-${Date.now()}`;
 fs.mkdirSync(dir, { recursive: true });
 const PORT = 4600 + Math.floor(Math.random() * 90);
@@ -74,6 +83,25 @@ try {
     const { browser, bar } = await inspect('office');
     check('٤ المكتب: الذكاء القضائي موجود (مفيش ريجريشن)', bar.includes('الذكاء القضائي'), bar.slice(0, 170));
     await browser.close();
+  }
+  // ── خدمات إدارة النماذج: للمكتب بس ──
+  {
+    const asDevice = await fetch(`${office.base}/api/ai/retry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${device.authToken}`, 'x-legalai-device-id': device.deviceId },
+      body: '{}',
+    });
+    const deviceBody = await asDevice.json().catch(() => ({}));
+    check('٥ الجهاز: إعادة تشغيل/إدارة النماذج مرفوضة JUDICIAL_AI_OFFICE_ONLY',
+      asDevice.status === 403 && deviceBody.error === 'JUDICIAL_AI_OFFICE_ONLY',
+      `status=${asDevice.status} error=${deviceBody.error || ''}`);
+
+    const asOffice = await fetch(`${office.base}/api/ai/retry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(secret ? { 'x-legalai-office-ui': secret } : {}) },
+      body: '{}',
+    });
+    check('٦ المكتب: إدارة النماذج شغالة (مفيش ريجريشن)', asOffice.status === 200, `status=${asOffice.status}`);
   }
 } finally {
   office.stop();

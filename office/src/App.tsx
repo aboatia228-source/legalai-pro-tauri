@@ -820,7 +820,7 @@ export default function App() {
           <OfficeIdentityBanner />
           {/* شريط حالة الذكاء المحلي: كان مكتوب بس مش متحمّل في أي شاشة،
               فالمستخدم ما كانش بيشوف لا نسبة ولا رسالة خطأ أثناء التنزيل. */}
-          <AiRuntimeBanner />
+          {isJudicialAiAvailable() && <AiRuntimeBanner />}
 
           {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
           {!isNativeShell() && <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />}

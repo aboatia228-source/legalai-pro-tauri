@@ -936,6 +936,11 @@ async function startServer() {
       if (!hubActorOf(req).profile) {
         return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'إعادة تشغيل الذكاء متاحة للجهاز الموثق أو واجهة المكتب.' });
       }
+      // خدمات إدارة النماذج للمكتب بس (الوثيقة الهندسية، بند ٦): الهاتف ما
+      // بيشغّلش ولا بيدير نموذج على جهاز المكتب.
+      if (!isOfficeUiRequest(req)) {
+        return res.status(403).json({ success: false, error: 'JUDICIAL_AI_OFFICE_ONLY', message: 'إدارة نماذج الذكاء من جهاز المكتب فقط.' });
+      }
       const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
       fs.writeFileSync(path.join(dir, 'ai-retry-request'), new Date().toISOString(), 'utf-8');
       return res.json({ success: true });
@@ -950,6 +955,9 @@ async function startServer() {
     try {
       if (!hubActorOf(req).profile) {
         return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'التحقق من ملف الموديل متاح للجهاز الموثق أو واجهة المكتب.' });
+      }
+      if (!isOfficeUiRequest(req)) {
+        return res.status(403).json({ success: false, error: 'JUDICIAL_AI_OFFICE_ONLY', message: 'التحقق من ملف الموديل من جهاز المكتب فقط.' });
       }
       const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
       fs.writeFileSync(path.join(dir, 'ai-verify-request'), new Date().toISOString(), 'utf-8');
