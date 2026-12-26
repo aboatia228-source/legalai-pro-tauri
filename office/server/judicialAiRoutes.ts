@@ -246,15 +246,7 @@ function serializeCaseContext(ctx: any): string {
   return lines.join('\n');
 }
 
-export function registerJudicialAiRoutes(
-  app: Express,
-  /**
-   * حارس الهوية من السيرفر: نفس الحارس اللي المسارات التانية بتستخدمه.
-   * المسارات اللي هنا كانت بترد بيانات لهوية مجهولة على الشبكة (صياغة عريضة،
-   * طابور الاستشهاد، فهرس المكتبة) — الحد الأدنى إنها تعرف مين بيسأل.
-   */
-  requireIdentity: (req: Request, res: Response, message?: string) => any | null,
-): void {
+export function registerJudicialAiRoutes(app: Express): void {
   const rateBuckets = new Map<string, RateBucket>();
 
   const checkRateLimit = (req: Request, res: Response): boolean => {
@@ -277,7 +269,6 @@ export function registerJudicialAiRoutes(
 
   // 1) صياغة العرائض والمذكرات والدفوع وتنقيحها لاستوديو A4
   app.post('/api/ai/judicial-draft', async (req: Request, res: Response) => {
-    if (!requireIdentity(req, res, 'صياغة العرائض بتتطلب هوية موثقة: اربط الجهاز أو افتح من واجهة المكتب.')) return;
     if (!checkRateLimit(req, res)) return;
     const ai = createLocalModelClient();
     if (!ai) {
@@ -636,7 +627,6 @@ export function registerJudicialAiRoutes(
   // 4) المساعد القانوني والإداري العائم الذكي
   // طابور التحقق: أكثر المواد التي يستشهد بها المساعد أولاً.
   app.get('/api/assistant/citation-queue', (req: Request, res: Response) => {
-    if (!requireIdentity(req, res, 'طابور الاستشهاد متاح للجهاز الموثق أو واجهة المكتب.')) return;
     const limit = Math.max(1, Math.min(500, Number(req.query.limit) || 200));
     const queue = topCitedArticles(limit);
     return res.json({
@@ -706,7 +696,6 @@ export function registerJudicialAiRoutes(
 
   /** فهرس مكتبة: مستندات حقيقية من نفس الكوربس اللي المساعد بيقرأ منه. */
   app.post('/api/assistant/library', (req: Request, res: Response) => {
-    if (!requireIdentity(req, res, 'فهرس المكتبة متاح للجهاز الموثق أو واجهة المكتب.')) return;
     const kinds = Array.isArray(req.body?.kinds) ? req.body.kinds.filter((k: unknown) => typeof k === 'string') : undefined;
     const branches = Array.isArray(req.body?.branches) ? req.body.branches.filter((b: unknown) => typeof b === 'string') : undefined;
     const offset = Math.max(0, Number(req.body?.offset) || 0);

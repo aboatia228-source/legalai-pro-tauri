@@ -8807,6 +8807,42 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
     });
   }
 
+  // تفريغ المسارات المسجّلة فعلاً في الـrouter (بوابة ٦٢ بتقيس عليه، مش على
+  // قايمة مكتوبة بإيد: مسارات موديول judicialAiRoutes فلتت من القايمة قبل كده).
+  // بيتكتب بس لما LEGALAI_ROUTE_DUMP يتحدد — مفيش أثر في التشغيل العادي.
+  const routeDumpPath = String(process.env.LEGALAI_ROUTE_DUMP || '').trim();
+  if (routeDumpPath) {
+    try {
+      const collected: { method: string; path: string }[] = [];
+      const walk = (stack: any[], prefix = '') => {
+        for (const layer of stack || []) {
+          if (layer?.route?.path && layer.route.methods) {
+            // مسار ممكن يتسجّل كـarray (app.get(['/a','/b'])) — كل واحد بيتفرّغ لوحده.
+            const paths = Array.isArray(layer.route.path) ? layer.route.path : [layer.route.path];
+            for (const method of Object.keys(layer.route.methods)) {
+              if (!layer.route.methods[method]) continue;
+              for (const one of paths) collected.push({ method: method.toUpperCase(), path: prefix + String(one) });
+            }
+            continue;
+          }
+          // راوتر متجوّه: البادئة من regexp بتاع الطبقة.
+          const nested = layer?.handle?.stack;
+          if (Array.isArray(nested)) {
+            let mount = '';
+            try {
+              mount = String(layer.regexp || '').replace(/^\^/, '').replace(/\\\//g, '/').replace(/\\/g, '').replace(/\/\?\(\?=\/\|\$\)$/, '').replace(/\/\?$/, '');
+            } catch { mount = ''; }
+            walk(nested, prefix + mount);
+          }
+        }
+      };
+      walk((app as any)?._router?.stack || []);
+      fs.writeFileSync(routeDumpPath, JSON.stringify({ count: collected.length, routes: collected }, null, 2), 'utf-8');
+    } catch (err: any) {
+      console.error('ROUTE_DUMP_FAILED', err?.message || err);
+    }
+  }
+
   const httpServer = http.createServer(app);
   // سيرفر تاني للـloopback: البرنامج نفسه (الواجهة والغلاف) لازم يوصل دايمًا،
   // حتى في وضع «VPN بس».
