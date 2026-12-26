@@ -17,7 +17,11 @@ const check = (name, ok, detail = '') => {
   }
 };
 
-const block = src.slice(src.indexOf('const CHANNEL_NUMBER_BY_ROLE'), src.indexOf('const CHANNEL_NAME_BY_NUMBER'));
+// نهاية المقطع: أول تعريف بعده. كانت CHANNEL_NAME_BY_NUMBER، واتشالت في
+// تنظيف الكود الميت — فالمقطع بقى ياخد آخر الملف ويقرا أرقام مالهاش علاقة.
+const blockStart = src.indexOf('const CHANNEL_NUMBER_BY_ROLE');
+const blockEnd = src.indexOf('const LEGACY_CHANNEL_NUMBERS', blockStart);
+const block = blockStart >= 0 && blockEnd > blockStart ? src.slice(blockStart, blockEnd) : '';
 const pairs = [...block.matchAll(/(\w+):\s*(\d+),/g)].map((m) => [m[1], Number(m[2])]);
 check('قناتين بالظبط', pairs.length === 2, JSON.stringify(pairs));
 check('المدير العام على 1', pairs.some(([r, n]) => r === 'general_manager' && n === 1));

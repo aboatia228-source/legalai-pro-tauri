@@ -13,7 +13,7 @@ const rules = [
   ['المالية والمصروف الميداني وقيد الاطلاع', 'scripts/uitest/finance-review-matrix-proof.mjs'],
   ['المحامي يعدّل اللي كتبه بس وما بيحذفش', 'scripts/uitest/lawyer-ownership-proof.mjs'],
   ['الإعلانات والتنفيذ: المحامي بيضيف ويعدّل سجله، والحذف وتعديل سجل زميله مرفوضين بالاسم', 'scripts/uitest/lawyer-notices-write.mjs'],
-  ['مدير الفرع شايف كل الموكلين والقضايا', 'scripts/uitest/branch-scope-check.mjs'],
+  ['هوية المكتب والمدير العام شايفين كل الموكلين والقضايا — مفيش دور «مدير فرع»', 'scripts/uitest/branch-scope-check.mjs'],
   ['المخزن اللي ما اتحمّلش ما بيتخدمش فاضي', 'scripts/uitest/store-guard-test.mjs'],
   ['الكتابة على المخزن ما بتطلعش ملف نصّه مكتوب', 'scripts/uitest/store-atomicity-test.mjs'],
   ['المستندات: ملف القضية والرول وورقة الموكل وقيد الاطلاع', 'scripts/uitest/document-prints-proof.mjs'],
@@ -40,7 +40,7 @@ const rules = [
   ['مستندات المكتب: البايتات ملك المكتب وبتفضل بعد إعادة التشغيل', 'scripts/loadtest/documents-lane-guards.mjs --only=1,4'],
   ['مستندات المكتب: الجهاز ماياخدش مستند مش من حقه — مرفوض بالاسم', 'scripts/loadtest/documents-lane-guards.mjs --only=2,3'],
   ['مستندات المكتب: حذف المستند بيشيل بايتاته وبيمنع تحميله', 'scripts/loadtest/documents-lane-guards.mjs --only=5'],
-  ['قائمة الاعتماد للمدير العام على المكتب: مدير الفرع والمحامي مرفوضين من المسار، والجهاز بيعرف حسم بنده', 'scripts/uitest/approvals-role-guard.mjs'],
+  ['قائمة الاعتماد للمدير العام على المكتب: المحامي المساعد مرفوض من المسار، والجهاز بيعرف حسم بنده', 'scripts/uitest/approvals-role-guard.mjs'],
   ['كل لون واجهة من متغيّر ثيم — مفيش قيمة ثابتة في المكوّنات', 'scripts/verify-colors.mjs'],
   ['مفيش Gemini: صفر ذكر في الـhub المبني وفي الواجهة المبنية', 'scripts/verify-no-gemini.mjs'],
   ['حزمة الأندرويد: صفر أثر للذكاء القضائي في الحزمة المبنية نفسها، والموسوعة موجودة', 'scripts/verify-android-bundle.mjs dist-android'],
@@ -62,6 +62,13 @@ const rules = [
   ['مفيش اختبار بيدوّر على الحاجة الغلط: كل hasText جنبه exact، وكل قاعدة بتطبع سطر إثبات بنفسها', 'scripts/tests/rules-prove-themselves.mjs'],
   ['كل صفحة بيفتحها الغلاف موجودة في الحزمة: شاشة الإعداد مش بتقع على صفحة «تعذّر فتح المكتب»', 'scripts/tests/shell-pages-exist.mjs'],
   ['الاستماع: مفيش 0.0.0.0 افتراضيًا، والصحة مقفولة، وحفظ بورت مشغول بيترفض PORT_IN_USE قبل الحفظ', 'scripts/uitest/bind-and-health.mjs'],
+  // اختبارات القبول في الوثيقة (بند ١٣/١) — كل واحد بقاعدة مسمّاة، مش تغطية غير مباشرة.
+  ['قبول: قواعد الوصول للأدوار (role-access-rules)', 'scripts/tests/role-access-rules.test.ts'],
+  ['قبول: ترقيم القنوات والملفات (channel-numbering-proof)', 'scripts/uitest/channel-numbering-proof.mjs'],
+  ['قبول: سلطة هوية المكتب (office-identity-authority)', 'scripts/uitest/office-identity-authority.mjs'],
+  ['قبول: سجل هوية المكتب (office-identity-record)', 'scripts/uitest/office-identity-record.mjs'],
+  ['قبول: العرض فقط للحقول في الجهاز (field-view-only-proof)', 'scripts/uitest/field-view-only-proof.mjs'],
+  ['قبول: مصفوفة الأحمال (loadtest/matrix)', 'scripts/loadtest/matrix.mjs'],
 ];
 
 // --from N / --to M: نطاق قواعد (للتحقق على دفعتين لما المصفوفة تطول).
