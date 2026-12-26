@@ -99,8 +99,9 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     if (!read.ok) initialPreferenceReads.current = { ok: false, error: read.error };
     const saved = read.value || '';
     if (THEME_ORDER.includes(saved as Palette)) return saved as Palette;
-    // الافتراضي بقى الأزرق المؤسسي بدل الذهبي (المستخدم ما بيطيقش الكهرماني).
-    return LEGACY_PALETTE_MAP[saved] || 'rgold';
+    // الافتراضي الأزرق المؤسسي بدل الذهبي (المستخدم ما بيطيقش الكهرماني).
+    // الكود كان بيقول كده في التعليق ويرجّع 'rgold' — الثيم الواحد بقى أزرق فعلًا.
+    return LEGACY_PALETTE_MAP[saved] || 'cblue';
   });
 
   const [opacity, setOpacity] = useState<number>(() => {
