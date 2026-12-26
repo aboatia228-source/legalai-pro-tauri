@@ -474,7 +474,7 @@ export const DashboardTab: React.FC<Props> = ({
                 <span>طباعة</span>
               </button>
               {printMenuOpen && (
-                <div data-print-menu="dashboard:roll" className="absolute z-50 mt-1 right-0 min-w-[190px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f172a] shadow-2xl p-1.5 space-y-1">
+                <div data-print-menu="dashboard:roll" className="absolute z-50 mt-1 right-0 min-w-[190px] rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 [--tw-bg-opacity:1] shadow-2xl p-1.5 space-y-1">
                   {[
                     { key: 'day', label: 'رول اليوم' },
                     { key: 'week', label: 'رول الأسبوع (السبت ← الخميس)' },
