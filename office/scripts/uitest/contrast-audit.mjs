@@ -15,8 +15,11 @@ const arg = (name, fallback) => {
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };
 const GATE = process.argv.includes('--gate');
-const PALETTES = arg('palette', 'all') === 'all' ? ['rgold', 'lgreen', 'cblue', 'rburgundy'] : [arg('palette')];
-const MODES = arg('mode', 'all') === 'all' ? ['light', 'dark'] : [arg('mode')];
+// الوضع الفاتح واللوحات القديمة (rgold/lgreen/rburgundy) اتشالوا من البرنامج
+// (قرار المستخدم 26 ديسمبر). القياس على الوضع الغامق واللوحة الوحيدة بس —
+// غير كده البوابة بتقيس تركيبات مش موجودة وبتفشل على شاشة مش موجودة.
+const PALETTES = arg('palette', 'all') === 'all' ? ['cblue'] : [arg('palette')];
+const MODES = arg('mode', 'all') === 'all' ? ['dark'] : [arg('mode')];
 // اسم الشاشة = اسم الزر في الشريط السفلي بالظبط. التسمية الوصفية القديمة كانت
 // بتخلي كل «الشاشات» تقيس نفس الشاشة (الرئيسية) من غير ما حد ياخد باله.
 const SCREENS = [
@@ -26,7 +29,7 @@ const SCREENS = [
   { name: 'الرول وجلسات المكتب', nav: 'الرول' },
   { name: 'المالية وحسابات الموكلين', nav: 'المالية' },
   { name: 'قيد الاطلاع والمراجعة', nav: 'قيد الاطلاع' },
-  { name: 'المتصفح والخدمات', nav: 'المتصفح' },
+  { name: 'المواقع الحكومية', nav: 'المواقع' },
   { name: 'الذكاء القضائي', nav: 'الذكاء القضائي' },
 ];
 
