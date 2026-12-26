@@ -7796,7 +7796,28 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     }
   });
 
-  app.post('/api/mesh/hub-port', (req, res) => {
+/**
+ * فحص «المنفذ مشغول» الحقيقي. خطأ EADDRINUSE بيوصل على 'error' غير متزامن،
+ * فمش بيتلقط في try/catch حوالين listen() — لازم نستنى الحدث نفسه.
+ * بيرجع إما إن المنفذ فاضي، أو كود الخطأ اللي منع الاستماع.
+ */
+function probePortAvailable(port: number, host: string): Promise<{ free: boolean; code: string }> {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    let settled = false;
+    const finish = (free: boolean, code = '') => {
+      if (settled) return;
+      settled = true;
+      try { probe.close(); } catch { /* مقفول خلاص */ }
+      resolve({ free, code });
+    };
+    probe.once('error', (err: any) => finish(false, String(err?.code || 'LISTEN_FAILED')));
+    probe.once('listening', () => finish(true));
+    try { probe.listen(port, host); } catch (err: any) { finish(false, String(err?.code || 'LISTEN_FAILED')); }
+  });
+}
+
+  app.post('/api/mesh/hub-port', async (req, res) => {
     try {
       const profile = requireFullAccess(req, res, 'منفذ المكتب للمدير العام أو جهاز المكتب.');
       if (!profile) return;
@@ -7825,17 +7846,16 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           requestedAddress: wantedAddress,
         });
       }
-      // المنفذ المستخدم: بنحاول نفتحه قبل ما نحفظ، والفشل بكود مسمّى.
-      const portBusy = (() => {
-        try {
-          const probe = require('net').createServer();
-          probe.listen(requested, wantedAddress || '0.0.0.0');
-          probe.close();
-          return false;
-        } catch { return true; }
-      })();
-      if (portBusy && requested !== Number(hubBindState.port)) {
-        return res.status(409).json({ success: false, error: 'PORT_IN_USE', message: `المنفذ ${requested} مستخدم على الجهاز.` });
+      // المنفذ المستخدم: بنفتحه فعلًا قبل الحفظ. الفحص على نفس العنوان اللي
+      // السيرفر هيسمع عليه (مش 0.0.0.0) — لو مش فاضي بنرفض قبل الحفظ بكود مسمّى.
+      if (requested !== Number(hubBindState.port)) {
+        const probe = await probePortAvailable(requested, wantedAddress && wantedAddress !== '0.0.0.0' ? wantedAddress : '127.0.0.1');
+        if (!probe.free && probe.code === 'EADDRNOTAVAIL') {
+          return res.status(400).json({ success: false, error: 'BAD_ADDRESS', message: `العنوان ${wantedAddress} مش موجود على الجهاز ده.` });
+        }
+        if (!probe.free) {
+          return res.status(409).json({ success: false, error: 'PORT_IN_USE', message: `المنفذ ${requested} مستخدم على الجهاز.` });
+        }
       }
       (store as any).meshConfig = {
         ...((store as any).meshConfig || {}),

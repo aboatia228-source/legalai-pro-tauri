@@ -302,6 +302,44 @@ cell('١٠) ربط على Tailscale بس: الشبكة المحلية مرفوض
   return `${mesh.name} ${mesh.ip} · ${addrs.join(', ')}`;
 });
 
+// ١١) منفذ مشغول: الحفظ بيترفض بكود مسمّى قبل ما يحصل، والسيرفر الحالي ما بيتأثرش.
+// الفحص القديم كان try/catch حوالين listen() — وEADDRINUSE غير متزامن، فما كانش
+// بيتلقط أبدًا. الخلية دي بتفتح بورت مشغول فعلًا على نفس العنوان وبتتأكد من الرفض.
+cell('١١) حفظ بورت مشغول: رفض PORT_IN_USE قبل الحفظ والسيرفر الحالي زي ما هو', async () => {
+  if (!lan.ip) return 'SKIP: مفيش واجهة شبكة محلية';
+  const dir = path.join(root, 'port-busy');
+  const port = await freePort();
+  const busyPort = await freePort();
+  const server = await startServer({ dir, listenAddress: lan.ip, port });
+  if (!(await reachable('127.0.0.1', port))) throw new Error('السيرفر مش شغال قبل الاختبار');
+  // بورت مشغول حقيقي: مستمع تاني ماسكه على نفس العنوان اللي هنحاول نحفظ عليه.
+  const squatter = net.createServer();
+  await new Promise((resolve, reject) => { squatter.once('error', reject); squatter.listen(busyPort, lan.ip, resolve); });
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/mesh/hub-port`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-legalai-office-ui': server.secret },
+      body: JSON.stringify({ address: lan.ip, port: busyPort, confirm: true }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (res.status !== 409 || body?.error !== 'PORT_IN_USE') {
+      throw new Error(`متوقع 409 PORT_IN_USE — جاي ${res.status} ${JSON.stringify(body).slice(0, 140)}`);
+    }
+    // ما اتحفظش: المخزن لسه على المنفذ القديم.
+    const persisted = JSON.parse(fs.readFileSync(path.join(dir, '.office_sync_db.json'), 'utf8'));
+    if (Number(persisted?.meshConfig?.listenPort) !== port) {
+      throw new Error(`المنفذ المشغول اتحفظ! المخزن بقى ${persisted?.meshConfig?.listenPort}`);
+    }
+    // والسيرفر الحالي ما اتأثرش: لسه بيرد على صحته وعلى الشاشة.
+    if (!(await reachable('127.0.0.1', port))) throw new Error('السيرفر الحالي وقع بعد الرفض');
+    const opts = await (await fetch(`http://127.0.0.1:${port}/api/mesh/listen-options`, { headers: { 'x-legalai-office-ui': server.secret } })).json();
+    if (Number(opts?.saved?.port) !== port) throw new Error(`الشاشة بقت بتقرا منفذ ${opts?.saved?.port} مش ${port}`);
+    return `${lan.ip}:${busyPort} مرفوض 409 PORT_IN_USE · المخزن والشاشة لسه على ${port} · السيرفر شغال`;
+  } finally {
+    await new Promise((r) => { try { squatter.close(r); } catch { r(); } });
+  }
+});
+
 let pass = 0;
 for (const c of cells) {
   try { const note = await c.fn(); pass += 1; console.log(`PASS ${c.name}${note ? ` — ${note}` : ''}`); }
