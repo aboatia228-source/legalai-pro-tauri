@@ -104,6 +104,16 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     return LEGACY_PALETTE_MAP[saved] || 'cblue';
   });
 
+  // بلور الكروت/القوايم: إعداد للمستخدم ٠–١٢px بخطوة ١، الافتراضي ٢px.
+  const [cardBlur, setCardBlur] = useState<number>(() => {
+    const saved = readPreference('app_card_blur');
+    if (saved !== null) {
+      const parsed = Math.round(parseFloat(saved));
+      if (Number.isFinite(parsed)) return Math.max(0, Math.min(12, parsed));
+    }
+    return 2;
+  });
+
   const [opacity, setOpacity] = useState<number>(() => {
     const saved = readPreference('app_glass_opacity');
     if (saved !== null) {
@@ -292,6 +302,8 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     root.style.setProperty('--glass-alpha-strip', glassAlphaStrip);
     root.style.setProperty('--glass-alpha-input', glassAlphaInput);
     root.style.setProperty('--glass-blur', glassBlur);
+    // البلور اللي المستخدم ظابطه: الكروت والقوايم ولوحة الإشعارات بتقراه.
+    root.style.setProperty('--card-blur', `${Math.max(0, Math.min(12, Math.round(cardBlur)))}px`);
 
     const cfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.rgold;
     // اللوحة ممكن يكون لها نسخة أغمق للوضع الغامق (الذهب مثلًا) عشان ما تلمعش.
@@ -393,7 +405,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     } catch {
       /* الشريط بيتساب زي ما هو لو الغلاف مش بيدعمه */
     }
-  }, [themeMode, palette, opacity]);
+  }, [themeMode, palette, opacity, cardBlur]);
 
   // Apply UI display zoom (native ZoomFactor in Electron, CSS root zoom in Web mode)
   useEffect(() => {
@@ -559,6 +571,12 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   }, [showToast]);
 
   return {
+    cardBlur,
+    setCardBlur: (value: number) => {
+      const next = Math.max(0, Math.min(12, Math.round(Number(value) || 0)));
+      setCardBlur(next);
+      localStorage.setItem('app_card_blur', String(next));
+    },
     preferencesReadable,
     preferencesReadError: initialPreferenceReads.current.error || '',
     profile,

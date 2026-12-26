@@ -57,6 +57,8 @@ interface Props {
   themeMode: ThemeMode;
   palette: Palette;
   opacity: number;
+  cardBlur: number;
+  onUpdateCardBlur: (value: number) => void;
   uiZoom?: number;
   welcomeUser: string;
   welcomeRole: string;
@@ -95,6 +97,8 @@ export const SettingsTab: React.FC<Props> = ({
   themeMode,
   palette,
   opacity,
+  cardBlur,
+  onUpdateCardBlur,
   uiZoom = DEFAULT_UI_ZOOM,
   welcomeUser,
   welcomeRole,
@@ -277,6 +281,28 @@ export const SettingsTab: React.FC<Props> = ({
             <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-medium pt-0.5">
               <span>0% لوح زجاجي مصقول</span>
               <span>100% شفافية متوسطة</span>
+            </div>
+          </div>
+
+          {/* Card blur slider — إعداد المستخدم للبلور */}
+          <div className="p-4 liquid-glass rounded-xl border border-[color:var(--app-border)] space-y-2.5">
+            <div className="flex justify-between text-xs font-semibold">
+              <span className="text-slate-500 dark:text-slate-300">بلور البطاقات والقوايم:</span>
+              <span className="text-amber-400 font-bold">{cardBlur}px</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="12"
+              step="1"
+              value={cardBlur}
+              onChange={(e) => onUpdateCardBlur(parseInt(e.target.value, 10))}
+              className="w-full accent-amber-400 cursor-pointer"
+              aria-label="بلور البطاقات والقوايم"
+            />
+            <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-medium pt-0.5">
+              <span>0px بدون بلور</span>
+              <span>12px أقصى بلور</span>
             </div>
           </div>
 

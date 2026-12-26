@@ -1300,6 +1300,8 @@ export default function App() {
                 themeMode={settings.themeMode}
                 palette={settings.palette}
                 opacity={settings.opacity}
+                cardBlur={settings.cardBlur}
+                onUpdateCardBlur={settings.setCardBlur}
                 uiZoom={settings.uiZoom}
                 welcomeUser={settings.welcomeUser}
                 welcomeRole={settings.welcomeRole}
