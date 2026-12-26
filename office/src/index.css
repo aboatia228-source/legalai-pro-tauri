@@ -1369,6 +1369,9 @@ html.theme-light {
   --app-border: #E6E6E0;
 }
 html.theme-dark {
+  /* الشريطان بلون الثيم المؤسسي الأزرق (نفس درجة شريط المكتب في اللوحة). */
+  --bar-theme-bg: #14243B;
+  --bar-theme-border: rgba(24, 88, 168, 0.38);
   --app-bg: #080D16;
   --app-surface: #111A27;
   --app-text: #F5F7FA;
@@ -1376,6 +1379,34 @@ html.theme-dark {
   --app-border: #22303F;
 }
 
+
+/* ── الثيم الواحد: الشريط العلوي والسفلي بلون الثيم الأزرق، وبلور خفيف على
+   البطاقات عشان النص يبان فوق الأرضية. الصورة نفسها ما تتلمسش: مفيش overlay
+   ولا تعديل درجة — البلور على سطح البطاقة هو اللي بيفصل النص عن الأرضية. ── */
+html.theme-dark .app-topbar,
+html.theme-dark .app-bottombar {
+  background: color-mix(in srgb, var(--bar-theme-bg, #14243B) 86%, transparent) !important;
+  border-color: var(--bar-theme-border, rgba(24, 88, 168, 0.38)) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html.theme-dark .liquid-glass-card,
+html.theme-dark .app-card {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* النص فوق الأرضية: ظل خفيف يرفع تباين الحروف من غير ما نلمس الصورة،
+   والنص الثانوي يفتح درجة عشان يبان على الأزرق. */
+html.theme-dark .app-card,
+html.theme-dark .liquid-glass-card,
+html.theme-dark .liquid-glass-strip {
+  text-shadow: 0 1px 2px rgba(3, 7, 18, 0.55);
+}
+html.theme-dark {
+  --app-muted: #A9B7C9;
+}
 
 /* شريط التمرير ما يبانش كأنه شريط تقدّم: رفيع وشفاف */
 *::-webkit-scrollbar { width: 6px; height: 6px; }

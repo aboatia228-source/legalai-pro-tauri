@@ -742,7 +742,6 @@ export default function App() {
             themeMode={settings.themeMode}
             isSidebarCollapsed={settings.isSidebarCollapsed}
             onToggleSidebarCollapse={settings.handleToggleSidebar}
-            onToggleTheme={settings.handleToggleTheme}
             onOpenClientModal={() => {
               modals.setEditingClient(null);
               modals.setIsClientModalOpen(true);

@@ -35,7 +35,6 @@ interface Props {
   /** الحساب اللي داخل فعلاً على الجهاز (من المكتب) — بيظهر على التليفون. */
   signedIn?: { displayName?: string; role?: string } | null;
   themeMode: ThemeMode;
-  onToggleTheme: () => void;
   onOpenClientModal: () => void;
   onOpenCaseModal: () => void;
   onOpenSessionModal: () => void;
@@ -76,7 +75,6 @@ export const TopNavbar: React.FC<Props> = ({
   documents = [],
   sessions,
   themeMode,
-  onToggleTheme,
   onOpenClientModal,
   onOpenCaseModal,
   onOpenSessionModal,
@@ -161,6 +159,8 @@ export const TopNavbar: React.FC<Props> = ({
     setIsNotificationOpen(false);
   }), []);
   const [showSearchResults, setShowSearchResults] = useState(false);
+  // على التليفون البحث أيقونة ظاهرة (مش مخفي): المستخدم طالب ٣ عناصر على النسختين.
+  const [isPhoneSearchOpen, setIsPhoneSearchOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationDropdownRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -214,7 +214,7 @@ export const TopNavbar: React.FC<Props> = ({
   return (
     <header className="app-topbar liquid-glass border-b border-slate-200/70 dark:border-white/10 px-3 sm:px-4 flex items-center justify-between gap-3 sm:gap-4 select-none z-30 fast-gpu">
       {/* Search Input Box */}
-      <div className="topbar-search relative flex-1 max-w-md hidden md:block" ref={searchContainerRef}>
+      <div className={`topbar-search relative flex-1 max-w-md ${isPhoneSearchOpen ? 'block' : 'hidden'} md:block`} ref={searchContainerRef}>
         <Search className="w-4 h-4 text-amber-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
           type="text"
@@ -313,6 +313,18 @@ export const TopNavbar: React.FC<Props> = ({
 
       {/* Action Buttons */}
       <div className="flex items-center gap-2">
+        {/* البحث على التليفون: أيقونة ظاهرة بجانب المزامنة والإشعارات */}
+        <button
+          type="button"
+          onClick={() => setIsPhoneSearchOpen((v) => !v)}
+          aria-pressed={isPhoneSearchOpen}
+          className="md:hidden p-2 app-icon-btn rounded-xl transition-all cursor-pointer"
+          title="بحث سريع"
+          aria-label="بحث سريع"
+        >
+          <Search className="w-4 h-4 text-amber-400" />
+        </button>
+
         {/* Local office and device sync */}
         <button
           onClick={onTriggerSync}
