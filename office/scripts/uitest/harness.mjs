@@ -13,6 +13,19 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const officeRoot = path.resolve(here, '../..');
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address || '127.0.0.1';
 
+
+/** أول عنوان IPv4 حقيقي على الجهاز (زي ما صاحب المكتب بيختاره في شاشة الربط). */
+function lanIpv4() {
+  try {
+    for (const addrs of Object.values(os.networkInterfaces())) {
+      for (const a of addrs || []) {
+        if (a && a.family === 'IPv4' && !a.internal) return String(a.address);
+      }
+    }
+  } catch { /* ignore */ }
+  return '';
+}
+
 export function makeSeed({ role = 'general_manager', branchId = 'main', extraUsers = [], devices = [], clients = [], cases = [], sessions = [], branches = null } = {}) {
   const now = Date.now();
   return {
@@ -22,7 +35,13 @@ export function makeSeed({ role = 'general_manager', branchId = 'main', extraUse
       ...devices.map((d) => ({ branchId, lawyerName: 'مستخدم الاختبار', isActive: true, status: 'active', pairedAt: new Date(now - 3600000).toISOString(), ...d }))],
     clients: clients, cases: cases, sessions: sessions, documents: [], notes: [], hearings: [], executions: [], archive: [], borrowings: [], audio_notes: [], reviewCases: [], financeTransactions: [],
     ...(branches ? { branches } : {}),
-    pendingApprovals: [], pendingConflicts: [], auditLog: [], meshConfig: { officeId: 'legalai_master_office', officeName: 'المكتب القانوني الرئيسي' }, officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: new Date(now).toISOString(),
+    pendingApprovals: [], pendingConflicts: [], auditLog: [],
+    // المكتب في الاختبار «مضبوط»: صاحب المكتب اختار عنوان الاستماع (عنوان
+    // الشبكة المحلية) زي ما بيعمل من شاشة الربط. السيرفر مبقاش يسمع على
+    // 0.0.0.0 افتراضيًا (مفيش تعريض عام)، فمن غير العنوان ده الأجهزة على
+    // الشبكة ما توصلش — وده سلوك المنتج الصح، مش عيب في الاختبار.
+    meshConfig: { officeId: 'legalai_master_office', officeName: 'المكتب القانوني الرئيسي', listenAddress: lanIpv4() },
+    officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: new Date(now).toISOString(),
   };
 }
 
@@ -262,7 +281,12 @@ export async function startSeededOffice({ seed, port, dataDir, captureLog = fals
   killStaleServersOnPort(port);
   const dir = dataDir || `/tmp/office-seed-${port}-${Date.now()}`;
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed || makeSeed(), null, 2));
+  // نفس قاعدة makeSeed: العنوان اللي صاحب المكتب اختاره لازم يكون في المخزن،
+  // وإلا السيرفر مش بيسمع على الشبكة (مفيش 0.0.0.0 افتراضي) والأجهزة ما توصلش.
+  // لو الاختبار حدّد listenAddress بنفسه (حتى '') بنسيبه زي ما هو.
+  const seedBase = seed || makeSeed();
+  const seeded = { ...seedBase, meshConfig: { officeId: 'legalai_master_office', officeName: 'المكتب القانوني الرئيسي', listenAddress: lanIpv4(), ...(seedBase.meshConfig || {}) } };
+  fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seeded, null, 2));
   // البورت لازم يكون فاضي الأول. سيرفر قديم من رَن اتقطع بيفضل سامع على البورت،
   // والاختبار بيقعد على بياناته هو — فالنتيجة بتبقى «أخضر» على صفر نداءات أو
   // «أحمر» على شاشة مش شاشتنا. حصل فعلًا (pid قديم على 4807).

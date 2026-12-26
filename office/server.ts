@@ -9543,9 +9543,13 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       } catch { return [] as string[]; }
     })();
     if (!rawAddress) {
-      // أول تشغيل قبل ما المستخدم يختار: بنسمع على كل الواجهات ونقولها صريحة
-      // في الصحة (configured:false). مفيش عنوان «مختار» من طرفنا.
-      return { mode: 'unset', addrs: ['0.0.0.0'], note: 'LISTEN_NOT_CONFIGURED', address: '', port: configuredPort, configured: false, error: '' };
+      // أول تشغيل قبل ما المستخدم يختار: **مفيش تعريض عام**. بنسمع على
+      // loopback، ولو شبكة المكتب الخاصة (Tailscale) شغالة بنسمع عليها كمان —
+      // دي شبكة خاصة مش الإنترنت. مفيش 0.0.0.0 افتراضي: الواجهة بتسأل
+      // المستخدم يختار العنوان، والصحة بتقول configured:false.
+      const ts = tailscaleAddress(configuredPort).split(':')[0];
+      const addrs = ts ? [ts] : [];
+      return { mode: 'unset', addrs, note: 'LISTEN_NOT_CONFIGURED', address: '', port: configuredPort, configured: false, error: '' };
     }
     if (rawAddress === '0.0.0.0' || present.includes(rawAddress)) {
       return { mode: 'explicit', addrs: [rawAddress], note: '', address: rawAddress, port: configuredPort, configured: true, error: '' };

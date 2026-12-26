@@ -20,6 +20,9 @@ const bigB = path.join(TRANSFER_ROOT, 'exports', 'doc-b.bin');
 if (!fs.existsSync(bigA)) fs.writeFileSync(bigA, Buffer.alloc(9 * 1024 * 1024, 7));
 if (!fs.existsSync(bigB)) fs.writeFileSync(bigB, Buffer.alloc(9 * 1024 * 1024, 9));
 
+// السيرفر مبقاش يسمع على 0.0.0.0 افتراضيًا: عنوان الشبكة لازم يكون في المخزن
+// زي ما صاحب المكتب بيختاره في شاشة الربط، وإلا الأجهزة على الشبكة ما توصلش.
+const lanIp = (() => { for (const l of Object.values(os.networkInterfaces())) for (const i of l || []) if (!i.internal && i.family === 'IPv4') return i.address; return '127.0.0.1'; })();
 const seed = {
   users: [
     { uid: 'u_gm', email: 'gm@office.example', displayName: 'المدير العام', role: 'general_manager', branchId: 'main', disabled: false, deviceIds: ['pc_local'] },
@@ -36,12 +39,11 @@ const seed = {
     { id: 'doc_a', name: 'مستند محامي أ.pdf', file_name: 'doc-a.bin', file_path: bigA, caseId: 'k1', branchId: 'main', created_by_uid: 'u_law', mime_type: 'application/pdf', updatedAt: now, updated_at: iso(now), version: 1 },
     { id: 'doc_b', name: 'مستند محامي ب.pdf', file_name: 'doc-b.bin', file_path: bigB, caseId: 'k2', branchId: 'main', created_by_uid: 'u_law2', mime_type: 'application/pdf', updatedAt: now, updated_at: iso(now), version: 1 },
   ],
-  pendingApprovals: [], pendingConflicts: [], reviews: [], editBases: {}, auditLog: [], meshConfig: { officeId: 'legalai_master_office' }, officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: iso(now),
+  pendingApprovals: [], pendingConflicts: [], reviews: [], editBases: {}, auditLog: [], meshConfig: { officeId: 'legalai_master_office', listenAddress: lanIp }, officeId: 'legalai_master_office', tombstones: {}, deletedIds: {}, updated_at: iso(now),
 };
 fs.writeFileSync(path.join(DATA_DIR, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
 const PORT = 4841;
 const BASE = `http://127.0.0.1:${PORT}`;
-const lanIp = (() => { for (const l of Object.values(os.networkInterfaces())) for (const i of l || []) if (!i.internal && i.family === 'IPv4') return i.address; return '127.0.0.1'; })();
 const LAN = `http://${lanIp}:${PORT}`;
 let child = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
