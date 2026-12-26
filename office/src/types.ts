@@ -667,7 +667,6 @@ export interface ElectronAPI {
   }>;
   getAppVersion?: () => Promise<string>;
   openExternal?: (url: string) => Promise<{ success: boolean; error?: string }>;
-  openGovWindow?: (url: string) => Promise<{ success: boolean; error?: string }>;
   openPdf?: (payload: {
     html: string;
     title?: string;

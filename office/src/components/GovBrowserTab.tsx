@@ -10,6 +10,7 @@
  */
 import React from 'react';
 import { Landmark, Gavel, Globe, Scale, Building2, Users, ExternalLink } from 'lucide-react';
+import { openExternalUrl } from '../lib/openExternal';
 
 export const GOV_URLS = {
   ppo: 'https://ppo.gov.eg',
@@ -39,18 +40,6 @@ const SITES: GovSite[] = [
   { id: 'lawyers', title: 'بوابة نقابة المحامين المصرية', url: GOV_URLS.lawyers, icon: Users, description: 'مشروع العلاج، الاشتراكات، والبطاقات ودليل المقرات.' },
 ];
 
-/** فتح في متصفح النظام: مفيش أي تصفح جوه التطبيق. */
-function openInSystemBrowser(url: string) {
-  try {
-    const capacitor = (window as any).Capacitor;
-    const browser = capacitor?.Plugins?.Browser;
-    if (capacitor?.isNativePlatform?.() && browser?.open) {
-      void browser.open({ url });
-      return;
-    }
-  } catch { /* مش على التليفون */ }
-  window.open(url, '_blank', 'noopener,noreferrer');
-}
 
 export const GovBrowserTab: React.FC<{
   appUiZoom?: number;
@@ -74,7 +63,10 @@ export const GovBrowserTab: React.FC<{
           <button
             key={site.id}
             type="button"
-            onClick={() => { openInSystemBrowser(site.url); onNotify?.(`بيتم فتح ${site.title} في المتصفح.`); }}
+            onClick={() => {
+              const opened = openExternalUrl(site.url);
+              onNotify?.(opened ? `بيتم فتح ${site.title} في المتصفح.` : `مفيش متصفح متاح لفتح ${site.title}.`);
+            }}
             title={`فتح ${site.title} في المتصفح`}
             className="text-right p-4 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 hover:border-[var(--accent-border)] transition cursor-pointer space-y-2"
           >

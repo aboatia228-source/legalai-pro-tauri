@@ -38,6 +38,38 @@ for (const f of iframeFiles) {
 }
 if (iframeFiles.every((f) => allowed.includes(f))) pass(`مفيش iframe تصفح (الموجود: ${iframeFiles.join(', ') || 'مفيش'})`);
 
+// ٣) مفيش فتح نافذة جديدة من الواجهة: غلاف Tauri بيسمح للنافذة، فالرابط كان
+// بيتفتح في webview تاني جوّه التطبيق — يعني متصفح داخلي بالاسم التاني.
+const winOpen = spawnSync('rg', ['-n', '--fixed-strings', 'window.open(', 'src', '--glob', '!**/node_modules/**'], { encoding: 'utf8' });
+if (winOpen.status === 0 && String(winOpen.stdout || '').trim()) {
+  fail(`window.open في الواجهة — الفتح لازم يروح لمتصفح النظام: ${String(winOpen.stdout).trim().split('\n')[0].slice(0, 120)}`);
+} else pass('مفيش window.open في src — كل لينك خارجي بيروح لمتصفح النظام');
+
+// ٤) سطح المتصفح الداخلي في الغلاف نفسه (مش الواجهة بس): أوامر النافذة
+// والـembed لازم يكونوا اتشالوا من الكود ومن سجلات الـinvoke.
+// الأسماء متقسمة عن قصد عشان الملف ده مايبقاش هو نفسه اللي بيلاقيها.
+const REPO_FORBIDDEN = ['open_gov' + '_window', 'gov' + '_embed'];
+for (const token of REPO_FORBIDDEN) {
+  const res = spawnSync('rg', ['-n', '--fixed-strings', token, '..', '--glob', '!**/node_modules/**', '--glob', '!**/dist*/**', '--glob', '!**/target/**', '--glob', '!**/.git/**'], { encoding: 'utf8' });
+  const hits = String(res.stdout || '').trim();
+  if (res.status === 0 && hits) fail(`«${token}» لسه موجود في الشجرة: ${hits.split('\n')[0].slice(0, 140)}`);
+  else pass(`«${token}» اتشال من الشجرة كلها (الغلاف + الواجهة)`);
+}
+
+// ٥) نافذة «gov» مش مسجّلة في أي capability
+const capDir = path.resolve(root, '../tauri/src-tauri/capabilities');
+if (fs.existsSync(capDir)) {
+  let listed = [];
+  for (const f of fs.readdirSync(capDir).filter((f) => f.endsWith('.json'))) {
+    try {
+      const cap = JSON.parse(fs.readFileSync(path.join(capDir, f), 'utf8'));
+      if (Array.isArray(cap.windows) && cap.windows.includes('gov')) listed.push(f);
+    } catch (err) { fail(`capability ${f} مش JSON صالح: ${err.message}`); }
+  }
+  if (listed.length) fail(`نافذة «gov» لسه في capabilities: ${listed.join(', ')}`);
+  else pass('مفيش نافذة «gov» في أي capability');
+} else fail('مجلد capabilities مش موجود — البوابة مش شايفة الغلاف');
+
 // ٣) الحزم المبنية
 const bundles = [
   { name: 'كمبيوتر', dir: 'dist' },

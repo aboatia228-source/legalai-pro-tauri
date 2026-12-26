@@ -55,6 +55,7 @@ import {
   type PairingOffer,
   type PendingConflictRecord,
 } from '../auth/hubClient';
+import { openExternalUrl } from '../lib/openExternal';
 
 interface Props {
   actor: RoleProfile;
@@ -290,7 +291,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
   const sharePairWhatsApp = (offer: PairingOffer) => {
     const url = `https://wa.me/?text=${encodeURIComponent(pairShareText(offer))}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    openExternalUrl(url);
   };
 
   const sharePairSystem = async (offer: PairingOffer) => {

@@ -45,21 +45,5 @@ for (const [label, file] of targets) {
   console.log(`SHOT_NAV ${label} -> ${ok}`);
   await page.screenshot({ path: `${OUT}/${file}` });
 }
-// سطر hub.log لأول gov_embed_open — من ملف السجل نفسه على الجهاز.
-const appData = process.env.APPDATA || '';
-const found = [];
-const walk = (dir, depth = 0) => {
-  if (depth > 4 || !dir || !fs.existsSync(dir)) return;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = `${dir}/${entry.name}`;
-    if (entry.isDirectory()) walk(full, depth + 1);
-    else if (entry.name === 'hub.log') {
-      const lines = fs.readFileSync(full, 'utf8').split('\n').filter((l) => l.includes('gov_embed_open'));
-      found.push(...lines.map((l) => `${full}: ${l}`));
-    }
-  }
-};
-walk(appData);
-console.log('HUB_LOG_GOV_EMBED_OPEN', found.length ? found.slice(0, 3).join(' || ') : 'NONE');
 console.log('SHOTS_DONE', fs.readdirSync(OUT).join(','));
 await browser.close();

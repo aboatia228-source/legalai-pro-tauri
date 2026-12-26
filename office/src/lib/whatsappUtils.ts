@@ -9,6 +9,7 @@ import {
   getTodayDateStr,
   isSessionEndedOrArchived,
 } from './sessionUtils';
+import { openExternalUrl } from './openExternal';
 
 /**
  * Normalize Egyptian and international phone numbers for WhatsApp links.
@@ -91,8 +92,7 @@ export async function openWhatsApp({
     }
   }
 
-  if (typeof window !== 'undefined') {
-    window.open(url, '_blank', 'noopener,noreferrer');
+  if (openExternalUrl(url)) {
     onNotify?.(longMessage
       ? (copied ? 'تم فتح واتساب ونسخ التقرير الكامل. الصقه في المحادثة لإرساله.' : 'التقرير طويل على رابط واتساب. افتح المحادثة وانسخ التقرير من التطبيق يدوياً.')
       : waPhone ? '💬 تم فتح محادثة واتساب مع الموكل' : '💬 تم فتح واتساب لإرسال الرسالة');
