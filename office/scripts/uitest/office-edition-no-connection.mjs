@@ -28,11 +28,15 @@ const child = spawn('node', ['dist/server.cjs'], {
 const base = `http://127.0.0.1:${PORT}`;
 // قياس النقطة ١: من لحظة تشغيل العملية لحد ما المخزن يبقى مقروء وجاهز.
 const spawnAt = Date.now();
+// السر بيتقرا الأول: الرد العام على /api/health مافيهوش تفاصيل المخزن (قرار:
+// أي حد على الشبكة بيشوفه)، والتفاصيل بتتقرا بهوية واجهة المكتب.
+let secret = '';
+for (let i = 0; i < 40; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
 let storeReadyMs = -1;
 let storeInfo = null;
 for (let i = 0; i < 240; i += 1) {
   try {
-    const r = await fetch(`${base}/api/health`);
+    const r = await fetch(`${base}/api/health`, { headers: secret ? { 'x-legalai-office-ui': secret } : {} });
     if (r.ok) {
       const b = await r.json().catch(() => null);
       const st = b && b.store ? b.store : null;
@@ -41,8 +45,6 @@ for (let i = 0; i < 240; i += 1) {
   } catch {}
   await sleep(100);
 }
-let secret = '';
-for (let i = 0; i < 40; i += 1) { const f = path.join(dir, '.office_ui_secret'); if (fs.existsSync(f)) { secret = fs.readFileSync(f, 'utf8').trim(); break; } await sleep(250); }
 
 // الجمل اللي ممنوعة على نسخة المكتب: كلمة اتصال/ربط في نفس الجملة مع «المكتب».
 // نطاق القاعدة: حالة اتصال المكتب بنفسه. ربط أجهزة المحامين بالمكتب إدارة
@@ -58,7 +60,14 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 1000 }, extraHTTPHeaders: secret ? { 'x-legalai-office-ui': secret } : {} });
 // قشرة سطح المكتب = نسخة المكتب.
 await ctx.addInitScript(() => {
-  window.electronAPI = { isElectron: true, openPdf: async () => ({ success: true }) };
+  // القشرة الحقيقية بتحط window.appRuntime وwindow.hostApi (main.rs:1430-1435)،
+  // وisOfficeHostEdition() بتقرا منهم. الحقن بالاسم القديم لوحده كان بيخلي
+  // الصفحة تتصرف كجهاز عميل: بتعمل فحص هب وبتعرض تبويب الربط — والاختبار
+  // كان بيقرا ده على إنه عيب في نسخة المكتب.
+  const bridge = { isElectron: true, platform: 'win32', edition: 'main', openPdf: async () => ({ success: true }) };
+  window.appRuntime = { kind: 'office', platform: 'win32', edition: 'main' };
+  window.hostApi = bridge;
+  window.electronAPI = bridge;
   window.__probeSeen = [];
   window.__fetchLog = [];
   const t0 = Date.now();
@@ -167,6 +176,24 @@ const usersSyncProbe = await page.evaluate(() => {
     usersScreenRendered: bodyText.includes('حسابات المكتب') || bodyText.includes('إدارة حسابات المكتب'),
   };
 });
+let syncTabSelfConn = null;
+let syncTabPairing = false;
+// تبويب «الربط والمزامنة» موجود على نسخة المكتب بقرار لاحق: ربط تليفونات
+// المحامين إدارة أجهزة (قاعدة 41: البوابة فيها العنوان والكود والربط). اللي
+// ممنوع هو لغة «المكتب مش واصل»/عنوان هب. بنفتح التبويب ونفحص نصه.
+if (usersSyncProbe.syncTabOffered) {
+  await clickByText('الربط والمزامنة');
+  await page.waitForTimeout(1500);
+  const syncTab = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' '));
+  const selfConn = ['مش واصل', 'المكتب مش متاح', 'مش مربوط', 'بالمكتب', 'خادم المكتب'].filter((w) => syncTab.includes(w));
+  const pairingGateway = /كود|QR|رمز الربط|امسح/.test(syncTab);
+  syncTabSelfConn = selfConn;
+  syncTabPairing = pairingGateway;
+  fs.mkdirSync('/downloads', { recursive: true });
+  await page.screenshot({ path: '/downloads/office-edition-sync-tab.png' });
+  console.log(JSON.stringify({ syncTabSelfConnectionWords: selfConn, syncTabPairingGateway: pairingGateway, syncTabSample: syncTab.slice(0, 300) }));
+  results.push({ label: 'الربط والمزامنة', bad: selfConn });
+}
 
 const allBad = results.flatMap((r) => r.bad.map((s) => `${r.label}: ${s}`));
 fs.mkdirSync('/downloads', { recursive: true });
@@ -183,6 +210,13 @@ console.log(JSON.stringify({
 await ctx.close();
 await browser.close();
 child.kill('SIGKILL');
-const ok = probeCalls === 0 && offlineBanner === 0 && prepScreen === false && storeState > 0 && p2pPanel === false && allBad.length === 0 && storeReadyMs >= 0 && outboundBeforeUsable.length === 0 && usersSyncProbe.syncTabOffered === false && usersSyncProbe.usersScreenRendered === true;
+// تبويب «الربط والمزامنة» مسموح على نسخة المكتب لأنه ربط تليفونات (إدارة
+// أجهزة، قاعدة 41)، بشرط إنه ما يقولش ولا كلمة عن اتصال المكتب بنفسه ويكون
+// فيه بوابة ربط فعلية. القاعدة القديمة كانت بتطلب غياب التبويب — وده كان
+// بيتعارض مع قاعدة 41 اللي بتطلب وجود بوابة الربط على الكمبيوتر.
+const syncTabOk = !usersSyncProbe.syncTabOffered
+  ? true
+  : Array.isArray(syncTabSelfConn) && syncTabSelfConn.length === 0 && syncTabPairing === true;
+const ok = probeCalls === 0 && offlineBanner === 0 && prepScreen === false && storeState > 0 && p2pPanel === false && allBad.length === 0 && storeReadyMs >= 0 && outboundBeforeUsable.length === 0 && syncTabOk && usersSyncProbe.usersScreenRendered === true;
 console.log(ok ? 'OFFICE_NO_CONNECTION_OK' : 'OFFICE_NO_CONNECTION_FAILED');
 process.exit(ok ? 0 : 1);

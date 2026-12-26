@@ -11,6 +11,7 @@ import { SyncStatusMenu } from './SyncStatusMenu';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
+import { isOfficeHostEdition } from '../lib/hubEndpoint';
 
 const ENTITY_LABELS: Record<string, string> = {
   client: 'موكل',
@@ -355,8 +356,22 @@ export const TopNavbar: React.FC<Props> = ({
               {pullOffset >= 40 ? 'اترك للتحديث' : 'اسحب للتحديث'}
             </span>
           )}
-          {/* النص اتشال من هنا: حالة الاتصال بقت سطر واحد مدمج في شريط الحالة السفلي،
-              والزرار ده بقى لمزامنة يدوية بأيقونة بس. */}
+          {/* لمبة الحالة جوّه زرار المزامنة نفسه: الحالة تتقري من الزرار،
+              مش من شريحة لوحدها في البار. النص واحد من تلات حالات بالظبط:
+              «متصل» · «المكتب شغال» (شبكة المكتب واقفة) · «فيه مشكلة». */}
+          {connState && (
+            <span
+              data-office-store-state={
+                connState.tone !== 'ok' ? 'problem' : connState.label === 'متصل' ? 'active' : 'office-only'
+              }
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                connState.tone !== 'ok' ? 'bg-rose-400' : connState.label === 'متصل' ? 'bg-emerald-400' : 'bg-amber-400'
+              }`}
+              title={connState.title}
+            >
+              {connState.label}
+            </span>
+          )}
           <span className="sr-only">مزامنة المكتب</span>
         </button>
 
@@ -577,8 +592,10 @@ export const TopNavbar: React.FC<Props> = ({
           <span className="topbar-label hidden sm:inline">واتساب جدول الغد</span>
         </button>
 
-        {/* حالة الاتصال: نص على قد الكلمة + زرار واحد فيه السب وإعادة المحاولة */}
-        {connState && (
+        {/* حالة الاتصال: نص على قد الكلمة + زرار واحد فيه السب وإعادة المحاولة.
+            على جهاز المكتب مفيش شريحة اتصال ولا لوحة «الاتصال بالمكتب»: الحالة
+            كلها في اللمبة اللي جوّه زرار المزامنة — مفيش مسار اتصال أصلًا. */}
+        {connState && !isOfficeHostEdition() && (
           <div className="relative flex items-center gap-1.5" ref={connRef}>
             <button
               type="button"
