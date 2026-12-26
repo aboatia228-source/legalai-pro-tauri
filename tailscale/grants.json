@@ -1,0 +1,26 @@
+{
+  "tagOwners": {
+    "tag:office-server": ["autogroup:admin"],
+    "tag:client-device": ["autogroup:admin"]
+  },
+  "grants": [
+    {
+      "src": ["tag:client-device"],
+      "dst": ["tag:office-server"],
+      "ip": ["tcp:3000"]
+    }
+  ],
+  "tests": [
+    {
+      "src": "tag:client-device",
+      "accept": ["tag:office-server:3000"],
+      "deny": [
+        "tag:office-server:8080",
+        "tag:office-server:5050",
+        "tag:office-server:22",
+        "tag:office-server:443",
+        "tag:office-server:3389"
+      ]
+    }
+  ]
+}
