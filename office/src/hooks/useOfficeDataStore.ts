@@ -110,7 +110,6 @@ export function useOfficeDataStore({
   clientAgreedFees,
   clientSettlements,
   rendererSettingsRef,
-  desktopStorageHydratedRef,
   onSnapshotPushRef,
   onCaseUpdatedRef,
   onApplyImportedSettings,

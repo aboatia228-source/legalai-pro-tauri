@@ -2,7 +2,7 @@ import { UI } from '../../lib/uiText';
 import { ModalHeader, ModalError, ModalFrame, ModalFooter } from './ModalShell';
 import React, { useState, useEffect, useRef } from 'react';
 import { isNativeShell } from '../../lib/hubEndpoint';
-import { X, UserPlus, FolderOpen, RefreshCw, FolderSearch, Edit3 } from 'lucide-react';
+import { UserPlus, FolderOpen, RefreshCw, FolderSearch, Edit3 } from 'lucide-react';
 import { Client, DEFAULT_CLIENTS_BASE_PATH } from '../../types';
 
 interface Props {

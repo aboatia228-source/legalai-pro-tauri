@@ -1,7 +1,7 @@
 import { UI } from '../../lib/uiText';
 import { ModalHeader, ModalError, ModalFrame, ModalFooter } from './ModalShell';
 import React, { useState, useEffect } from 'react';
-import { X, HandHelping, Edit3, FolderOpen } from 'lucide-react';
+import { HandHelping, Edit3, FolderOpen } from 'lucide-react';
 import { BORROW_AT_COURT, BorrowItem, CaseItem, Client } from '../../types';
 import { doesCaseBelongToClient } from '../../lib/folderUtils';
 

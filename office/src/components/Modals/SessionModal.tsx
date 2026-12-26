@@ -2,7 +2,6 @@ import { UI } from '../../lib/uiText';
 import { ModalHeader, ModalError } from './ModalShell';
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  X,
   CalendarPlus,
   Edit3,
   User,

@@ -2,7 +2,6 @@ import { TailscalePeersCard } from './TailscalePeersCard';
 import { isFullAccessRole } from '../auth/roles';
 import { ENTITY_LABELS } from '../lib/entityLabels';
 import SHARED from '../../shared/ui-strings.json';
-import { UI } from '../lib/uiText';
 import React, { useState, useEffect, useCallback } from 'react';
 import { formatDateTime, formatTime } from '../lib/format';
 
@@ -48,7 +47,6 @@ import type {
 import { syncChannelLabel } from '../config/syncChannels';
 import { PhoneApprovalsCard } from './PhoneApprovalsCard';
 import { PairingForm } from './PairingForm';
-import { OfficeServerStatus } from './OfficeServerStatus';
 import {
   fetchMeshConfig,
   saveMeshConfig,

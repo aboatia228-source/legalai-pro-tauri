@@ -487,16 +487,6 @@ async function startServer() {
     return '';
   }
 
-  function isPathInsideRoots(target: string, roots: string[]): boolean {
-    const raw = String(target || '');
-    if (!raw) return false;
-    // الصعود بـ«..» مرفوض قبل أي resolve، لأن resolve بيشيله وبيخفي المحاولة.
-    if (raw.split(/[\\/]+/).includes('..')) return false;
-    const resolved = normalizeForCompare(raw);
-    if (!resolved) return false;
-    return roots.some((root) => Boolean(root) && (resolved === root || resolved.startsWith(root + path.sep)));
-  }
-
   // حفظ مستند الماسح في مجلد القضية على جهاز المكتب.
   //
   // نفس شجرة التصنيفات اللي بيستخدمها غلاف إلكترون (documents:save-file)، لكن
@@ -7418,11 +7408,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     general_manager: 1,
     assistant_lawyer: 2,
   };
-  const CHANNEL_NAME_BY_NUMBER: Record<number, string> = {
-    1: 'general_manager',
-    2: 'assistant',
-  };
-
   // أرقام اتلغت: 3 كان المحامي و4 كان المكتب. التوكنات اللي اتصدرت قبل
   // الترقيم الجديد لسه في إيد أجهزة مربوطة، فبنقراها بالرقم الجديد بدل ما
   // نقفل الجهاز على صاحبه.
@@ -7430,11 +7415,6 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
 
   function channelNumberForRole(role: string): number {
     return CHANNEL_NUMBER_BY_ROLE[String(role || '').trim()] || 0;
-  }
-
-  function normalizeChannelNumber(number: number): number {
-    const mapped = LEGACY_CHANNEL_NUMBERS[number];
-    return mapped === undefined ? number : mapped;
   }
 
   function deviceTokenSigningKey(): string {

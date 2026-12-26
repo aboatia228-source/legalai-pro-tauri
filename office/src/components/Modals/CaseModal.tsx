@@ -3,7 +3,6 @@ import { ModalHeader, ModalError } from './ModalShell';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { isNativeShell } from '../../lib/hubEndpoint';
 import {
-  X,
   FolderPlus,
   Edit3,
   FolderSearch,

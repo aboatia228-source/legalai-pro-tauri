@@ -32,7 +32,7 @@ import {
   PlusCircle,
   Ruler,
 } from 'lucide-react';
-import { CaseItem, Client, DocumentItem, ExecutionItem, LawyerProfile, NoteItem, Session } from '../types';
+import { CaseItem, ExecutionItem, LawyerProfile, NoteItem } from '../types';
 import {
   CourtDocumentData,
   buildCourtDocumentPlainText,
@@ -46,7 +46,6 @@ import {
   AiJudicialDefense,
   AiJudicialDraftResult,
   JudicialDraftSeed,
-  buildJudicialCaseContext,
   requestAiJudicialDraft,
 } from '../lib/judicialAiClient';
 import { printHtmlDocument } from '../lib/printPdfUtils';

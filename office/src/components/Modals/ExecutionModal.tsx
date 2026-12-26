@@ -1,7 +1,7 @@
 import { UI } from '../../lib/uiText';
 import { ModalHeader, ModalError, ModalFrame, ModalFooter } from './ModalShell';
 import React, { useState, useEffect } from 'react';
-import { X, Stamp, Edit3, FolderOpen, Sparkles, CheckCircle2, User } from 'lucide-react';
+import { Stamp, Edit3, FolderOpen, Sparkles, CheckCircle2, User } from 'lucide-react';
 import { CaseItem, Client, EXEC_TYPE_EXECUTION, ExecutionItem, ExecutionType } from '../../types';
 import { doesCaseBelongToClient } from '../../lib/folderUtils';
 

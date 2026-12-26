@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, X, RefreshCw, ClipboardCheck } from 'lucide-react';
+import { X, RefreshCw, ClipboardCheck } from 'lucide-react';
 import { SwipeToConfirm } from './ui/SwipeToConfirm';
 import { isDemoMode } from '../demo/demoMode';
 

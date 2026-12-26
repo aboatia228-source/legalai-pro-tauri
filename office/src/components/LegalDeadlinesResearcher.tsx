@@ -15,7 +15,6 @@ import {
 import { CaseItem, Client, DocumentItem, ExecutionItem, NoteItem, Session } from '../types';
 import {
   DeadlineAndPrecedentResult,
-  buildJudicialCaseContext,
   requestDeadlinesResearch,
 } from '../lib/judicialAiClient';
 

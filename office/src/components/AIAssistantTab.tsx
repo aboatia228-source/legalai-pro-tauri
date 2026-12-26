@@ -3,8 +3,6 @@ import type { JudicialSourcesProps } from '../types';
 import { FileText, BookOpen, CalendarClock, FileSearch, FolderTree, Scale, Stamp } from 'lucide-react';
 import {
   CaseItem,
-  Client,
-  DocumentItem,
   ExecutionItem,
   LawyerProfile,
   NoteItem,
@@ -60,7 +58,6 @@ export const AIAssistantTab: React.FC<Props> = ({
   executions = [],
   notes = [],
   documents = [],
-  officeName,
 }) => {
   const [workspaceMode, setWorkspaceMode] = useState<JudicialWorkspaceMode>('studio');
   const [localDraftSeed, setLocalDraftSeed] = useState<JudicialDraftSeed | null>(draftSeed);

@@ -23,7 +23,6 @@ import {
   CaseAnalysisReport,
   CaseDossierAttachment,
   JudicialDraftSeed,
-  buildJudicialCaseContext,
   findCaseDocuments,
   readFileAsAttachment,
   readLocalDocumentAsAttachment,

@@ -1,4 +1,3 @@
-import { UI } from '../lib/uiText';
 import { ENTITY_LABELS } from '../lib/entityLabels';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { formatTime } from '../lib/format';

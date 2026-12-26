@@ -1,7 +1,7 @@
 import { UI } from '../../lib/uiText';
 import { ModalHeader, ModalError, ModalFrame, ModalFooter } from './ModalShell';
 import React, { useState, useEffect, useRef } from 'react';
-import { X, StickyNote, Edit3, FolderOpen, Pin, Tag } from 'lucide-react';
+import { StickyNote, Edit3, FolderOpen, Pin, Tag } from 'lucide-react';
 import { NoteItem, CaseItem, Client } from '../../types';
 
 interface Props {
