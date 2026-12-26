@@ -56,3 +56,6 @@ node_modules
 
 # desloppify scan state (local tool output)
 .desloppify/
+
+# حزمة الأندرويد المبنية (بتتبني في الـCI) — مش مصدر
+office/dist-android/
