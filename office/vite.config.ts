@@ -29,6 +29,17 @@ export default defineConfig(() => {
     },
     plugins: [
       {
+        // سطح الذكاء القضائي: على نسخة الكمبيوتر بيتحمّل من src/judicial-ai/index.ts،
+        // وعلى نسخة الأندرويد من src/judicial-ai/stub.ts — يعني الكود والنصوص
+        // بتاعت الذكاء القضائي ما بتدخلش حزمة الهاتف أصلًا (مش إخفاء وقت تشغيل).
+        name: 'legalai-judicial-ai-entry',
+        resolveId(id: string) {
+          if (id !== 'virtual:legalai-judicial-ai') return null;
+          const device = String(process.env.LEGALAI_TARGET || '').toLowerCase() === 'android';
+          return path.resolve(__dirname, device ? 'src/judicial-ai/stub.tsx' : 'src/judicial-ai/index.tsx');
+        },
+      },
+      {
         // مسار اختبار محصور: بيسمح للاختبار إنه يدخل البرنامج بدور معيّن.
         // موجود بس لما LEGALAI_TEST_ROLE_ENTRY=1 وقت البناء؛ في نسخة الإصدار
         // الموديول بيرجع null، والكود بيتشال من الحزمة (مش بيتقفل وقت التشغيل).

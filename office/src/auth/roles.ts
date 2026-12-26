@@ -77,7 +77,7 @@ export const ALL_MODULES: ModuleKey[] = [
   'notes',
   'execution-notices',
   'borrowing',
-  'ai-assistant',
+  // قسم الذكاء القضائي بيتضاف من سطح الذكاء (مش موجود في حزمة الأندرويد).
   'gov-browser',
   'my-requests',
   'encyclopedia',
@@ -96,7 +96,11 @@ export const ALL_MODULES: ModuleKey[] = [
  * A module missing a role is fully hidden for that role, and the matching
  * Firestore collection is closed to it in `firestore.rules`.
  */
-export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
+import { JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
+
+// Record<ModuleKey, …> مش ممكن هنا: قسم الذكاء القضائي بيتضاف وقت البناء على
+// الكمبيوتر بس، وفي حزمة الأندرويد المفتاح مش موجود خالص.
+export const PERMISSION_MATRIX = {
   dashboard: ['general_manager', 'assistant_lawyer'],
   clients: ['general_manager', 'assistant_lawyer'],
   'calendar-sessions': ['general_manager', 'assistant_lawyer'],
@@ -116,7 +120,7 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   finance: ['general_manager'],
   'execution-notices': ['general_manager', 'assistant_lawyer'],
   borrowing: ['general_manager', 'assistant_lawyer'],
-  'ai-assistant': ['general_manager', 'assistant_lawyer'],
+  ...(JUDICIAL_AI_TAB_ID ? { [JUDICIAL_AI_TAB_ID]: ['general_manager', 'assistant_lawyer'] as UserRole[] } : {}),
   'gov-browser': ['general_manager', 'assistant_lawyer'],
   // «طلباتي»: مدير عام ومحامي مساعد والمكتب. مدير الفرع ممنوع (مفيش branch scope).
   'my-requests': ['general_manager', 'assistant_lawyer'],
@@ -137,7 +141,7 @@ export const PERMISSION_MATRIX: Record<ModuleKey, UserRole[]> = {
   // أدوات عمل على القضايا: متاحة للمحامي المساعد أيضاً
   'case-document-scanner': ['general_manager', 'assistant_lawyer'],
   'review-cases': ['general_manager', 'assistant_lawyer'],
-};
+} as Record<ModuleKey, UserRole[]>;
 
 /** Modules that expose money or client financial accounts. */
 export const FINANCE_MODULES: ModuleKey[] = ['finance'];

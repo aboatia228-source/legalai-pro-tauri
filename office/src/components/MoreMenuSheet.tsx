@@ -1,10 +1,10 @@
+import { JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import type { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { NAV_ITEMS } from '../config/navigation';
-import { isJudicialAiAvailable } from '../lib/judicialAiAvailability';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { bottomBarIds } from './BottomBar';
 
@@ -31,7 +31,7 @@ const CATEGORY: Record<string, GroupTitle> = {
   'field-expenses': 'المالية',
   borrowing: 'المالية',
   notes: 'المكتب',
-  'ai-assistant': 'المكتب',
+  ...(JUDICIAL_AI_TAB_ID ? { [JUDICIAL_AI_TAB_ID]: 'المكتب' } : {}),
   'gov-browser': 'المكتب',
   encyclopedia: 'المكتب',
   settings: 'إعدادات',
@@ -81,8 +81,7 @@ export const MoreMenuSheet: React.FC<Props> = ({
     if (!canAccessModule(profile, item.id)) return false;
     // شاشات النسخ الاحتياطي مكانها المكتب مش التليفون.
     if (isNativeShell() && item.id === 'backup') return false;
-    // الذكاء القضائي على نسخة الكمبيوتر بس (الوثيقة الهندسية، بند ٦).
-    if (item.id === 'ai-assistant' && !isJudicialAiAvailable()) return false;
+
     return true;
   });
 

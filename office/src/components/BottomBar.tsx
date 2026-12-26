@@ -1,9 +1,9 @@
 import React from 'react';
 import { BrainCircuit, CalendarDays, Coins, Eye, FolderTree, Home, Landmark, Menu, Users, Wallet } from 'lucide-react';
 import type { TabId } from '../types';
-import { isJudicialAiAvailable } from '../lib/judicialAiAvailability';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { navById } from '../config/navigation';
+import { JUDICIAL_AI_TAB_ID, JUDICIAL_AI_BAR } from 'virtual:legalai-judicial-ai';
 
 /**
  * شريط التنقل السفلي — الشريط الوحيد للتنقل في البرنامج (كمبيوتر وتليفون).
@@ -26,7 +26,9 @@ interface BarItem {
   icon: React.ElementType;
 }
 
-const PRIMARY_IDS: TabId[] = ['dashboard', 'clients', 'cases', 'calendar-sessions', 'finance', 'review-cases', 'gov-browser', 'ai-assistant'];
+// قسم الذكاء القضائي بييجي من سطح الذكاء: موجود على الكمبيوتر، ومش موجود
+// خالص في حزمة الأندرويد (البناء بيستبدل السطح بـstub).
+const PRIMARY_IDS: TabId[] = ['dashboard', 'clients', 'cases', 'calendar-sessions', 'finance', 'review-cases', 'gov-browser', ...(JUDICIAL_AI_TAB_ID ? [JUDICIAL_AI_TAB_ID as TabId] : [])];
 
 /** أسماء قصيرة للشريط نفسه: «الموكلون» مش «الموكلون والملفات الشاملة». */
 const BAR_LABELS: Partial<Record<TabId, string>> = {
@@ -38,7 +40,7 @@ const BAR_LABELS: Partial<Record<TabId, string>> = {
   'field-expenses': 'مصروفاتي',
   'review-cases': 'قيد الاطلاع',
   'gov-browser': 'المتصفح',
-  'ai-assistant': 'الذكاء القضائي',
+  ...(JUDICIAL_AI_TAB_ID ? { [JUDICIAL_AI_TAB_ID]: JUDICIAL_AI_BAR.label } : {}),
 };
 
 const ICONS: Partial<Record<TabId, React.ElementType>> = {
@@ -50,12 +52,12 @@ const ICONS: Partial<Record<TabId, React.ElementType>> = {
   'field-expenses': Wallet,
   'review-cases': Eye,
   'gov-browser': Landmark,
-  'ai-assistant': BrainCircuit,
+  ...(JUDICIAL_AI_TAB_ID ? { [JUDICIAL_AI_TAB_ID]: BrainCircuit } : {}),
 };
 
 /** الأقسام اللي بتقعد في الشريط نفسه — مصدر واحد للشريط ولقائمة «المزيد». */
 export function bottomBarIds(profile: RoleProfile | null): TabId[] {
-  const wanted = PRIMARY_IDS.filter((id) => canAccessModule(profile, id) && (id !== 'ai-assistant' || isJudicialAiAvailable()));
+  const wanted = PRIMARY_IDS.filter((id) => canAccessModule(profile, id));
   const withFallback = wanted.includes('finance') ? wanted : [...wanted, 'field-expenses' as TabId];
   // تمانية أقسام + «المزيد»: الشريط بيتضيّق بالـCSS مش بالقص.
   return withFallback.slice(0, 8);

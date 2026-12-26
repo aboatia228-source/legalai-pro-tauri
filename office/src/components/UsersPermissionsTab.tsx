@@ -1,3 +1,4 @@
+import { JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
 import { formatNumber } from '../lib/format';
@@ -74,7 +75,7 @@ const MODULE_LABELS: Record<string, string> = {
   notes: 'المفكرة والملاحظات',
   'execution-notices': 'الإعلانات والتنفيذ',
   borrowing: 'إعارة المستندات',
-  'ai-assistant': 'الذكاء الصناعي',
+  ...(JUDICIAL_AI_TAB_ID ? { [JUDICIAL_AI_TAB_ID]: 'الذكاء الصناعي' } : {}),
   'gov-browser': 'المتصفح الحكومي',
   encyclopedia: 'الموسوعة',
   'mesh-sync': 'الربط الشبكي',

@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+/**
+ * بوابة حزمة الأندرويد: صفر أثر للذكاء القضائي.
+ *
+ * بتفتح الحزمة المبنية نفسها (dist-android) وبتدوّر على أسماء الموديولات
+ * والدوال والنصوص بتاعة الذكاء القضائي. أي نتيجة = الحاجة لسه في التطبيق،
+ * يعني ما اتشالتش — حتى لو الشاشة مخفية.
+ *
+ * الشرط مش «الشاشة مش بتعرضه»، الشرط: الاسم مش موجود في الحزمة خالص.
+ * وفي نفس الوقت: الموسوعة لازم تكون موجودة (هي اللي بتفضل على التليفون).
+ *
+ * الاستخدام: node scripts/verify-android-bundle.mjs [dir]   (الافتراضي dist-android)
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const dir = path.resolve(process.argv[2] || 'dist-android');
+const assets = path.join(dir, 'assets');
+
+// أسماء الموديولات والدوال والنصوص بتاعة الذكاء القضائي.
+const FORBIDDEN = [
+  'ai-assistant',
+  'الذكاء القضائي',
+  'استوديو الصياغة',
+  'تحليل القضايا',
+  'المواعيد والسبوابق',
+  'judicial-draft',
+  'analyze-case-dossier',
+  'deadlines-research',
+  'assistant-chat',
+  'AIAssistantTab',
+  'AiModelPanel',
+  'JudicialAIStudio',
+  'CaseIntelligenceAnalyzer',
+  'LegalDeadlinesResearcher',
+  'FloatingLegalRobot',
+  'judicialAiClient',
+];
+// الموسوعة لازم تكون في الحزمة.
+const REQUIRED = ['encyclopedia', 'موسوعة'];
+
+if (!fs.existsSync(assets)) {
+  // القاعدة بتبني حزمة الأندرويد بنفسها لو مش موجودة، عشان تشتغل في أي تشغيل
+  // من غير خطوة يدوية قبلها.
+  console.log(`[bundle] مفيش حزمة — بتبني ${dir} بـLEGALAI_TARGET=android`);
+  const build = spawnSync('npx', ['vite', 'build', '--outDir', dir, '--emptyOutDir'], {
+    cwd: path.resolve('.'),
+    env: { ...process.env, LEGALAI_TARGET: 'android' },
+    stdio: 'inherit',
+  });
+  if (build.status !== 0 || !fs.existsSync(assets)) {
+    console.log(`ANDROID_BUNDLE_SCAN_FAILED فشل بناء الحزمة (${build.status})`);
+    process.exit(1);
+  }
+}
+const files = fs.readdirSync(assets).filter((f) => /\.(js|css|html)$/.test(f)).map((f) => path.join(assets, f));
+const read = new Map(files.map((f) => [f, fs.readFileSync(f, 'utf8')]));
+
+let failures = 0;
+for (const token of FORBIDDEN) {
+  const hits = files.filter((f) => read.get(f).includes(token));
+  if (hits.length) {
+    failures += 1;
+    console.log(`FAIL  «${token}» لسه في الحزمة — ${hits.map((h) => path.basename(h)).join(', ')}`);
+  }
+}
+for (const token of REQUIRED) {
+  const hits = files.filter((f) => read.get(f).includes(token));
+  if (!hits.length) {
+    failures += 1;
+    console.log(`FAIL  «${token}» مش موجود في الحزمة — الموسوعة لازم تفضل`);
+  }
+}
+console.log(`ANDROID_BUNDLE_SCAN files=${files.length} forbidden=${FORBIDDEN.length} failures=${failures}`);
+console.log(failures === 0 ? 'ANDROID_BUNDLE_HAS_NO_JUDICIAL_AI' : `ANDROID_BUNDLE_SCAN_FAILED ${failures}`);
+process.exit(failures === 0 ? 0 : 1);

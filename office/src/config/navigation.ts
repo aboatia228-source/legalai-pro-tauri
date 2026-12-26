@@ -1,4 +1,5 @@
 import { UI } from '../lib/uiText';
+import { JUDICIAL_AI_NAV_ITEM, JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
 /**
  * قائمة التنقل الواحدة: كل شاشة ليها سطر واحد هنا فيه اسمها الطويل، واسمها
  * المختصر في شريط التليفون، وأيقونتها، وشرحها وخطواتها للمساعد القضائي.
@@ -122,14 +123,6 @@ export const NAV_ITEMS: NavEntry[] = [
     steps: ['«تتبع إعارة المستندات والتوكيلات» ← «إعارة جديدة».'],
   },
   {
-    id: 'ai-assistant',
-    label: 'الذكاء الصناعي القضائي المتطور',
-    shortLabel: 'الذكاء الصناعي القضائي',
-    icon: BrainCircuit,
-    purpose: 'استوديو الصياغة القضائية: عرائض ومذكرات ودفوع على ورقة A4، وتحليل ملف القضية، والمواعيد والمبادئ.',
-    steps: ['«الذكاء الصناعي القضائي» ← اختر القسم والصيغة، اكتب الوقائع، ثم «توليد وتنقيح على ورقة A4».', 'الصياغة تحتاج الاتصال بكمبيوتر المكتب لأن الموديل يعمل هناك.'],
-  },
-  {
     id: 'my-requests',
     label: 'طلباتي',
     shortLabel: 'طلباتي',
@@ -177,10 +170,13 @@ export const NAV_ITEMS: NavEntry[] = [
     purpose: 'النسخة الاحتياطية الكاملة والمشفرة، واستعادتها، ومتابعة آخر نسخة.',
     steps: ['«النسخ الاحتياطي» ← اختر مجلد النسخ أول مرة.', '«نسخة جديدة» لعمل نسخة، و«استعادة» لاختيار نسخة ورجوع البيانات.'],
   },
+  // قسم الذكاء القضائي: من سطح الذكاء — موجود على الكمبيوتر، ومش موجود خالص
+  // في حزمة الأندرويد (البناء بيستبدل السطح بـstub، فالسطر ده مش بيتولد).
+  ...(JUDICIAL_AI_NAV_ITEM ? [JUDICIAL_AI_NAV_ITEM as NavEntry] : []),
 ];
 
 /** الشاشات اللي بتظهر في شريط «المزيد» على التليفون. */
-export const MORE_SHEET_IDS: TabId[] = ['field-expenses', 'case-document-scanner', 'review-cases', 'notes', 'execution-notices', 'borrowing', 'ai-assistant', 'gov-browser', 'encyclopedia', 'settings', 'users-sync'];
+export const MORE_SHEET_IDS: TabId[] = ['field-expenses', 'case-document-scanner', 'review-cases', 'notes', 'execution-notices', 'borrowing', ...(JUDICIAL_AI_NAV_ITEM && JUDICIAL_AI_TAB_ID ? [JUDICIAL_AI_TAB_ID as TabId] : []), 'gov-browser', 'encyclopedia', 'settings', 'users-sync'];
 
 /** شاشات مش بتظهر على التليفون المربوط أصلاً: مكانها المكتب. */
 export const PHONE_HIDDEN_TABS: TabId[] = ['backup'];

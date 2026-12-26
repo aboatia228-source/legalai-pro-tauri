@@ -88,8 +88,21 @@ jobs:
         working-directory: office
         run: node scripts/verify-versions.mjs --expected-version "${{ steps.ver.outputs.version_name }}" --expected-code "${{ steps.ver.outputs.version_code }}"
 
+      - name: بناء حزمة الأندرويد (من غير الذكاء القضائي)
+        working-directory: office
+        env:
+          LEGALAI_TARGET: android
+          APP_BUILD_NUMBER: ${{ steps.ver.outputs.version_code }}
+        run: npx vite build --outDir dist-android --emptyOutDir
+
+      - name: بوابة حزمة الأندرويد — صفر أثر للذكاء القضائي
+        working-directory: office
+        run: node scripts/verify-android-bundle.mjs dist-android
+
       - name: مزامنة مشروع أندرويد
         working-directory: office
+        env:
+          LEGALAI_WEB_DIR: dist-android
         run: npx cap sync android
       - name: استبعاد كوربس المساعد من حزمة التليفون
         working-directory: office

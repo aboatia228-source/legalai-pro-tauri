@@ -9,7 +9,6 @@ import type { ExecutionItem, NoteItem, Session } from './types';
 import { TopNavbar } from './components/TopNavbar';
 import { StorageHealthBanner } from './components/StorageHealthBanner';
 import { OfficeIdentityBanner } from './components/OfficeIdentityBanner';
-import { AiRuntimeBanner } from './components/AiRuntimeBanner';
 import { PushNotificationSystem } from './components/PushNotificationSystem';
 import { useSpherePrint } from './hooks/useSpherePrint';
 import { DashboardTab } from './components/DashboardTab';
@@ -22,7 +21,6 @@ import { ExecutionNoticesTab } from './components/ExecutionNoticesTab';
 import { BorrowingTab } from './components/BorrowingTab';
 import { NotesTab } from './components/NotesTab';
 import { FinanceTab } from './components/FinanceTab';
-import { AIAssistantTab } from './components/AIAssistantTab';
 import { MyRequestsTab } from './components/MyRequestsTab';
 import { GovBrowserTab } from './components/GovBrowserTab';
 import { EncyclopediaTab } from './components/EncyclopediaTab';
@@ -53,7 +51,6 @@ import { ClientStatementModal } from './components/Modals/ClientStatementModal';
 import { BottomBar } from './components/BottomBar';
 import { isDemoMode } from './demo/demoMode';
 import { MoreMenuSheet } from './components/MoreMenuSheet';
-import { FloatingLegalRobot } from './components/FloatingLegalRobot';
 import { InputContextMenu } from './components/InputContextMenu';
 import { PhoneFilesModal } from './components/PhoneFilesModal';
 import { CaseDocumentScanner } from './components/CaseDocumentScanner';
@@ -85,7 +82,7 @@ import { UsersPermissionsTab } from './components/UsersPermissionsTab';
 import { FieldExpensesTab } from './components/FieldExpensesTab';
 import { listUsers } from './auth/usersRepo';
 import { readHubReachability } from './lib/hubReachability';
-import { isJudicialAiAvailable } from './lib/judicialAiAvailability';
+import { AIAssistantTab, AiRuntimeBanner, FloatingLegalRobot, JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
 
 export default function App() {
   // الكورة مطبوعة جوه الكروت (التصميم المعتمد) — صورة واحدة مقسّمة على الكروت.
@@ -791,7 +788,7 @@ export default function App() {
             lastSuccessfulUploadAt={sync.lastSuccessfulUploadAt}
             onTriggerSync={sync.handleManualSync}
             onOpenPhoneFiles={() => modals.setIsPhoneFilesOpen(true)}
-            onOpenAIAssistant={isJudicialAiAvailable() ? () => setActiveTab('ai-assistant') : undefined}
+            onOpenAIAssistant={JUDICIAL_AI_TAB_ID ? () => setActiveTab(JUDICIAL_AI_TAB_ID as any) : undefined}
             pendingApprovals={sync.pendingApprovals}
             onNavigateToApprovals={sync.handleNavigateToApprovals}
             roleProfile={roleProfile}
@@ -820,7 +817,7 @@ export default function App() {
           <OfficeIdentityBanner />
           {/* شريط حالة الذكاء المحلي: كان مكتوب بس مش متحمّل في أي شاشة،
               فالمستخدم ما كانش بيشوف لا نسبة ولا رسالة خطأ أثناء التنزيل. */}
-          {isJudicialAiAvailable() && <AiRuntimeBanner />}
+          <AiRuntimeBanner />
 
           {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
           {!isNativeShell() && <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />}
@@ -1118,7 +1115,7 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'ai-assistant' && canAccess('ai-assistant') && isJudicialAiAvailable() && (
+            {activeTab === JUDICIAL_AI_TAB_ID && JUDICIAL_AI_TAB_ID !== '' && canAccess(JUDICIAL_AI_TAB_ID) && (
               <AIAssistantTab {...aiAssistantProps} />
             )}
 
@@ -1151,10 +1148,9 @@ export default function App() {
                 onNavigateClients={() => setActiveTab('clients')}
                 onOpenAIStudio={(cat, title) => {
                   // على الجهاز مفيش ذكاء قضائي: الطلب ده ما بيعملش حاجة.
-                  if (!isJudicialAiAvailable()) return;
                   modals.setAiStudioInitialCategory(cat || 'civil');
                   modals.setAiStudioInitialType(title || '');
-                  setActiveTab('ai-assistant');
+                  setActiveTab(JUDICIAL_AI_TAB_ID as any);
                 }}
                 onAddCase={store.handleAddCaseFromAI}
                 onAddNotice={(newNotice) => {
@@ -1798,9 +1794,8 @@ export default function App() {
           modals.setIsTransactionModalOpen(true);
         }}
         onOpenJudicialDraft={(seed) => {
-          if (!isJudicialAiAvailable()) return;
           setAiDraftSeed({ ...seed, id: Date.now() });
-          setActiveTab('ai-assistant');
+          setActiveTab(JUDICIAL_AI_TAB_ID as any);
         }}
         onSaveNote={(noteData) => store.handleSaveNote(noteData)}
         clients={visibleClients}

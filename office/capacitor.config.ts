@@ -8,7 +8,9 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'com.legalai.lawyerpro.main',
   appName: 'Legal AI Pro',
-  webDir: 'dist',
+  // نسخة الأندرويد بتتبني في dist-android (من غير الذكاء القضائي) — البوابة
+  // scripts/verify-android-bundle.mjs هي اللي بتثبت إنه مش جواها.
+  webDir: String(process.env.LEGALAI_WEB_DIR || 'dist'),
   android: {
     allowMixedContent: true,
     backgroundColor: '#030712',

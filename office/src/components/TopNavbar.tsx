@@ -12,6 +12,7 @@ import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
+import { JUDICIAL_AI_TOPBAR_BUTTON } from 'virtual:legalai-judicial-ai';
 
 const ENTITY_LABELS: Record<string, string> = {
   client: 'موكل',
@@ -383,17 +384,8 @@ export const TopNavbar: React.FC<Props> = ({
           <span className="sr-only">مزامنة المكتب</span>
         </button>
 
-        {/* Advanced Judicial AI Quick Access Button */}
-        {onOpenAIAssistant && (
-          <button
-            onClick={onOpenAIAssistant}
-            className="topbar-ai hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border bg-gradient-to-r from-amber-500/15 to-amber-600/15 border-amber-500/35 text-amber-300 hover:text-white hover:bg-amber-500/25 transition cursor-pointer shadow-sm"
-            title="فتح نظام الذكاء الاصطناعي القضائي المتطور لصياغة العرائض والدعاوى"
-          >
-            <BrainCircuit className="w-3.5 h-3.5 text-amber-400" />
-            <span className="text-[11px] font-bold">الذكاء القضائي</span>
-          </button>
-        )}
+        {/* زرار الذكاء القضائي: مكوّن من سطح الذكاء — مش موجود في حزمة الأندرويد. */}
+        {JUDICIAL_AI_TOPBAR_BUTTON && onOpenAIAssistant && <JUDICIAL_AI_TOPBAR_BUTTON onOpen={onOpenAIAssistant} />}
 
         {/* حالة الاتصال والمزامنة (بديل قائمة «إجراءاتي») */}
         <SyncStatusMenu
