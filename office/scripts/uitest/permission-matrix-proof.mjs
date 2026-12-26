@@ -13,6 +13,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import os from 'node:os';
 import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
+import { patchListenAddress } from './testListen.mjs';
 
 // الدفع لازم ييجي من عنوان الشبكة مش من loopback، وإلا الهب بيعتبره جهاز المكتب
 // نفسه (سلطة محلية) ومش بيطبّق قواعد الأدوار.
@@ -93,6 +94,7 @@ const dir = `/tmp/permOffice-${Date.now()}`;
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+patchListenAddress(path.join(dir, '.office_sync_db.json'));
 const PORT = 4471;
 const child = spawn('node', ['dist/server.cjs'], {
   cwd: officeRoot,

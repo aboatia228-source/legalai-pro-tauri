@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { spawn } from 'node:child_process';
+import { patchListenAddress } from './testListen.mjs';
 
 const OUT = '/downloads/gallery';
 fs.mkdirSync(OUT, { recursive: true });
@@ -70,6 +71,7 @@ if (!attach) {
   dir = `/tmp/gallery-${Date.now()}`;
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+patchListenAddress(path.join(dir, '.office_sync_db.json'));
   child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 const base = attach || `http://127.0.0.1:${PORT}`;

@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, openApp, sleep, openScreen } from './harness.mjs';
+import { patchListenAddress } from './testListen.mjs';
 
 const lanIp = Object.values(os.networkInterfaces())
   .flat()
@@ -49,6 +50,7 @@ const dir = `/tmp/capOffice-${Date.now()}`;
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+patchListenAddress(path.join(dir, '.office_sync_db.json'));
 const PORT = 4491;
 const child = spawn('node', ['dist/server.cjs'], {
   cwd: officeRoot,

@@ -9,6 +9,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { makeSeed } from './harness.mjs';
+import { patchListenAddress } from './testListen.mjs';
 
 const officeRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
 const cells = [];
@@ -33,6 +34,7 @@ fs.mkdirSync(dataDir, { recursive: true });
 const seed = makeSeed({ role: 'general_manager' });
 seed.meshConfig = { ...(seed.meshConfig || {}), officeName: 'مكتب التحقق' };
 fs.writeFileSync(path.join(dataDir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+patchListenAddress(path.join(dataDir, '.office_sync_db.json'));
 
 const port = await freePort();
 const child = spawn('node', ['dist/server.cjs'], {

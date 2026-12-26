@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { patchListenAddress } from '../uitest/testListen.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const officeRoot = path.resolve(here, '../..');
@@ -58,6 +59,7 @@ const seed = {
   tombstones: {}, deletedIds: {}, updated_at: iso(now),
 };
 fs.writeFileSync(path.join(DATA_DIR, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+patchListenAddress(path.join(DATA_DIR, '.office_sync_db.json'));
 
 let child = null; let log = '';
 async function start() {

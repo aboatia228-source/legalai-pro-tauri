@@ -11,6 +11,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep, makeChecker } from './harness.mjs';
+import { patchListenAddress } from './testListen.mjs';
 
 const devices = [
   { deviceId: 'pc_gm4', uid: 'u_gm4', role: 'general_manager', branchId: 'main', lawyerId: 'u_gm4', lawyerName: 'المدير', deviceName: 'كمبيوتر', authToken: 'T', isActive: true, status: 'active' },
@@ -35,11 +36,13 @@ seed.lawyerDevices = seed.lawyerDevices.map((d) => ({ ...d, authToken: tokens[d.
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'docsave-'));
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+patchListenAddress(path.join(dir, '.office_sync_db.json'));
 const caseDir = path.join(dir, 'الموكلين', 'موكل تجربة', 'خصم تجربة', 'دعوى_١٢٤٥');
 // السياسة الجديدة: مجلد القضية لازم يكون مسجّل في المخزن، مش أي مجلد على القرص.
 seed.cases = [{ id: 'c_doc4', caseNumber: '1245', title: 'دعوى ١٢٤٥', dir: caseDir, branchId: 'main', status: 'active', updated_at: new Date().toISOString(), updatedAt: Date.now() }];
 // القضية لازم تكون في ملف المخزن نفسه اللي السيرفر بيقراه.
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+patchListenAddress(path.join(dir, '.office_sync_db.json'));
 const PORT = 4731;
 const child = spawn('node', ['dist/server.cjs'], {
   cwd: officeRoot,

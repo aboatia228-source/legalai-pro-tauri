@@ -5,6 +5,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep, officeSecretHeader } from './harness.mjs';
 import { chromium } from 'playwright';
+import { patchListenAddress } from './testListen.mjs';
 
 const seed = makeSeed({
   role: 'general_manager',
@@ -17,6 +18,7 @@ const seed = makeSeed({
 const dir = `/tmp/desktoprole-${Date.now()}`;
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+patchListenAddress(path.join(dir, '.office_sync_db.json'));
 const PORT = 4831;
 const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: 'ignore' });
 const base = `http://127.0.0.1:${PORT}`;

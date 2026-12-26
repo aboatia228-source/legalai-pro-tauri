@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, openApp, sleep } from './harness.mjs';
+import { patchListenAddress } from './testListen.mjs';
 
 const lanIp = Object.values(os.networkInterfaces()).flat().find(i => i && i.family === 'IPv4' && !i.internal)?.address || '';
 const clients = [{ id: 'c_cap', name: 'موكل الرفض', phone: '01000009222', status: 'active', branchId: 'main' }];
@@ -39,6 +40,7 @@ seed.lawyerDevices = seed.lawyerDevices.map(d => ({ ...d, authToken: tokens[d.de
 const dir = `/tmp/refCap-${Date.now()}`;
 fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
+patchListenAddress(path.join(dir, '.office_sync_db.json'));
 const PORT = 4497;
 const child = spawn('node', ['dist/server.cjs'], { cwd: officeRoot, env: { ...process.env, PORT: String(PORT), LEGALAI_DATA_DIR: dir, LEGALAI_ACCESS_MODE: 'enforce', NODE_ENV: 'production' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverLog = '';

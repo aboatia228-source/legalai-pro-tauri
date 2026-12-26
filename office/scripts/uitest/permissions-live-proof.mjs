@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { makeSeed } from './harness.mjs';
+import { patchListenAddress } from './testListen.mjs';
 
 const lanIp = Object.values(os.networkInterfaces()).flat().find(i => i && i.family === 'IPv4' && !i.internal)?.address || '';
 let pass = 0;
@@ -60,7 +61,7 @@ const loop = `http://127.0.0.1:${PORT}`;
 // عنوان LAN للاختبارات المعتادة؛ اختبار no-token أدناه لا يستخدم loopback كبديل.
 const lan = lanIp ? `http://${lanIp}:${PORT}` : loop;
 const readStore = () => JSON.parse(fs.readFileSync(storePath, 'utf8'));
-const writeStore = (s) => fs.writeFileSync(storePath, JSON.stringify(s, null, 2));
+const writeStore = (s) => { fs.writeFileSync(storePath, JSON.stringify(s, null, 2)); patchListenAddress(storePath); };
 
 let child = null;
 const waitHealth = async () => {
