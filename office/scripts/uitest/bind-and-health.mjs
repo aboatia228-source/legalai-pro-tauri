@@ -348,5 +348,8 @@ for (const c of cells) {
 for (const child of started) { try { child.kill('SIGKILL'); } catch { /* خلص */ } }
 await sleep(300);
 fs.rmSync(root, { recursive: true, force: true });
-console.log(`BIND_AND_HEALTH_${pass === cells.length ? 'OK' : 'FAIL'} ${pass}/${cells.length}`);
+// السطر الختامي مكتوب حرفيًا (مش template) — قاعدة ٥١ بتقرا السكربت نفسه
+// وبتتأكد إن كل قاعدة بتطبع دليلها بنفسها.
+if (pass === cells.length) console.log(`BIND_AND_HEALTH_OK ${pass}/${cells.length}`);
+else console.log(`BIND_AND_HEALTH_FAILED ${pass}/${cells.length}`);
 process.exit(pass === cells.length ? 0 : 1);
