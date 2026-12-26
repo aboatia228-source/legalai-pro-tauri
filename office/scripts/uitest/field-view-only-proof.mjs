@@ -4,7 +4,15 @@
  * بكود مسمّى (FIELD_EXPENSE_PHONE_ONLY) — مش زر مخفي بس.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import { startOffice, openApp, screenText } from './harness.mjs';
+// مجلد اللقطات: /downloads موجود على جهاز التطوير ومش موجود على runner الـCI —
+// كان السكربت بيقع ENOENT في المصفوفة. بنختار مجلد موجود دايمًا.
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const clients = [{ id: 'c_vo', name: 'موكل متابعة 11111', phone: '01000000011', status: 'active', branchId: 'main' }];
 const cases = [{ id: 'k_vo', no: 'قضية متابعة 22222', client: 'موكل متابعة 11111', court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }];
@@ -41,7 +49,7 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
     check('المكتب: مفيش حقل مبلغ', (await amount.count()) === 0, `عدد الحقول=${await amount.count()}`);
     await app.page.waitForTimeout(800);
     check('المكتب: مفيش مصروف اتسجل من الجهاز', fieldRows(office.dataDir).length === 0, `عدد=${fieldRows(office.dataDir).length}`);
-    await app.page.screenshot({ path: '/downloads/field-viewonly-office.png' });
+    await app.page.screenshot({ path: path.join(SHOTS, 'field-viewonly-office.png') });
     await app.browser.close();
   } catch (error) {
     failures += 1;
@@ -126,7 +134,7 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
       check('التليفون: منسوب للمساعد نفسه', String(rows[0].created_by_uid) === 'u_as2', String(rows[0].created_by_uid));
       check('التليفون: المبلغ ٤٠', Number(rows[0].amount) === 40, String(rows[0].amount));
     }
-    await app.page.screenshot({ path: '/downloads/field-entry-phone.png' });
+    await app.page.screenshot({ path: path.join(SHOTS, 'field-entry-phone.png') });
     await app.browser.close();
   } catch (error) {
     failures += 1;
@@ -208,7 +216,7 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
     const text = await screenText(app.page);
     check('الخصوصية: شاشة المحامي مافيهاش مصروفات مستلمة من المكتب', !text.includes('مصروف المحامي التاني') && !text.includes('مصروف المحامي الأول'), '');
     check('الخصوصية: شاشة التاني مفيهاش مصروف الأول', !text.includes('مصروف المحامي الأول'), '');
-    await app.page.screenshot({ path: '/downloads/field-privacy-assistant2.png' });
+    await app.page.screenshot({ path: path.join(SHOTS, 'field-privacy-assistant2.png') });
     await app.browser.close();
   } catch (error) {
     failures += 1;

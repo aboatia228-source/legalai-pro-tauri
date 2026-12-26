@@ -13,10 +13,16 @@
  * ولقطات: ٣ مقاسات × ٣ شاشات.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { startOffice, openApp } from './harness.mjs';
 
-const SHOTS = '/downloads';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (كان بيقع ENOENT في المصفوفة).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
 // PHONE_GATE_SIZES=320x568,390x844 لتشغيل مقاسات بعينها أثناء التطوير.
 const ONLY = String(process.env.PHONE_GATE_SIZES || '').split(',').map((x) => x.trim()).filter(Boolean);
 const SIZES_ALL = [
