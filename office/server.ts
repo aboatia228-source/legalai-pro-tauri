@@ -1026,6 +1026,17 @@ async function startServer() {
    * 403 بنفس شكل الرفض اللي كان مكتوب في كل مسار على حدة. الرسالة اختيارية،
    * والمسارات اللي ما كانتش بتبعت رسالة بتفضل من غيرها.
    */
+  /**
+   * حارس الهوية: أي مسار بيرجّع بيانات (حتى لو بنية تحتية) لازم يعرف مين
+   * بيسأل. من غير هوية = 401. (كانت ٧ مسارات بترد ٢٠٠ لأي جهاز على الشبكة.)
+   */
+  function requireIdentity(req: express.Request, res: express.Response, message?: string): any | null {
+    const { profile } = hubActorOf(req);
+    if (profile) return profile;
+    res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: message || 'هوية مطلوبة لهذا المسار.' });
+    return null;
+  }
+
   function requireFullAccess(req: express.Request, res: express.Response, message?: string): any | null {
     const { profile } = hubActorOf(req);
     // جهاز المكتب صلاحيته من هويته في السجل، مش من دور مستخدم (دوره '').
@@ -1381,15 +1392,9 @@ async function startServer() {
     // ولا قايمة واجهات. اللي بيفضل: الخدمة حية + هل المخزن جاهز.
     // التفاصيل الكاملة لواجهة المكتب بس (سرها)، وهي اللي بتعرضها لصاحب المكتب.
     if (!isOfficeUiRequest(req)) {
-      return res.json({
-        success: true,
-        service: 'office-sync',
-        apiVersion: HUB_API_VERSION,
-        app: 'legalai-hub',
-        ready: true,
-        storeReady: storeLoadSource !== 'failed',
-        storeSource: String(storeLoadSource || ''),
-      });
+      // الرد العام لأي جهاز على الشبكة: { ok: true } وبس. مفيش نسخة ولا نوع
+      // خدمة ولا حالة مخزن — التفاصيل الكاملة لواجهة المكتب بسرها.
+      return res.json({ ok: true });
     }
     return res.json({
       success: true,
@@ -2607,7 +2612,7 @@ async function startServer() {
   });
 
 
-  registerJudicialAiRoutes(app);
+  registerJudicialAiRoutes(app, requireIdentity);
 
   app.use((req, res, next) => {
     // لا تطمس الأصل الذي سمحنا به أعلاه: المتصفح يرفض الرد لو رجع له
@@ -4695,6 +4700,7 @@ async function startServer() {
   // حالة تعديلات الجهاز اللي بيطلب: بيفتح ولا اتحسم؟ عشان الجهاز يمسح
   // تعديله المحلي لما المكتب يحسمه (معتمد أو مرفوض) وياخد نسخة المكتب.
   app.get('/api/sync/my-reviews', (req, res) => {
+    if (!requireIdentity(req, res, 'مراجعات الجهاز بتتطلب توكن الجهاز.')) return;
     try {
       const deviceId = reqDeviceId(req);
       if (!deviceId) return res.json({ success: true, open: [], decided: [] });
@@ -4824,6 +4830,7 @@ async function startServer() {
 
   // API Route: Network Info (for direct Wi-Fi linking between Android & PC)
   app.get('/api/network-info', (req, res) => {
+    if (!requireIdentity(req, res)) return;
     try {
       const interfaces = os.networkInterfaces();
       const addresses: string[] = [];
@@ -4848,6 +4855,7 @@ async function startServer() {
 
   // API Route: Client IP detection
   app.get('/api/client-ip', (req, res) => {
+    if (!requireIdentity(req, res)) return;
     const forwarded = req.headers['x-forwarded-for'];
     const ip = typeof forwarded === 'string' 
       ? forwarded.split(',')[0].trim() 
@@ -5826,6 +5834,7 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
   // حالة المكتب من الجهاز نفسه: واجهة الشبكة + Tailscale. قراءة محلية بحتة —
   // مفيش أي طلب خارجي، ومفيش أي انتظار. الضوء ده حالة، مش وصلة.
   app.get('/api/office/self-status', (req, res) => {
+    if (!requireIdentity(req, res)) return;
     let tailscale = false;
     let interfacesUp = 0;
     try {
@@ -6975,7 +6984,8 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
     return requireManagerOrOffice(req, res, next);
   });
 
-  app.get('/api/p2p/status', (_req, res) => {
+  app.get('/api/p2p/status', (req, res) => {
+    if (!requireIdentity(req, res)) return;
     try {
       return res.json(buildWebP2pStatus());
     } catch (err: any) {
@@ -7193,7 +7203,8 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
     }
   });
 
-  app.get('/api/p2p/network-info', (_req, res) => {
+  app.get('/api/p2p/network-info', (req, res) => {
+    if (!requireIdentity(req, res)) return;
     try {
       const info = detectServerNetworkInterfaces();
       return res.json({
@@ -7211,6 +7222,7 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
   });
 
   app.get('/api/mesh/config', (req, res) => {
+    if (!requireIdentity(req, res)) return;
     const store = ensureStoreInitialized();
     const { profile } = hubActorOf(req);
     const fullView = Boolean(profile && isFullAccessRole(profile.role)) || isOfficeUiRequest(req);

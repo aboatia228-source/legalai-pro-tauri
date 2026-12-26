@@ -299,6 +299,30 @@ fn restart_app(app: tauri::AppHandle) {
 /// المستخدم بينسخه — من غير أي سر.
 static HUB_STDERR_TAIL: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 const HUB_STDERR_LIMIT: usize = 4096;
+/// سر واجهة المكتب الحالي، بيتقرا في الإقلاع. الغلاف بيسأل /api/health بهوية
+/// المكتب، لأن الرد العام بقى {ok:true} وبس (مفيش هوية خدمة ولا حالة مخزن).
+static OFFICE_SECRET: Mutex<Option<String>> = Mutex::new(None);
+
+fn set_office_secret(value: String) {
+    if let Ok(mut slot) = OFFICE_SECRET.lock() {
+        *slot = Some(value);
+    }
+}
+
+/// طلب /api/health للغلاف: نفس اللي الواجهة بتعمله — بيقدّم سر المكتب عشان
+/// ياخد التفاصيل. من غير السر الرد {ok:true} وبس، وده مش كفاية للإقلاع.
+fn health_request(host: &str) -> String {
+    let secret = match OFFICE_SECRET.lock() {
+        Ok(slot) => slot.clone().unwrap_or_default(),
+        Err(_) => String::new(),
+    };
+    let mut request = format!("GET /api/health HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+    if is_secret(&secret) {
+        request.push_str(&format!("x-legalai-office-ui: {secret}\r\n"));
+    }
+    request.push_str("\r\n");
+    request
+}
 
 fn push_hub_stderr(chunk: &[u8]) {
     if let Ok(mut tail) = HUB_STDERR_TAIL.lock() {
@@ -319,9 +343,7 @@ fn hub_service_identity(port: u16) -> Option<String> {
     let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(250)).ok()?;
     let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(250)));
-    stream
-        .write_all(b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
-        .ok()?;
+    stream.write_all(health_request("127.0.0.1").as_bytes()).ok()?;
     let mut buf = Vec::new();
     let mut chunk = [0u8; 1024];
     // بنقرا أول 4 كيلو وبس — الرد بيبدأ بالهيدرز وبعده JSON.
@@ -387,9 +409,7 @@ fn hub_health_body(port: u16, read_timeout_secs: u64) -> Option<String> {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).ok()?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(read_timeout_secs)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
-    stream
-        .write_all(b"GET /api/health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-        .ok()?;
+    stream.write_all(health_request("localhost").as_bytes()).ok()?;
     stream.flush().ok()?;
     let mut raw = Vec::new();
     let mut buf = [0u8; 4096];
@@ -989,6 +1009,9 @@ fn mint_office_identity(port: u16, dir: &Path) {
 
 /// يبدأ الهب ويفتح نافذة المكتب. بيرجّع سبب الفشل بدل ما يفتح مكتب نصّ نص.
 fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -> Result<(), String> {
+    // السر قبل أي فحص على البورت: هوية الخدمة وحالة المخزن بقت في الرد اللي
+    // بيطلب سر المكتب.
+    set_office_secret(office_secret_wait(&office.dir, 2));
     // مكتب واحد لكل حساب ويندوز ومنفذ واحد محفوظ في سجله: الهب التاني ما يقدرش
     // يسمع على نفس المنفذ، والغلاف بيرفض يفتح بدل ما يفتح مكتب نصّه شغال.
     if port_open(office.port) {
@@ -1027,6 +1050,8 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
     } else {
         String::new()
     };
+    // أول تشغيل: السر بيتولد بعد ما الهب يقوم، فبنحدّثه هنا قبل ما نستنى المخزن.
+    set_office_secret(secret.clone());
     if secret.is_empty() {
         let _ = child.kill();
         let _ = child.wait();

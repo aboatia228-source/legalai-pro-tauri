@@ -71,6 +71,7 @@ const rules = [
   ['قبول: مصفوفة الأحمال (loadtest/matrix)', 'scripts/loadtest/matrix.mjs'],
   ['مقاسات التليفون: صفر تمرير أفقي، مفيش عنصر طالع، النص مش متقص، الأرضية طولية بـcover، والبارين مش متقطعين (٦ مقاسات × ٣ شاشات)', 'scripts/uitest/phone-viewport-gate.mjs'],
   ['مفيش متصفح جوه التطبيق: صفر بروكسي في الكود والحزمتين، مفيش iframe تصفح، وأزرار المواقع موجودة', 'scripts/verify-no-inapp-browser.mjs'],
+  ['مفيش مسار /api بيرد لهوية مجهولة على الشبكة: ٩٤ مسار، health = {ok:true} وبس، والباقي ٤٠٠+', 'scripts/verify-api-auth.mjs'],
 ];
 
 // --from N / --to M: نطاق قواعد (للتحقق على دفعتين لما المصفوفة تطول).

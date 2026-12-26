@@ -184,17 +184,21 @@ cell('٣) 0.0.0.0 صريح: كل واجهات الجهاز + loopback', async ()
 });
 
 // ٤) /api/health لأي حد
-cell('٤) /api/health من غير سر: مفيش مسار مخزن ولا أعداد ولا واجهات', async () => {
+cell('٤) /api/health من غير سر: {ok:true} وبس — مفيش هوية خدمة ولا نسخة ولا حالة مخزن ولا واجهات', async () => {
   const { dir, port } = lanCase || { dir: path.join(root, 'lan'), port: 0 };
   if (!port) return 'SKIP: مفيش سيرفر من الخلية ١';
   const res = await fetch(`http://127.0.0.1:${port}/api/health`);
   const raw = await res.text();
   const body = JSON.parse(raw);
-  for (const banned of ['storePath', '"clients"', '"cases"', '"interfaces"', dir, '.office_sync_db.json']) {
+  for (const banned of ['storePath', '"clients"', '"cases"', '"interfaces"', '"service"', 'apiVersion', 'storeReady', dir, '.office_sync_db.json']) {
     if (raw.includes(banned)) throw new Error(`الرد العام فيه ${banned}`);
   }
-  if (!body.service || body.ready !== true) throw new Error('الرد العام ناقص حالة عامة');
-  return `keys=${Object.keys(body).join(',')}`;
+  // قرار محمد: الرد العام {ok:true} وبس. أي مفتاح تاني = تسريب معلومة عن المكتب.
+  const keys = Object.keys(body);
+  if (keys.length !== 1 || keys[0] !== 'ok' || body.ok !== true) {
+    throw new Error(`الرد العام مش {ok:true} وبس: ${raw.slice(0, 120)}`);
+  }
+  return `keys=${keys.join(',')}`;
 });
 
 cell('٥) /api/health بسر المكتب: التفاصيل اللي الشاشة محتاجاها لسه موجودة', async () => {
