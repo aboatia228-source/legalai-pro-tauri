@@ -238,6 +238,9 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     if (value.opacity !== undefined && Number.isFinite(Number(value.opacity))) {
       updateIfChanged('opacity', Math.max(0, Math.min(1, Number(value.opacity))), setOpacity, (v) => localStorage.setItem('app_glass_opacity', String(v)));
     }
+    if (value.cardBlur !== undefined && Number.isFinite(Number(value.cardBlur))) {
+      updateIfChanged('cardBlur', Math.max(0, Math.min(12, Math.round(Number(value.cardBlur)))), setCardBlur, (v) => localStorage.setItem('app_card_blur', String(v)));
+    }
     if (value.uiZoom !== undefined && Number.isFinite(Number(value.uiZoom))) {
       updateIfChanged('uiZoom', clampUiZoom(value.uiZoom), setUiZoom, (v) => localStorage.setItem('app_ui_zoom', String(v)));
     }

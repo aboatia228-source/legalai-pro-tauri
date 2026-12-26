@@ -194,6 +194,10 @@ export default function App() {
       if (data.basePath) settings.setBasePath(data.basePath);
       if (data.clientsBasePath) settings.setClientsBasePath(data.clientsBasePath);
       if (data.themeMode === 'light' || data.themeMode === 'dark') settings.setThemeMode(data.themeMode);
+      // إعدادات المظهر الرقمية: النسخة الاحتياطية بتحملها، فلازم تتطبق عند
+      // الاستيراد — قبل كده كانت بتتحفظ في الملف وتتجاهل عند الرجوع.
+      if (Number.isFinite(Number(data.cardBlur))) settings.setCardBlur(Number(data.cardBlur));
+      if (Number.isFinite(Number(data.opacity))) settings.setOpacity(Math.max(0.05, Math.min(1, Number(data.opacity))));
       if (['rgold', 'lgreen', 'cblue', 'rburgundy'].includes(data.palette)) settings.setPalette(data.palette);
       if (Number.isFinite(Number(data.opacity))) {
         settings.setOpacity(Math.max(0, Math.min(1, Number(data.opacity))));
@@ -309,6 +313,14 @@ export default function App() {
   // a branch manager never sees another branch's rows and the assistant build
   // never receives finance. The hub enforces the same matrix on the server.
   // -------------------------------------------------------------------------
+  // قسم الذكاء القضائي موجود على نسخة الكمبيوتر بس؛ على الأندرويد المعرّف فاضي
+  // (constants.stub.ts). كل نداء بيعدّي من هنا: معرّف فاضي = مفيش تنقّل، بدل ما
+  // المستخدم يقعد على شاشة فاضية مالوش طريق منها.
+  const openJudicialAi = React.useCallback(() => {
+    if (!JUDICIAL_AI_TAB_ID) return;
+    setActiveTab(JUDICIAL_AI_TAB_ID as TabId);
+  }, []);
+
   const canAccess = React.useCallback(
     (module: string) => canAccessModule(roleProfile, module),
     [roleProfile]
@@ -784,7 +796,7 @@ export default function App() {
             lastSuccessfulUploadAt={sync.lastSuccessfulUploadAt}
             onTriggerSync={sync.handleManualSync}
             onOpenPhoneFiles={() => modals.setIsPhoneFilesOpen(true)}
-            onOpenAIAssistant={JUDICIAL_AI_TAB_ID ? () => setActiveTab(JUDICIAL_AI_TAB_ID as any) : undefined}
+            onOpenAIAssistant={JUDICIAL_AI_TAB_ID ? openJudicialAi : undefined}
             pendingApprovals={sync.pendingApprovals}
             onNavigateToApprovals={sync.handleNavigateToApprovals}
             roleProfile={roleProfile}
@@ -1146,7 +1158,7 @@ export default function App() {
                   // على الجهاز مفيش ذكاء قضائي: الطلب ده ما بيعملش حاجة.
                   modals.setAiStudioInitialCategory(cat || 'civil');
                   modals.setAiStudioInitialType(title || '');
-                  setActiveTab(JUDICIAL_AI_TAB_ID as any);
+                  openJudicialAi();
                 }}
                 onAddCase={store.handleAddCaseFromAI}
                 onAddNotice={(newNotice) => {
@@ -1795,7 +1807,7 @@ export default function App() {
         }}
         onOpenJudicialDraft={(seed) => {
           setAiDraftSeed({ ...seed, id: Date.now() });
-          setActiveTab(JUDICIAL_AI_TAB_ID as any);
+          openJudicialAi();
         }}
         onSaveNote={(noteData) => store.handleSaveNote(noteData)}
         clients={visibleClients}

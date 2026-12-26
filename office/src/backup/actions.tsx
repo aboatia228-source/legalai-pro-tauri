@@ -89,6 +89,7 @@ export function useBackupJsonActions(deps: any) {
       themeMode,
       palette,
       opacity,
+      cardBlur: rendererSettingsRef.current.cardBlur,
       uiZoom,
     };
 
@@ -245,6 +246,9 @@ export function useBackupJsonActions(deps: any) {
           opacity: Number.isFinite(Number(data.opacity))
             ? Math.max(0, Math.min(1, Number(data.opacity)))
             : rendererSettingsRef.current.opacity,
+          cardBlur: Number.isFinite(Number(data.cardBlur))
+            ? Math.max(0, Math.min(12, Math.round(Number(data.cardBlur))))
+            : rendererSettingsRef.current.cardBlur,
           uiZoom: Number.isFinite(Number(data.uiZoom))
             ? Math.max(MIN_UI_ZOOM, Math.min(MAX_UI_ZOOM, Math.round(Number(data.uiZoom) * 100) / 100))
             : rendererSettingsRef.current.uiZoom,

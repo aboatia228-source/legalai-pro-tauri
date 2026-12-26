@@ -170,10 +170,10 @@ const feedBody = await feed.json().catch(() => null);
 cell('انحدار: مسار الإشعارات بيرد لجهاز مربوط', 200, feed.status);
 cell('انحدار: الإشعارات قائمة', true, Array.isArray(feedBody) || Array.isArray(feedBody?.notices) || Array.isArray(feedBody?.items));
 
-const govPrivate = await fetch(`${office.base}/api/gov-proxy?url=${encodeURIComponent('http://127.0.0.1:9/x')}`);
-cell('انحدار: المتصفح الحكومي بيرفض عنوان داخلي (SSRF)', true, govPrivate.status >= 400 && govPrivate.status < 500);
-const govPublic = await fetch(`${office.base}/api/gov-proxy?url=${encodeURIComponent('https://moj.gov.eg')}`);
-cell('انحدار: المتصفح الحكومي بيرد على موقع حكومي', true, govPublic.status < 500);
+// المتصفح الحكومي الجوّه اتشال خلاص (٢٦ ديسمبر): مسار البروكسي مش موجود،
+// فأي فحص عليه كان بينجح على 404 — يعني بيقول «سليم» وهو مش بيتفحص أصلًا.
+// الفحص الحقيقي مكانه بوابة ٦١ (verify-no-inapp-browser): صفر بروكسي في الكود
+// والحزمتين، وصفر window.open في الواجهة.
 
 const prints = spawnSync(process.execPath, ['scripts/uitest/document-prints-proof.mjs'], { cwd: process.cwd(), encoding: 'utf8', timeout: 180_000 });
 const printOut = `${prints.stdout || ''}${prints.stderr || ''}`;

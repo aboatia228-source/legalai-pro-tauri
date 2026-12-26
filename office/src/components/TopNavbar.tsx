@@ -7,11 +7,10 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Search, Zap, ChevronDown, UserPlus, FolderPlus, CalendarPlus, Stamp, HandHelping, MessageSquare, Sun, Moon, StickyNote, Coins, Bell, BellRing, Clock, PlayCircle, Cloud, RefreshCw, Smartphone, BrainCircuit, ClipboardCheck, Menu } from 'lucide-react';
 import { Client, CaseItem, Session, ExecutionItem, LawyerProfile, ThemeMode, PendingApprovalItem, DocumentItem } from '../types';
 import { ApproachingSessionInfo } from './PushNotificationSystem';
-import { SyncStatusMenu } from './SyncStatusMenu';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
-import { isOfficeHostEdition } from '../lib/hubEndpoint';
+import { isOfficeHostEdition, isNativeShell } from '../lib/hubEndpoint';
 
 const ENTITY_LABELS: Record<string, string> = {
   client: 'موكل',
@@ -108,6 +107,8 @@ export const TopNavbar: React.FC<Props> = ({
   // الديمو بس: طابور الاعتماد الحقيقي فاضي (مفيش سيرفر) وشاشة الاعتماد بتقرا من
   // fixture، فبنضيف عدده للعدّاد هنا. الإنتاج مايشوفهوش: الشرط بيتحوّل false وقت
   // البناء، والملف نفسه مايدخلش الحزمة.
+  // التليفون هو اللي بيفتح ملفات جهازه؛ على الكمبيوتر الملفات في شاشة القضايا.
+  const isPhone = isNativeShell();
   const DEMO_BUILD = String((import.meta as any).env?.VITE_DEMO_MODE || '') === '1';
   const [demoPendingCount, setDemoPendingCount] = useState(0);
   useEffect(() => {
@@ -380,6 +381,21 @@ export const TopNavbar: React.FC<Props> = ({
           )}
           <span className="sr-only">مزامنة المكتب</span>
         </button>
+
+        {/* ملفات الهاتف: كانت جوه قايمة المزامنة اللي اتشالت من البار، فالمستخدم
+            على التليفون فقد طريقه لملفات جهازه. الزرار هنا مباشر وظاهر بس على
+            التليفون — على الكمبيوتر الملفات بتتفتح من شاشة القضايا. */}
+        {isPhone && onOpenPhoneFiles && (
+          <button
+            type="button"
+            onClick={onOpenPhoneFiles}
+            title="ملفات الهاتف والمستندات"
+            aria-label="ملفات الهاتف والمستندات"
+            className="p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-amber-400 border-slate-200/70 dark:border-white/10"
+          >
+            <Smartphone className="w-4 h-4" />
+          </button>
+        )}
 
         {/* Push Notification System Bell & Drawer */}
         <div className="relative" ref={notificationDropdownRef}>
