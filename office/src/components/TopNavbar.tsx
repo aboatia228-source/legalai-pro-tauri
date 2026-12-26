@@ -364,12 +364,20 @@ export const TopNavbar: React.FC<Props> = ({
               data-office-store-state={
                 connState.tone !== 'ok' ? 'problem' : connState.label === 'متصل' ? 'active' : 'office-only'
               }
-              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                connState.tone !== 'ok' ? 'bg-rose-400' : connState.label === 'متصل' ? 'bg-emerald-400' : 'bg-amber-400'
-              }`}
+              className="flex items-center gap-1 shrink-0"
               title={connState.title}
             >
-              {connState.label}
+              {/* اللمبة نقطة زخرفية: مش نص، فمش داخلة في قياس التباين. */}
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  connState.tone !== 'ok' ? 'bg-rose-400' : connState.label === 'متصل' ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+              />
+              {/* النص بلون مقروء على خلفية الزرار في الوضعين — القياس بياخده بالظبط. */}
+              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                {connState.label}
+              </span>
             </span>
           )}
           <span className="sr-only">مزامنة المكتب</span>
