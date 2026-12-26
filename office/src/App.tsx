@@ -199,9 +199,6 @@ export default function App() {
       if (Number.isFinite(Number(data.cardBlur))) settings.setCardBlur(Number(data.cardBlur));
       if (Number.isFinite(Number(data.opacity))) settings.setOpacity(Math.max(0.05, Math.min(1, Number(data.opacity))));
       if (['rgold', 'lgreen', 'cblue', 'rburgundy'].includes(data.palette)) settings.setPalette(data.palette);
-      if (Number.isFinite(Number(data.opacity))) {
-        settings.setOpacity(Math.max(0, Math.min(1, Number(data.opacity))));
-      }
       if (Number.isFinite(Number(data.uiZoom))) {
         settings.handleUpdateUiZoom(Number(data.uiZoom), { silent: true });
       }

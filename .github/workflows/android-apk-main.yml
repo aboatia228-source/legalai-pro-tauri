@@ -70,6 +70,7 @@ jobs:
           node scripts/verify-pairing-address.mjs
           node scripts/verify-no-duplication.mjs
           node scripts/verify-menus.mjs
+          node scripts/verify-android-surface-shape.mjs
 
       - name: بناء واجهة التطبيق
         working-directory: office

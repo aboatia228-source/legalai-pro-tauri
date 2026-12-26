@@ -1,15 +1,34 @@
 /**
  * سطح النسخ الاحتياطي الفاضي — نسخة الأندرويد.
  *
- * الحزمة على التليفون مالهاش نسخ احتياطي خالص، فالسطح بيرجّع {} أو مفيش حاجة.
- * الدوال دي مكتوبة مرة واحدة هنا، والملفات اللي بتستبدل السطح (constants.stub /
- * actions.stub / stub) بتصدّرها باسمها — عشان مايبقاش فيه نسختين من نفس الدالة
- * في ملفين (بوابة التكرار بتمنع ده، وكانت واقفة بسببه).
+ * الحزمة على التليفون مالهاش نسخ احتياطي، فالسطح بيرجّع نفس **شكل** اللي
+ * الكمبيوتر بيرجّعه بقيم فاضية — مش undefined. الفرق مش شكلي: App بيفكّ
+ * `{ state } = useBackupState(...)`، فلو الدالة رجّعت undefined الحزمة تقع على
+ * التليفون قبل أي رسم (شاشة بيضا) — وtsc مش شايفها لأن الـalias بيروح للنسخة
+ * الحقيقية.
+ *
+ * الدوال دي مكتوبة مرة واحدة هنا، وملفات السطح بتصدّرها باسمها — عشان مايبقاش
+ * فيه نسختين من نفس الدالة في ملفين (بوابة التكرار بتمنع ده).
  */
+
+/** نفس شكل makeBackupPanelProps/makeBackupScreenProps على الكمبيوتر: كائن. */
 export function emptyProps(): Record<string, unknown> {
   return {};
 }
 
-export function useNoBackup(): undefined {
-  return undefined;
+/** نفس شكل useBackupState: { state, setState, error }. */
+export function useEmptyBackupState(): {
+  state: null;
+  setState: (next: null) => void;
+  error: string;
+} {
+  return { state: null, setState: () => undefined, error: '' };
+}
+
+/** نفس شكل useBackupJsonActions: { handleExportBackup, handleImportBackup }. */
+export function useEmptyBackupActions(): {
+  handleExportBackup: undefined;
+  handleImportBackup: undefined;
+} {
+  return { handleExportBackup: undefined, handleImportBackup: undefined };
 }
