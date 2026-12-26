@@ -172,17 +172,9 @@ function load(): IndexedCorpus {
   return cache;
 }
 
-export function indexStats() {
-  const { documents, instruments, postings } = load();
-  return { instruments: instruments.length, documents: documents.length, distinctTerms: postings.size };
-}
 
-export function corpusSize() {
-  const { documents, instruments } = load();
-  const byKind: Record<string, number> = {};
-  for (const doc of documents) byKind[doc.kind] = (byKind[doc.kind] || 0) + 1;
-  return { instruments: instruments.length, documents: documents.length, byKind };
-}
+
+
 
 const DEFAULT_LIMITS: Record<DocumentKind, number> = { article: 5, defence: 3, memo: 2, pleading: 2, contract: 1 };
 
@@ -453,10 +445,7 @@ export function topCitedArticles(limit = 200): CitationRank[] {
 }
 
 /** One document by its corpus id, for the verification runners. */
-export function corpusDocumentById(id: string): CorpusDocument | undefined {
-  const { documents } = load();
-  return documents.find((doc) => doc.id === id);
-}
+
 
 export interface LibraryDocument {
   id: string;

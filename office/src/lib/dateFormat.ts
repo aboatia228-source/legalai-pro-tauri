@@ -13,9 +13,4 @@ export function formatDateAr(value?: string | number | Date | null): string {
   return fmtDate(date);
 }
 
-export function formatDateTimeAr(value?: string | number | Date | null): string {
-  if (value === undefined || value === null || value === '') return EMPTY;
-  const date = new Date(value as any);
-  if (Number.isNaN(date.getTime())) return String(value);
-  return fmtDateTime(date);
-}
+

@@ -94,9 +94,7 @@ export function codeTitle(code: string): string {
   return codeTitles.get(code) || code;
 }
 
-export function articleCount(code?: string): number {
-  return code ? (byCode.get(code) || []).length : corpus.articles.length;
-}
+
 
 export function corpusStats() {
   return {
@@ -159,18 +157,10 @@ export function withinCode(code: string, terms: string[], limit = 3): ScoredArti
 }
 
 /** One article by number inside a code, for checking a citation the model produced. */
-export function findArticle(code: string, number: string): CoreArticle | undefined {
-  const wanted = normalise(number).trim();
-  return (byCode.get(code) || []).find((a) => normalise(a.number).trim() === wanted);
-}
+
 
 /** كل مواد قانون معيّن، بصفحات، للعرض في المكتبة. */
-export function articlesOfCode(code: string, offset = 0, limit = 40): CoreArticle[] {
-  const rows = byCode.get(code) || [];
-  return rows.slice(offset, offset + limit);
-}
+
 
 /** أرقام مواد القانون اللي إحنا عارفينها، لعرض الفهرس. */
-export function hasCode(code: string): boolean {
-  return (byCode.get(code) || []).length > 0;
-}
+

@@ -5,10 +5,4 @@ export function formatBytesArabic(bytes: number): string {
   return `${(kb / 1024).toFixed(2)} م.ب`;
 }
 
-export function formatDateArabic(timestamp: number): string {
-  return new Intl.DateTimeFormat('ar-EG', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  }).format(new Date(timestamp));
-}
+

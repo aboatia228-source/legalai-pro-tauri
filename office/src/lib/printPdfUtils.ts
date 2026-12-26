@@ -1233,49 +1233,7 @@ export async function printNotePdf({
 /**
  * 5) Print Legal Notice Template (طباعة الصيغ والإعلانات القانونية PDF)
  */
-export async function printLegalNoticePdf({
-  title,
-  article,
-  type,
-  content,
-  profile,
-  onNotify,
-}: {
-  title: string;
-  article: string;
-  type: string;
-  content: string;
-  profile?: LawyerProfile;
-  onNotify?: (msg: string) => void;
-}): Promise<boolean> {
-  const html = wrapA4RtlDocument(
-    title,
-    `
-    ${getLetterheadHtml(profile, type || 'صيغة إعلان قانوني')}
 
-    <div class="info-grid">
-      <div class="info-row" style="grid-column: span 2;"><span class="info-label">مسمى الإجراء / الصحيفة:</span><span class="info-value">${escapeHtml(title)}</span></div>
-      <div class="info-row"><span class="info-label">السند القانوني:</span><span class="info-value">${escapeHtml(article)}</span></div>
-      <div class="info-row"><span class="info-label">التصنيف:</span><span class="info-value">${escapeHtml(type)}</span></div>
-    </div>
-
-    <div class="note-box" style="font-size:13.5px; line-height:2; text-align:justify;">${escapeHtml(content)}</div>
-
-    ${getSignatureBlockHtml()}
-    <div class="doc-footer">
-      <span>وكيل الطالب / ${escapeHtml(profile?.name || 'الأستاذ المحامي')}</span>
-      <span>صيغة رسمية للطباعة</span>
-    </div>
-    `
-  );
-
-  return printHtmlDocument({
-    html,
-    fileName: title,
-    title,
-    onNotify,
-  });
-}
 
 function collectInlinePrintStyles(): string {
   const chunks: string[] = [];

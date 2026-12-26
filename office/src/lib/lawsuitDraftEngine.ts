@@ -658,9 +658,7 @@ export function generateStructuredCourtDocument(data: LawsuitDraftInput): CourtD
   return doc;
 }
 
-export function generateComprehensiveEgyptianLawsuit(data: LawsuitDraftInput): string {
-  return generateStructuredCourtDocument(data).fullPlainText;
-}
+
 
 function renderSubjectParagraphsHtml(text: string): string {
   return String(text || '')

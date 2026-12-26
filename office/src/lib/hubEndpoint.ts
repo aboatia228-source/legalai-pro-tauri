@@ -48,9 +48,7 @@ export function isOfficeHostEdition(): boolean {
 }
 
 /** للاختبارات والقياس: تثبيت الحقيقة صريحاً بدل استنتاجها من الجسر. */
-export function setOfficeHostEditionForTests(value: boolean | null): void {
-  officeHostEditionFact = value;
-}
+
 
 /**
  * الهوية الصريحة إن كان التشغيل جهاز مستخدم (وليس جهاز المكتب).
@@ -146,22 +144,10 @@ function isApiPath(path: string): boolean {
 }
 
 /** Resolves an app-relative API path to the configured hub, when one is set. */
-export function resolveHubUrl(path: string): string {
-  const base = getHubBaseUrl();
-  if (!base || !path.startsWith('/')) return path;
-  return `${base}${path}`;
-}
+
 
 /** WebSocket URL for the hub (used by the live assistant). */
-export function resolveHubWsUrl(path: string): string {
-  const base = getHubBaseUrl();
-  if (!base) {
-    const protocol = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = typeof window !== 'undefined' ? window.location.host : 'localhost:3000';
-    return `${protocol}//${host}${path}`;
-  }
-  return `${base.replace(/^http/i, 'ws')}${path}`;
-}
+
 
 let installed = false;
 

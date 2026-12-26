@@ -515,13 +515,7 @@ export async function hubListUsers(): Promise<HubUserRecord[] | null> {
   return body.users;
 }
 
-export async function hubBindDevice(uid: string, deviceId: string): Promise<boolean> {
-  const body = await request('/api/access/bind-device', {
-    method: 'POST',
-    body: JSON.stringify({ uid, deviceId }),
-  });
-  return Boolean(body && body.success);
-}
+
 
 export async function hubListBranches(): Promise<{ id: string; name: string }[] | null> {
   const body = await request('/api/access/branches');

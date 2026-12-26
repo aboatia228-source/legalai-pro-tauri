@@ -215,32 +215,7 @@ let tapHandlerAttached = false;
 let legacyScheduleCleaned = false;
 
 /** الضغط على التنبيه = قفل دائم + إلغاء الجدولة. */
-export async function attachReminderTapHandler(onDismissed?: (reminderId: string) => void): Promise<void> {
-  if (tapHandlerAttached) return;
-  const platform = currentPlatform();
-  if (platform !== 'android') return;
-  const resolved = await localNotifications();
-  if (!resolved) return;
-  const { LN } = resolved;
-  tapHandlerAttached = true;
-  // ملاحظة: addListener في نسخة الويب بترجّع الكائن نفسه مش Promise، فما بنعملوش await.
-  try {
-    LN.addListener('localNotificationActionPerformed', async (event: any) => {
-      const extra = event?.notification?.extra || {};
-      const reminderId = String(extra.reminderId || '');
-      if (!reminderId) return;
-      dismissReminder(reminderId, { sessionId: extra.sessionId, kind: extra.kind });
-      try {
-        await LN.cancel({ notifications: [{ id: Number(event?.notification?.id || numericId(reminderId)) }] });
-      } catch {
-        /* التنبيه اتشال خلاص */
-      }
-      onDismissed?.(reminderId);
-    });
-  } catch {
-    /* تسجيل المستمع مش متاح على المنصة دي */
-  }
-}
+
 
 /** يزامن جدول التنبيهات مع الجلسات الحالية. */
 export async function syncSessionReminders(

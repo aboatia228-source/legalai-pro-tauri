@@ -245,11 +245,7 @@ export async function readSnapshot(office, headers) {
 }
 
 /** دفع دفعة مزامنة من جهاز، مع الرفض بالاسم زي ما المكتب بيرجّعه. */
-export async function pushSync(office, headers, body) {
-  const r = await fetch(`${office.base}/api/sync`, { method: 'POST', headers, body: JSON.stringify(body) });
-  const b = await r.json().catch(() => ({}));
-  return { status: r.status, body: b, refused: b.refused || {}, rejectedReasons: b.rejectedReasons || [] };
-}
+
 
 /** اللقطة الكاملة زي ما المكتب نفسه بيشوفها. */
 export async function readOfficeSnapshot(office) {

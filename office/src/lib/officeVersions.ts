@@ -113,12 +113,7 @@ export function withBumpedVersion<T extends Record<string, any>>(collection: str
 }
 
 /** للاختبار والتشخيص: كام سجل متسجل لكل نوع. */
-export function officeVersionCounts(): Record<string, number> {
-  const versions = readOfficeVersions();
-  const out: Record<string, number> = {};
-  for (const key of Object.keys(versions)) out[key] = Object.keys(versions[key] || {}).length;
-  return out;
-}
+
 
 export function clearOfficeVersions(): void {
   try {

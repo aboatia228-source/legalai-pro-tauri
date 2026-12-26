@@ -76,9 +76,7 @@ export function listRequests(): RequestRecord[] {
   return readRequestRows().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
 }
 
-export function getRequest(id: string): RequestRecord | null {
-  return readRequestRows().find((r) => r.id === id) ?? null;
-}
+
 
 export interface SaveInput {
   id?: string;

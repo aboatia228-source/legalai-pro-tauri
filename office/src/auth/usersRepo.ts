@@ -71,10 +71,7 @@ export async function listUsers(): Promise<ManagedUser[]> {
     .filter(Boolean) as ManagedUser[];
 }
 
-export async function listBranches(): Promise<BranchRecord[]> {
-  const rows = await hubListBranches();
-  return rows || [];
-}
+
 
 /** Adds a user (or a pending grant) on the hub, optionally binding a device. */
 /** هوية الحساب اسم مستخدم — بريد مش مطلوب في أي مكان. */
@@ -135,15 +132,7 @@ export async function updateUserAccess(
   if (!ok) throw new Error('تعذر تحديث الصلاحيات على جهاز المكتب.');
 }
 
-export async function createBranch(name: string, actor: RoleProfile | null | undefined): Promise<void> {
-  assertCanManage(actor);
-  const cleanName = name.trim();
-  if (cleanName.length < 2) throw new Error('اكتب اسم فرع صحيح.');
-  const ok = await hubCreateBranch(cleanName);
-  if (!ok) throw new Error('تعذر إنشاء الفرع على جهاز المكتب.');
-}
+
 
 /** Every screen that writes a record stamps the branch it belongs to. */
-export function branchFieldFor(actor: RoleProfile | null | undefined): string {
-  return actor?.branchId || DEFAULT_BRANCH_ID;
-}
+
