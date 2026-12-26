@@ -870,10 +870,23 @@ html.theme-light body {
 }
 
 .theme-dark .dropdown-surface-clean {
-  background: color-mix(in srgb, var(--app-surface, #111827) 86%, transparent);
+  /* القوايم المنسدلة كانت شفافة ٨٦٪ بدون بلور، فالأرضية بتعدّي من ورا النص.
+     بقى سطح أقرب للمعتم + بلور، وعلى تدرّج أزرق من الثيم. */
+  background: color-mix(in srgb, var(--bar-theme-bg, #14243B) 94%, transparent);
   color: var(--app-text, #f8fafc);
-  border: 1px solid var(--app-glass-edge, rgba(255, 255, 255, 0.14));
+  border: 1px solid var(--bar-theme-border, rgba(24, 88, 168, 0.38));
   box-shadow: var(--app-glass-inset, inset 0 1px 0 rgba(255, 255, 255, 0.10)), 0 22px 44px -22px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+}
+
+/* لوحة الإشعارات (شيت) بنفس السطح: كانت شفافة والأرضية بتعدّي من ورا النص. */
+html.theme-dark .notification-panel,
+html.theme-dark .notice-sheet {
+  background: color-mix(in srgb, var(--bar-theme-bg, #14243B) 94%, transparent) !important;
+  border-color: var(--bar-theme-border, rgba(24, 88, 168, 0.38)) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
 }
 
 /* Custom smooth glass scrollbar */
