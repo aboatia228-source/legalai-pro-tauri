@@ -85,7 +85,7 @@ export const ALL_MODULES: ModuleKey[] = [
   'settings',
   'users-permissions',
   'users-sync',
-  'backup',
+  // النسخ الاحتياطي بيتضاف من سطح النسخ (مش موجود في حزمة الأندرويد).
   'case-document-scanner',
   'review-cases',
   'approvals',
@@ -97,6 +97,7 @@ export const ALL_MODULES: ModuleKey[] = [
  * Firestore collection is closed to it in `firestore.rules`.
  */
 import { JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
+import { BACKUP_TAB_ID } from 'virtual:legalai-backup';
 
 // Record<ModuleKey, …> مش ممكن هنا: قسم الذكاء القضائي بيتضاف وقت البناء على
 // الكمبيوتر بس، وفي حزمة الأندرويد المفتاح مش موجود خالص.
@@ -136,8 +137,9 @@ export const PERMISSION_MATRIX = {
   // «المستخدمون والمزامنة»: عنصر واحد بشاشتين. تبويب المستخدمين جواه لسه
   // للمدير العام فقط، وتبويب المزامنة للجميع زي ما كان.
   'users-sync': ['general_manager'],
-  // النسخ الاحتياطي: زي الإعدادات، متاح لكل من يستخدم البرنامج.
-  backup: ['general_manager'],
+  // النسخ الاحتياطي: زي الإعدادات، متاح لكل من يستخدم البرنامج — وبيتضاف من
+  // سطح النسخ وقت البناء، فمفتاحه مش موجود خالص في حزمة الأندرويد.
+  ...(BACKUP_TAB_ID ? { [BACKUP_TAB_ID]: ['general_manager'] as UserRole[] } : {}),
   // أدوات عمل على القضايا: متاحة للمحامي المساعد أيضاً
   'case-document-scanner': ['general_manager', 'assistant_lawyer'],
   'review-cases': ['general_manager', 'assistant_lawyer'],

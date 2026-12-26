@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldAlert } from 'lucide-react';
+import { RECOVERY_BANNER_TITLE, RECOVERY_BANNER_ADVICE } from 'virtual:legalai-backup';
 
 /**
  * بانر إن المكتب قام من نسخة احتياطية (.bak) لأن الملف الأساسي ما اتحمّلش.
@@ -33,8 +34,8 @@ export const RecoveredStoreBanner: React.FC = () => {
     >
       <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
       <div className="flex-1">
-        <b>المكتب قام من نسخة احتياطية.</b> ملف البيانات الأساسي ما اتحمّلش، والبرنامج فتح آخر نسخة سليمة (‎.bak‎).
-        راجع آخر التعديلات قبل ما تعتمد عليها، وخد نسخة احتياطية جديدة من الإعدادات.
+        <b>{RECOVERY_BANNER_TITLE}</b> ملف البيانات الأساسي ما اتحمّلش، والبرنامج فتح آخر نسخة سليمة (‎.bak‎).{' '}
+        {RECOVERY_BANNER_ADVICE}
       </div>
       <button
         type="button"

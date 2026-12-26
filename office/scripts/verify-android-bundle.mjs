@@ -45,9 +45,32 @@ const FORBIDDEN = [
   'ai-verify',
   'AiRuntimeBanner',
   'الذكاء المحلي',
+  // النسخ الاحتياطي: اتشال من حزمة الأندرويد بنفس الطريقة (سطح build-time).
+  'النسخ الاحتياطي',
+  'نسخة احتياطية',
+  'BackupScreen',
+  'FullBackupPanel',
+  'JsonBackupCard',
+  'BackupBanner',
+  'BackupSettingsSection',
+  'useBackupState',
+  'useBackupJsonActions',
+  'handleExportBackup',
+  'handleImportBackup',
+  'listLocalBackups',
+  'createLocalBackup',
+  'restoreLocalBackup',
+  'deleteLocalBackup',
+  'Legal_Office_Backup',
+  'onOpenBackupScreen',
+  'onExportJsonBackup',
+  'onImportJsonBackup',
 ];
 // الموسوعة لازم تكون في الحزمة.
 const REQUIRED = ['encyclopedia', 'موسوعة'];
+// وعلى الكمبيوتر النسخ الاحتياطي لازم يكون موجود — الإثبات إننا شلناه من
+// التليفون بس، مش من البرنامج.
+const REQUIRED_DESKTOP = ['النسخ الاحتياطي', 'نسخة احتياطية', 'Legal_Office_Backup'];
 
 if (!fs.existsSync(assets)) {
   // القاعدة بتبني حزمة الأندرويد بنفسها لو مش موجودة، عشان تشتغل في أي تشغيل
@@ -81,6 +104,26 @@ for (const token of REQUIRED) {
     console.log(`FAIL  «${token}» مش موجود في الحزمة — الموسوعة لازم تفضل`);
   }
 }
+// فحص الجهة التانية: حزمة الكمبيوتر (dist) فيها النسخ الاحتياطي فعلًا.
+const desktopDir = path.resolve('dist/assets');
+if (!fs.existsSync(desktopDir)) {
+  console.log('[bundle] مفيش حزمة كمبيوتر — بتبني dist');
+  spawnSync('npx', ['vite', 'build'], { cwd: path.resolve('.'), stdio: 'inherit' });
+}
+if (fs.existsSync(desktopDir)) {
+  const deskFiles = fs.readdirSync(desktopDir).filter((f) => /\.(js|css)$/.test(f)).map((f) => path.join(desktopDir, f));
+  const deskText = deskFiles.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  for (const token of REQUIRED_DESKTOP) {
+    if (!deskText.includes(token)) {
+      failures += 1;
+      console.log(`FAIL  «${token}» مش موجود في حزمة الكمبيوتر — النسخ الاحتياطي اتشال من النسختين`);
+    }
+  }
+} else {
+  failures += 1;
+  console.log('FAIL  مفيش حزمة كمبيوتر نقيس عليها');
+}
+
 console.log(`ANDROID_BUNDLE_SCAN files=${files.length} forbidden=${FORBIDDEN.length} failures=${failures}`);
 console.log(failures === 0 ? 'ANDROID_BUNDLE_NO_JUDICIAL_AI_OK' : `ANDROID_BUNDLE_SCAN_FAILED ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

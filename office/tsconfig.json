@@ -24,6 +24,15 @@
       ],
       "virtual:legalai-judicial-ai-ui": [
         "src/judicial-ai/index.tsx"
+      ],
+      "virtual:legalai-backup": [
+        "src/backup/constants.ts"
+      ],
+      "virtual:legalai-backup-ui": [
+        "src/backup/index.tsx"
+      ],
+      "virtual:legalai-backup-actions": [
+        "src/backup/actions.tsx"
       ]
     },
     "allowImportingTsExtensions": true,

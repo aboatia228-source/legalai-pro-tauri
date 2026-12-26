@@ -1,3 +1,5 @@
+import { BackupSettingsSection } from 'virtual:legalai-backup-ui';
+import { BACKUP_TAB_ID } from 'virtual:legalai-backup';
 import { TailscalePeersCard } from './TailscalePeersCard';
 import { isFullAccessRole } from '../auth/roles';
 import { ENTITY_LABELS } from '../lib/entityLabels';
@@ -16,7 +18,6 @@ import {
   RefreshCw,
   Copy,
   Check,
-  DatabaseBackup,
   ClipboardCheck,
   Terminal,
   Activity,
@@ -55,7 +56,6 @@ import {
   listPendingApprovals,
   approvePendingSubmission,
   rejectPendingSubmission,
-  listLocalBackups,
   getP2pStatus,
   startMeshListener,
   restartMeshListener,
@@ -93,7 +93,7 @@ interface Props {
   syncStatus?: 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
   lastSyncTime?: string | null;
   onOpenUsersPermissions?: () => void;
-  onOpenBackupScreen?: () => void;
+  backupProps?: Record<string, any>;
   /** الدور الحالي: عمليات الإدارة تظهر للمدير العام فقط. */
   viewerRole?: UserRole;
   viewerBranchId?: string;
@@ -240,8 +240,8 @@ const MeshLimitedView: React.FC<{
         </div>
 
         <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
-          {officeName} — التطبيق يعمل على هذا الجهاز بقاعدة بياناته المحلية. إدارة الشبكة والنسخ الاحتياطية
-          والمفاتيح والاعتمادات عند المدير العام، والربط هنا للاتصال فقط.
+          {officeName} — التطبيق يعمل على هذا الجهاز بقاعدة بياناته المحلية. إدارة الشبكة
+          {BACKUP_TAB_ID ? ' والنسخ الاحتياطية' : ''} والمفاتيح والاعتمادات عند المدير العام، والربط هنا للاتصال فقط.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -498,7 +498,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   syncStatus = 'idle',
   lastSyncTime,
   onOpenUsersPermissions,
-  onOpenBackupScreen,
+  backupProps,
   viewerRole = 'general_manager',
   viewerBranchId = 'main',
   isPhone = false,
@@ -538,7 +538,6 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [confirmRejectAll, setConfirmRejectAll] = useState(false);
 
-  const [backups, setBackups] = useState<LocalBackupInfo[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntry[]>([]);
   // سبب فشل قراءة سجل المزامنة — السجل الفاضي من غير سبب كان بيخلي الشاشة
   // تبان «مفيهاش حاجة» وهي أصلاً فشلت في القراءة.
@@ -564,7 +563,6 @@ export const P2pSettingsPanel: React.FC<Props> = ({
   >({});
 
 
-  const [isBackupsExpanded, setIsBackupsExpanded] = useState(true);
   const [isAuditLogExpanded, setIsAuditLogExpanded] = useState(true);
 
   const [deviceActionBusyId, setDeviceActionBusyId] = useState<string | null>(null);
@@ -601,12 +599,11 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       const netPromise = fetch('/api/p2p/network-info', { headers: { Accept: 'application/json' } })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
         .catch((e: any) => ({ error: String(e?.message || e || 'فشل غير معروف') }));
-      const [cfgRes, devList, pendingListRaw, shownListRaw, bkpList, auditList, statusRes] = await Promise.all([
+      const [cfgRes, devList, pendingListRaw, shownListRaw, auditList, statusRes] = await Promise.all([
         fetchMeshConfig(),
         listLawyerDevices(),
         listPendingApprovals('pending_review'),
         approvalFilter === 'pending_review' ? Promise.resolve(null) : listPendingApprovals(approvalFilter),
-        listLocalBackups(),
         auditPromise,
         getP2pStatus().catch(() => null),
       ]);
@@ -621,7 +618,6 @@ export const P2pSettingsPanel: React.FC<Props> = ({
       setPendingReviewCount(pendingList.length);
       onApprovalsCountChange?.(pendingList.length);
       onApprovalsListChange?.(pendingList);
-      setBackups(bkpList);
       setAuditEntries(auditList);
       setAuditError(auditReadError);
       setMeshNet((await netPromise) || {});
@@ -1632,52 +1628,9 @@ export const P2pSettingsPanel: React.FC<Props> = ({
         )}
       </div>
 
-      {/* Section 4: Local Backups & Recovery (Collapsible - collapsed by default) */}
-      <div className={`liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isBackupsExpanded ? 'space-y-4' : ''}`}>
-        <div
-          className={`flex flex-wrap items-center justify-between gap-3 ${
-            isBackupsExpanded ? 'pb-3 border-b border-slate-200/70 dark:border-white/10' : ''
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <DatabaseBackup className="w-4 h-4 text-amber-400 shrink-0" />
-            <h3 className="text-sm font-bold text-slate-100">
-              4. النسخ الاحتياطي المحلي واستعادة قاعدة البيانات (Local Backups)
-            </h3>
-            <span className="text-[11px] px-2 py-0.5 rounded-md bg-white/[0.05] border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-300 font-mono tabular-nums">
-              {backups.length} نسخة
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsBackupsExpanded((prev) => !prev)}
-            aria-expanded={isBackupsExpanded}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 font-semibold text-xs cursor-pointer transition"
-            title={isBackupsExpanded ? 'ضم البطاقة وإخفاء المحتوى' : 'تكبير وعرض النسخ الاحتياطي المحلي'}
-          >
-            {isBackupsExpanded ? (
-              <>
-                <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
-                <span>ضم البطاقة</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="w-3.5 h-3.5 text-amber-400" />
-                <span>تكبير</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {isBackupsExpanded && (
-          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/[0.03] p-4 text-xs text-slate-500 dark:text-slate-300">
-            <p className="font-semibold text-slate-200">النسخ الاحتياطي بقى في مكان واحد</p>
-            <p className="mt-1">النسخة السريعة (JSON) والنسخة الكاملة المشفرة اللي فيها مستندات السكانر، مع آخر نسخة وامتى وحجمها والاستعادة، كلهم في شاشة «النسخ الاحتياطي» اللي في القائمة الجانبية.</p>
-            <button type="button" onClick={() => onOpenBackupScreen?.()} className="mt-2 rounded-lg border border-slate-200/70 dark:border-white/10 bg-white/[0.06] hover:bg-white/[0.12] px-3.5 py-2 font-semibold text-slate-200 cursor-pointer">افتح شاشة النسخ الاحتياطي</button>
-          </div>
-        )}
-      </div>
+      {/* النسخ الاحتياطي: القسم من سطح النسخ — على الأندرويد السطح stub فمش
+          موجود في الحزمة أصلًا، وعلى الكمبيوتر زي ما هو. */}
+      <BackupSettingsSection {...(backupProps || {})} />
 
       {/* Section 5: Data Changes Audit Log (Collapsed by default, expands only on click) */}
       <section className={`liquid-glass liquid-glass-card app-card rounded-xl border border-slate-200/70 dark:border-white/10 p-5 ${isAuditLogExpanded ? 'space-y-3' : ''}`}>
@@ -1778,7 +1731,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       ? 'قضية'
                       : entry.entityType === 'session'
                       ? 'جلسة'
-                      : entry.entityType === 'backup'
+                      : BACKUP_TAB_ID && entry.entityType === 'backup'
                       ? 'نسخة احتياطية'
                       : entry.entityType === 'document'
                       ? 'مستند'

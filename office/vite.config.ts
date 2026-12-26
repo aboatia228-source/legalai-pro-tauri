@@ -45,6 +45,25 @@ export default defineConfig(() => {
         },
       },
       {
+        // سطح النسخ الاحتياطي: على الكمبيوتر من src/backup/index.ts، وعلى
+        // الأندرويد من src/backup/stub.ts — يعني مكوّناته ونصوصه ما بتدخلش
+        // حزمة الهاتف أصلًا (مش إخفاء وقت تشغيل).
+        name: 'legalai-backup-entry',
+        resolveId(id: string) {
+          const device = String(process.env.LEGALAI_TARGET || '').toLowerCase() === 'android';
+          if (id === 'virtual:legalai-backup') {
+            return path.resolve(__dirname, device ? 'src/backup/constants.stub.ts' : 'src/backup/constants.ts');
+          }
+          if (id === 'virtual:legalai-backup-ui') {
+            return path.resolve(__dirname, device ? 'src/backup/stub.tsx' : 'src/backup/index.tsx');
+          }
+          if (id === 'virtual:legalai-backup-actions') {
+            return path.resolve(__dirname, device ? 'src/backup/actions.stub.ts' : 'src/backup/actions.tsx');
+          }
+          return null;
+        },
+      },
+      {
         // مسار اختبار محصور: بيسمح للاختبار إنه يدخل البرنامج بدور معيّن.
         // موجود بس لما LEGALAI_TEST_ROLE_ENTRY=1 وقت البناء؛ في نسخة الإصدار
         // الموديول بيرجع null، والكود بيتشال من الحزمة (مش بيتقفل وقت التشغيل).

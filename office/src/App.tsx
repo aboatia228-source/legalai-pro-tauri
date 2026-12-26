@@ -25,8 +25,8 @@ import { MyRequestsTab } from './components/MyRequestsTab';
 import { GovBrowserTab } from './components/GovBrowserTab';
 import { EncyclopediaTab } from './components/EncyclopediaTab';
 import { SettingsTab } from './components/SettingsTab';
-import { BackupScreen } from './components/BackupScreen';
-import { BackupBanner, useBackupState } from './components/FullBackupPanel';
+import { BackupScreen, BackupBanner, useBackupState } from 'virtual:legalai-backup-ui';
+import { BACKUP_TAB_ID, makeBackupPanelProps, makeBackupScreenProps } from 'virtual:legalai-backup';
 import { P2pSettingsPanel } from './components/P2pSettingsPanel';
 import { OfficeServerStatus } from './components/OfficeServerStatus';
 import { TailscalePeersCard } from './components/TailscalePeersCard';
@@ -821,7 +821,7 @@ export default function App() {
           <AiRuntimeBanner />
 
           {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
-          {!isNativeShell() && <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />}
+          <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />
 
           {/* Tab Views Container */}
           <main
@@ -1287,10 +1287,11 @@ export default function App() {
               <UsersPermissionsTab actor={roleProfile} onNotify={showToast} />
             )}
 
-            {/* النسخ الاحتياطي على جهاز المكتب بس: التليفون مالهوش شاشة نسخ ولا زر. */}
-            {activeTab === 'backup' && canAccess('settings') && (
+            {/* النسخ الاحتياطي: الشاشة من سطح النسخ — على الأندرويد السطح stub
+                فالمكوّن نفسه مش في الحزمة، والمعرّف فاضي فالشاشة ما بتتفتحش. */}
+            {BACKUP_TAB_ID !== '' && activeTab === BACKUP_TAB_ID && canAccess('settings') && (
               <div className="p-1">
-                {isNativeShell() ? null : <BackupScreen onNotify={showToast} jsonBackup={{ onBeforeCreateBackup: sync.syncFullSnapshotToDesktopDb, onExport: store.handleExportBackup, onImport: store.handleImportBackup }} />}
+                <BackupScreen onNotify={showToast} jsonBackup={makeBackupScreenProps({ beforeCreate: sync.syncFullSnapshotToDesktopDb, actions: store.backup })} />
               </div>
             )}
 
@@ -1384,14 +1385,11 @@ export default function App() {
                 officeName={settings.profile.title || settings.profile.name || 'مكتب المحامي الرقمي'}
                 onIngestMeshRecords={sync.handleIngestMeshRecords}
                 onOpenUsersPermissions={() => { setUsersSyncTab('users'); setActiveTab('users-sync'); }}
-                onOpenBackupScreen={() => setActiveTab('backup')}
+                backupProps={makeBackupPanelProps({ openBackup: () => setActiveTab(BACKUP_TAB_ID as TabId), actions: store.backup, beforeCreate: sync.syncFullSnapshotToDesktopDb })}
                 onApprovalsListChange={sync.syncPendingApprovalsState}
-                onBeforeCreateBackup={sync.syncFullSnapshotToDesktopDb}
                 onTriggerSync={sync.handleManualSync}
                 syncStatus={sync.syncStatus}
                 lastSyncTime={sync.lastSyncTime}
-                onExportJsonBackup={store.handleExportBackup}
-                onImportJsonBackup={store.handleImportBackup}
               />
             )}
           </main>

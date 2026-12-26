@@ -1,5 +1,6 @@
 import { UI } from '../lib/uiText';
 import { JUDICIAL_AI_NAV_ITEM, JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
+import { BACKUP_TAB_ID, BACKUP_NAV_TEXT, BACKUP_SETTINGS_PURPOSE_SUFFIX } from 'virtual:legalai-backup';
 /**
  * قائمة التنقل الواحدة: كل شاشة ليها سطر واحد هنا فيه اسمها الطويل، واسمها
  * المختصر في شريط التليفون، وأيقونتها، وشرحها وخطواتها للمساعد القضائي.
@@ -159,17 +160,21 @@ export const NAV_ITEMS: NavEntry[] = [
     label: UI.t13,
     shortLabel: UI.t13,
     icon: ShieldCheck,
-    purpose: 'إدارة المستخدمين والصلاحيات، وربط الأجهزة بكمبيوتر المكتب ومتابعة المزامنة والنسخ الاحتياطي.',
+    purpose: 'إدارة المستخدمين والصلاحيات، وربط الأجهزة بكمبيوتر المكتب ومتابعة المزامنة' + BACKUP_SETTINGS_PURPOSE_SUFFIX,
     steps: ['«المستخدمون والمزامنة» ← تبويب «المستخدمون والصلاحيات» لإضافة مستخدم وتحديد دوره.', 'التبويب التاني «الربط والمزامنة» لربط جهاز بكود QR ومتابعة الأجهزة.'],
   },
-  {
-    id: 'backup',
-    label: 'النسخ الاحتياطي',
-    shortLabel: 'النسخ الاحتياطي',
-    icon: Archive,
-    purpose: 'النسخة الاحتياطية الكاملة والمشفرة، واستعادتها، ومتابعة آخر نسخة.',
-    steps: ['«النسخ الاحتياطي» ← اختر مجلد النسخ أول مرة.', '«نسخة جديدة» لعمل نسخة، و«استعادة» لاختيار نسخة ورجوع البيانات.'],
-  },
+  // النسخ الاحتياطي: من سطح النسخ — موجود على الكمبيوتر، ومش موجود خالص في
+  // حزمة الأندرويد (البناء بيستبدل السطح بـstub، فالسطر ده مش بيتولد).
+  ...(BACKUP_TAB_ID
+    ? [{
+        id: BACKUP_TAB_ID,
+        label: BACKUP_NAV_TEXT.label,
+        shortLabel: BACKUP_NAV_TEXT.shortLabel,
+        icon: Archive,
+        purpose: BACKUP_NAV_TEXT.purpose,
+        steps: [...BACKUP_NAV_TEXT.steps],
+      } as NavEntry]
+    : []),
   // قسم الذكاء القضائي: من سطح الذكاء — موجود على الكمبيوتر، ومش موجود خالص
   // في حزمة الأندرويد (البناء بيستبدل السطح بـstub، فالسطر ده مش بيتولد).
   ...(JUDICIAL_AI_NAV_ITEM ? [JUDICIAL_AI_NAV_ITEM as NavEntry] : []),

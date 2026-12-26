@@ -1,4 +1,5 @@
 import { UI } from '../lib/uiText';
+import { BACKUP_TAB_ID, BACKUP_DASHBOARD_ROW_LABEL } from 'virtual:legalai-backup';
 import React, { useState, useEffect } from 'react';
 import { formatNumber } from '../lib/format';
 import { formatDateAr } from '../lib/dateFormat';
@@ -748,7 +749,9 @@ export const DashboardTab: React.FC<Props> = ({
             <div className="dash-sync__rows">
               <div className="dash-sync__row"><span>الأجهزة</span><b>{demoDash ? demoDash.sync.devices : '—'}</b></div>
               <div className="dash-sync__row"><span>آخر مزامنة</span><b>{demoDash ? demoDash.sync.lastSync : (lastSyncLabel || '—')}</b></div>
-              <div className="dash-sync__row"><span>النسخ الاحتياطي</span><b>{demoDash ? demoDash.sync.backup : 'تلقائي يوميًا'}</b></div>
+              {BACKUP_TAB_ID ? (
+                <div className="dash-sync__row"><span>{BACKUP_DASHBOARD_ROW_LABEL}</span><b>{demoDash ? demoDash.sync.backup : 'تلقائي يوميًا'}</b></div>
+              ) : null}
             </div>
           </section>
 

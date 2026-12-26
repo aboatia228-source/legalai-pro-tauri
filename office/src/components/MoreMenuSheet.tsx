@@ -1,4 +1,5 @@
 import { JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
+import { BACKUP_TAB_ID } from 'virtual:legalai-backup';
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import type { TabId } from '../types';
@@ -38,7 +39,7 @@ const CATEGORY: Record<string, GroupTitle> = {
   'users-sync': 'إعدادات',
   'users-permissions': 'إعدادات',
   'mesh-sync': 'إعدادات',
-  backup: 'إعدادات',
+  ...(BACKUP_TAB_ID ? { [BACKUP_TAB_ID]: 'إعدادات' } : {}),
 };
 
 interface Props {
@@ -79,9 +80,6 @@ export const MoreMenuSheet: React.FC<Props> = ({
   const rest = NAV_ITEMS.filter((item) => {
     if (inBar.has(item.id)) return false;
     if (!canAccessModule(profile, item.id)) return false;
-    // شاشات النسخ الاحتياطي مكانها المكتب مش التليفون.
-    if (isNativeShell() && item.id === 'backup') return false;
-
     return true;
   });
 
