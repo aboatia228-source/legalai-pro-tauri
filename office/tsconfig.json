@@ -18,12 +18,19 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "virtual:legalai-judicial-ai": [
+        "src/judicial-ai/constants.ts"
+      ],
+      "virtual:legalai-judicial-ai-ui": [
+        "src/judicial-ai/index.tsx"
       ]
     },
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "resolveJsonModule": true,
-    "allowUnreachableCode": false
+    "allowUnreachableCode": false,
+    "baseUrl": "."
   },
   "include": [
     "src/**/*",

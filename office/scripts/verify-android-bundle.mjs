@@ -36,6 +36,15 @@ const FORBIDDEN = [
   'LegalDeadlinesResearcher',
   'FloatingLegalRobot',
   'judicialAiClient',
+  // محرّك الموديل وخدماته — مش على التليفون
+  'llama',
+  'gguf',
+  'Qwen3',
+  'ai-runtime',
+  'ai-retry',
+  'ai-verify',
+  'AiRuntimeBanner',
+  'الذكاء المحلي',
 ];
 // الموسوعة لازم تكون في الحزمة.
 const REQUIRED = ['encyclopedia', 'موسوعة'];
@@ -73,5 +82,5 @@ for (const token of REQUIRED) {
   }
 }
 console.log(`ANDROID_BUNDLE_SCAN files=${files.length} forbidden=${FORBIDDEN.length} failures=${failures}`);
-console.log(failures === 0 ? 'ANDROID_BUNDLE_HAS_NO_JUDICIAL_AI' : `ANDROID_BUNDLE_SCAN_FAILED ${failures}`);
+console.log(failures === 0 ? 'ANDROID_BUNDLE_NO_JUDICIAL_AI_OK' : `ANDROID_BUNDLE_SCAN_FAILED ${failures}`);
 process.exit(failures === 0 ? 0 : 1);

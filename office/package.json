@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "node scripts/prepare-ai-runtime.cjs && vite build && esbuild server.ts --bundle --platform=node --format=cjs --external:vite --external:bufferutil --external:utf-8-validate --external:pnpapi --sourcemap --outfile=dist/server.cjs && esbuild scripts/office-identity-cli.ts --bundle --platform=node --format=cjs --outfile=dist/office-identity.cjs && node scripts/copy-assistant-corpus.cjs",
+    "build": "node scripts/prepare-ai-runtime.cjs && vite build && esbuild server.ts --bundle --alias:virtual:legalai-judicial-ai=./src/judicial-ai/constants.server.ts --alias:virtual:legalai-judicial-ai-ui=./src/judicial-ai/server.ts --platform=node --format=cjs --external:vite --external:bufferutil --external:utf-8-validate --external:pnpapi --sourcemap --outfile=dist/server.cjs && esbuild scripts/office-identity-cli.ts --bundle --platform=node --format=cjs --outfile=dist/office-identity.cjs && node scripts/copy-assistant-corpus.cjs",
     "start": "node dist/server.cjs",
     "lint": "tsc --noEmit",
     "verify:separation": "node scripts/verify-separation.mjs",

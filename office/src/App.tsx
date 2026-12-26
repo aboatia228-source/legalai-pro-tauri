@@ -82,7 +82,8 @@ import { UsersPermissionsTab } from './components/UsersPermissionsTab';
 import { FieldExpensesTab } from './components/FieldExpensesTab';
 import { listUsers } from './auth/usersRepo';
 import { readHubReachability } from './lib/hubReachability';
-import { AIAssistantTab, AiRuntimeBanner, FloatingLegalRobot, JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
+import { JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
+import { AIAssistantTab, AiRuntimeBanner, FloatingLegalRobot } from 'virtual:legalai-judicial-ai-ui';
 
 export default function App() {
   // الكورة مطبوعة جوه الكروت (التصميم المعتمد) — صورة واحدة مقسّمة على الكروت.

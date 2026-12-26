@@ -12,7 +12,7 @@ import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
-import { JUDICIAL_AI_TOPBAR_BUTTON } from 'virtual:legalai-judicial-ai';
+import { JUDICIAL_AI_TOPBAR_BUTTON } from 'virtual:legalai-judicial-ai-ui';
 
 const ENTITY_LABELS: Record<string, string> = {
   client: 'موكل',

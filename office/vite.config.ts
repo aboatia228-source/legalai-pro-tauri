@@ -34,9 +34,14 @@ export default defineConfig(() => {
         // بتاعت الذكاء القضائي ما بتدخلش حزمة الهاتف أصلًا (مش إخفاء وقت تشغيل).
         name: 'legalai-judicial-ai-entry',
         resolveId(id: string) {
-          if (id !== 'virtual:legalai-judicial-ai') return null;
           const device = String(process.env.LEGALAI_TARGET || '').toLowerCase() === 'android';
-          return path.resolve(__dirname, device ? 'src/judicial-ai/stub.tsx' : 'src/judicial-ai/index.tsx');
+          if (id === 'virtual:legalai-judicial-ai') {
+            return path.resolve(__dirname, device ? 'src/judicial-ai/constants.stub.ts' : 'src/judicial-ai/constants.ts');
+          }
+          if (id === 'virtual:legalai-judicial-ai-ui') {
+            return path.resolve(__dirname, device ? 'src/judicial-ai/stub.tsx' : 'src/judicial-ai/index.tsx');
+          }
+          return null;
         },
       },
       {

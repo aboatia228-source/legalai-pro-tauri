@@ -3,6 +3,8 @@
  * وبيتعرض من الإعدادات. الترخيصان (Apache 2.0 وMIT) بيسمحوا بالاستخدام في
  * تطبيق مقفول المصدر بشرط شحن الإشعارات دي.
  */
+import { JUDICIAL_AI_NOTICES } from 'virtual:legalai-judicial-ai';
+
 export const THIRD_PARTY_NOTICES = [
   {
     name: 'ZXing Android Embedded (com.journeyapps:zxing-android-embedded 4.3.0)',
@@ -16,20 +18,9 @@ export const THIRD_PARTY_NOTICES = [
     url: 'https://github.com/zxing/zxing',
     copyright: 'Copyright (C) 2007-2013 ZXing authors',
   },
-  {
-    // محرّك الموديل المحلي اللي بيشتغل جوه البرنامج (llama-server.exe)
-    name: 'llama.cpp (llama-server)',
-    license: 'MIT License',
-    url: 'https://github.com/ggml-org/llama.cpp',
-    copyright: 'Copyright (c) 2023-2026 The ggml authors',
-  },
-  {
-    // الموديل نفسه اللي بيتنزّل على جهاز المكتب ويشتغل محلياً
-    name: 'Qwen3-4B (Q4_K_M)',
-    license: 'Apache License 2.0',
-    url: 'https://huggingface.co/Qwen/Qwen3-4B',
-    copyright: 'Alibaba Cloud — Qwen team',
-  },
+  // إشعارات محرّك الموديل (llama.cpp + Qwen) بتتضاف من سطح الذكاء: موجودة على
+  // الكمبيوتر، ومش موجودة في حزمة الأندرويد لأن المحرّك نفسه مش فيها.
+  ...JUDICIAL_AI_NOTICES,
 ] as const;
 
 export const THIRD_PARTY_LICENSE_TEXTS: Record<string, string> = {
