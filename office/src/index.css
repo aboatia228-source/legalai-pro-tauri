@@ -2785,16 +2785,21 @@ html.floor-tint-soft .app-zoom-root {
   border: 1px solid var(--app-border, rgba(148, 163, 184, 0.35)) !important;
 }
 
-/* كارت جواه جدول أو قايمة بيانات: سطح أعتم من الكارت العادي. الصفوف اللي
-   بتعدي فوق صورة خلفية المكتب كانت صعبة القراءة (المستخدم قالها ٢٦ ديسمبر).
-   الكروت العادية (بطاقات/إحصاءات) بتفضل بشفافيتها زي ما هي.
-   !important لأن قاعدتين فوق بتفرضوا الخلفية: .app-zoom-root .liquid-glass-card،
-   و[data-card-alpha-zero] .app-card.app-card (شفافية الكروت = صفر). */
-.app-zoom-root .app-card.app-card.app-card--data,
-.theme-dark .app-card.app-card.app-card--data,
-[data-card-alpha-zero] .app-card.app-card.app-card--data {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.93) 0%, rgba(30, 41, 59, 0.91) 100%) !important;
-  background-image: linear-gradient(135deg, rgba(15, 23, 42, 0.93) 0%, rgba(30, 41, 59, 0.91) 100%) !important;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+/* قرار المستخدم ٢٦ ديسمبر: كروت الشاشات كلها شبه شفافة (٠٫١٠) + ضباب خفيف
+   (4px) + ظل على النص عشان الكتابة تفضل مقروءة فوق الصورة.
+   النوافذ المنبثقة والقوايم المنسدلة والشريط السفلي بترندر بره #app-main،
+   فمابتتأثرش — تفضل معتمة زي ما هي (قرار المستخدم). */
+#app-main .app-card,
+#app-main .liquid-glass-card {
+  background: rgba(15, 23, 42, 0.10) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10) !important;
+}
+
+/* الظل على نص الكروت وعناوينها. الأيقونات SVG مش بتاخده، والشريط السفلي بره. */
+#app-main .app-card *,
+#app-main .liquid-glass-card * {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 1px rgba(0, 0, 0, 0.5);
 }
