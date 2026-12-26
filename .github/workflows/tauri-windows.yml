@@ -101,6 +101,16 @@ jobs:
           $size = (Get-ChildItem $dst -Recurse | Measure-Object -Property Length -Sum).Sum
           Write-Host ("AI_RUNTIME_BUNDLED: {0} بايت" -f $size)
 
+      - name: كود الغلاف لازم يكمبايل قبل أي نسخة (cargo check)
+        working-directory: tauri/src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # خطوة إجبارية: أي خطأ في main.rs (زي هيدر سر المكتب في فحص الصحة)
+          # بيوقف البناء هنا بسرعة وبرسالة واضحة، مش وسط بناء المثبّت.
+          cargo check --all-targets
+          if ($LASTEXITCODE -ne 0) { Write-Error 'كود الغلاف مش بيكمبايل — مفيش نسخة'; exit 1 }
+
       - name: بناء Tauri بالحزمة
         working-directory: tauri/src-tauri
         shell: pwsh
