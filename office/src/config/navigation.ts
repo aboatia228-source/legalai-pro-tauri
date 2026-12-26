@@ -181,10 +181,4 @@ export const NAV_ITEMS: NavEntry[] = [
   ...(JUDICIAL_AI_NAV_ITEM ? [JUDICIAL_AI_NAV_ITEM as NavEntry] : []),
 ];
 
-/** الشاشات اللي بتظهر في شريط «المزيد» على التليفون. */
-
-
-/** شاشات مش بتظهر على التليفون المربوط أصلاً: مكانها المكتب. */
-
-
 export const navById = (id: TabId): NavEntry | undefined => NAV_ITEMS.find((item) => item.id === id);

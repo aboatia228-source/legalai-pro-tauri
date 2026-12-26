@@ -55,7 +55,6 @@ import { SectionHeaderBar } from './ui/SectionHeaderBar';
 
 interface Props {
   themeMode: ThemeMode;
-  palette: Palette;
   opacity: number;
   cardBlur: number;
   onUpdateCardBlur: (value: number) => void;
@@ -66,7 +65,6 @@ interface Props {
   clientsBasePath?: string;
   profile: LawyerProfile;
   onUpdateThemeMode: (mode: ThemeMode) => void;
-  onUpdatePalette: (palette: Palette) => void;
   onUpdateOpacity: (val: number) => void;
   onUpdateUiZoom?: (val: number, options?: { silent?: boolean }) => void;
   onResetUiZoom?: () => void;
@@ -95,7 +93,6 @@ interface Props {
 
 export const SettingsTab: React.FC<Props> = ({
   themeMode,
-  palette,
   opacity,
   cardBlur,
   onUpdateCardBlur,
@@ -106,7 +103,6 @@ export const SettingsTab: React.FC<Props> = ({
   clientsBasePath = DEFAULT_CLIENTS_BASE_PATH,
   profile,
   onUpdateThemeMode,
-  onUpdatePalette,
   onUpdateOpacity,
   onUpdateUiZoom,
   onResetUiZoom,

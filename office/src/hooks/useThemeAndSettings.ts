@@ -497,15 +497,6 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     snapPaletteToMode('dark');
   }, [setThemeMode, snapPaletteToMode]);
 
-  const handleUpdatePalette = useCallback((pal: Palette) => {
-    setPalette(pal);
-    localStorage.setItem('app_system_palette', pal);
-    const mode = PALETTE_CONFIGS[pal]?.mode || 'light';
-    setThemeMode(mode);
-    localStorage.setItem('app_active_theme', mode);
-    showToast(`🎨 تم تفعيل الثيم: ${PALETTE_LABELS[pal] || pal}`);
-  }, [showToast]);
-
   const handleUpdateOpacity = useCallback((val: number) => {
     setOpacity(val);
     localStorage.setItem('app_glass_opacity', val.toString());
@@ -613,7 +604,6 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     orbBackgrounds,
     handleToggleSidebar,
     handleUpdateThemeMode,
-    handleUpdatePalette,
     handleUpdateOpacity,
     handleUpdateUiZoom,
     handleResetUiZoom,

@@ -1317,7 +1317,6 @@ export default function App() {
                 clientsBasePath={settings.clientsBasePath}
                 profile={settings.profile}
                 onUpdateThemeMode={settings.handleUpdateThemeMode}
-                onUpdatePalette={settings.handleUpdatePalette}
                 onUpdateOpacity={settings.handleUpdateOpacity}
                 onUpdateUiZoom={settings.handleUpdateUiZoom}
                 onResetUiZoom={settings.handleResetUiZoom}
@@ -1394,7 +1393,7 @@ export default function App() {
                 officeName={settings.profile.title || settings.profile.name || 'مكتب المحامي الرقمي'}
                 onIngestMeshRecords={sync.handleIngestMeshRecords}
                 onOpenUsersPermissions={() => { setUsersSyncTab('users'); setActiveTab('users-sync'); }}
-                backupProps={makeBackupPanelProps({ openBackup: () => setActiveTab(BACKUP_TAB_ID as TabId), actions: store.backup, beforeCreate: sync.syncFullSnapshotToDesktopDb })}
+                backupProps={makeBackupPanelProps({ openBackup: () => setActiveTab(BACKUP_TAB_ID as TabId) })}
                 onApprovalsListChange={sync.syncPendingApprovalsState}
                 onTriggerSync={sync.handleManualSync}
                 syncStatus={sync.syncStatus}

@@ -17,12 +17,12 @@ export const BACKUP_DASHBOARD_ROW_LABEL = 'النسخ الاحتياطي';
  * حوامل خصائص لوحات النسخ الاحتياطي: الأسماء دي (onExportJsonBackup…) بتفضل
  * في الحزمة كأسماء خصائص، فمكانها هنا — سطح الكمبيوتر. نسخة الأندرويد بترجّع {}.
  */
-export function makeBackupPanelProps(input: { openBackup?: () => void; actions?: any; beforeCreate?: any }) {
+export function makeBackupPanelProps(input: { openBackup?: () => void }) {
+  // اللي بتقراه الشاشة فعلاً: onOpenBackupScreen بس (BackupSettingsSection).
+  // onExportJsonBackup/onImportJsonBackup/onBeforeCreateBackup كانوا بيتولدوا
+  // ومحدش بيقراهم — تصدير واستيراد JSON مكانهم JsonBackupCard في شاشة النسخ.
   return {
     onOpenBackupScreen: input.openBackup,
-    onBeforeCreateBackup: input.beforeCreate,
-    onExportJsonBackup: input.actions?.handleExportBackup,
-    onImportJsonBackup: input.actions?.handleImportBackup,
   };
 }
 

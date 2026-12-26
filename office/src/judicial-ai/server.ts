@@ -9,7 +9,6 @@ export const JUDICIAL_AI_TAB_ID = 'ai-assistant' as const;
 export const AIAssistantTab = null;
 export const AiRuntimeBanner = null;
 export const FloatingLegalRobot = null;
-export const JUDICIAL_AI_TOPBAR_BUTTON = null;
 export const JUDICIAL_AI_BAR = { label: 'الذكاء القضائي' } as const;
 export const JUDICIAL_AI_NAV_ITEM = null;
 export const JUDICIAL_AI_NOTICES = [
