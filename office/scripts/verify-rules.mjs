@@ -12,6 +12,7 @@ const rules = [
   ['صلاحيات الأدوار الستة (١١ بند)', 'scripts/uitest/permission-matrix-proof.mjs'],
   ['المالية والمصروف الميداني وقيد الاطلاع', 'scripts/uitest/finance-review-matrix-proof.mjs'],
   ['المحامي يعدّل اللي كتبه بس وما بيحذفش', 'scripts/uitest/lawyer-ownership-proof.mjs'],
+  ['الإعلانات والتنفيذ: المحامي بيضيف ويعدّل سجله، والحذف وتعديل سجل زميله مرفوضين بالاسم', 'scripts/uitest/lawyer-notices-write.mjs'],
   ['مدير الفرع شايف كل الموكلين والقضايا', 'scripts/uitest/branch-scope-check.mjs'],
   ['المخزن اللي ما اتحمّلش ما بيتخدمش فاضي', 'scripts/uitest/store-guard-test.mjs'],
   ['الكتابة على المخزن ما بتطلعش ملف نصّه مكتوب', 'scripts/uitest/store-atomicity-test.mjs'],

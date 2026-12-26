@@ -4262,7 +4262,12 @@ async function startServer() {
         const actorProfile = hubActorOf(req).profile || null;
         const actorUid = String(actorProfile?.uid || deviceRow?.uid || '');
         const actorName = String(actorProfile?.displayName || deviceRow?.lawyerName || '');
-        const ownerEditableKeys = ['sessions', 'hearings', 'reviewCases'];
+        // الإعلانات والتنفيذ كمان: المحامي بيضيف ويعدّل (الوثيقة الهندسية ٤.٤)،
+        // فالسجل الجديد لازم يتختم بـcreated_by_uid، وتعديل سجل حد تاني يتوقف
+        // SESSION_OWNER_ONLY، والحذف يفضل DELETE_REQUIRES_MANAGER. من غير
+        // الإضافة دي الإعلانات كانت بتتحفظ بلا مالك، فأي محامي كان يقدر يعدّل
+        // إعلان زميله — مقاس في lawyer-notices-write.
+        const ownerEditableKeys = ['sessions', 'hearings', 'reviewCases', 'executions'];
         const editableFields = ['date', 'no', 'client', 'clientName', 'caseId', 'caseNo', 'court', 'action', 'requiredAction', 'decision', 'chamber', 'notes', 'status', 'isArchived'];
         const rowSig = (row: any) => editableFields.map((f) => String(row?.[f] ?? '')).join('|');
         for (const key of ownerEditableKeys) {

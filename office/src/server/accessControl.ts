@@ -439,7 +439,13 @@ function dropClosedModuleKeys(payload: any, profile: RoleProfile): any {
       'document_loans',
       'notebook_notes',
     ];
-    const MANAGER_ONLY_KEYS = ['executions', 'borrowings', 'legal_actions', 'document_loans'];
+    // فصل الكتابة عن الإدارة (الوثيقة الهندسية، بند ٤.٤ و٩.٣):
+    // المحامي المساعد بيضيف ويعدّل الإعلانات والتنفيذ والإجراءات القانونية —
+    // ده شغله. اللي محجوز للمدير العام هو الحذف والاعتماد وإدارة الاستعارات،
+    // والاتنين ليهم حراسهم (DELETE_REQUIRES_MANAGER و reviews/decide)، وملكية
+    // السجل بتتحقق في enforceLawyerWriteRules (SESSION_OWNER_ONLY).
+    // القائمة دي للإدارة بس: الاستعارات وإعارة المستندات.
+    const MANAGER_ONLY_KEYS = ['borrowings', 'document_loans'];
     listKeys.forEach((key) => {
       if (!Array.isArray(data[key])) return;
       out[key] = data[key].filter((row: any) => {
