@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrainCircuit, CalendarDays, Coins, Eye, FolderTree, Home, Landmark, Menu, Users, Wallet } from 'lucide-react';
 import type { TabId } from '../types';
+import { isJudicialAiAvailable } from '../lib/judicialAiAvailability';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { navById } from '../config/navigation';
 
@@ -54,7 +55,7 @@ const ICONS: Partial<Record<TabId, React.ElementType>> = {
 
 /** الأقسام اللي بتقعد في الشريط نفسه — مصدر واحد للشريط ولقائمة «المزيد». */
 export function bottomBarIds(profile: RoleProfile | null): TabId[] {
-  const wanted = PRIMARY_IDS.filter((id) => canAccessModule(profile, id));
+  const wanted = PRIMARY_IDS.filter((id) => canAccessModule(profile, id) && (id !== 'ai-assistant' || isJudicialAiAvailable()));
   const withFallback = wanted.includes('finance') ? wanted : [...wanted, 'field-expenses' as TabId];
   // تمانية أقسام + «المزيد»: الشريط بيتضيّق بالـCSS مش بالقص.
   return withFallback.slice(0, 8);

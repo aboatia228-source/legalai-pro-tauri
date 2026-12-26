@@ -85,6 +85,7 @@ import { UsersPermissionsTab } from './components/UsersPermissionsTab';
 import { FieldExpensesTab } from './components/FieldExpensesTab';
 import { listUsers } from './auth/usersRepo';
 import { readHubReachability } from './lib/hubReachability';
+import { isJudicialAiAvailable } from './lib/judicialAiAvailability';
 
 export default function App() {
   // الكورة مطبوعة جوه الكروت (التصميم المعتمد) — صورة واحدة مقسّمة على الكروت.
@@ -790,7 +791,7 @@ export default function App() {
             lastSuccessfulUploadAt={sync.lastSuccessfulUploadAt}
             onTriggerSync={sync.handleManualSync}
             onOpenPhoneFiles={() => modals.setIsPhoneFilesOpen(true)}
-            onOpenAIAssistant={() => setActiveTab('ai-assistant')}
+            onOpenAIAssistant={isJudicialAiAvailable() ? () => setActiveTab('ai-assistant') : undefined}
             pendingApprovals={sync.pendingApprovals}
             onNavigateToApprovals={sync.handleNavigateToApprovals}
             roleProfile={roleProfile}
@@ -1117,7 +1118,7 @@ export default function App() {
               />
             )}
 
-            {activeTab === 'ai-assistant' && canAccess('ai-assistant') && (
+            {activeTab === 'ai-assistant' && canAccess('ai-assistant') && isJudicialAiAvailable() && (
               <AIAssistantTab {...aiAssistantProps} />
             )}
 
@@ -1149,6 +1150,8 @@ export default function App() {
                 onNavigateCases={() => setActiveTab('cases')}
                 onNavigateClients={() => setActiveTab('clients')}
                 onOpenAIStudio={(cat, title) => {
+                  // على الجهاز مفيش ذكاء قضائي: الطلب ده ما بيعملش حاجة.
+                  if (!isJudicialAiAvailable()) return;
                   modals.setAiStudioInitialCategory(cat || 'civil');
                   modals.setAiStudioInitialType(title || '');
                   setActiveTab('ai-assistant');
@@ -1795,6 +1798,7 @@ export default function App() {
           modals.setIsTransactionModalOpen(true);
         }}
         onOpenJudicialDraft={(seed) => {
+          if (!isJudicialAiAvailable()) return;
           setAiDraftSeed({ ...seed, id: Date.now() });
           setActiveTab('ai-assistant');
         }}

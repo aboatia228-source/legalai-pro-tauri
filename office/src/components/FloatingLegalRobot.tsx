@@ -125,7 +125,7 @@ const TAB_KEYWORDS: Array<{ tab: TabId; words: string[] }> = [
   { tab: 'notes', words: ['المفكره', 'الملاحظات'] },
   { tab: 'execution-notices', words: ['الاعلانات', 'التنفيذ', 'المحضرين'] },
   { tab: 'borrowing', words: ['الاعاره', 'اعاره المستندات'] },
-  { tab: 'ai-assistant', words: ['استوديو الصياغه', 'الذكاء القضائي', 'صياغه الدعاوي'] },
+
   { tab: 'gov-browser', words: ['المتصفح الحكومي', 'المواقع الحكوميه'] },
   { tab: 'encyclopedia', words: ['الموسوعه', 'مفاتيح الاجراءات'] },
   { tab: 'mesh-sync', words: ['المزامنه', 'الربط الشبكي'] },

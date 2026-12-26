@@ -4,6 +4,7 @@ import type { TabId } from '../types';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { NAV_ITEMS } from '../config/navigation';
+import { isJudicialAiAvailable } from '../lib/judicialAiAvailability';
 import { isNativeShell } from '../lib/hubEndpoint';
 import { bottomBarIds } from './BottomBar';
 
@@ -80,6 +81,8 @@ export const MoreMenuSheet: React.FC<Props> = ({
     if (!canAccessModule(profile, item.id)) return false;
     // شاشات النسخ الاحتياطي مكانها المكتب مش التليفون.
     if (isNativeShell() && item.id === 'backup') return false;
+    // الذكاء القضائي على نسخة الكمبيوتر بس (الوثيقة الهندسية، بند ٦).
+    if (item.id === 'ai-assistant' && !isJudicialAiAvailable()) return false;
     return true;
   });
 
