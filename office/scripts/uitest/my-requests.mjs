@@ -200,6 +200,18 @@ const navPath = await clickNavRequests(page);
 await page.waitForTimeout(2000);
 const navOpened = await page.evaluate(() => Boolean(document.querySelector('[data-my-requests="1"]')));
 check('عنصر «طلباتي» في الشريط بيفتح الشاشة', navOpened, `via=${navPath}`);
+// الرجوع للشاشة بيرجّع آخر حالة كانت مفتوحة (محرر/مسودات)، مش قايمة القوالب.
+// عشان الفحوصات الجاية عن المكتبة نفسها، بنفتح تبويب «القوالب» صراحةً.
+if (!(await page.$('[data-mr-count="1"]'))) {
+  const templatesTab = page.locator('button', { hasText: 'القوالب' }).first();
+  if (await templatesTab.count()) { await templatesTab.click().catch(() => {}); }
+  for (let i = 0; i < 40; i += 1) {
+    if (await page.$('[data-mr-count="1"]')) break;
+    await page.waitForTimeout(250);
+  }
+}
+const backOnTemplates = Boolean(await page.$('[data-mr-count="1"]'));
+check('الرجوع للشاشة بيفتح قايمة القوالب بالعدّاد', backOnTemplates, backOnTemplates ? '' : 'مفيش عدّاد بعد ١٠ ثواني');
 
 const counterText = async () =>
   page.evaluate(() => (document.querySelector('[data-mr-count="1"]')?.textContent || '').replace(/\s+/g, ' ').trim());
