@@ -1406,8 +1406,8 @@ html.theme-dark .app-bottombar {
 
 html.theme-dark .liquid-glass-card,
 html.theme-dark .app-card {
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 /* النص فوق الأرضية: ظل خفيف يرفع تباين الحروف من غير ما نلمس الصورة،
