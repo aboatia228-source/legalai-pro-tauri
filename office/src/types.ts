@@ -318,7 +318,9 @@ export interface DeviceRecord {
   count: number;
 }
 
-export type Palette = 'rgold' | 'lgreen' | 'cblue' | 'rburgundy';
+// ثيم واحد: الأزرق المؤسسي. أسماء اللوحات القديمة لسه بتتقرا من الإعدادات
+// المحفوظة وبتتحوّل للأزرق (LEGACY_PALETTE_MAP) — مفيش لوحة تانية في الكود.
+export type Palette = 'cblue';
 export type ThemeMode = 'dark' | 'light';
 
 export interface DocumentItem {

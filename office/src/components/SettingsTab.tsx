@@ -306,56 +306,7 @@ export const SettingsTab: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Palette selector */}
-          <div className="p-4 liquid-glass rounded-xl border border-slate-200/70 dark:border-white/10 space-y-2.5">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-300 block">
-              ثيمات المكتب (الزجاج السائل):
-            </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2 pt-0.5">
-              {THEME_ORDER.map((id) => {
-                const cfg = PALETTE_CONFIGS[id];
-                const active = palette === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => onUpdatePalette(id)}
-                    title={cfg.label}
-                    className={`text-right rounded-xl border px-2.5 py-2 transition-all cursor-pointer ${
-                      active
-                        ? 'border-[var(--accent-primary)] shadow-[0_0_14px_var(--accent-glow)] scale-[1.02]'
-                        : 'border-slate-200/70 dark:border-white/10 hover:border-[var(--accent-border)]'
-                    }`}
-                    style={{ background: cfg.appBg }}
-                  >
-                    <span className="flex items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold" style={{ color: cfg.appText }}>
-                        {cfg.label}
-                      </span>
-                      {active && (
-                        <span
-                          className="text-[9px] font-bold rounded px-1 py-0.5"
-                          style={{ background: cfg.primary, color: cfg.appOnPrimary }}
-                        >
-                          مفعّل
-                        </span>
-                      )}
-                    </span>
-                    <span className="flex items-center gap-1 mt-1.5">
-                      <span className="w-3.5 h-3.5 rounded-full border" style={{ background: cfg.primary, borderColor: cfg.glassEdge }} />
-                      <span className="w-3.5 h-3.5 rounded-full border" style={{ background: cfg.appSidebar, borderColor: cfg.glassEdge }} />
-                      <span className="w-3.5 h-3.5 rounded-full border" style={{ background: cfg.appSurface, borderColor: cfg.appBorder }} />
-                      <span className="w-3.5 h-3.5 rounded-full border" style={{ background: cfg.appMuted, borderColor: cfg.appBorder }} />
-                      <span className="text-[9px] mr-1" style={{ color: cfg.appMuted }}>
-                        {cfg.mode === 'dark' ? 'غامق' : 'فاتح'}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
+          {/* اختيار اللوحات اتشال: الثيم واحد (أزرق مؤسسي) — مفيش مبدّل ثيم. */}
                     {/* الوضع الفاتح/الغامق بقى جزء من الثيم نفسه (خمسة ثيمات فوق). */}
         </div>
 

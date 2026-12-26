@@ -57,75 +57,6 @@ export interface PaletteCssConfig {
 }
 
 export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
-  rgold: {
-    // الذهبي اتشال بالكامل بكلام المستخدم (12:04): بدله بني وقور هادي.
-    // المفتاح فضل rgold عشان الإعدادات المحفوظة عند الناس تفضل تشتغل.
-    label: 'الذهبي الملكي',
-    // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب 23 ديسمبر).
-    dark: { bg: '#14130F', surface: '#1C1911', text: '#E8E0CE', muted: '#888078', border: '#454137' },
-    mode: 'light',
-    // بني وقور فاتح كفاية إن النص الغامق عليه يبقى مقروء (5.3:1 مقاسة).
-    primary: '#A88030',
-    primaryHover: '#B68E3E',
-    glow: 'rgba(168, 128, 48, 0.26)',
-    border: 'rgba(168, 128, 48, 0.40)',
-    bgSubtle: 'rgba(168, 128, 48, 0.12)',
-    text: '#A88030',
-    rgb: '168, 128, 48',
-    primaryDark: '#A9773F',
-    primaryHoverDark: '#B98A57',
-    textDark: '#C8A030',
-    onPrimaryDark: '#FFF6EC',
-    gradient: 'linear-gradient(135deg, #C9A16B 0%, #B98A57 45%, #A9773F 100%)',
-    gradientDark: 'linear-gradient(135deg, #B98A57 0%, #A9773F 55%, #8A5A33 100%)',
-    // أبيض تلجي بلمسة باردة — خلفية الثيم الفاتح (اختيار المستخدم 24 ديسمبر 2026).
-    appBg: '#F5F9FC',
-    appSurface: '#FFFFFF',
-    appSidebar: '#0B111A',
-    appText: '#302820',
-    appMuted: '#686058',
-    // حد فاتح مشتق من الخلفية الباردة (مش رمادي غامق).
-    appBorder: '#DDE5EC',
-    appOnPrimary: '#1A1A1A',
-    buttonBg: '#A88030',
-    glassFill: 'rgba(255, 255, 255, 0.09)',
-    glassFillSoft: 'rgba(255, 255, 255, 0.06)',
-    glassEdge: 'rgba(255, 255, 255, 0.14)',
-    glassShadow: '0 18px 44px -20px rgba(0, 0, 0, 0.78), 0 2px 10px -4px rgba(0, 0, 0, 0.5)',
-    glassInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.10)',
-    sidebarText: '#F3EDE1',
-    sidebarMuted: '#8A94A6',
-  },
-  lgreen: {
-    label: 'الأخضر',
-    // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب 23 ديسمبر).
-    dark: { bg: '#12231B', surface: '#172E22', text: '#E8F8F0', muted: '#809088', border: '#41564B' },
-    mode: 'light',
-    primary: '#408060',
-    primaryHover: '#4E8E6E',
-    glow: 'rgba(64, 128, 96, 0.26)',
-    border: 'rgba(64, 128, 96, 0.40)',
-    bgSubtle: 'rgba(64, 128, 96, 0.12)',
-    text: '#408060',
-    // في الوضع الغامق لون الأكسنت لازم يفتح عشان يبان على الخلفية الغامقة.
-    textDark: '#108848',
-    rgb: '64, 128, 96',
-    appBg: '#F2F6F5',
-    appSurface: '#FAFCFB',
-    appSidebar: '#16301F',
-    appText: '#283830',
-    appMuted: '#687270',
-    appBorder: '#DDE1DF',
-    appOnPrimary: '#FFFFFF',
-    buttonBg: '#307050',
-    glassFill: 'rgba(255, 255, 255, 0.66)',
-    glassFillSoft: 'rgba(255, 255, 255, 0.55)',
-    glassEdge: 'rgba(255, 255, 255, 0.60)',
-    glassShadow: '0 18px 44px -22px rgba(20, 42, 30, 0.22), 0 2px 10px -4px rgba(20, 42, 30, 0.08)',
-    glassInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.80)',
-    sidebarText: '#EAF1EC',
-    sidebarMuted: '#9DB0A3',
-  },
   cblue: {
     label: 'الأزرق',
     // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب 23 ديسمبر).
@@ -156,43 +87,11 @@ export const PALETTE_CONFIGS: Record<Palette, PaletteCssConfig> = {
     sidebarText: '#E9EEF7',
     sidebarMuted: '#9BA8C0',
   },
-  rburgundy: {
-    label: 'البرجندي',
-    // نسخة ليلية بنفس هوية اللون بدرجة غامقة (قرار صاحب المكتب 23 ديسمبر).
-    dark: { bg: '#1B0F13', surface: '#221216', text: '#F0E0E0', muted: '#8E777E', border: '#4B3B3E' },
-    mode: 'light',
-    // برجندي حريري (12:48): أغمق وأنضف، ولمعة حرير في التدرّج.
-    primary: '#903048',
-    primaryHover: '#9E3E56',
-    glow: 'rgba(144, 48, 72, 0.26)',
-    border: 'rgba(144, 48, 72, 0.40)',
-    bgSubtle: 'rgba(144, 48, 72, 0.12)',
-    text: '#903048',
-    // في الوضع الغامق لون الأكسنت لازم يفتح عشان يبان على الخلفية الغامقة.
-    textDark: '#A53D52',
-    gradient: 'linear-gradient(135deg, #7A2740 0%, #5C1A2B 55%, #451320 100%)',
-    rgb: '144, 48, 72',
-    appBg: '#F7F3F4',
-    appSurface: '#FDFBFC',
-    appSidebar: '#3B1019',
-    appText: '#282020',
-    appMuted: '#756D6D',
-    appBorder: '#DFDCDD',
-    appOnPrimary: '#FFFFFF',
-    buttonBg: '#802038',
-    glassFill: 'rgba(255, 255, 255, 0.66)',
-    glassFillSoft: 'rgba(255, 255, 255, 0.55)',
-    glassEdge: 'rgba(255, 255, 255, 0.60)',
-    glassShadow: '0 18px 44px -22px rgba(60, 20, 26, 0.22), 0 2px 10px -4px rgba(60, 20, 26, 0.08)',
-    glassInset: 'inset 0 1px 0 rgba(255, 255, 255, 0.80)',
-    sidebarText: '#F6E9EA',
-    sidebarMuted: '#C09AA1',
-  },
 };
 
 // كل لون له نسختين (فاتح/ليلي). rburgundydark فضل في النوع عشان القيم
 // المحفوظة عند الناس، بس مش في قائمة الثيمات.
-export const THEME_ORDER: Palette[] = ['rgold', 'lgreen', 'cblue', 'rburgundy'];
+export const THEME_ORDER: Palette[] = ['cblue'];
 
 /**
  * قرار صاحب المكتب (23 ديسمبر): الوضع الليلي **مجموعتين بس** — البني الوقور
@@ -200,8 +99,8 @@ export const THEME_ORDER: Palette[] = ['rgold', 'lgreen', 'cblue', 'rburgundy'];
  * زي ما هي في الوضع الفاتح.
  */
 export const PALETTES_BY_MODE: Record<'light' | 'dark', Palette[]> = {
-  light: ['rgold', 'lgreen', 'cblue', 'rburgundy'],
-  dark: ['rgold', 'lgreen', 'cblue', 'rburgundy'],
+  light: ['cblue'],
+  dark: ['cblue'],
 };
 export const palettesForMode = (mode: 'light' | 'dark'): Palette[] => PALETTES_BY_MODE[mode] || PALETTES_BY_MODE.light;
 
@@ -216,12 +115,16 @@ export const PALETTE_LABELS: Record<Palette, string> = THEME_ORDER.reduce(
 
 /** Old saved values from before the five-theme set. */
 export const LEGACY_PALETTE_MAP: Record<string, Palette> = {
-  gold: 'rgold',
+  // كل اسم لوحة قديم بيتحوّل للأزرق المؤسسي (الثيم الواحد).
+  gold: 'cblue',
   blue: 'cblue',
-  emerald: 'lgreen',
-  crimson: 'rburgundy',
-  elight: 'rgold',
-  rburgundydark: 'rburgundy',
+  emerald: 'cblue',
+  crimson: 'cblue',
+  elight: 'cblue',
+  rburgundydark: 'cblue',
+  rgold: 'cblue',
+  lgreen: 'cblue',
+  rburgundy: 'cblue',
 };
 
 export const ORB_BACKGROUNDS_BY_PALETTE: Record<Palette, { orb1: string; orb2: string; orb3: string }> =

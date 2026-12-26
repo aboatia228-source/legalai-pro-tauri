@@ -1457,7 +1457,7 @@ export default function App() {
             // الشريطان بره .app-zoom-root، فقواعد CSS بتاعة الثيم بتتغلب على
             // المتغيرات اللي على :root — بنحطها هنا صريح عشان ألوان الليلي
             // (الباهت/السطح/الحدود) توصل للشريطين في كل بلِت.
-            const cfg: any = PALETTE_CONFIGS[settings.palette as keyof typeof PALETTE_CONFIGS] || PALETTE_CONFIGS.rgold;
+            const cfg: any = PALETTE_CONFIGS[settings.palette as keyof typeof PALETTE_CONFIGS] || PALETTE_CONFIGS.cblue;
             const d = settings.themeMode === 'dark' ? cfg?.dark : null;
             const vars: Record<string, string | undefined> = d
               ? { '--app-bg': d.bg, '--app-surface': d.surface, '--app-text': d.text, '--app-muted': d.muted, '--app-border': d.border }

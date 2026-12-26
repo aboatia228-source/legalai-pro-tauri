@@ -269,7 +269,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     try {
       // خلفية الصفحة بلون الباليت نفسه، مش لون ثابت — عشان الثيم الدافي الغامق
       // (والبرجندي) ما يطلعوش خلفية زرقاء تحت الزجاج.
-      const bgCfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.rgold;
+      const bgCfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.cblue;
       document.body.style.setProperty(
         'background-color',
         bgCfg.appBg || (themeMode === 'dark' ? '#030712' : '#f6f7f9'),
@@ -305,7 +305,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     // البلور اللي المستخدم ظابطه: الكروت والقوايم ولوحة الإشعارات بتقراه.
     root.style.setProperty('--card-blur', `${Math.max(0, Math.min(12, Math.round(cardBlur)))}px`);
 
-    const cfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.rgold;
+    const cfg = PALETTE_CONFIGS[palette] || PALETTE_CONFIGS.cblue;
     // اللوحة ممكن يكون لها نسخة أغمق للوضع الغامق (الذهب مثلًا) عشان ما تلمعش.
     const isDarkMode = themeMode === 'dark';
     // نسخة كل لون الليلية: نفس هوية اللون بدرجة غامقة (خلفية/سطح/نص/باهت/حدود).
@@ -457,7 +457,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   useEffect(() => { if (!preferencesReadable) return; writeOfficeCache('pro_client_settlements', clientSettlements); }, [clientSettlements, preferencesReadable]);
 
   const orbBackgrounds = useMemo(() => {
-    return ORB_BACKGROUNDS_BY_PALETTE[palette] || ORB_BACKGROUNDS_BY_PALETTE.rgold;
+    return ORB_BACKGROUNDS_BY_PALETTE[palette] || ORB_BACKGROUNDS_BY_PALETTE.cblue;
   }, [palette]);
 
   const handleToggleSidebar = useCallback(() => {
