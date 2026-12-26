@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPORT_ONLY = process.argv.includes('--report');
-const DIRS = ['src', 'electron', 'server'];
+const DIRS = ['src', 'node-services', 'server'];
 const EXTS = new Set(['.ts', '.tsx', '.cjs', '.mjs', '.js']);
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'release', '.git']);
 // ملفات مولّدة من مصدر واحد: مش نسخة تانية من الكود.

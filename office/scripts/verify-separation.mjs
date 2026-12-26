@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 // fileURLToPath بدل pathname: على ويندوز pathname بيرجّع /D:/a/... فيبقى المسار
 // D:\D:\a\... والفحص كان بيفشل قبل ما يبدأ.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SRC_DIRS = ['src', 'electron', 'server'];
+const SRC_DIRS = ['src', 'node-services', 'server'];
 const EXTS = ['.ts', '.tsx', '.cjs', '.mjs', '.js'];
 const FORBIDDEN_NAMES = ['DesktopPairingForm', 'PairingScanner', 'PairingSettingsSection'];
 

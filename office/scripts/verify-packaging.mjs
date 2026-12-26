@@ -15,7 +15,7 @@ if (!resources.some((r) => String(r).startsWith('resources/'))) {
   process.exit(1);
 }
 // الوركفلو بينسخ الدليل كله، فالمكافئ لمصفوفة electron-builder هو المجلد ده.
-const patterns = ['node-services/**/*'];
+const patterns = ['node-services/**/*', 'server/**/*'];
 
 // نفس اختصار globs اللي مستخدمة: electron/**/*, shared/**/*, dist/**/*، مع ! للاستثناء.
 const toRegex = (glob) => {
@@ -60,7 +60,7 @@ const walk = (dir) => {
 };
 
 const problems = [];
-const mainFiles = walk(path.join(root, 'electron')).filter((f) => f.endsWith('.cjs') || f.endsWith('.js'));
+const mainFiles = walk(path.join(root, 'node-services')).filter((f) => f.endsWith('.cjs') || f.endsWith('.js'));
 for (const file of mainFiles) {
   const source = fs.readFileSync(file, 'utf8');
   const relFromRoot = path.relative(root, file);

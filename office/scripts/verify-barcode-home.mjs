@@ -19,7 +19,7 @@ const walk = (dir, out = []) => {
   }
   return out;
 };
-const files = [...walk(path.join(root, 'src')), ...walk(path.join(root, 'electron')), ...walk(path.join(root, 'scripts'))];
+const files = [...walk(path.join(root, 'src')), ...walk(path.join(root, 'node-services')), ...walk(path.join(root, 'scripts'))];
 const ALLOWED = new Set([
   path.join(root, 'src/lib/pairingScan.ts'),
   path.join(root, 'src/lib/pairingQr.ts'),

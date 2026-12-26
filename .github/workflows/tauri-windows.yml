@@ -78,7 +78,12 @@ jobs:
           # بيشغّلها بـnode الـsidecar، فلازم تكون جوه الحزمة.
           $resElectron = 'tauri/src-tauri/resources/electron'
           New-Item -ItemType Directory -Force -Path $resElectron | Out-Null
-          Copy-Item 'office/electron/*.cjs' $resElectron -Force
+          Copy-Item 'office/node-services/*.cjs' $resElectron -Force
+          # node-services/tauriBackup.cjs بيطلب ../server/sealedText.cjs، ولازم
+          # الملف ده يكون جوه الحزمة بنفس المسار النسبي وإلا الحزمة تقع وقت التشغيل.
+          $resServer = 'tauri/src-tauri/resources/server'
+          New-Item -ItemType Directory -Force -Path $resServer | Out-Null
+          Copy-Item 'office/server/*.cjs' $resServer -Force -ErrorAction SilentlyContinue
           Write-Host ("ELECTRON_SCRIPTS: {0} ملف" -f (Get-ChildItem $resElectron -Filter *.cjs).Count)
           New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data' | Out-Null
           if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }

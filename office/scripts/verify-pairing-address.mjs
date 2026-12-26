@@ -23,7 +23,7 @@ const walk = (dir, out = []) => {
   return out;
 };
 
-const files = [...walk('src'), ...walk('server'), ...walk('electron')];
+const files = [...walk('src'), ...walk('server'), ...walk('node-services')];
 
 // ١) مفيش نداء ربط على مسار نسبي (same-origin): ده معناه الربط على الجهاز نفسه.
 const relativePair = files.filter((f) => /rawRequest\(\s*['"`]\/api\/access\/pair-device/.test(read(f)));
