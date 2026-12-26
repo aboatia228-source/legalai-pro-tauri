@@ -52,7 +52,7 @@ if (raw.trim()) {
   };
   // نفس اللي App بيفكّه من الدالة الحقيقية.
   need('useBackupState', out.useBackupState, ['state', 'setState', 'error']);
-  need('useBackupJsonActions', out.useBackupJsonActions, ['handleExportBackup', 'handleImportBackup']);
+  need('useBackupJsonActions', out.useBackupJsonActions, []);
   need('makeBackupPanelProps', out.makeBackupPanelProps, []);
   need('makeBackupScreenProps', out.makeBackupScreenProps, []);
 }

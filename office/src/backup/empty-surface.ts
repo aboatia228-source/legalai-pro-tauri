@@ -25,10 +25,14 @@ export function useEmptyBackupState(): {
   return { state: null, setState: () => undefined, error: '' };
 }
 
-/** نفس شكل useBackupJsonActions: { handleExportBackup, handleImportBackup }. */
+/**
+ * نفس شكل useBackupJsonActions: الخاصيتين اختياريتين في النوع (والمستدعي بياخد
+ * undefined عادي)، فبنرجّع كائن فاضي. الأسماء نفسها ممنوعة تظهر في حزمة
+ * التليفون — بوابة الحزمة بتعدّ ٤٣ اسم من سطح النسخ الاحتياطي ولازم يكونوا صفر.
+ */
 export function useEmptyBackupActions(): {
-  handleExportBackup: undefined;
-  handleImportBackup: undefined;
+  handleExportBackup?: undefined;
+  handleImportBackup?: undefined;
 } {
-  return { handleExportBackup: undefined, handleImportBackup: undefined };
+  return {};
 }
