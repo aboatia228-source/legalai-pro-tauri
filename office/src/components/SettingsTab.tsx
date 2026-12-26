@@ -271,16 +271,17 @@ export const SettingsTab: React.FC<Props> = ({
             </div>
             <input
               type="range"
-              min="0"
+              min="0.05"
               max="1"
-              step="0.01"
+              step="0.05"
               value={opacity}
               onChange={(e) => onUpdateOpacity(parseFloat(e.target.value))}
+              aria-label="شفافية البطاقات" 
               className="w-full accent-amber-400 cursor-pointer"
             />
             <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-medium pt-0.5">
-              <span>0% لوح زجاجي مصقول</span>
-              <span>100% شفافية متوسطة</span>
+              <span>5% أفتح</span>
+              <span>100% أعتم</span>
             </div>
           </div>
 

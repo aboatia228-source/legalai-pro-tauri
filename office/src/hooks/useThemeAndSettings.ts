@@ -104,23 +104,23 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     return LEGACY_PALETTE_MAP[saved] || 'cblue';
   });
 
-  // بلور الكروت/القوايم: إعداد للمستخدم ٠–١٢px بخطوة ١، الافتراضي ٢px.
+  // بلور الكروت/القوايم: إعداد للمستخدم ٠–١٢px بخطوة ١، الافتراضي ٤px.
   const [cardBlur, setCardBlur] = useState<number>(() => {
     const saved = readPreference('app_card_blur');
     if (saved !== null) {
       const parsed = Math.round(parseFloat(saved));
       if (Number.isFinite(parsed)) return Math.max(0, Math.min(12, parsed));
     }
-    return 2;
+    return 4;
   });
 
   const [opacity, setOpacity] = useState<number>(() => {
     const saved = readPreference('app_glass_opacity');
     if (saved !== null) {
       const parsed = parseFloat(saved);
-      if (Number.isFinite(parsed)) return Math.max(0, Math.min(1, parsed));
+      if (Number.isFinite(parsed)) return Math.max(0.05, Math.min(1, parsed));
     }
-    return 0;
+    return 0.1;
   });
 
   const [uiZoom, setUiZoom] = useState<number>(() => {
@@ -280,7 +280,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     THEME_ORDER.forEach((id) => root.classList.remove(`palette-${id}`));
     root.classList.add(`palette-${palette}`);
 
-    const level = Math.max(0, Math.min(1, Number.isFinite(opacity) ? opacity : 0.5));
+    const level = Math.max(0.05, Math.min(1, Number.isFinite(opacity) ? opacity : 0.1));
     // عند الصفر = شفافية كاملة (مفيش تعبئة خالص)، وعند 100٪ = أعلى تعبئة.
     // قبل كده كان فيه حد أدنى 0.04 فما كانش ممكن توصل لشفافية كاملة من السلايدر.
     // الشفافية بنطاق 0..1 مباشرة: 50٪ على السلايدر = 0.5 على البطاقة.
