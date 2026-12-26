@@ -677,26 +677,20 @@ export default function App() {
          الارتفاع كله. القسمة القديمة كانت بتخلي الجذر أطول من الشاشة
          (قياس 390×844: الجذر 903 والمحتوى بينزل تحت الشريط). */
       style={{ height: 'calc(100% - (var(--app-bottombar-h) + var(--bottom-strip-h, 0px)) / var(--ui-zoom, 1))' }}
-      className={`app-zoom-root relative overflow-hidden flex flex-col antialiased text-right theme-${settings.themeMode} palette-${settings.palette} ${
-        settings.themeMode === 'light'
-          /* أرضية الوضع الفاتح من البلِتة نفسها: كان تدرّج ثابت ينتهي
-             بـ sky-50 (أزرق) مهما كانت البلِتة، فجزء الشاشة أزرق وجزء ذهبي. */
-          ? 'bg-[var(--app-bg)] text-slate-900'
-          : 'bg-[var(--app-bg)] text-slate-100'
-      }`}
+      className={`app-zoom-root relative overflow-hidden flex flex-col antialiased text-right theme-dark palette-${settings.palette} bg-[var(--app-bg)] text-slate-100`}
     >
       {/* Liquid Glass Dynamic Ambient Background Orbs */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
         <div
-          className={`absolute -top-32 -right-32 w-[32rem] h-[32rem] rounded-full blur-3xl ${settings.themeMode === 'light' ? 'opacity-35' : 'opacity-25'} liquid-orb-1 transition-all duration-700`}
+          className={`absolute -top-32 -right-32 w-[32rem] h-[32rem] rounded-full blur-3xl opacity-25 liquid-orb-1 transition-all duration-700`}
           style={{ background: settings.orbBackgrounds.orb1 }}
         />
         <div
-          className={`absolute top-1/3 -left-32 w-[34rem] h-[34rem] rounded-full blur-3xl ${settings.themeMode === 'light' ? 'opacity-35' : 'opacity-25'} liquid-orb-2 transition-all duration-700`}
+          className={`absolute top-1/3 -left-32 w-[34rem] h-[34rem] rounded-full blur-3xl opacity-25 liquid-orb-2 transition-all duration-700`}
           style={{ background: settings.orbBackgrounds.orb2 }}
         />
         <div
-          className={`absolute -bottom-32 right-1/4 w-[32rem] h-[32rem] rounded-full blur-3xl ${settings.themeMode === 'light' ? 'opacity-30' : 'opacity-20'} liquid-orb-3 transition-all duration-700`}
+          className={`absolute -bottom-32 right-1/4 w-[32rem] h-[32rem] rounded-full blur-3xl opacity-20 liquid-orb-3 transition-all duration-700`}
           style={{ background: settings.orbBackgrounds.orb3 }}
         />
       </div>

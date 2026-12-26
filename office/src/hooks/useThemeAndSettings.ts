@@ -87,11 +87,16 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   // لو قراءة التفضيلات فشلت، بنسجّلها: الشاشة لازم تعرف، وممنوع نكتب الافتراضي
   // فوق قيمة قد تكون موجودة (قاعدة «مفيش بديل ساكت»).
   const initialPreferenceReads = useRef<{ ok: boolean; error?: string }>({ ok: true });
-  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
+  // الوضع الفاتح اتشال (قرار المستخدم ٢٦ ديسمبر): الواجهة غامقة دايمًا.
+  // أي قيمة محفوظة أو مستوردة من نسخة احتياطية بـ«light» بتتحوّل لـ«dark» هنا
+  // — مصدر واحد للحقيقة، مش شرط في كل شاشة. لسه بنقرا التفضيل عشان نسجّل
+  // فشل القراءة زي قبل كده.
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
     const read = readPreferenceResult('app_active_theme');
     if (!read.ok) initialPreferenceReads.current = { ok: false, error: read.error };
-    return (read.value as ThemeMode) || 'dark';
+    return 'dark';
   });
+  const setThemeMode = useCallback(() => setThemeModeState('dark'), []);
   const [preferencesReadable] = useState<boolean>(() => initialPreferenceReads.current.ok);
 
   const [palette, setPalette] = useState<Palette>(() => {
@@ -224,7 +229,8 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
       updateIfChanged('clientsBasePath', value.clientsBasePath, setClientsBasePath, (v) => localStorage.setItem('app_clients_base_path', v));
     }
     if (value.themeMode === 'light' || value.themeMode === 'dark') {
-      updateIfChanged('themeMode', value.themeMode, setThemeMode, (v) => localStorage.setItem('app_active_theme', v));
+      // مستورد من نسخة احتياطية: «light» بيبقى «dark» — مفيش وضع فاتح خلاص.
+      updateIfChanged('themeMode', 'dark', setThemeMode, (v) => localStorage.setItem('app_active_theme', v));
     }
     if (THEME_ORDER.includes(value.palette)) {
       updateIfChanged('palette', value.palette, setPalette, (v) => localStorage.setItem('app_system_palette', v));
@@ -480,20 +486,13 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     });
   }, []);
 
-  const handleToggleTheme = useCallback(() => {
-    setThemeMode((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('app_active_theme', next);
-      snapPaletteToMode(next);
-      return next;
-    });
-  }, [snapPaletteToMode]);
-
-  const handleUpdateThemeMode = useCallback((mode: ThemeMode) => {
-    setThemeMode(mode);
-    localStorage.setItem('app_active_theme', mode);
-    snapPaletteToMode(mode);
-  }, [snapPaletteToMode]);
+  // التبديل بين الفاتح والغامق اتشال من الواجهة، والدالة دي بتفضل عشان
+  // الشاشات اللي لسه بتناديها تفضل شغالة: بتثبّت الغامق وخلاص.
+  const handleUpdateThemeMode = useCallback((_mode: ThemeMode) => {
+    setThemeMode();
+    localStorage.setItem('app_active_theme', 'dark');
+    snapPaletteToMode('dark');
+  }, [setThemeMode, snapPaletteToMode]);
 
   const handleUpdatePalette = useCallback((pal: Palette) => {
     setPalette(pal);
@@ -610,7 +609,6 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     applyRendererSettings,
     orbBackgrounds,
     handleToggleSidebar,
-    handleToggleTheme,
     handleUpdateThemeMode,
     handleUpdatePalette,
     handleUpdateOpacity,
