@@ -571,7 +571,7 @@ export function CaseDocumentScanner({
         )}
       </div>
 
-      {/* Inline PDF Viewer Modal (avoids window.open inside iframe) */}
+      {/* Inline PDF Viewer Modal (بدون فتح نافذة جديدة جوّه الإطار) */}
       {previewPdf && (
         <div
           className="fixed inset-0 z-[260] flex items-center justify-center bg-slate-950/75 p-4"
