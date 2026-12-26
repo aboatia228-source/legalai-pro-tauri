@@ -28,7 +28,7 @@ export function useEmptyBackupState(): {
 /**
  * نفس شكل useBackupJsonActions: الخاصيتين اختياريتين في النوع (والمستدعي بياخد
  * undefined عادي)، فبنرجّع كائن فاضي. الأسماء نفسها ممنوعة تظهر في حزمة
- * التليفون — بوابة الحزمة بتعدّ ٤٣ اسم من سطح النسخ الاحتياطي ولازم يكونوا صفر.
+ * التليفون — بوابة الحزمة بتعدّ 43 اسم من سطح النسخ الاحتياطي ولازم يكونوا صفر.
  */
 export function useEmptyBackupActions(): {
   handleExportBackup?: undefined;
