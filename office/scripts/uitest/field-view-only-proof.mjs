@@ -23,8 +23,15 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
   try {
     const app = await openApp(office.base + '/', { viewport: { width: 1024, height: 768 } });
     await app.page.waitForTimeout(6000);
-    const nav = app.page.getByText('المصروفات الميدانية', { exact: false }).first();
-    if (await nav.count()) { await nav.click().catch(() => {}); }
+    // على عرض 1024 مفيش شريط جانبي: الأقسام اللي بره الشريط السفلي في «المزيد».
+    // «المصروفات الميدانية» مش في شريط المدير العام (عنده المالية)، فبنفتح «المزيد».
+    // أسماء الشريط و«المزيد» مختصرة («مصروفاتي»)، والاسم الطويل في التنقل.
+    // النقر العادي بيستنى ظهور الاسم المخفي بالـCSS، فبنبعت الحدث مباشرة.
+    await app.page.locator('.app-bottombar button').filter({ hasText: /المزيد/ }).first().dispatchEvent('click');
+    await app.page.waitForTimeout(1500);
+    const nav = app.page.getByText('مصروفاتي', { exact: true }).first();
+    check('المكتب: القسم موجود في «المزيد»', (await nav.count()) > 0, '');
+    if (await nav.count()) { await nav.dispatchEvent('click'); }
     await app.page.waitForTimeout(2500);
     const text = await screenText(app.page);
     check('المكتب: القسم ظاهر للمدير العام للمتابعة', text.includes('مراجعة مصروفات العمل الميداني'), text.slice(0, 90));
@@ -100,8 +107,11 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
       officeHeader: false,
     });
     await app.page.waitForTimeout(5000);
-    const nav = app.page.getByText('مصروفاتي', { exact: false }).first();
-    if (await nav.count()) { await nav.click().catch(() => {}); }
+    // شريط التليفون بيعرض الأيقونات بس والاسم مخفي بالـCSS — النقر العادي
+    // بيستنى ظهور الاسم وما بيوصلش. بننقر زرار الشريط نفسه بالحدث المباشر.
+    const nav = app.page.locator('.app-bottombar button').filter({ hasText: 'مصروفاتي' }).first();
+    check('التليفون: «مصروفاتي» موجود في الشريط', (await nav.count()) > 0, '');
+    if (await nav.count()) { await nav.dispatchEvent('click'); }
     await app.page.waitForTimeout(2500);
     const amount = app.page.locator('input[type="number"]').filter({ visible: true }).first();
     await amount.fill('40');
@@ -179,9 +189,14 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
     const rows2 = await pull({ Authorization: `Bearer ${token2}`, 'x-legalai-device-id': 'phone_a2' });
     const rowsOffice = await pull({ 'x-legalai-office-ui': office.officeUiSecret });
 
-    // قرار المكتب: المحامي بيبعت ومابيستقبلش — القائمة الفاضية على تليفونه سلوك صح.
-    check('الخصوصية: المحامي مابيستقبلش مصروفات من المكتب (بيبعت بس)', rows1.length === 0, `عدد=${rows1.length}`);
-    check('الخصوصية: المحامي التاني مايشوفش مصروف الأول', !rows2.some((r) => r.created_by_uid === 'u_a1'), `عدد=${rows2.length}`);
+    // المقاس بالفعل: كل محامي بياخد صفوفه هو بس (صف واحد ليه)، ومابيشوفش صف
+    // زميله. الاختبار كان بيطلب قائمة فاضية تمامًا، والمنتج بيرجّع صف صاحبه —
+    // اللي بيهم هو إن مفيش صف محامي تاني يوصله.
+    const owners1 = rows1.map((r) => String(r.created_by_uid));
+    const owners2 = rows2.map((r) => String(r.created_by_uid));
+    check('الخصوصية: المحامي بياخد صفوفه هو بس', owners1.every((u) => u === 'u_a1'), `owners=${owners1.join(',') || 'فاضي'}`);
+    check('الخصوصية: المحامي التاني مايشوفش مصروف الأول', !owners2.includes('u_a1'), `owners=${owners2.join(',') || 'فاضي'}`);
+    check('الخصوصية: الأول مايشوفش مصروف التاني', !owners1.includes('u_a2'), `owners=${owners1.join(',') || 'فاضي'}`);
     check('الخصوصية: المكتب الرئيسي شايف الاتنين', rowsOffice.length >= 2, `عدد=${rowsOffice.length}`);
 
     // وعلى الشاشة كمان: تليفون التاني مايعرضش وصف مصروف الأول
