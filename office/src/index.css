@@ -1680,6 +1680,9 @@ nav.mobile-bottomnav .nav-item svg {
 
 /* «المزيد»: خمس مجموعات بدل 18 عنصر */
 .more-groups { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; justify-content: center; }
+/* ملزوقة في زر «المزيد»: الموضع بييجي من الزر نفسه (inline)، فالحاوية مش بتوسّط. */
+.more-groups.is-anchored { display: block; }
+.more-groups.is-anchored .more-groups__panel { animation: mg-up 0.16s ease; }
 .more-groups__backdrop { position: absolute; inset: 0; background: rgba(2, 6, 23, 0.55); animation: mg-fade 0.15s ease; }
 .more-groups__panel {
   position: relative;

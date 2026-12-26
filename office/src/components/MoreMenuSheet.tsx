@@ -44,6 +44,8 @@ const CATEGORY: Record<string, GroupTitle> = {
 
 interface Props {
   open: boolean;
+  /** موضع زر «المزيد» — القايمة بتتفتح ملزوقة فيه، مش في نص الشاشة. */
+  anchor?: { left: number; top: number; width: number } | null;
   onClose: () => void;
   onSelectTab: (tab: TabId) => void;
   profile?: RoleProfile | null;
@@ -54,6 +56,7 @@ interface Props {
 
 export const MoreMenuSheet: React.FC<Props> = ({
   open,
+  anchor = null,
   onClose,
   onSelectTab,
   profile = null,
@@ -90,10 +93,21 @@ export const MoreMenuSheet: React.FC<Props> = ({
 
   const badgeFor = (id: TabId) => (id === 'review-cases' ? reviewCasesCount : id === 'approvals' ? pendingApprovalsCount : 0);
 
+  // الفتحة بتطلع من ناحية الزرار: حرفها الشمال على حرف الزر الشمال، وفوقه بشوية.
+  // العرض بيتحدد بالشاشة، والارتفاع بيسيب الشريط السفلي ظاهر.
+  const panelStyle = (() => {
+    if (!anchor || typeof window === 'undefined') return undefined;
+    const width = Math.min(430, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(anchor.left, window.innerWidth - width - 8));
+    const bottom = Math.max(8, window.innerHeight - anchor.top + 10);
+    const maxHeight = Math.max(180, anchor.top - 16);
+    return { position: 'fixed' as const, left: `${left}px`, bottom: `${bottom}px`, width: `${width}px`, maxHeight: `${maxHeight}px`, borderRadius: '18px' };
+  })();
+
   return (
-    <div className="more-groups" dir="rtl" role="dialog" aria-modal="true" aria-label="المزيد من الشاشات">
+    <div className={`more-groups${panelStyle ? ' is-anchored' : ''}`} dir="rtl" role="dialog" aria-modal="true" aria-label="المزيد من الشاشات">
       <div className="more-groups__backdrop" onClick={onClose} />
-      <div className="more-groups__panel">
+      <div className="more-groups__panel" style={panelStyle}>
         <div className="more-groups__head">
           <span>كل الشاشات</span>
           <button type="button" onClick={onClose} aria-label="إغلاق" className="more-groups__close">

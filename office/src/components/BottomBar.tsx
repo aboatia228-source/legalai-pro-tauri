@@ -16,7 +16,7 @@ interface Props {
   tomorrowSessionCount?: number;
   pendingApprovalsCount?: number;
   profile?: RoleProfile | null;
-  onOpenMore: () => void;
+  onOpenMore: (anchor?: { left: number; top: number; width: number } | null) => void;
   isMoreOpen?: boolean;
 }
 
@@ -107,7 +107,10 @@ export const BottomBar: React.FC<Props> = ({
 
       <button
         type="button"
-        onClick={onOpenMore}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          onOpenMore({ left: r.left, top: r.top, width: r.width });
+        }}
         aria-expanded={isMoreOpen}
         className={`app-bottombar__item${isMoreOpen ? ' is-active' : ''}`}
       >

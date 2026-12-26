@@ -102,6 +102,8 @@ export default function App() {
     return 'dashboard';
   });
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  // زر «المزيد» بيدي موضعه، والقايمة بتتفتح ملزوقة فيه (قرار المستخدم ٢٦ ديسمبر).
+  const [moreAnchor, setMoreAnchor] = useState<{ left: number; top: number; width: number } | null>(null);
   const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.electronAPI.backup : undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // على جهاز المكتب نفسه: عدد الأجهزة المربوطة فعلاً، عشان الشريط يقول
@@ -1495,7 +1497,10 @@ export default function App() {
             onSelectTab={(tab) => { setActiveTab(tab); setIsMoreMenuOpen(false); }}
             tomorrowSessionCount={store.tomorrowCount}
             pendingApprovalsCount={sync.pendingMeshApprovalsCount}
-            onOpenMore={() => setIsMoreMenuOpen((v) => !v)}
+            onOpenMore={(anchor) => {
+              setMoreAnchor(anchor || null);
+              setIsMoreMenuOpen((v) => !v);
+            }}
             isMoreOpen={isMoreMenuOpen}
           />
         </div>,
@@ -1505,6 +1510,7 @@ export default function App() {
       {/* لوحة «المزيد»: كل الأقسام اللي مش في الشريط السفلي */}
       <MoreMenuSheet
         open={isMoreMenuOpen}
+        anchor={moreAnchor}
         onClose={() => setIsMoreMenuOpen(false)}
         onSelectTab={setActiveTab}
         profile={roleProfile}
