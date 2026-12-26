@@ -1,7 +1,16 @@
+import path from 'node:path';
+import os from 'node:os';
 /** لقطتان لبانل الموديل: وهو بينزل، وفي حالة انتظار إعادة المحاولة. */
 import { makeSeed, startSeededOffice } from './harness.mjs';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const seed = makeSeed({ role: 'general_manager', clients: [{ id: 'c1', name: 'موكل 1', status: 'active', branchId: 'main' }], cases: [] });
 const dir = `/tmp/aip-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
 const office = await startSeededOffice({ seed, port: 3900 + Math.floor(Math.random() * 40), dataDir: dir });
@@ -29,8 +38,8 @@ const withState = async (runtime, file, mode = 'dark') => {
   console.log('SHOT', file);
 };
 
-await withState({ state: 'downloading', progress: 42, downloadedBytes: 1325000000, totalBytes: 3156606176, bytesPerSec: 2350000, attempt: 1, maxAttempts: 6, detail: 'تنزيل موديل jais3-3.7b: 42%', model: 'jais3-3.7b' }, '/downloads/ai-panel-downloading.png');
-await withState({ state: 'ready', progress: 100, downloadedBytes: 3156606176, totalBytes: 3156606176, bytesPerSec: 0, attempt: 1, maxAttempts: 6, detail: 'jais3-3.7b جاهز', model: 'jais3-3.7b' }, '/downloads/ai-panel-ready.png');
-await withState({ state: 'downloading', progress: 42, downloadedBytes: 1325000000, totalBytes: 3156606176, bytesPerSec: 2350000, attempt: 1, maxAttempts: 6, detail: 'تنزيل', model: 'jais3-3.7b' }, '/downloads/ai-panel-downloading-light.png', 'light');
-await withState({ state: 'retrying', progress: 61, downloadedBytes: 1925000000, totalBytes: 3156606176, bytesPerSec: 0, attempt: 2, maxAttempts: 6, nextRetryAt: new Date(Date.now() + 14000).toISOString(), detail: 'هيكمل التنزيل بعد ١٥ ثانية (محاولة ٢ من ٦)', model: 'jais3-3.7b' }, '/downloads/ai-panel-retrying.png');
+await withState({ state: 'downloading', progress: 42, downloadedBytes: 1325000000, totalBytes: 3156606176, bytesPerSec: 2350000, attempt: 1, maxAttempts: 6, detail: 'تنزيل موديل jais3-3.7b: 42%', model: 'jais3-3.7b' }, `${SHOTS}/ai-panel-downloading.png`);
+await withState({ state: 'ready', progress: 100, downloadedBytes: 3156606176, totalBytes: 3156606176, bytesPerSec: 0, attempt: 1, maxAttempts: 6, detail: 'jais3-3.7b جاهز', model: 'jais3-3.7b' }, `${SHOTS}/ai-panel-ready.png`);
+await withState({ state: 'downloading', progress: 42, downloadedBytes: 1325000000, totalBytes: 3156606176, bytesPerSec: 2350000, attempt: 1, maxAttempts: 6, detail: 'تنزيل', model: 'jais3-3.7b' }, `${SHOTS}/ai-panel-downloading-light.png`, 'light');
+await withState({ state: 'retrying', progress: 61, downloadedBytes: 1925000000, totalBytes: 3156606176, bytesPerSec: 0, attempt: 2, maxAttempts: 6, nextRetryAt: new Date(Date.now() + 14000).toISOString(), detail: 'هيكمل التنزيل بعد ١٥ ثانية (محاولة ٢ من ٦)', model: 'jais3-3.7b' }, `${SHOTS}/ai-panel-retrying.png`);
 await browser.close(); office.stop?.(); process.exit(0);

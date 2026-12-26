@@ -16,11 +16,18 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import { makeSeed, startSeededOffice } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const require_ = createRequire(import.meta.url);
 
 const officeRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
-const OUT = process.env.SHOTS_OUT || '/downloads/backup-shots';
+const OUT = process.env.SHOTS_OUT || `${SHOTS}/backup-shots`;
 const PASS = 'عبارة-مرور-قوية-2026';
 const WRONG = 'عبارة-غلط-غلط-غلط';
 fs.mkdirSync(OUT, { recursive: true });

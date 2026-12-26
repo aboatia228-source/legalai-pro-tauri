@@ -1,7 +1,16 @@
+import path from 'node:path';
+import os from 'node:os';
 /** لقطة البار العلوي بعد شيل سطر «تصميم:» — فاتح وغامق. */
 import fs from 'node:fs';
 import { makeSeed, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const seed = makeSeed({ role: 'general_manager', clients: [{ id: 'c1', name: 'موكل', phone: '0100', branchId: 'main' }], cases: [], sessions: [] });
 const dir = `/tmp/topbar-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
 const office = await startSeededOffice({ seed, port: 5260 + Math.floor(Math.random() * 9), dataDir: dir });

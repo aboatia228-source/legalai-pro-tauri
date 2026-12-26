@@ -1,7 +1,17 @@
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
 // إثبات إن الشاشة بتعرض السجلات اللي على القرص لما الواجهة تحمل هوية المكتب،
 // وإن نفس الشاشة من غير هوية بتبان فاضية (وده اللي بيتقري غلط كأنه مسح بيانات).
 import { chromium } from 'playwright';
 import { startOffice, officeSecretHeader, screenText } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const clients = [
   { id: 'c_a', clientId: 'c_a', fullName: 'أحمد سيد الطيب', name: 'أحمد سيد الطيب', branchId: 'main', phone: '01000000001', createdAt: new Date().toISOString() },
@@ -26,7 +36,7 @@ try {
     const nav = page.getByText('الموكلون', { exact: false }).first();
     if (await nav.count()) { await nav.click().catch(() => {}); await page.waitForTimeout(4000); text = await screenText(page); }
   }
-  await page.screenshot({ path: '/downloads/office-records-with-identity.png', fullPage: false });
+  await page.screenshot({ path: `${SHOTS}/office-records-with-identity.png`, fullPage: false });
   check('بكوكي المكتب: أسماء الموكلين من المخزن ظاهرة', text.includes('أحمد سيد الطيب') && text.includes('منى عبد الرحمن'), text.slice(0, 120));
   await browser.close();
 
@@ -37,7 +47,7 @@ try {
   await plainPage.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
   await plainPage.waitForTimeout(6000);
   const plainText = await screenText(plainPage);
-  await plainPage.screenshot({ path: '/downloads/office-records-without-identity.png', fullPage: false });
+  await plainPage.screenshot({ path: `${SHOTS}/office-records-without-identity.png`, fullPage: false });
   check('من غير هوية: مفيش أسماء موكلين على الشاشة', !plainText.includes('أحمد سيد الطيب'), plainText.slice(0, 120));
 
   // 3) والسجلات موجودة على القرص في الحالتين

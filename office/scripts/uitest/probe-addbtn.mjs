@@ -1,6 +1,14 @@
+import os from 'node:os';
 import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const seed = makeSeed({ role: 'office', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/probeadd-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, '.office_sync_db.json'), JSON.stringify(seed, null, 2));
@@ -19,5 +27,5 @@ await page.getByText('الموكلون', { exact: true }).first().click({ timeou
 await page.waitForTimeout(2000);
 const hits = await page.evaluate(() => Array.from(document.querySelectorAll('*')).filter((n) => n.children.length === 0 && (n.textContent || '').includes('إضافة موكل') && n.getClientRects().length).map((n) => `${n.tagName}: ${(n.textContent||'').trim().slice(0,60)}`));
 console.log(JSON.stringify(hits, null, 1));
-await page.screenshot({ path: '/downloads/probe-addbtn-branch.png' });
+await page.screenshot({ path: `${SHOTS}/probe-addbtn-branch.png` });
 await b.close(); child.kill('SIGKILL');

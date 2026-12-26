@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * تصوير قائمة الاعتماد: بند مفتوح فيه تعديلين على نفس الحقل من محاميين
  * مختلفين، والقيمة المكتبية الحالية ظاهرة جنب كل واحد فيهم حقل بحقل.
@@ -6,6 +7,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const officeRow = { id: 'k_appr', no: 'قضية 91002', client: 'موكل المستندات', court: 'محكمة أسيوط', caseType: 'مدني', status: 'متداولة', version: 4 };
 seed.cases = [officeRow];
@@ -41,20 +49,20 @@ const badge = await page.evaluate(() => {
   return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : 'not-found';
 });
 console.log('SIDEBAR_ENTRY=' + badge);
-await page.screenshot({ path: '/downloads/approval-list-sidebar.png', clip: { x: 940, y: 0, width: 500, height: 620 } });
+await page.screenshot({ path: `${SHOTS}/approval-list-sidebar.png`, clip: { x: 940, y: 0, width: 500, height: 620 } });
 const item = page.locator('[data-approval-item]').first();
 const count = await item.count();
 console.log('APPROVAL_ITEMS=' + count);
 if (count) {
   const wrap = page.locator('[data-approval-item]').first().locator('xpath=..');
   const box = await wrap.boundingBox();
-  await page.screenshot({ path: '/downloads/approval-list.png', clip: { x: Math.max(0, box.x - 12), y: Math.max(0, box.y - 12), width: Math.min(1320, box.width + 24), height: Math.min(940, box.height + 24) } });
+  await page.screenshot({ path: `${SHOTS}/approval-list.png`, clip: { x: Math.max(0, box.x - 12), y: Math.max(0, box.y - 12), width: Math.min(1320, box.width + 24), height: Math.min(940, box.height + 24) } });
   const text = (await item.innerText()).replace(/\s+/g, ' ');
   console.log('ITEM_TEXT=' + text.slice(0, 300));
   console.log('APPROVAL_LIST_CAPTURE_OK');
 } else {
   const body = await page.evaluate(() => (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 300));
   console.log('BODY_HEAD=' + body);
-  await page.screenshot({ path: '/downloads/approval-list-context.png' });
+  await page.screenshot({ path: `${SHOTS}/approval-list-context.png` });
 }
 await browser.close(); office.stop();

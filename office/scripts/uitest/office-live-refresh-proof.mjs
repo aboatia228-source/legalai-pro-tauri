@@ -1,6 +1,16 @@
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
 // شاشة المكتب لازم تعرض اللي التليفون رفعه وهي فاتحة — من غير إعادة فتح.
 import { chromium } from 'playwright';
 import { startOffice, officeSecretHeader, screenText } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const now = new Date().toISOString();
 const clients = [{ id: 'c1', clientId: 'c1', fullName: 'أحمد سيد الطيب', name: 'أحمد سيد الطيب', branchId: 'main', status: 'active', createdAt: now, updatedAt: now }];
 const cases = [{ id: 'k1', caseId: 'k1', caseNumber: '2024/1', title: 'قضية', clientId: 'c1', branchId: 'main', status: 'active', createdAt: now, updatedAt: now }];
@@ -35,7 +45,7 @@ try {
     if (t.includes('منى عبد الرحمن')) { seen = true; break; }
   }
   check('الشاشة عرضت الموكل الجديد والتليفون فاتح (من غير إعادة فتح)', seen, seen ? 'ظهر' : 'ما ظهرش في ١٨ ثانية');
-  await page.screenshot({ path: '/downloads/office-live-refresh.png' });
+  await page.screenshot({ path: `${SHOTS}/office-live-refresh.png` });
   await b.close();
 } finally { try { office.child.kill('SIGKILL'); } catch {} }
 console.log(`\n${ok === total ? 'LIVE_REFRESH_OK' : 'LIVE_REFRESH_FAILED'} ${ok}/${total}`);

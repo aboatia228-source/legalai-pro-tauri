@@ -1,3 +1,5 @@
+import path from 'node:path';
+import os from 'node:os';
 /**
  * المصروفات الميدانية من الكمبيوتر: المدير العام والمكتب يسجّلوا مصروف
  * ميداني من نفس الشاشة اللي على التليفون، ويتخصم من الخزينة فورًا، وبيوصل
@@ -5,6 +7,13 @@
  */
 import fs from 'node:fs';
 import { startOffice, openApp, screenText } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const clients = [{ id: 'c_fx', name: 'موكل مصروفات الكمبيوتر 77777', phone: '01000000077', status: 'active', branchId: 'main' }];
 const cases = [{ id: 'k_fx', no: 'قضية مصروفات الكمبيوتر 88888', client: 'موكل مصروفات الكمبيوتر 77777', court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }];
@@ -136,7 +145,7 @@ await desktopEntry({ role: 'office', port: 4412, label: 'المكتب', withCase
     } else {
       check('المحامي المساعد: شاشة المصروفات فتحت للتسجيل', false, 'مفيش حقل مبلغ');
     }
-    await app.page.screenshot({ path: '/downloads/desktop-field-assistant-lock.png' });
+    await app.page.screenshot({ path: `${SHOTS}/desktop-field-assistant-lock.png` });
     await app.browser.close();
   } catch (error) {
     failures += 1;

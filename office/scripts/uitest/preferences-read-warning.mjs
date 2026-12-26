@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * فشل قراءة التفضيلات لازم يبان. الاختبار بيخلي كل قراءة من localStorage
  * لِمفاتيح الإعدادات ترمي استثناء، وبيتأكد إن البانر ظاهر بالنص العربي،
@@ -7,6 +8,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/prefwarn-${Date.now()}`;
 fs.mkdirSync(dir, { recursive: true });
@@ -34,7 +42,7 @@ const visible = await banner.count();
 console.log('PREF_WARNING_VISIBLE=' + visible);
 if (visible) {
   const box = await banner.boundingBox();
-  if (box) await page.screenshot({ path: '/downloads/preferences-read-warning.png', clip: { x: Math.max(0, box.x - 8), y: Math.max(0, box.y - 8), width: Math.min(1200, box.width + 16), height: box.height + 16 } });
+  if (box) await page.screenshot({ path: `${SHOTS}/preferences-read-warning.png`, clip: { x: Math.max(0, box.x - 8), y: Math.max(0, box.y - 8), width: Math.min(1200, box.width + 16), height: box.height + 16 } });
   console.log('PREF_WARNING_TEXT=' + (await banner.innerText()).replace(/\s+/g, ' ').slice(0, 200));
 }
 const writes = await page.evaluate(() => ((window).__writes || []).filter((k) => /^app_(active_theme|system_palette|opacity|ui_zoom|sidebar)/.test(k)));

@@ -1,8 +1,18 @@
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
 /**
  * إذن إشعارات سطح المكتب: لما فيه جلسة قريبة، البرنامج بيطلب الإذن؛ ولما الإذن
  * يكون مرفوض بيظهر سطر بالنص على الشاشة — مش فشل صامت. بنشوف الشاشة في الحالتين.
  */
 import { startOffice, openApp, sleep } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const PORT = 4773;
 const soon = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
@@ -21,7 +31,7 @@ await ctxDenied.page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
 await sleep(2500);
 const deniedLine = await ctxDenied.page.getByText('إشعارات سطح المكتب مقفولة من إعدادات المتصفح').count();
 cell('الإذن مرفوض: سطر ظاهر على الشاشة', true, deniedLine > 0);
-await ctxDenied.page.screenshot({ path: '/downloads/notif-denied.png', fullPage: false });
+await ctxDenied.page.screenshot({ path: `${SHOTS}/notif-denied.png`, fullPage: false });
 console.log('SHOT denied -> /downloads/notif-denied.png');
 await ctxDenied.page.context().close().catch(() => {});
 
@@ -40,7 +50,7 @@ const grantedLine = await ctxGranted.page.getByText('إشعارات سطح ال�
 cell('الإذن مقبول: مفيش سطر رفض', 0, grantedLine);
 const perm = await ctxGranted.page.evaluate(() => (typeof Notification !== 'undefined' ? Notification.permission : 'none'));
 cell('المتصفح بيقول الإذن مقبول', 'granted', perm);
-await ctxGranted.page.screenshot({ path: '/downloads/notif-granted.png', fullPage: false });
+await ctxGranted.page.screenshot({ path: `${SHOTS}/notif-granted.png`, fullPage: false });
 console.log('SHOT granted -> /downloads/notif-granted.png');
 await ctxGranted.page.context().close().catch(() => {});
 

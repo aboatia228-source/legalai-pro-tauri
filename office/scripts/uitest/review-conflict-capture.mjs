@@ -1,9 +1,17 @@
+import os from 'node:os';
 /** شاشة قائمة الاعتماد لما التعارض على حقل واحد: قيمتين جنب بعض. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const now = Date.now();
 const iso = (t) => new Date(t).toISOString();
@@ -41,7 +49,7 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(2000);
 const table = await page.locator('[data-conflict-fields]').count();
-await page.screenshot({ path: '/downloads/review-conflict-field.png' });
+await page.screenshot({ path: `${SHOTS}/review-conflict-field.png` });
 console.log(JSON.stringify({ table, text: (await page.evaluate(() => document.body.innerText)).slice(0, 300) }));
 await browser.close();
 child.kill('SIGKILL');

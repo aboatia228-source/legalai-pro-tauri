@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * ضوء حالة المكتب: «متصل» لما الإنترنت وTailscale شغالين، و«غير متصل» لحظة ما أي
  * واحد فيهم يقف — بلا فحص خارجي وبلا انتظار، والبرنامج بيفضل شغال.
@@ -6,6 +7,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/officestatus-${Date.now()}`;
@@ -118,7 +126,7 @@ const problemText = (await chip()).text;
 await ctx.unroute('**/api/sync**');
 const fetchLog = await page.evaluate(() => window.__fetchLog || []);
 const outbound = fetchLog.filter((f) => f.outbound).length;
-await page.screenshot({ path: '/downloads/office-self-status.png' });
+await page.screenshot({ path: `${SHOTS}/office-self-status.png` });
 console.log(JSON.stringify({ exactChip, lampInSyncButton, usableMs, activeText, offlineAfterMs, offlineText, usableWhileOffline, offlineAfterNetwork, backMs, problemAfterMs, problemText, outbound }, null, 2));
 await ctx.close(); await browser.close(); office.stop();
 const ok = exactChip && lampInSyncButton && activeText === 'متصل'

@@ -1,3 +1,5 @@
+import path from 'node:path';
+import os from 'node:os';
 /**
  * مسحة المصروفات الميدانية الأسبوعية: بتفضّي قائمة الشغل بس.
  * المحاسبة تفضل: المصروف يفضل في مخزن المكتب، وفي إجمالي المصروفات، والصافي
@@ -5,6 +7,13 @@
  */
 import fs from 'node:fs';
 import { startOffice, openApp, screenText } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -72,7 +81,7 @@ try {
   console.log(`قبل المسحة: صفوف المكتب=${before.officeRows} | صافي المكتب=${before.officeNet} | التليفون فيه «مصروفاتي (1)»=${before.phoneText.includes('مصروفاتي (1)')}`);
   check('قبل المسحة: المصروف في مخزن المكتب', before.officeRows === 1, `عدد=${before.officeRows}`);
   check('قبل المسحة: الصافي ناقص ٥٠', before.officeNet === -50, `الصافي=${before.officeNet}`);
-  await page.screenshot({ path: '/downloads/sweep-phone-before.png' });
+  await page.screenshot({ path: `${SHOTS}/sweep-phone-before.png` });
 
   // نستحق المسحة: آخر مسحة بقالها ٨ أيام، والصف اتبعت (نسخته أكبر من ١)
   const localRows = await page.evaluate(() => {
@@ -115,7 +124,7 @@ try {
     tombstones: Object.keys(store(office.dataDir).tombstones || {}).length,
   };
   console.log(`بعد المسحة: صفوف المكتب=${after.officeRows} | صافي المكتب=${after.officeNet} | حذوفات في المكتب=${after.deletedIds} | tombstones=${after.tombstones} | ids ممسوحة محليًا=${purgedIds.length}`);
-  await page.screenshot({ path: '/downloads/sweep-phone-after.png' });
+  await page.screenshot({ path: `${SHOTS}/sweep-phone-after.png` });
 
   const localAfter = await page.evaluate(() => {
     try { return JSON.parse(localStorage.getItem('pro_finance_transactions') || '[]'); } catch { return []; }
@@ -135,7 +144,7 @@ try {
   if (await fin.count()) { await fin.click().catch(() => {}); await desk.page.waitForTimeout(3000); }
   const deskText = await screenText(desk.page);
   check('شاشة المكتب لسه فيها المصروف', deskText.includes('مصروف المسحة الأسبوعية') || deskText.includes('50'), deskText.slice(0, 80));
-  await desk.page.screenshot({ path: '/downloads/sweep-office-finance.png' });
+  await desk.page.screenshot({ path: `${SHOTS}/sweep-office-finance.png` });
   await desk.browser.close();
 } catch (error) {
   failures += 1;

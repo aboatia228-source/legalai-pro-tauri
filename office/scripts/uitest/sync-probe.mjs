@@ -1,5 +1,14 @@
+import path from 'node:path';
+import os from 'node:os';
 import { makeSeed, openApp, startSeededOffice } from './harness.mjs';
 import fs from 'node:fs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const clients = [{ id: 'c1', name: 'موكل 1', phone: '01000000001', status: 'active', branchId: 'main' }];
 const seed = makeSeed({ role: 'general_manager', clients, cases: [] });
 const dir = `/tmp/syncprobe-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
@@ -34,5 +43,5 @@ const probe = await page.evaluate(() => {
   };
 });
 console.log(JSON.stringify(probe, null, 1));
-await page.screenshot({ path: '/downloads/sync-after.png', fullPage: false });
+await page.screenshot({ path: `${SHOTS}/sync-after.png`, fullPage: false });
 await browser.close(); office.stop?.(); process.exit(0);

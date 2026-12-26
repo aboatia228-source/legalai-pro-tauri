@@ -1,8 +1,17 @@
+import path from 'node:path';
+import os from 'node:os';
 /** هل آخر كارت في الرئيسية بيقف فوق الشريط السفلي لما نسكرول لتحت خالص؟
  *  بيقيس المستطيلات الفعلية في 1366×768 ويثبت باللقطة. */
 import { makeSeed, startSeededOffice } from './harness.mjs';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const clients = Array.from({ length: 8 }, (_, i) => ({ id: `c${i}`, name: `موكل ${i + 1}`, phone: `0100000${1000 + i}`, status: 'active', branchId: 'main' }));
 const cases = Array.from({ length: 8 }, (_, i) => ({ id: `k${i}`, no: `قضية ${i + 1}`, client: `موكل ${i + 1}`, court: 'محكمة أسيوط', status: 'متداولة', branchId: 'main' }));
@@ -45,12 +54,12 @@ const probe = async (label) => {
   return info;
 };
 const before = await probe('TOP');
-await page.screenshot({ path: '/downloads/bar-clear-top.png' });
+await page.screenshot({ path: `${SHOTS}/bar-clear-top.png` });
 // نسكرول لآخر الشاشة بالطريقة اللي المستخدم بيسكرول بيها (عجلة الماوس جوّا المحتوى).
 for (let i = 0; i < 12; i += 1) { await page.mouse.move(683, 400); await page.mouse.wheel(0, 600); await page.waitForTimeout(250); }
 await page.waitForTimeout(1200);
 const after = await probe('BOTTOM');
-await page.screenshot({ path: '/downloads/bar-clear-bottom.png' });
+await page.screenshot({ path: `${SHOTS}/bar-clear-bottom.png` });
 const ok = after.lastCardBottom !== null && after.barTop !== null && after.lastCardBottom <= after.barTop;
 console.log(`BAR_CLEAR ${ok ? 'OK' : 'OVERLAP'} lastCardBottom=${after.lastCardBottom} barTop=${after.barTop} delta=${after.barTop - after.lastCardBottom}`);
 await ctx.close(); await browser.close(); office.stop?.(); process.exit(ok ? 0 : 2);

@@ -1,5 +1,15 @@
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { startOffice, openApp, officeSecretHeader } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const roles = ['office', 'assistant_lawyer', 'general_manager'];
 const users = roles.map((role, i) => ({ uid: `u_role_${i}`, username: `role${i}`, email: `role${i}@example.test`, displayName: `محامي الاختبار ${i + 1}`, role, branchId: 'main', disabled: false, deviceIds: [] }));
@@ -42,7 +52,7 @@ try {
   await app.page.getByText(entry.description, { exact: true }).waitFor();
   assert.equal(await app.page.getByTitle('حذف المصروف').count(), 0);
   assert.equal(await app.page.getByRole('button', { name: 'تسجيل المصروف' }).count(), 0);
-  await app.page.screenshot({ path: '/downloads/office-field-review-only-proof.png' });
+  await app.page.screenshot({ path: `${SHOTS}/office-field-review-only-proof.png` });
   console.log('FIELD_OFFICE_VISIBILITY_PROOF_OK office=1 paired assistant/branch/general=0, review only');
 } finally {
   await browser?.close();

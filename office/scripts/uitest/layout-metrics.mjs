@@ -1,9 +1,19 @@
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
 /**
  * قياسات تخطيط الغلاف على أحجام شاشات التليفون: البار السفلي والشريط العلوي
  * جوه الشاشة ولا لأ، والعرض بيزيد عن الشاشة ولا لأ.
  * البوابة بتقيس المتصفح؛ القياس ده هو المرجع لما نيجي نصلّح تخطيط التليفون.
  */
 import { startOffice, openApp } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const PORT = 4795;
 const office = await startOffice({ port: PORT });

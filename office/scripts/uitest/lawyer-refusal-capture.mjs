@@ -9,6 +9,13 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, openApp, sleep } from './harness.mjs';
 import { patchListenAddress } from './testListen.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const lanIp = Object.values(os.networkInterfaces()).flat().find(i => i && i.family === 'IPv4' && !i.internal)?.address || '';
 const clients = [{ id: 'c_cap', name: 'موكل الرفض', phone: '01000009222', status: 'active', branchId: 'main' }];
@@ -111,7 +118,7 @@ try {
       });
       console.log('TOAST_GEOMETRY: ' + JSON.stringify(geo));
       await page.waitForTimeout(900);
-      await page.screenshot({ path: '/downloads/lawyer-refusal-toast.png' });
+      await page.screenshot({ path: `${SHOTS}/lawyer-refusal-toast.png` });
       const opacity = await page.evaluate(() => {
         const el = Array.from(document.querySelectorAll('div')).filter((d) => (d.textContent || '').trim().startsWith('⚠️')).pop();
         return el ? getComputedStyle(el).opacity : 'no-el';
@@ -119,7 +126,7 @@ try {
       console.log('TOAST_OPACITY=' + opacity);
       try {
         const toastEl = page.locator('div', { hasText: 'اترفض عند المكتب', exact: false }).last();
-        await toastEl.screenshot({ path: '/downloads/lawyer-refusal-toast-element.png' });
+        await toastEl.screenshot({ path: `${SHOTS}/lawyer-refusal-toast-element.png` });
         console.log('TOAST_ELEMENT_SHOT=ok');
       } catch (e) { console.log('TOAST_ELEMENT_SHOT=fail ' + String(e.message).slice(0, 80)); }
       break;
@@ -134,11 +141,11 @@ try {
   await page.waitForTimeout(6000);
   const cellValues = await page.evaluate(() => Array.from(document.querySelectorAll('textarea, input')).map((i) => (i.value || '').trim()).filter(Boolean));
   console.log('CELL_VALUES_AFTER_SYNC: ' + JSON.stringify(cellValues));
-  await page.screenshot({ path: '/downloads/lawyer-refusal-row-restored.png' });
+  await page.screenshot({ path: `${SHOTS}/lawyer-refusal-row-restored.png` });
   await page.waitForTimeout(500);
   const bodyText = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
   const hit = /تقدر تعدّل اللي أنت كتبته بس|اترفض عند المكتب|SESSION_OWNER_ONLY/.test(bodyText);
-  await page.screenshot({ path: '/downloads/lawyer-refusal-toast.png', fullPage: false });
+  await page.screenshot({ path: `${SHOTS}/lawyer-refusal-toast.png`, fullPage: false });
   console.log('TOAST_HIT=' + (hit ? 'yes' : 'no'));
   const idx = bodyText.indexOf('اترفض');
   console.log('نص حول الرسالة: ' + (idx >= 0 ? bodyText.slice(Math.max(0, idx - 120), idx + 160) : '(مش لاقي)'));

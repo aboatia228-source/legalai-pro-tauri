@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * شاشة الإسناد: قضايا قيد الاطلاع بتتقسم أقسام — «غير مخصصة» وكل محامي —
  * والمدير بيسند من صف واحد أو لمجموعة محددة. الاختبار بيبني بيانات فيها
@@ -8,6 +9,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const nowIso = new Date().toISOString();
 const seed = makeSeed({
@@ -49,7 +57,7 @@ const navButton = page.getByText('قضايا قيد الاطلاع', { exact: fa
 if (await navButton.count()) { await navButton.click(); await page.waitForTimeout(2500); }
 
 console.log('BODY_HEAD=' + (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 400));
-await page.screenshot({ path: '/downloads/review-assignment-debug.png' });
+await page.screenshot({ path: `${SHOTS}/review-assignment-debug.png` });
 const groupHeaders = await page.locator('[data-assign-group]').allInnerTexts();
 console.log('GROUPS=' + JSON.stringify(groupHeaders.map((t) => t.replace(/\s+/g, ' ').trim())));
 const selectA = page.locator('[data-assign-select="rev_a"]');
@@ -84,7 +92,7 @@ console.log('BULK_ASSIGN_OK=' + bulkOk);
 // البانر/المجموعات بعد الإسناد
 const groupsAfter = await page.locator('[data-assign-group]').allInnerTexts();
 console.log('GROUPS_AFTER=' + JSON.stringify(groupsAfter.map((t) => t.replace(/\s+/g, ' ').trim())));
-await page.screenshot({ path: '/downloads/review-assignment-ui.png', fullPage: false });
+await page.screenshot({ path: `${SHOTS}/review-assignment-ui.png`, fullPage: false });
 
 // الحفظ على السجل: السيرفر بيسترجع القضيتين مسندتين لأحمد
 // الإثبات إن الإسناد اتحفظ: إعادة تحميل الصفحة ثم فتح الشاشة تاني —

@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * لوحة حالة الأجهزة والمزامنة: النقطة الحمراء بتظهر لما فيه فحص فشل فعلاً بس،
  * وجنبها وقت الفحص وسببه بلغة بسيطة. الاختبار بيلعب على حالتين: فشل ونجاح،
@@ -7,6 +8,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 // جهازين على المكتب: واحد ظهر قريب وواحد آخر ظهوره قديم — ده اللي بيخلي
@@ -72,7 +80,7 @@ const badReport = await bad.page.locator('[data-sync-fault-report]').count();
 const badText = badReport ? (await bad.page.locator('[data-sync-fault-report]').innerText()).replace(/\s+/g, ' ') : '';
 console.log('PANEL_COUNT=' + await bad.page.locator('[data-sync-health-panel="1"]').count());
 console.log('BODY=' + (await bad.page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ').slice(0, 400));
-await bad.page.screenshot({ path: '/downloads/sync-health-debug.png' });
+await bad.page.screenshot({ path: `${SHOTS}/sync-health-debug.png` });
 console.log('FAULT_DOT=' + badDot);
 console.log('FAULT_REPORT=' + badReport);
 console.log('FAULT_TEXT=' + badText.slice(0, 220));
@@ -84,7 +92,7 @@ console.log('DEVICE_ROWS=' + deviceRows);
 console.log('DEVICE_STATES=' + JSON.stringify(deviceStates));
 if (badReport) {
   const box = await bad.page.locator('[data-sync-health-panel="1"]').boundingBox();
-  if (box) await bad.page.screenshot({ path: '/downloads/sync-health-fault.png', clip: { x: Math.max(0, box.x - 6), y: Math.max(0, box.y - 6), width: Math.min(1200, box.width + 12), height: box.height + 12 } });
+  if (box) await bad.page.screenshot({ path: `${SHOTS}/sync-health-fault.png`, clip: { x: Math.max(0, box.x - 6), y: Math.max(0, box.y - 6), width: Math.min(1200, box.width + 12), height: box.height + 12 } });
 }
 await bad.ctx.close();
 

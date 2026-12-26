@@ -1,5 +1,15 @@
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
 import { startOffice, makeSeed, officeSecretHeader, openApp } from './harness.mjs';
 const role = process.argv[2] || 'office';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const seedClients = [{ id: 'c1', name: 'موكل مكتب 1', client_name: 'موكل مكتب 1', phone: '01000000000', branchId: 'main', updatedAt: Date.now(), updated_at: new Date().toISOString(), created_at: new Date().toISOString(), version: 1 }];
 const office = await startOffice({ role: 'general_manager', port: 4761, extraUsers: [{ uid: `u_${role}`, email: `${role}@office.example`, username: `phone_${role}`, displayName: `حساب ${role}`, role, branchId: 'main', disabled: false, deviceIds: [] }], clients: seedClients });
 const pr = await fetch(office.base + '/api/access/pairing-token', { method: 'POST', headers: { 'Content-Type': 'application/json', ...officeSecretHeader(office) }, body: JSON.stringify({ role, username: `phone_${role}`, displayName: `حساب ${role}` }) });

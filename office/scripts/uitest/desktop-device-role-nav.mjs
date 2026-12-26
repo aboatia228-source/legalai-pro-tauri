@@ -6,6 +6,13 @@ import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep, officeSecretHeader } from './harness.mjs';
 import { chromium } from 'playwright';
 import { patchListenAddress } from './testListen.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const seed = makeSeed({
   role: 'general_manager',

@@ -1,5 +1,15 @@
+import path from 'node:path';
+import os from 'node:os';
+import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { startOffice, sleep } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const extraUsers = [{ uid: 'u_as', email: 'as@office.example', displayName: 'محامي مساعد', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: [] }];
 const office = await startOffice({ role: 'general_manager', port: 3141, extraUsers });
@@ -26,5 +36,5 @@ console.log('whoami as device:', JSON.stringify(seen));
 const text = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
 console.log('finance in menu?', text.includes('المالية وحسابات الموكلين'));
 console.log('sample:', text.slice(0, 260));
-await page.screenshot({ path: '/downloads/ui-phone-assistant.png' });
+await page.screenshot({ path: `${SHOTS}/ui-phone-assistant.png` });
 await browser.close(); office.child.kill('SIGKILL'); process.exit();

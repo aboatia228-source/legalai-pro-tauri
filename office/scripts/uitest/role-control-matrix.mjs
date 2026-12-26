@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * جدول الأدوار × الشاشات × الأزرار.
  *
@@ -17,8 +18,15 @@ import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import crypto from 'node:crypto';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
 
-const SHOT_DIR = process.env.ROLE_MATRIX_SHOTS || '/downloads/role-matrix';
+
+const SHOT_DIR = process.env.ROLE_MATRIX_SHOTS || `${SHOTS}/role-matrix`;
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 const TEST_ROLE_MODE = process.argv.includes('--test-role');
@@ -182,7 +190,7 @@ for (const r of roles) {
   }
   lines.push('');
 }
-fs.writeFileSync('/downloads/role-control-matrix.md', lines.join('\n'));
+fs.writeFileSync(`${SHOTS}/role-control-matrix.md`, lines.join('\n'));
 fs.writeFileSync('/tmp/matrix.json', JSON.stringify(matrix, null, 2));
 console.log('MATRIX_ROWS=' + matrix.length);
 console.log('ROLE_CONTROL_MATRIX_OK');

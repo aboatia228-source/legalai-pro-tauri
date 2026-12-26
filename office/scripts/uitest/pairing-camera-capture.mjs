@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * نموذج الربط في الحالتين:
  *  - الكمبيوتر: عنوان المكتب + الكود + «اربط الجهاز بالمكتب» وبس. زرار الكاميرا
@@ -10,6 +11,13 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 // جهاز مش مربوط: مفيش أجهزة ولا مستخدمين، فبوابة الربط هي اللي بتظهر.
@@ -66,7 +74,7 @@ try {
   check('١ شاشة الربط ظاهرة على الكمبيوتر', /عنوان جهاز المكتب/.test(deskText), deskText.slice(0, 120));
   check('٢ زرار الكاميرا مش موجود على الكمبيوتر', !/امسح كود الربط/.test(deskText) && !/الكاميرا/.test(deskText), '');
   check('٣ العنوان والكود وزرار الربط موجودين', /عنوان جهاز المكتب/.test(deskText) && /كود الربط/.test(deskText) && /اربط الجهاز بالمكتب/.test(deskText), '');
-  await desktop.screenshot({ path: '/downloads/pairing-desktop-no-camera.png' });
+  await desktop.screenshot({ path: `${SHOTS}/pairing-desktop-no-camera.png` });
 
   // التليفون: بلجن كاميرا أصلي
   const phone = await open(() => {
@@ -77,7 +85,7 @@ try {
   });
   const phoneText = await text(phone);
   check('٤ زرار الكاميرا موجود على التليفون', /امسح كود الربط/.test(phoneText), phoneText.slice(0, 120));
-  await phone.screenshot({ path: '/downloads/pairing-phone-with-camera.png' });
+  await phone.screenshot({ path: `${SHOTS}/pairing-phone-with-camera.png` });
 } finally {
   await browser.close();
   try { child.kill('SIGKILL'); } catch { /* ignore */ }

@@ -1,8 +1,16 @@
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { startOffice, officeSecretHeader } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const office = await startOffice({ role: 'general_manager', port: 4466, extraUsers: [{ uid: 'u_sp', email: 'sp@example.test', username: 'sp', displayName: 'محامي الاختبار', role: 'assistant_lawyer', branchId: 'main', disabled: false, deviceIds: [] }] });
 let browser;
@@ -46,14 +54,14 @@ try {
   await page.getByText('مصروفاتي', { exact: true }).filter({ visible: true }).first().waitFor({ timeout: 9000 }).catch(async e => { console.log((await page.locator('body').innerText()).slice(0, 700)); throw e; });
   await page.getByText('لسه مفيش رفع ناجح', { exact: true }).waitFor();
   assert.equal(await readAt(), null, 'pull must not record a successful upload');
-  await page.screenshot({ path: '/downloads/last-upload-never.png' });
+  await page.screenshot({ path: `${SHOTS}/last-upload-never.png` });
   await openField();
   await expense('مواصلات اختبار الرفع');
   for (let i=0; i<40 && !(await readAt()); i++) await page.waitForTimeout(250);
   const first = await readAt();
   assert.ok(Number.isFinite(Date.parse(first)));
   await page.locator('footer').getByText(/^آخر رفع ناجح:/).waitFor({ timeout: 12000 });
-  await page.screenshot({ path: '/downloads/last-upload-success.png' });
+  await page.screenshot({ path: `${SHOTS}/last-upload-success.png` });
   await page.route('**/api/sync', async route => {
     if (route.request().method() !== 'POST') return route.continue();
     await route.fulfill({ status: 403, json: { success: false, error: 'TEST_REFUSAL' } });
@@ -74,7 +82,7 @@ try {
   assert.deepEqual(pendingRows.map(row => row.description), ['مصروف اختبار الرفض']);
   assert.ok(!pendingRows[0].office_received_at, 'refused row must not be acknowledged');
   assert.deepEqual(accounting(), before, 'weekly sweep must not remove office accounting');
-  await page.screenshot({ path: '/downloads/sweep-unconfirmed-retained.png' });
+  await page.screenshot({ path: `${SHOTS}/sweep-unconfirmed-retained.png` });
   console.log('FIELD_SWEEP_PROOF_OK confirmed 1→0; rejected 1→1; accounting expense 45→45, net -45→-45, no deletes');
   console.log('LAST_UPLOAD_PROOF_OK pull=no stamp, write=stamp, 403=unchanged, reload=retained');
 } finally {

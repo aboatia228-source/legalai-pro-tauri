@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * قياس التباين بالحساب مش بالعين: بيفتح كل شاشة في كل بالِت (فاتح وغامق)،
  * بيقرأ لون النص الفعلي ولون الخلفية اللي وراه من المتصفح، بيحسب نسبة
@@ -9,6 +10,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);

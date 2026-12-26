@@ -1,7 +1,16 @@
+import path from 'node:path';
+import os from 'node:os';
 /** لقطات حالة سيرفر المكتب: بيجهّز/شغال/فيه مشكلة + الإشعار + التقرير. */
 import fs from 'node:fs';
 import { makeSeed, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const seed = makeSeed({ role: 'general_manager', clients: [{ id: 'c1', name: 'موكل', phone: '0100', branchId: 'main' }], cases: [], sessions: [] });
 const dir = `/tmp/syncshot-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
 const office = await startSeededOffice({ seed, port: 4960 + Math.floor(Math.random() * 9), dataDir: dir });
@@ -26,5 +35,5 @@ await page.evaluate(() => { const m = document.querySelector('#app-main'); if (m
 await page.waitForTimeout(600);
 const status = page.locator('text=سيرفر المكتب').first();
 console.log('STATUS_COUNT', await status.count().catch(() => 0));
-await page.screenshot({ path: '/downloads/sync-status-ready.png' });
+await page.screenshot({ path: `${SHOTS}/sync-status-ready.png` });
 await browser.close(); office.stop(); process.exit(0);

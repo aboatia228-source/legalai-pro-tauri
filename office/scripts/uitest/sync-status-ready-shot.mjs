@@ -1,8 +1,17 @@
+import path from 'node:path';
+import os from 'node:os';
 /** لقطة حالة «شغال»: بنحفظ عنوان المكتب في localStorage قبل التحميل، فالكارت
  *  بيسأل /api/health فعليًا ويطلع أخضر. */
 import fs from 'node:fs';
 import { makeSeed, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const seed = makeSeed({ role: 'general_manager', clients: [{ id: 'c1', name: 'موكل', phone: '0100', branchId: 'main' }], cases: [], sessions: [] });
 const dir = `/tmp/ready-${Date.now()}`; fs.mkdirSync(dir, { recursive: true });
 const office = await startSeededOffice({ seed, port: 4980 + Math.floor(Math.random() * 9), dataDir: dir });
@@ -24,7 +33,7 @@ await page.getByText('المستخدمون والمزامنة', { exact: true })
 await page.waitForTimeout(2000);
 await page.locator('[role="tab"]').filter({ hasText: /الربط والمزامنة/, exact: true }).first().click({ timeout: 5000 }).catch(() => {});
 await page.waitForTimeout(1500);
-await page.screenshot({ path: '/downloads/sync-status-starting.png' });
+await page.screenshot({ path: `${SHOTS}/sync-status-starting.png` });
 await page.unroute('**/api/health');
 await page.waitForTimeout(6000);
 const label = await page.evaluate(() => {
@@ -32,5 +41,5 @@ const label = await page.evaluate(() => {
   return el ? (el.textContent || '').slice(0, 120) : '(مفيش)';
 });
 console.log('CARD_TEXT', JSON.stringify(label));
-await page.screenshot({ path: '/downloads/sync-status-ok.png' });
+await page.screenshot({ path: `${SHOTS}/sync-status-ok.png` });
 await browser.close(); office.stop(); process.exit(0);

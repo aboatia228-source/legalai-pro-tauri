@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * ماركر «في انتظار الاعتماد»: صف بعته الجهاز ومستني قرار المكتب لازم يبان
  * متعلَّم على الشاشة. الاختبار بيحط معرّف الصف في نفس مفتاح المحرك، وبيتأكد
@@ -7,6 +8,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const clients = [{ id: 'c_pend', name: 'موكل الانتظار', phone: '01000009777', status: 'active', branchId: 'main' }];
 const seed = makeSeed({ role: 'assistant_lawyer', clients, cases: [], sessions: [] });
 seed.reviewCases = [
@@ -40,7 +48,7 @@ console.log('PENDING_CHIPS=' + chips + ' ids=' + JSON.stringify(ids));
 if (chips) {
   const el = page.locator('[data-pending-approval="rv_pending"]').first();
   const box = await el.boundingBox();
-  await page.screenshot({ path: '/downloads/pending-approval-chip.png', clip: { x: Math.max(0, box.x - 120), y: Math.max(0, box.y - 40), width: 420, height: 120 } });
+  await page.screenshot({ path: `${SHOTS}/pending-approval-chip.png`, clip: { x: Math.max(0, box.x - 120), y: Math.max(0, box.y - 40), width: 420, height: 120 } });
   console.log('PENDING_CHIP_CAPTURE_OK');
 }
 const ok = chips === 1 && ids[0] === 'rv_pending';

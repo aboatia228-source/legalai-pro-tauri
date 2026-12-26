@@ -1,7 +1,16 @@
+import path from 'node:path';
+import os from 'node:os';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { startOffice } from './harness.mjs';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const office = await startOffice({ role: 'general_manager', port: 4467, clients: [{ id: 'client_proof', fullName: 'موكل اختبار التقرير', name: 'موكل اختبار التقرير', branchId: 'main' }] });
 let browser;
@@ -27,7 +36,7 @@ try {
   const report = page.locator('details').filter({ exact: false, hasText: 'تقرير المزامنة' });
   await report.getByText(/الموكلون: 1/).waitFor({ timeout: 12000 });
   await report.getByText(/الحفظ على القرص: تم/).waitFor({ timeout: 12000 });
-  await page.screenshot({ path: '/downloads/office-sync-report.png' });
+  await page.screenshot({ path: `${SHOTS}/office-sync-report.png` });
 
   let refused = 0;
   await page.route('**/api/sync', async route => {
@@ -42,7 +51,7 @@ try {
   const strip = page.locator('footer').getByText(/المكتب الرئيسي.*خطوة فشلت/);
   await strip.waitFor({ timeout: 12000 });
   assert.ok(refused > 0);
-  await page.screenshot({ path: '/downloads/office-sync-amber-browser.png' });
+  await page.screenshot({ path: `${SHOTS}/office-sync-amber-browser.png` });
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'تنزيل تشخيص المزامنة' }).click();
   const download = await pending;

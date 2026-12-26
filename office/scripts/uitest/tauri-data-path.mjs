@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * مسار البيانات في غلاف Tauri — مقيس مش مستنتج.
  *
@@ -18,6 +19,13 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const seed = makeSeed({
   role: 'general_manager',
@@ -110,7 +118,7 @@ try {
   if (await casesEntry2.count().catch(() => 0)) { await casesEntry2.click({ timeout: 5000 }).catch(() => {}); await page.waitForTimeout(3000); }
   const afterText = await bodyText(page);
   check('٦ سجل جديد في المخزن ظهر بعد إعادة التحميل', afterText.includes('8888'), '');
-  await page.screenshot({ path: '/downloads/tauri-data-path.png' });
+  await page.screenshot({ path: `${SHOTS}/tauri-data-path.png` });
   await ctx.close();
 } finally {
   await browser.close();

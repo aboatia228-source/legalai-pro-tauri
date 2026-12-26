@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * فشل قراءة هوية الجهاز ما يفضّيش الشاشة. الاختبار بيعطّل قراءة
  * legalai_device_token بس، وبيتأكد إن المكتب فتح ومرسوم، وإن البانر بيقول
@@ -7,6 +8,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { makeSeed, sleep, startSeededOffice } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/devid-${Date.now()}`;
 fs.mkdirSync(dir, { recursive: true });
@@ -36,7 +44,7 @@ console.log('TEXT_LEN=' + textLen);
 console.log('PAGE_ERRORS=' + JSON.stringify(errors));
 if (visible) {
   const box = await banner.boundingBox();
-  if (box) await page.screenshot({ path: '/downloads/secure-store-read-warning.png', clip: { x: Math.max(0, box.x - 8), y: Math.max(0, box.y - 8), width: Math.min(1200, box.width + 16), height: box.height + 16 } });
+  if (box) await page.screenshot({ path: `${SHOTS}/secure-store-read-warning.png`, clip: { x: Math.max(0, box.x - 8), y: Math.max(0, box.y - 8), width: Math.min(1200, box.width + 16), height: box.height + 16 } });
   console.log('BANNER_TEXT=' + (await banner.innerText()).replace(/\s+/g, ' ').slice(0, 200));
 }
 const ok = visible === 1 && textLen > 200 && errors.length === 0;

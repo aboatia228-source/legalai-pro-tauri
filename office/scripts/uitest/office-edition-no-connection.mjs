@@ -1,3 +1,4 @@
+import os from 'node:os';
 /**
  * نسخة المكتب: مسار الاتصال مش موجود خالص — مش مخفي بكلمة.
  *
@@ -13,6 +14,13 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { officeRoot, makeSeed, sleep } from './harness.mjs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const seed = makeSeed({ role: 'general_manager', clients: [], cases: [], sessions: [] });
 const dir = `/tmp/officenoConn-${Date.now()}`;
@@ -190,14 +198,14 @@ if (usersSyncProbe.syncTabOffered) {
   syncTabSelfConn = selfConn;
   syncTabPairing = pairingGateway;
   fs.mkdirSync('/downloads', { recursive: true });
-  await page.screenshot({ path: '/downloads/office-edition-sync-tab.png' });
+  await page.screenshot({ path: `${SHOTS}/office-edition-sync-tab.png` });
   console.log(JSON.stringify({ syncTabSelfConnectionWords: selfConn, syncTabPairingGateway: pairingGateway, syncTabSample: syncTab.slice(0, 300) }));
   results.push({ label: 'الربط والمزامنة', bad: selfConn });
 }
 
 const allBad = results.flatMap((r) => r.bad.map((s) => `${r.label}: ${s}`));
 fs.mkdirSync('/downloads', { recursive: true });
-await page.screenshot({ path: '/downloads/office-edition-no-connection.png', fullPage: false });
+await page.screenshot({ path: `${SHOTS}/office-edition-no-connection.png`, fullPage: false });
 console.log(JSON.stringify({
   storeReadyMs, storePath: storeInfo && storeInfo.path ? storeInfo.path : '', storeLoaded: storeInfo ? storeInfo.loaded !== false : null,
   usableMs, firstLocalStoreReadAt: firstLocalStoreRead ? firstLocalStoreRead.at : null,

@@ -1,7 +1,16 @@
+import path from 'node:path';
+import os from 'node:os';
 /** لقطة مقارنة لكل ثيم: صورة المستخدم فوق، ولقطة البرنامج تحتها بنفس المقاس. */
 import { makeSeed, startSeededOffice } from './harness.mjs';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+// مجلد اللقطات: /downloads على جهاز التطوير، ومجلد مؤقت على runner الـCI
+// (المجلد مش موجود هناك، والسكربت كان بيقع ENOENT في مصفوفة القواعد).
+const SHOTS = (() => {
+  const wanted = process.env.LEGALAI_SHOTS_DIR || '/downloads';
+  try { fs.mkdirSync(wanted, { recursive: true }); return wanted; } catch { return fs.mkdtempSync(path.join(os.tmpdir(), 'shots-')); }
+})();
+
 
 const PAIRS = [
   { key: 'gold-dark', palette: 'rgold', mode: 'dark', ref: '211737-4e89d410-b262a8e5.jpg' },
