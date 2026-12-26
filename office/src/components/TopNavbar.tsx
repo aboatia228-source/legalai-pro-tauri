@@ -12,7 +12,6 @@ import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
-import { JUDICIAL_AI_TOPBAR_BUTTON } from 'virtual:legalai-judicial-ai-ui';
 
 const ENTITY_LABELS: Record<string, string> = {
   client: 'موكل',
@@ -384,27 +383,6 @@ export const TopNavbar: React.FC<Props> = ({
           <span className="sr-only">مزامنة المكتب</span>
         </button>
 
-        {/* زرار الذكاء القضائي: مكوّن من سطح الذكاء — مش موجود في حزمة الأندرويد. */}
-        {JUDICIAL_AI_TOPBAR_BUTTON && onOpenAIAssistant && <JUDICIAL_AI_TOPBAR_BUTTON onOpen={onOpenAIAssistant} />}
-
-        {/* حالة الاتصال والمزامنة (بديل قائمة «إجراءاتي») */}
-        <SyncStatusMenu
-          syncStatus={syncStatus}
-          pushPending={pushPending}
-          pushPendingMessage={pushPendingMessage}
-          lastSyncTime={lastSyncTime}
-          lastSuccessfulUploadAt={lastSuccessfulUploadAt}
-          onTriggerSync={onTriggerSync}
-          onOpenPhoneFiles={onOpenPhoneFiles}
-          pendingApprovalsCount={pendingApprovals.length}
-          counts={{
-            clients: clients.length,
-            cases: cases.length,
-            sessions: sessions.length,
-            documents: documents.length,
-          }}
-        />
-
         {/* Push Notification System Bell & Drawer */}
         <div className="relative" ref={notificationDropdownRef}>
           {(() => {
@@ -582,94 +560,10 @@ export const TopNavbar: React.FC<Props> = ({
           )}
         </div>
 
-        {/* WhatsApp Tomorrow Roll Button */}
-        <button
-          onClick={onSendWhatsAppSummary}
-          className="flex items-center gap-1.5 px-3 py-1.5 liquid-glass-btn bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold cursor-pointer transition-all border-emerald-400/30 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
-          title="إرسال جدول ورول مواعيد الغد على الواتساب"
-        >
-          <MessageSquare className="w-3.5 h-3.5" />
-          <span className="topbar-label hidden sm:inline">واتساب جدول الغد</span>
-        </button>
-
-        {/* حالة الاتصال: نص على قد الكلمة + زرار واحد فيه السب وإعادة المحاولة.
-            على جهاز المكتب مفيش شريحة اتصال ولا لوحة «الاتصال بالمكتب»: الحالة
-            كلها في اللمبة اللي جوّه زرار المزامنة — مفيش مسار اتصال أصلًا. */}
-        {connState && !isOfficeHostEdition() && (
-          <div className="relative flex items-center gap-1.5" ref={connRef}>
-            <button
-              type="button"
-              onClick={() => setIsConnOpen((v) => !v)}
-              className={`app-conn-pill ${connState.tone === 'ok' ? 'is-ok' : 'is-bad'}`}
-              title={connState.title}
-              aria-expanded={isConnOpen}
-            >
-              {connState.label}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsConnOpen((v) => !v)}
-              className={`app-conn-btn${connState.tone === 'ok' ? '' : ' has-flag'}`}
-              title="حالة الاتصال — التفاصيل وإعادة المحاولة"
-              aria-label="حالة الاتصال"
-              aria-expanded={isConnOpen}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 8.2v5" />
-                <circle cx="12" cy="16.6" r=".7" fill="currentColor" stroke="none" />
-              </svg>
-            </button>
-            {isConnOpen && (
-              <div className="app-conn-panel" dir="rtl">
-                <div className="app-conn-panel__head">
-                  <strong>الاتصال بالمكتب</strong>
-                  <span className={`app-conn-pill ${connState.tone === 'ok' ? 'is-ok' : 'is-bad'}`}>{connState.label}</span>
-                </div>
-                <p className="app-conn-panel__detail">{connState.detail}</p>
-                <p className="app-conn-panel__upload">{connState.lastUpload}</p>
-                <div className="app-conn-panel__actions">
-                  <button type="button" className="is-primary" onClick={() => { onRetrySync?.(); setIsConnOpen(false); }}>
-                    ↻ حاول تاني
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(`${connState.title} — ${connState.detail} — ${connState.lastUpload}`);
-                      setIsConnOpen(false);
-                    }}
-                  >
-                    نسخ التفاصيل
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* سطر «تصميم: المحامي محمد عطية» اتشال من البار العلوي (طلب المستخدم
             24 ديسمبر 2026). التوقيع باقي في الشريط السفلي — قرار 18 ديسمبر
             «سيبهم زي ما هما» للنسخ اللي بتتوزع على مكاتب تانية. */}
 
-        {/* زر القائمة (drawer) — نفس لوحة «المزيد» اللي في الشريط السفلي */}
-        <button
-          type="button"
-          onClick={() => onOpenMenu?.()}
-          className="p-2 app-icon-btn rounded-xl transition-all cursor-pointer"
-          title="القائمة"
-          aria-label="فتح القائمة"
-        >
-          <Menu className="w-4 h-4" />
-        </button>
-
-        {/* Theme Toggle Button */}
-        <button
-          onClick={onToggleTheme}
-          className="p-2 app-icon-btn rounded-xl text-xs transition-all cursor-pointer"
-          title={themeMode === 'dark' ? 'التحويل للوضع الفاتح' : 'التحويل للوضع الداكن'}
-        >
-          {themeMode === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-sky-400" />}
-        </button>
       </div>
     </header>
   );
