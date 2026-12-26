@@ -2781,3 +2781,17 @@ html.floor-tint-soft .app-zoom-root {
   background-image: none !important;
   border: 1px solid var(--app-border, rgba(148, 163, 184, 0.35)) !important;
 }
+
+/* كارت جواه جدول أو قايمة بيانات: سطح أعتم من الكارت العادي. الصفوف اللي
+   بتعدي فوق صورة خلفية المكتب كانت صعبة القراءة (المستخدم قالها ٢٦ ديسمبر).
+   الكروت العادية (بطاقات/إحصاءات) بتفضل بشفافيتها زي ما هي.
+   !important لأن قاعدتين فوق بتفرضوا الخلفية: .app-zoom-root .liquid-glass-card،
+   و[data-card-alpha-zero] .app-card.app-card (شفافية الكروت = صفر). */
+.app-zoom-root .app-card.app-card.app-card--data,
+.theme-dark .app-card.app-card.app-card--data,
+[data-card-alpha-zero] .app-card.app-card.app-card--data {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.93) 0%, rgba(30, 41, 59, 0.91) 100%) !important;
+  background-image: linear-gradient(135deg, rgba(15, 23, 42, 0.93) 0%, rgba(30, 41, 59, 0.91) 100%) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}

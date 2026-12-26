@@ -212,11 +212,11 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
         </form>
         )}
 
-        <div className={`${viewOnly ? '' : 'lg:col-span-2'} liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3`}>
+        <div className={`${viewOnly ? '' : 'lg:col-span-2'} liquid-glass liquid-glass-card app-card app-card--data rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
               <Receipt className="w-4 h-4 text-amber-400" />
-              <span>{viewOnly ? `مصروفات المحامين (${mine.length})` : `مصروفاتي (${mine.length})`}</span>
+              <span>{viewOnly ? `مصروفات المحامين (${lawyerTotals.length})` : `مصروفاتي (${mine.length})`}</span>
             </div>
             <span className="text-xs font-black text-amber-300">{formatNumber(total)} ج.م</span>
           </div>
