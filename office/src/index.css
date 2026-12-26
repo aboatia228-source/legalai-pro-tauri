@@ -22,6 +22,25 @@
 html.theme-dark body {
   background-color: var(--app-bg, #030712) !important;
 }
+
+/* ── أرضية الوضع الداكن: صورة واحدة على الكمبيوتر (عرضية) وصورة على التليفون
+   (طولية). الصورة نفسها هي الأرضية: مفيش overlay تغميق ولا filter ولا تعديل
+   سطوع/تشبع — الظبط كله على ألوان المقدمة والسطحات. `cover` مع موضع بيخلي
+   الميزان داخل الشاشة على أي نسبة. ── */
+html.theme-dark #app-main {
+  background-color: transparent;
+  background-image: url('/assets/floor-dark-wide.jpg');
+  background-size: cover;
+  background-position: center 58%;
+  background-repeat: no-repeat;
+}
+
+@media (max-width: 640px) {
+  html.theme-dark #app-main {
+    background-image: url('/assets/floor-dark-tall.jpg');
+    background-position: center 52%;
+  }
+}
 html.theme-light body {
   background-color: #f6f7f9 !important;
 }
