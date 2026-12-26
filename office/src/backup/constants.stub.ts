@@ -4,14 +4,11 @@ export const BACKUP_NAV_TEXT = { label: '', shortLabel: '', purpose: '', steps: 
 export const BACKUP_SETTINGS_PURPOSE_SUFFIX = '.';
 export const BACKUP_DASHBOARD_ROW_LABEL = '';
 
-/** نسخة الأندرويد: مفيش خصائص نسخ احتياطي خالص. */
-export function makeBackupPanelProps(_input?: any): Record<string, unknown> {
-  return {};
-}
-
-export function makeBackupScreenProps(_input?: any): Record<string, unknown> {
-  return {};
-}
+/** نسخة الأندرويد: مفيش خصائص نسخ احتياطي خالص — نفس التنفيذ الفاضي للاتنين. */
+export { emptyProps } from './empty-surface';
+import { emptyProps } from './empty-surface';
+export const makeBackupPanelProps = emptyProps;
+export const makeBackupScreenProps = emptyProps;
 
 /** نسخة الأندرويد: مفيش نسخ احتياطي — البانر بيقول اللي حصل من غير ما يحيل لشاشة مش موجودة. */
 export const RECOVERY_BANNER_TITLE = 'المكتب قام من آخر نسخة سليمة.';

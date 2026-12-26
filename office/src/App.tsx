@@ -102,7 +102,7 @@ export default function App() {
     return 'dashboard';
   });
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  // زر «المزيد» بيدي موضعه، والقايمة بتتفتح ملزوقة فيه (قرار المستخدم ٢٦ ديسمبر).
+  // زر «المزيد» بيدي موضعه، والقايمة بتتفتح ملزوقة فيه (قرار المستخدم 26 ديسمبر).
   const [moreAnchor, setMoreAnchor] = useState<{ left: number; top: number; width: number } | null>(null);
   const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.electronAPI.backup : undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);

@@ -87,7 +87,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
   // لو قراءة التفضيلات فشلت، بنسجّلها: الشاشة لازم تعرف، وممنوع نكتب الافتراضي
   // فوق قيمة قد تكون موجودة (قاعدة «مفيش بديل ساكت»).
   const initialPreferenceReads = useRef<{ ok: boolean; error?: string }>({ ok: true });
-  // الوضع الفاتح اتشال (قرار المستخدم ٢٦ ديسمبر): الواجهة غامقة دايمًا.
+  // الوضع الفاتح اتشال (قرار المستخدم 26 ديسمبر): الواجهة غامقة دايمًا.
   // أي قيمة محفوظة أو مستوردة من نسخة احتياطية بـ«light» بتتحوّل لـ«dark» هنا
   // — مصدر واحد للحقيقة، مش شرط في كل شاشة. لسه بنقرا التفضيل عشان نسجّل
   // فشل القراءة زي قبل كده.
@@ -109,7 +109,7 @@ export function useThemeAndSettings(showToast: (msg: string) => void) {
     return LEGACY_PALETTE_MAP[saved] || 'cblue';
   });
 
-  // بلور الكروت/القوايم: إعداد للمستخدم ٠–١٢px بخطوة ١، الافتراضي ٤px.
+  // بلور الكروت/القوايم: إعداد للمستخدم 0-12px بخطوة 1، الافتراضي 4px.
   const [cardBlur, setCardBlur] = useState<number>(() => {
     const saved = readPreference('app_card_blur');
     if (saved !== null) {

@@ -5,5 +5,6 @@ export const BackupScreen: React.FC<any> = () => null;
 export const BackupBanner: React.FC<any> = () => null;
 export const FullBackupPanel: React.FC<any> = () => null;
 export const BackupSettingsSection: React.FC<any> = () => null;
-export const useBackupState = (_api?: unknown): { state: null } => ({ state: null });
+import { useNoBackup } from './empty-surface';
+export const useBackupState = useNoBackup;
 export type FullBackupAPI = any;
