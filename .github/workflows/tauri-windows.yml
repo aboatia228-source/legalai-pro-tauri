@@ -108,7 +108,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           # خطوة إجبارية: أي خطأ في main.rs (زي هيدر سر المكتب في فحص الصحة)
           # بيوقف البناء هنا بسرعة وبرسالة واضحة، مش وسط بناء المثبّت.
-          cargo check --all-targets
+          cargo check --all-targets --locked
           if ($LASTEXITCODE -ne 0) { Write-Error 'كود الغلاف مش بيكمبايل — مفيش نسخة'; exit 1 }
 
       - name: بناء Tauri بالحزمة
