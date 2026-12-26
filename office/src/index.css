@@ -1655,6 +1655,16 @@ nav.mobile-bottomnav .nav-item svg {
     display: block; font-size: 9px; overflow: visible; text-overflow: clip;
   }
   .app-bottombar__icon svg { width: 1.15rem; height: 1.15rem; }
+  /* على أضيق شاشة (٣٢٠px) الأيقونة كانت بتطلع بره الشريط ٤px يمين وشمال:
+     صندوقها ثابت 2.2rem والعنصر مش بيقدر يتقلص. بنخلي الصندوق يتقلص مع
+     العنصر بدل ما يطلع بره. */
+  .app-bottombar__item { min-width: 0; }
+  .app-bottombar__icon { max-width: 100%; }
+}
+@media (max-width: 360px) {
+  .app-bottombar__item.is-active { min-width: 4.2rem; }
+  .app-bottombar__icon { width: 1.9rem; }
+  .app-bottombar__icon svg { width: 1rem; height: 1rem; }
 }
 .app-bottombar__label {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
