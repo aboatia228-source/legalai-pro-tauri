@@ -117,11 +117,25 @@ cell('٤) مفتاح الجهاز القديم مش بيفتح المخزن ال
 });
 
 cell('٥) بيانات المكتب بتوصل من السيرفر بعد الاستعادة', async () => {
-  const res = await fetch(`http://127.0.0.1:${port}/api/health`);
+  const base = `http://127.0.0.1:${port}`;
+  // ١) الرد العام ممنوع يحتوي حالة المخزن: /api/health بقى {ok:true} وبس
+  //    (قرار المستخدم في c23e896) — لو رجع فيه حاجة عن المخزن يبقى تسريب.
+  const pub = await fetch(`${base}/api/health`);
+  const pubText = JSON.stringify(await pub.json());
+  if (/store/i.test(pubText)) throw new Error(`الرد العام بقى فيه حالة المخزن: ${pubText.slice(0, 80)}`);
+  // ٢) الحالة الحقيقية من نفس المسار بهوية واجهة المكتب (السر المحلي).
+  //    الفحص ده هو الوحيد اللي بيثبت إن جهاز مستعاد بيوصل لمخزنه فعلًا،
+  //    فمش بيتشال — بيتنقل للمسار الموثّق.
+  const secretFile = path.join(deviceB, '.office_ui_secret');
+  if (!fs.existsSync(secretFile)) throw new Error('مفيش سر واجهة المكتب — مفيش قراءة موثّقة للحالة');
+  const secret = fs.readFileSync(secretFile, 'utf8').trim();
+  const res = await fetch(`${base}/api/health`, { headers: { 'x-legalai-office-ui': secret } });
+  if (!res.ok) throw new Error(`واجهة المكتب اترفضت: ${res.status}`);
   const body = await res.json();
-  const text = JSON.stringify(body);
-  if (!/store/i.test(text)) throw new Error('رد الهب مش فيه حالة المخزن');
-  return `health: ${text.slice(0, 80)}`;
+  if (!body || typeof body.store !== 'object' || body.store === null) throw new Error('رد الهب مش فيه حالة المخزن');
+  if (!body.store.path) throw new Error('حالة المخزن ناقصة مسار');
+  if (body.store.clients !== STORE.clients.length) throw new Error(`عدد الموكلين في حالة المخزن ${body.store.clients} مش ${STORE.clients.length}`);
+  return `store: source=${body.store.source} · الموكلين ${body.store.clients} · القضايا ${body.store.cases}`;
 });
 
 cell('٦) من غير مفتاح: السيرفر بيرفض يقوم على مخزن مقفول', async () => {
