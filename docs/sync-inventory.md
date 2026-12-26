@@ -44,7 +44,15 @@
 ## ٥) شاشة الأجهزة
 
 - `src/components/SyncHealthPanel.tsx` بيعرض `lastSeen` لكل جهاز (آخر اتصال) — سطور ٣٠، ٧٢.
-- **مفيش** direct/relay ولا سرعة اللينك: البرنامج مابيقراش من Tailscale خالص.
+- **البرنامج بيقرا من Tailscale فعلًا** — تصحيح للجرد الأول: `GET /api/mesh/tailscale`
+  (`office/server.ts:7360`) بينادي `tailscale status --json` (وبيدوّر على الـbin في مسارات
+  ويندوز/لينكس/ماك، ومهلة ٤ ثواني)، و`src/components/TailscalePeersCard.tsx` بيعرض لكل جهاز:
+  الاسم، النظام، IP، متصل/لا، آخر ظهور، وهل هو exit node.
+- **الناقص:** direct/relay وسرعة اللينك. الـmapping في `server.ts:7393-7401` بياخد
+  `ID/HostName/DNSName/OS/TailscaleIPs/Online/LastSeen/ExitNode` بس — ومش بياخد `Relay`
+  ولا `CurAddr`، وهما اللي بيقولوا relay ولا direct. يعني الشغل هنا إضافة حقلين للـmapping
+  وعرضهم، مش بناء من الصفر. سرعة اللينك مش موجودة في `status --json` ومحتاجة قياس
+  (ping/نقل تجريبي) — قرار منفصل.
 
 ## قرارات صاحب المكتب (٢٦ ديسمبر) — تتنفّذ بالترتيب ده
 
