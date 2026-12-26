@@ -144,5 +144,7 @@ for (const c of cells) {
 }
 await stop();
 fs.rmSync(root, { recursive: true, force: true });
-console.log(`OFFICE_IDENTITY_RECORD_${pass === cells.length ? 'OK' : 'FAIL'} ${pass}/${cells.length}`);
+// السطر الختامي حرفي (مش template) — قاعدة ٥١ بتقرا السكربت نفسه.
+if (pass === cells.length) console.log(`OFFICE_IDENTITY_RECORD_OK ${pass}/${cells.length}`);
+else console.log(`OFFICE_IDENTITY_RECORD_FAILED ${pass}/${cells.length}`);
 process.exit(pass === cells.length ? 0 : 1);

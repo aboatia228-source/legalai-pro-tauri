@@ -437,6 +437,9 @@ try {
   report.finishedAt = new Date().toISOString();
   fs.writeFileSync(REPORT, JSON.stringify(report, null, 2));
   console.log(`\nنتيجة: ${report.summary.passed} ناجح، ${report.summary.failed} فاشل — التقرير في ${REPORT}`);
+  // السطر الختامي حرفي — قاعدة ٥١ بتقرا السكربت نفسه وبتتأكد إنه بيطبع دليله.
+  if (report.summary.failed === 0) console.log('LOADTEST_MATRIX_OK');
+  else console.log('LOADTEST_MATRIX_FAILED');
   if (report.summary.failed > 0) process.exitCode = 1;
 } catch (err) {
   console.error('MATRIX FAILED:', err && err.message);

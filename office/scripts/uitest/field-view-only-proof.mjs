@@ -27,7 +27,7 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
     // «المصروفات الميدانية» مش في شريط المدير العام (عنده المالية)، فبنفتح «المزيد».
     // أسماء الشريط و«المزيد» مختصرة («مصروفاتي»)، والاسم الطويل في التنقل.
     // النقر العادي بيستنى ظهور الاسم المخفي بالـCSS، فبنبعت الحدث مباشرة.
-    await app.page.locator('.app-bottombar button').filter({ hasText: /المزيد/ }).first().dispatchEvent('click');
+    await app.page.locator('.app-bottombar button').filter({ hasText: /المزيد/, exact: false }).first().dispatchEvent('click');
     await app.page.waitForTimeout(1500);
     const nav = app.page.getByText('مصروفاتي', { exact: true }).first();
     check('المكتب: القسم موجود في «المزيد»', (await nav.count()) > 0, '');
@@ -109,7 +109,7 @@ const fieldRows = (dir) => (store(dir).financeTransactions || []).filter((t) => 
     await app.page.waitForTimeout(5000);
     // شريط التليفون بيعرض الأيقونات بس والاسم مخفي بالـCSS — النقر العادي
     // بيستنى ظهور الاسم وما بيوصلش. بننقر زرار الشريط نفسه بالحدث المباشر.
-    const nav = app.page.locator('.app-bottombar button').filter({ hasText: 'مصروفاتي' }).first();
+    const nav = app.page.locator('.app-bottombar button').filter({ hasText: 'مصروفاتي', exact: false }).first();
     check('التليفون: «مصروفاتي» موجود في الشريط', (await nav.count()) > 0, '');
     if (await nav.count()) { await nav.dispatchEvent('click'); }
     await app.page.waitForTimeout(2500);
