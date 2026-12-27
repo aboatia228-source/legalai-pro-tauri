@@ -65,8 +65,30 @@ function hubLog(line) {
   } catch {}
 }
 
+/** حقائق الملف على القرص: الحجم الفعلي والبصمة المحفوظة — بتظهر في الشاشة. */
+function modelFacts() {
+  const file = modelPath();
+  let bytes = 0;
+  let actual = '';
+  let verifiedAt = '';
+  try { bytes = fs.statSync(file).size; } catch {}
+  try { actual = String(fs.readFileSync(`${file}.sha256`, 'utf-8')).trim(); } catch {}
+  // وقت التحقق = وقت كتابة ملف البصمة (بس لما البصمة موجودة ومطابقة).
+  if (actual && actual === MODEL.sha256) {
+    try { verifiedAt = new Date(fs.statSync(`${file}.sha256`).mtimeMs).toISOString(); } catch {}
+  }
+  return { modelBytes: bytes, expectedSha256: MODEL.sha256, actualSha256: actual, verifiedAt };
+}
+
+function readState() {
+  try { return JSON.parse(fs.readFileSync(statePath(), 'utf-8')) || {}; } catch { return {}; }
+}
+
 function writeState(patch) {
-  const next = { ...patch, model: MODEL.id, baseUrl: SERVER_BASE, updatedAt: new Date().toISOString() };
+  // دمج مع الحالة السابقة: قبل كده كل كتابة كانت بتبدّل الكائن كله، فأي دورة
+  // جديدة (أو إعادة تشغيل المحرك) كانت بتمسح downloadedBytes/totalBytes —
+  // والشاشة تنط لـ«0%» و«بيحسب الحجم…» كأن التنزيل بدأ من الأول.
+  const next = { ...readState(), code: '', ...modelFacts(), ...patch, model: MODEL.id, baseUrl: SERVER_BASE, updatedAt: new Date().toISOString() };
   try {
     fs.mkdirSync(dataDir(), { recursive: true });
     fs.writeFileSync(statePath(), JSON.stringify(next), 'utf-8');
@@ -106,6 +128,80 @@ async function waitHealth(totalMs) {
   return false;
 }
 
+/**
+ * قفل المحرك: عملية واحدة بس. الغلاف بيشغّل المحرك مع كل مرة الهب يقوم، وماكانش
+ * فيه أي حاجة بتمنع نسخة تانية — فكل فتح للبرنامج كان بيضيف عملية تنزيل تانية
+ * على نفس ملف الـ.part، والملف يتخرّب والحلقة ما بتخلصش.
+ */
+function runtimeLockPath() {
+  return path.join(dataDir(), 'ai-runtime.lock');
+}
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return Boolean(err && err.code === 'EPERM');
+  }
+}
+
+function takeRuntimeLock() {
+  const file = runtimeLockPath();
+  try {
+    const held = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    if (held && Number(held.pid) > 0 && pidAlive(Number(held.pid))) {
+      hubLog(`ai runtime already running (pid ${held.pid}) — this copy exits`);
+      return false;
+    }
+    hubLog('ai runtime lock was stale — taking it over');
+  } catch { /* مفيش قفل */ }
+  try {
+    fs.mkdirSync(dataDir(), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), 'utf-8');
+  } catch { /* best effort */ }
+  const release = () => {
+    try {
+      const held = JSON.parse(fs.readFileSync(file, 'utf-8'));
+      if (Number(held.pid) === process.pid) fs.unlinkSync(file);
+    } catch { /* ignore */ }
+  };
+  process.on('exit', release);
+  process.on('SIGINT', () => { release(); process.exit(0); });
+  process.on('SIGTERM', () => { release(); process.exit(0); });
+  return true;
+}
+
+/** بصمة مش مطابقة اتسجلت — ما نعيدش حساب 3 جيجا كل دورة، وما نمسحش الملف. */
+function mismatchMarkerPath() {
+  return `${modelPath()}.mismatch`;
+}
+
+function knownMismatch(target) {
+  try {
+    const marker = JSON.parse(fs.readFileSync(mismatchMarkerPath(), 'utf-8'));
+    const stat = fs.statSync(target);
+    return marker && marker.size === stat.size && marker.mtimeMs === stat.mtimeMs ? marker : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberMismatch(target, actual) {
+  try {
+    const stat = fs.statSync(target);
+    fs.writeFileSync(mismatchMarkerPath(), JSON.stringify({ size: stat.size, mtimeMs: stat.mtimeMs, actual, expected: MODEL.sha256, at: new Date().toISOString() }), 'utf-8');
+  } catch { /* ignore */ }
+}
+
+function hashMismatchState(actual) {
+  // قرار المستخدم: إعادة تنزيل 3 جيجا ما بتحصلش لوحدها. الملف بيفضل مكانه،
+  // والشاشة بتقول الحقيقة، والتنزيل التاني بيبدأ بضغطة «إعادة التنزيل» بس.
+  const detail = 'ملف الموديل اللي على الجهاز بصمته مش مطابقة. الملف ما اتشالش — دوس «إعادة التنزيل» عشان ينزّل نسخة سليمة.';
+  writeState({ state: 'error', code: 'HASH_MISMATCH', progress: 100, detail, actualSha256: actual });
+  hubLog(`ai model hash mismatch: ${actual} != ${MODEL.sha256} (file kept, waiting for an explicit retry)`);
+}
+
 async function ensureModel() {
   const target = modelPath();
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -120,6 +216,13 @@ async function ensureModel() {
   }
 
   // 2) الملف موجود بحجمه الصح بس من غير بصمة: بنتحقق منه (بتقدّم).
+  if (size === MODEL.sizeBytes && fs.existsSync(mismatchMarkerPath())) {
+    const known = knownMismatch(target);
+    if (known) {
+      hashMismatchState(String(known.actual || ''));
+      throw new Error('HASH_MISMATCH');
+    }
+  }
   if (size === MODEL.sizeBytes) {
     hubLog(`ai model verifying: ${MODEL.id} (${size} بايت)`);
     const hash = await sha256File(target, ({ progress }) => {
@@ -127,11 +230,14 @@ async function ensureModel() {
     });
     if (hash === MODEL.sha256) {
       try { fs.writeFileSync(marker, hash); } catch {}
+      try { fs.unlinkSync(mismatchMarkerPath()); } catch {}
+      writeState({ state: 'verifying', progress: 100, detail: 'الملف اتحقق منه', verifiedAt: new Date().toISOString() });
       hubLog('ai model verified: بصمة الملف مطابقة');
       return target;
     }
-    hubLog('ai model hash mismatch: بصمة الملف مختلفة — الملف هيتشال ويتنزّل من جديد');
-    try { fs.unlinkSync(target); } catch {}
+    rememberMismatch(target, hash);
+    hashMismatchState(hash);
+    throw new Error('HASH_MISMATCH');
   }
 
   // 3) مساحة كافية قبل ما نبدأ.
@@ -209,13 +315,13 @@ async function ensureModel() {
     writeState({ state: 'verifying', progress, detail: `التحقق من ملف الموديل: ${progress}%` });
   });
   if (hash !== MODEL.sha256) {
-    try { fs.unlinkSync(target); } catch {}
-    const detail = 'بصمة الموديل اللي اتنزّل مش مطابقة — الملف اتشال، والتنزيل هيعيد من الأول.';
-    writeState({ state: 'error', progress: 0, detail });
-    hubLog(`ai model hash mismatch after download: ${hash} != ${MODEL.sha256}`);
-    throw new Error(detail);
+    rememberMismatch(target, hash);
+    hashMismatchState(hash);
+    throw new Error('HASH_MISMATCH');
   }
+  try { fs.unlinkSync(mismatchMarkerPath()); } catch {}
   try { fs.writeFileSync(marker, hash); } catch {}
+  writeState({ state: 'verifying', progress: 100, detail: 'الملف اتحقق منه', verifiedAt: new Date().toISOString() });
   hubLog(`ai model downloaded and verified: ${MODEL.id} (${MODEL.sizeBytes} بايت)`);
   return target;
 }
@@ -281,6 +387,19 @@ async function runOnce() {
     return false;
   }
   const modelFile = await ensureModel();
+  // حارس ذاكرة: 8 جيجا على جهاز المكتب، والموديل لوحده ~3.2 جيجا + KV/حساب
+  // ~1 جيجا. لو المتاح مش كفاية بنقولها بوضوح بدل ما الجهاز يهنج وياخد
+  // البرنامج معاه.
+  const freeRam = os.freemem();
+  const needRam = MODEL.sizeBytes + 1200 * 1024 * 1024;
+  if (freeRam > 0 && freeRam < needRam) {
+    const freeGb = (freeRam / 1073741824).toFixed(1);
+    const needGb = (needRam / 1073741824).toFixed(1);
+    const detail = `الذاكرة المتاحة ${freeGb} جيجا والمحرك محتاج ${needGb} جيجا. اقفل البرامج التانية (والمتصفح) وجرّب «إعادة المحاولة».`;
+    writeState({ state: 'error', code: 'LOW_MEMORY', progress: 100, detail });
+    hubLog(`ai engine not started: low memory (${freeGb} GB free, needs ${needGb} GB)`);
+    return false;
+  }
   writeState({ state: 'loading', progress: 100, detail: 'تحميل الموديل في الذاكرة' });
   spawnServer(path.join(dir, 'llama-server.exe'), serverArgs(modelFile), dir);
   hubLog('ai engine loading model into memory');
@@ -301,6 +420,7 @@ async function runOnce() {
 }
 
 async function main() {
+  if (!takeRuntimeLock()) return;
   for (;;) {
     try {
       await runOnce();
@@ -320,6 +440,14 @@ async function main() {
         break;
       }
       if (takeRequest(retryRequestPath())) {
+        // ضغطة صريحة من المستخدم: الملف اللي بصمته مش مطابقة بيتشال هنا بس.
+        try {
+          if (fs.existsSync(mismatchMarkerPath())) {
+            fs.unlinkSync(mismatchMarkerPath());
+            fs.unlinkSync(modelPath());
+            hubLog('ai model retry: bad-hash model file removed by explicit request');
+          }
+        } catch { /* ignore */ }
         hubLog('ai model retry requested from UI');
         break;
       }

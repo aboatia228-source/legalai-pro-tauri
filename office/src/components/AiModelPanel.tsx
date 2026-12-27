@@ -18,7 +18,14 @@ type RuntimeState = {
   detail?: string;
   code?: string;
   model?: string;
+  /** حقائق الملف على القرص — من المحرك، عشان الشاشة تعرضها بدل ما تخمّن. */
+  modelBytes?: number;
+  expectedSha256?: string;
+  actualSha256?: string;
+  verifiedAt?: string;
 };
+
+type Health = { ok?: boolean; detail?: string; model?: string | null; baseUrl?: string };
 
 const MB = (b: number) => Math.round(b / 1048576);
 const speedText = (bps?: number) => {
@@ -35,10 +42,14 @@ const LABELS: Record<string, string> = {
   loading: 'بيجهّز الموديل في الذاكرة',
   ready: 'جاهز',
   error: 'فشل',
+  'engine-down': 'المحرك مش بيرد',
 };
 
 export function AiModelPanel() {
   const [runtime, setRuntime] = useState<RuntimeState | null>(null);
+  // فحص المحرك الحقيقي من نفس الرد. قبل كده الشاشة كانت بتقرا ملف الحالة بس،
+  // فبتقول «جاهز» والمحرك ميت (الملف بيفضل «جاهز» لو العملية اللي كتبته ماتت).
+  const [health, setHealth] = useState<Health | null>(null);
   const [busy, setBusy] = useState<'retry' | 'verify' | ''>('');
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(Date.now());
@@ -53,6 +64,7 @@ export function AiModelPanel() {
         const body = await res.json();
         if (!mounted.current) return;
         setRuntime((body?.runtime as RuntimeState) || null);
+        setHealth((body?.health as Health) || null);
       } catch {
         /* الهب لسه بيقوم — المحاولة الجاية */
       }
@@ -67,11 +79,30 @@ export function AiModelPanel() {
     };
   }, []);
 
-  const state = String(runtime?.state || 'idle');
+  const fileState = String(runtime?.state || 'idle');
+  // «جاهز» لازم تكون حقيقتين: الملف مكتمل ومتحقق منه (ملف الحالة) + المحرك
+  // بيرد فعلاً (فحص /v1/models). لو الملف جاهز والمحرك مش بيرد، دي مش «جاهز».
+  const engineOk = health ? Boolean(health.ok) : null;
+  const state = fileState === 'ready' && engineOk === false ? 'engine-down' : fileState;
   const total = Number(runtime?.totalBytes || 0);
-  const done = Number(runtime?.downloadedBytes || 0);
+  // العدد اللي جاي من التنزيل ممكن يعدّي الحجم المعلن لو ملف الجزء اتخرّب —
+  // فبيطلع رقم زي «3.78 من 2.94 جيجا» ويبهّت المستخدم. بنقصّه عند الحجم.
+  const done = total > 0 ? Math.min(Number(runtime?.downloadedBytes || 0), total) : Number(runtime?.downloadedBytes || 0);
   const percent = Math.max(0, Math.min(100, Number(runtime?.progress || 0)));
-  const failed = state === 'error';
+  const failed = state === 'error' || state === 'engine-down';
+  const modelBytes = Number(runtime?.modelBytes || 0);
+  const actualHash = String(runtime?.actualSha256 || '');
+  const expectedHash = String(runtime?.expectedSha256 || '');
+  const hashText = actualHash
+    ? `${actualHash.slice(0, 12)}… ${expectedHash && actualHash !== expectedHash ? '✘ مش مطابقة' : '✔ مطابقة'}`
+    : '—';
+  const verifiedText = runtime?.verifiedAt
+    ? new Date(runtime.verifiedAt).toLocaleString('ar-EG', { hour12: false })
+    : '—';
+  const diskText = modelBytes ? `${MB(modelBytes)} ميجا (${(modelBytes / 1073741824).toFixed(2)} جيجا)` : '—';
+  const failedText = state === 'engine-down'
+    ? `المحرك مش بيرد على ${health?.baseUrl || '127.0.0.1:11435'}${health?.detail ? ` — ${health.detail}` : ''}. الملف على القرص موجود، بس الرد مش جاي منه.`
+    : runtime?.detail || 'التنزيل فشل';
   const retryAt = runtime?.nextRetryAt ? Date.parse(runtime.nextRetryAt) : 0;
   const secondsLeft = retryAt ? Math.max(0, Math.ceil((retryAt - now) / 1000)) : 0;
 
@@ -156,16 +187,33 @@ export function AiModelPanel() {
       {failed && (
         <p className="text-[11px] font-bold text-rose-200 bg-rose-500/10 border border-rose-500/25 rounded-lg px-3 py-2 leading-relaxed">
           <TriangleAlert className="w-3.5 h-3.5 inline-block ml-1" />
-          {runtime?.detail || 'التنزيل فشل'}
+          {failedText}
           {runtime?.code ? ` — كود: ${runtime.code}` : ''}
         </p>
       )}
+
+      {/* حقائق الملف: البصمة وآخر تحقق والحجم على القرص. قبل كده كانت بتظهر
+          فاضية («—») لأن الشاشة ماكانتش بتقراها أصلاً. */}
+      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] text-slate-400">
+        <div className="rounded-lg bg-white/[0.04] border border-slate-200/60 dark:border-white/10 px-2 py-1.5">
+          <dt className="text-[10px] opacity-70">البصمة</dt>
+          <dd className="font-mono tabular-nums" data-ai-model-hash={actualHash ? (actualHash === expectedHash ? 'ok' : 'mismatch') : 'none'} dir="ltr">{hashText}</dd>
+        </div>
+        <div className="rounded-lg bg-white/[0.04] border border-slate-200/60 dark:border-white/10 px-2 py-1.5">
+          <dt className="text-[10px] opacity-70">آخر تحديث للفحص</dt>
+          <dd className="tabular-nums" data-ai-model-verified={runtime?.verifiedAt || ''}>{verifiedText}</dd>
+        </div>
+        <div className="rounded-lg bg-white/[0.04] border border-slate-200/60 dark:border-white/10 px-2 py-1.5">
+          <dt className="text-[10px] opacity-70">الحجم على القرص</dt>
+          <dd className="tabular-nums" data-ai-model-bytes={modelBytes}>{diskText}</dd>
+        </div>
+      </dl>
 
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => {
-            if (state === 'ready') {
+            if (state === 'ready' || state === 'engine-down') {
               // الموديل جاهز: إعادة التنزيل فعل كبير (3 جيجا)، فبنسأل الأول.
               const ok = window.confirm('الموديل جاهز ومتحقق منه. إعادة التنزيل هتمسح الملف الحالي وتنزّله من الأول. تكمل؟');
               if (!ok) return;
@@ -176,7 +224,7 @@ export function AiModelPanel() {
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold cursor-pointer disabled:opacity-60"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${busy === 'retry' ? 'animate-spin' : ''}`} />
-          {state === 'ready' ? 'إعادة التنزيل' : 'إعادة المحاولة'}
+          {state === 'ready' || state === 'engine-down' ? 'إعادة التنزيل' : 'إعادة المحاولة'}
         </button>
         <button
           type="button"

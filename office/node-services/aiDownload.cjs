@@ -53,7 +53,15 @@ function downloadFile(url, target, options) {
   return new Promise((resolve, reject) => {
     const request = (currentUrl, redirectsLeft) => {
       let startAt = partialBytes(target);
-      if (totalBytes > 0 && startAt >= totalBytes) {
+      // ملف الجزء أكبر من الحجم المعلن = ملف تالف (تنزيلين متوازيين كتبوا نفس
+      // الملف، أو سيرفر بعت أكتر من طوله). قبل كده كان بيقف هنا للأبد: كل محاولة
+      // بترفض فورًا وبنفس الرسالة، والملف ما بيتصلحش أبدًا. بنقصّه ونبدأ من صفر.
+      if (totalBytes > 0 && startAt > totalBytes) {
+        if (onEvent) onEvent({ kind: 'repair', reason: `ملف الجزء ${startAt} بايت أكبر من الحجم المعلن ${totalBytes} — بيتشال والتنزيل يبدأ من صفر` });
+        try { fs.unlinkSync(partPath(target)); } catch {}
+        startAt = 0;
+      }
+      if (totalBytes > 0 && startAt === totalBytes) {
         return finish(resolve, reject);
       }
       const lib = String(currentUrl).startsWith('https:') ? https : http;

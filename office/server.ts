@@ -1386,6 +1386,57 @@ async function startServer() {
     mode: 'unknown', addrs: [], note: '', listening: [], address: '', port: PORT, configured: false, error: '',
   };
 
+  /**
+   * عقد البداية: حقيقة واحدة بيعلنها المكتب — «جاهز» لما كل حاجة اتجهزت
+   * (المخزن محمّل + هوية المكتب متسجلة + عنوان الاستماع متسجل). كل اللي
+   * بيسأل (الغلاف، الشاشة، التليفون) بيقرا الحقل ده بدل ما كل واحد يعمل
+   * فحصه بمهلته ويعلن «فشل» قبل ما التاني يخلص.
+   * محرك الذكاء **مش** شرط للجاهزية: تنزيله بياخد وقت طويل، وحالته بتتقرا
+   * لوحدها في `engine` للعرض.
+   */
+  function hubReadiness() {
+    const storeState = storeLoadSource === 'failed' ? 'failed' : storeLoadSource ? 'ready' : 'loading';
+    const identityOk = Boolean(officeIdentityBoot.ok && officeIdentityUidOf());
+    const identityState = identityOk
+      ? 'ready'
+      : officeIdentityBoot.error && officeIdentityBoot.error !== 'office_identity_not_started'
+        ? 'failed'
+        : 'pending';
+    const listenAddress = String((ensureStoreInitialized() as any)?.meshConfig?.listenAddress || '').trim();
+    const addressState = listenAddress ? 'set' : 'unset';
+    const runtime = readAiRuntimeState();
+    const engine = String(runtime?.state || 'idle');
+    const ready = storeState === 'ready' && identityState === 'ready' && addressState === 'set';
+    const phase = storeState === 'failed' || identityState === 'failed'
+      ? 'failed'
+      : ready
+        ? 'ready'
+        : 'preparing';
+    // السبب للناس: أول حاجة لسه بتجهز.
+    const reason = ready
+      ? ''
+      : storeState === 'loading'
+        ? 'بيحمّل مخزن المكتب'
+        : storeState === 'failed'
+          ? 'مخزن المكتب ما اتفتحش'
+          : identityState === 'pending'
+            ? 'بيسجّل هوية المكتب'
+            : identityState === 'failed'
+              ? 'هوية المكتب ما اتسجلتش'
+              : 'عنوان الاستماع لسه ما اتسجلش';
+    return {
+      ready,
+      phase,
+      reason,
+      store: storeState,
+      identity: identityState,
+      address: addressState,
+      listenAddress,
+      engine,
+      at: new Date().toISOString(),
+    };
+  }
+
   app.get('/api/health', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     // الرد العام: أي حد على الشبكة بيشوفه، فمفيهوش مسار مخزن ولا أعداد موكلين
@@ -1394,7 +1445,11 @@ async function startServer() {
     if (!isOfficeUiRequest(req)) {
       // الرد العام لأي جهاز على الشبكة: { ok: true } وبس. مفيش نسخة ولا نوع
       // خدمة ولا حالة مخزن — التفاصيل الكاملة لواجهة المكتب بسرها.
-      return res.json({ ok: true });
+      // استثناء واحد مقصود: «جاهز ولا لسه» ومرحلتها. ده اللي بيخلي الغلاف
+      // يستنى العقد من غير سر (السر بيتكتب بعد أول طلب)، ومن غير ما نكشف
+      // مسار مخزن ولا عدد موكلين ولا هوية.
+      const contract = hubReadiness();
+      return res.json({ ok: true, ready: contract.ready, phase: contract.phase });
     }
     return res.json({
       success: true,
@@ -1468,6 +1523,7 @@ async function startServer() {
       mode: accessControl.mode,
       claimed: hubUsersStore().length > 0,
       capabilities: HUB_CAPABILITIES,
+      ready: hubReadiness(),
       time: new Date().toISOString(),
     });
   });
@@ -1476,7 +1532,12 @@ async function startServer() {
     const { profile } = hubActorOf(req);
     if (!profile) return res.status(401).json({ success: false, error: 'UNAUTHENTICATED' });
     const users = hubUsersStore().map(publicUser).filter(Boolean);
-    if (isFullAccessRole(profile?.role)) return res.json({ success: true, users, mode: accessControl.mode });
+    // واجهة المكتب (طلب بالسر) مش حساب مستخدم ومالهاش دور — فكانت بتقع في
+    // فرع «الصفوف بتاعتي» وبترجّع قايمة فاضية دايمًا، والحساب بيتحفظ ويختفي
+    // من الشاشة. نفس القاعدة المستخدمة في requireFullAccess (سطر 786/796).
+    if (isFullAccessRole(profile?.role) || isOfficeIdentityProfile(profile)) {
+      return res.json({ success: true, users, mode: accessControl.mode });
+    }
     const deviceId = reqDeviceId(req);
     const own = users.filter(
       (u: any) => u.uid === profile?.uid || (deviceId && Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId))
@@ -8895,6 +8956,38 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
       error: 'LISTEN_ADDRESS_UNAVAILABLE',
     };
   };
+
+  /**
+   * عنوان الاستماع: أول تشغيل من غير عنوان = مفيش رمز ربط = التليفون عمره ما
+   * هيتربط. بنملأ الفراغ مرة واحدة بعنوان الشبكة المحلية (مش الإنترنت)، وبنكتب
+   * سطر في السجل، والمستخدم يقدر يغيّره من «الربط والمزامنة» زي ما هو متعود.
+   * لو مفيش شبكة وقت الإقلاع: loopback مؤقت، وكل إقلاع بيعيد المحاولة.
+   */
+  const ensureListenAddress = () => {
+    try {
+      const store = ensureStoreInitialized();
+      if (!store.meshConfig) store.meshConfig = {} as any;
+      const current = String((store.meshConfig as any).listenAddress || '').trim();
+      const loopback = !current || current === '127.0.0.1' || current === 'localhost';
+      if (!loopback) return;
+      const netInfo: any = detectServerNetworkInterfaces();
+      const isUsable = (ip: string) => Boolean(ip) && ip !== '127.0.0.1' && !ip.startsWith('169.254.');
+      const lanIp = [netInfo?.localIp, netInfo?.defaultRouteIp, ...(netInfo?.allLanInterfaces || []).map((e: any) => e?.ip)]
+        .find((ip: any) => typeof ip === 'string' && isUsable(ip) && !/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip));
+      const meshIp = String(netInfo?.dedicatedMeshIp || netInfo?.meshIp || '').trim();
+      const picked = String(lanIp || (isUsable(meshIp) ? meshIp : '') || '').trim();
+      if (!picked) {
+        console.log('[bind] listen address still unset: no LAN interface at boot (will retry next start)');
+        return;
+      }
+      (store.meshConfig as any).listenAddress = picked;
+      persistOfficeDbStoreSync();
+      console.log(`[bind] listen address auto-set to ${picked} (was ${current || 'unset'}) — can be changed from the sync screen`);
+    } catch (err: any) {
+      console.log(`[bind] listen address auto-set failed: ${String(err?.message || err)}`);
+    }
+  };
+  ensureListenAddress();
 
   const plan = planBind();
   const LISTEN_PORT = Number(plan.port) || PORT;

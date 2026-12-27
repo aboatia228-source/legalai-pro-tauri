@@ -13,6 +13,9 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
+/// ميزانية البداية كلها (تشغيل الهب + السر + عقد الجاهزية). كانت مقسومة على
+/// أربع مهل منفصلة، وكل واحدة كانت تقدر تعلن فشل والتانية لسه بتجهز.
+const STARTUP_BUDGET_SECS: u64 = 240;
 const HUB_PORT_FIRST: u16 = 3000;
 const HUB_PORT_LAST: u16 = 3099;
 /// هوية إصدار واحدة: نفس الرقم في الحزمة والشاشة واسم المثبّت والإصدار.
@@ -27,6 +30,10 @@ const DISPLAY_VERSION: &str = env!("LEGALAI_DISPLAY_VERSION");
 const SETUP_FILE: &str = ".office_setup.json";
 
 struct HubProcess(Mutex<Option<Child>>);
+/// عملية محرك الذكاء المحلي: بنحتفظ بيها عشان تتقتل مع البرنامج. من غير كده
+/// كل فتح للبرنامج كان بيسيب محرك شغال للأبد (وقفل المحرك في المحرك نفسه
+/// بيمنع النسخة التانية، لكن العملية القديمة كانت بتفضل قايمة).
+struct AiRuntimeProcess(Mutex<Option<Child>>);
 
 /// ملفات الهب: في التطوير من الشجرة، وفي المثبت من مجلد الموارد.
 fn resolve_server(app: &tauri::AppHandle) -> Option<PathBuf> {
@@ -336,13 +343,18 @@ fn push_hub_stderr(chunk: &[u8]) {
 
 /// هوية الخدمة على البورت: «200 OK» لوحدها مش دليل إن ده سيرفرنا — أي برنامج
 /// تاني ممكن يكون واخد البورت. بنسأل /api/health ونقرا "service" من الرد.
-/// مهلة قصيرة (250ms) عشان الفحص ده على مسار الإقلاع.
-fn hub_service_identity(port: u16) -> Option<String> {
+///
+/// المهلة مش ثابتة: مسار الإقلاع محتاج فحص سريع (250ms) عشان ما يبطّأش الفتح،
+/// لكن التقرير اللي المستخدم بيبعته محتاج فحص يستنى المكتب المشغول. بنفس المهلة
+/// القصيرة كان التقرير بيقول «هوية الخدمة: (مفيش رد)» على مكتب شغّال، لأن
+/// /api/health بيقرا حالة المخزن والواجهات وممكن ياخد أكتر من 250ms على جهاز
+/// مشغول.
+fn hub_service_identity_with(port: u16, connect_ms: u64, read_ms: u64) -> Option<String> {
     use std::io::{Read, Write};
     let addr: std::net::SocketAddr = format!("127.0.0.1:{}", port).parse().ok()?;
-    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(250)).ok()?;
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(250)));
+    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(connect_ms)).ok()?;
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(read_ms)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(read_ms)));
     stream.write_all(health_request("127.0.0.1").as_bytes()).ok()?;
     let mut buf = Vec::new();
     let mut chunk = [0u8; 1024];
@@ -363,21 +375,65 @@ fn hub_service_identity(port: u16) -> Option<String> {
     Some(value.to_string())
 }
 
-/// تشخيص السيرفر للتقرير اللي المستخدم بينسخه: البورت، النسخة، ذيل stderr.
-/// مفيهوش أي توكن أو سر — الأسرار بتتنقّى قبل النسخ في الواجهة كمان.
+/// نفس الفحص بمهلة مسار الإقلاع (250ms): بيستخدمه فتح المكتب واستعادة النسخة،
+/// وكلاهما محتاج رد سريع أكتر من رد كامل.
+fn hub_service_identity(port: u16) -> Option<String> {
+    hub_service_identity_with(port, 250, 250)
+}
+
+/// مهلة فحص التقرير: المكتب المشغول بيرد في حدود ثانية، ومهلة أطول من كده
+/// بتخلّي التقرير نفسه يعلّق.
+const DIAG_IDENTITY_CONNECT_MS: u64 = 1500;
+const DIAG_IDENTITY_READ_MS: u64 = 2000;
+
+/// تشخيص السيرفر للتقرير اللي المستخدم بينسخه: البورت، النسخة، ذيل stderr،
+/// وهوية الخدمة. مفيهوش أي توكن أو سر — الأسرار بتتنقّى قبل النسخ في الواجهة.
+///
+/// البورت بييجي من الذاكرة (النافذة اللي فتحت) ولو مش موجود من سجل إعداد
+/// المكتب، فالمنفذ المحفوظ بيظهر في التقرير حتى لو النافذة ما اتفتحتش.
 #[tauri::command]
-fn hub_diagnostics() -> serde_json::Value {
-    let port = OFFICE_PORT.load(Ordering::Relaxed);
+async fn hub_diagnostics() -> serde_json::Value {
+    // الفحص شبكي وبيستنى: بيتعمل في خيط منفصل، وإلا كان هيجمّد الشاشة مدة
+    // المهلة كل مرة يتقرا فيها التقرير.
+    tauri::async_runtime::spawn_blocking(hub_diagnostics_inner)
+        .await
+        .unwrap_or_else(|_| serde_json::json!({ "port": 0, "identity": null }))
+}
+
+fn hub_diagnostics_inner() -> serde_json::Value {
+    let live_port = OFFICE_PORT.load(Ordering::Relaxed);
+    // المنفذ المحفوظ في سجل الإعداد: مصدر بيفضل موجود حتى لو النافذة ما فتحتش.
+    let office = load_office();
+    let record_port = office.as_ref().map(|o| o.port).unwrap_or(0);
+    let port = if live_port > 0 { live_port } else { record_port };
     let tail = HUB_STDERR_TAIL
         .lock()
         .map(|b| String::from_utf8_lossy(&b).to_string())
         .unwrap_or_default();
+    let identity = if port > 0 {
+        hub_service_identity_with(port, DIAG_IDENTITY_CONNECT_MS, DIAG_IDENTITY_READ_MS)
+    } else {
+        None
+    };
+    // سبب مكتوب بدل «(مفيش رد)» المجهولة: مفيش بورت معروف، ولا المكتب ما ردّش
+    // في المهلة. الاتنين حالات مختلفة واللي بيقرا التقرير لازم يفرّق بينهم.
+    let identity_note = if port == 0 {
+        "مفيش بورت معروف للفحص"
+    } else if identity.is_none() {
+        "مفيش رد على 127.0.0.1 في المهلة (2 ثانية)"
+    } else {
+        ""
+    };
     serde_json::json!({
         "port": port,
+        "portSource": if live_port > 0 { "window" } else if record_port > 0 { "setup-record" } else { "unknown" },
         "version": DISPLAY_VERSION,
         "numericVersion": NUMERIC_VERSION,
         "stderrTail": tail,
-        "identity": if port > 0 { hub_service_identity(port) } else { None },
+        "officeDir": office.as_ref().map(|o| o.dir.display().to_string()).unwrap_or_default(),
+        "officeName": office.as_ref().map(|o| o.name.clone()).unwrap_or_default(),
+        "identity": identity,
+        "identityNote": identity_note,
     })
 }
 
@@ -484,6 +540,35 @@ fn wait_hub_store_ready(port: u16, secs: u64) -> bool {
             return true;
         }
         std::thread::sleep(Duration::from_millis(500));
+    }
+    false
+}
+
+/// استعداد المكتب من **عقد واحد**: /api/health بيرجّع `ready` لما المخزن
+/// والهوية وعنوان الاستماع يكونوا اتجهزوا. قبل كده كل جزء كان بيستنى شرطه
+/// بمهلته (٢ + ٣٠ + ٨ + ٦٠ ثانية) وكل واحد فيهم كان يقدر يعلن فشل والتاني
+/// لسه شغال. الرد العام بيرجّع `ready` كمان، فالفحص بيمشي من غير سر.
+fn hub_ready(port: u16) -> bool {
+    match hub_health_body(port, 5) {
+        Some(body) => match serde_json::from_str::<serde_json::Value>(&body) {
+            Ok(json) => match json.get("ready").and_then(|v| v.as_bool()) {
+                Some(ready) => ready,
+                // نسخة أقدم ما بترجّعش العقد: نرجع لفحص المخزن القديم.
+                None => hub_store_ready(port),
+            },
+            Err(_) => hub_store_ready(port),
+        },
+        None => false,
+    }
+}
+
+fn wait_hub_ready(port: u16, secs: u64) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(secs.max(1)) {
+        if hub_ready(port) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(400));
     }
     false
 }
@@ -917,9 +1002,20 @@ fn mint_office_identity(port: u16, dir: &Path) {
 
 /// يبدأ الهب ويفتح نافذة المكتب. بيرجّع سبب الفشل بدل ما يفتح مكتب نصّ نص.
 fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -> Result<(), String> {
+    // المنفذ بيتسجل قبل أي نافذة: بروكسي أصل التطبيق بيرد 503 «hub not ready»
+    // على أي طلب قبل التسجيل، والنافذة كانت بتتبني في الآخر.
+    OFFICE_PORT.store(office.port, Ordering::Relaxed);
+    // ميزانية واحدة واسعة للبداية كلها بدل أربع مهل منفصلة (2 + 30 + 8 + 60).
+    let deadline = Instant::now() + Duration::from_secs(STARTUP_BUDGET_SECS);
+    let remaining = |at_least: u64| -> u64 {
+        deadline
+            .saturating_duration_since(Instant::now())
+            .as_secs()
+            .max(at_least)
+    };
     // السر قبل أي فحص على البورت: هوية الخدمة وحالة المخزن بقت في الرد اللي
     // بيطلب سر المكتب.
-    set_office_secret(office_secret_wait(&office.dir, 2));
+    set_office_secret(office_secret_wait(&office.dir, remaining(2).min(5)));
     // مكتب واحد لكل حساب ويندوز ومنفذ واحد محفوظ في سجله: الهب التاني ما يقدرش
     // يسمع على نفس المنفذ، والغلاف بيرفض يفتح بدل ما يفتح مكتب نصّه شغال.
     if port_open(office.port) {
@@ -951,13 +1047,13 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
     // القناة مسار سريع بس (لو السيرفر طبع سطر الجاهزية)، والفحص الحقيقي على
     // البورت: لو النص اتغيّر تاني الإعداد ما يفشلش بسببه.
     let ready = ready_signal.recv_timeout(Duration::from_secs(2)).is_ok()
-        || wait_port_open(office.port, 30);
+        || wait_port_open(office.port, remaining(2));
     append_hub_log(&office.dir, &format!("hub ready {}", ready));
     if ready {
         poke_hub(office.port);
     }
     let secret = if ready {
-        office_secret_wait(&office.dir, 8)
+        office_secret_wait(&office.dir, remaining(2).min(60))
     } else {
         String::new()
     };
@@ -974,14 +1070,14 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
     // بتتفتح على مخزن لسه بيتفتح، فأول طلبات الواجهة ترجع فاضية والشاشة تقعد
     // «مش واصل» لحد ما المستخدم يقفل البرنامج ويفتحه تاني. بنستنى المخزن يقول
     // إنه جاهز قبل ما نفتح النافذة خالص.
-    if !wait_hub_store_ready(office.port, 60) {
+    if !wait_hub_ready(office.port, remaining(2)) {
         let _ = child.kill();
         let _ = child.wait();
-        append_hub_log(&office.dir, "startup blocked: hub is listening but the store never reported ready");
+        append_hub_log(&office.dir, "startup blocked: hub is listening but never announced ready within the budget");
         close_starting(app);
         return Err("store".into());
     }
-    append_hub_log(&office.dir, "hub store ready");
+    append_hub_log(&office.dir, "hub announced ready");
     if let Some(state) = app.try_state::<HubProcess>() {
         if let Ok(mut slot) = state.0.lock() {
             *slot = Some(child);
@@ -1620,7 +1716,14 @@ fn start_ai_runtime(app: &tauri::AppHandle, data_dir: &Path) {
     }
     hidden(&mut cmd);
     match cmd.spawn() {
-        Ok(_) => append_hub_log(data_dir, "ai runtime started (model download/launch in background)"),
+        Ok(child) => {
+            if let Some(state) = app.try_state::<AiRuntimeProcess>() {
+                if let Ok(mut slot) = state.0.lock() {
+                    *slot = Some(child);
+                }
+            }
+            append_hub_log(data_dir, "ai runtime started (model download/launch in background)");
+        }
         Err(err) => append_hub_log(data_dir, &format!("ai runtime failed to start: {err}")),
     }
 }
@@ -1979,12 +2082,23 @@ fn open_startup_problem(app: &tauri::AppHandle, reason: &str) -> Result<(), Box<
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(window) = app.get_webview_window("main").or_else(|| app.get_webview_window("startup-problem")) {
+            // نسخة تانية من البرنامج مش بتفتح نافذة تانية: بتظهر النافذة اللي
+            // شغالة بالفعل. نافذة الإعداد كانت ناقصة من القايمة، فدوسة تانية
+            // على الأيقونة وانت في شاشة أول تشغيل ماكانش ليها أي أثر — وده
+            // اللي بيخلي المستخدم يدوس تاني وتالت ويحس إن البرنامج مش بيفتح.
+            let target = app
+                .get_webview_window("main")
+                .or_else(|| app.get_webview_window("setup"))
+                .or_else(|| app.get_webview_window("startup-problem"));
+            if let Some(window) = target {
                 let _ = window.show();
                 let _ = window.set_focus();
             }
+            // سطر في السجل: التشخيص الجاي يقدر يثبت إن محاولة فتح تانية اتلغت.
+            append_hub_log(&offices_root(), "second instance blocked: focused the running window");
         }))
         .manage(HubProcess(Mutex::new(None)))
+        .manage(AiRuntimeProcess(Mutex::new(None)))
         // أصل التطبيق: كل طلب على http://app.localhost بيتحوّل للهب.
         .register_asynchronous_uri_scheme_protocol("app", |_ctx, request, responder| {
             std::thread::spawn(move || {
@@ -2065,6 +2179,16 @@ fn main() {
                     if let Ok(mut slot) = state.0.lock() {
                         if let Some(mut child) = slot.take() {
                             let _ = child.kill();
+                        }
+                    }
+                }
+                // محرك الذكاء بيتقتل مع البرنامج: مايفضلش تنزيل شغال بعد ما
+                // المستخدم يقفل، ومايتكررش مع كل فتح.
+                if let Some(state) = app.try_state::<AiRuntimeProcess>() {
+                    if let Ok(mut slot) = state.0.lock() {
+                        if let Some(mut child) = slot.take() {
+                            let _ = child.kill();
+                            let _ = child.wait();
                         }
                     }
                 }

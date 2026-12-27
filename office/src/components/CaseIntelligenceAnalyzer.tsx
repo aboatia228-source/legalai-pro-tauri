@@ -177,7 +177,10 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
   };
 
   const handleExportDefensesToStudio = (customDefenseIndex?: number) => {
-    if (!currentReport) return;
+    if (!currentReport) {
+      onNotify?.('مفيش تحليل جاهز بعد — دوس «تحليل الملف المختار الآن» الأول عشان الدفوع تتنقل للاستوديو.');
+      return;
+    }
     const pickedDefenses =
       customDefenseIndex !== undefined
         ? [currentReport.recommendedDefenses[customDefenseIndex]].filter(Boolean)
@@ -218,7 +221,10 @@ export const CaseIntelligenceAnalyzer: React.FC<CaseIntelligenceAnalyzerProps> =
   };
 
   const handleSaveReportToNotes = () => {
-    if (!currentReport || !onAddNote) return;
+    if (!currentReport || !onAddNote) {
+      onNotify?.(currentReport ? 'حفظ الملاحظات مش متاح من الشاشة دي.' : 'مفيش تحليل جاهز بعد — شغّل التحليل الأول عشان التقرير يتحفظ في الملاحظات.');
+      return;
+    }
     const contentLines = [
       `الملخص التنفيذي:\n${currentReport.executiveSummary}`,
       currentReport.legalQualification ? `\nالتكييف القانوني:\n${currentReport.legalQualification}` : '',

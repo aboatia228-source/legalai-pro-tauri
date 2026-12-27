@@ -1015,9 +1015,9 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
   const handleImportFromCase = (caseId: string) => {
     setSelectedCaseId(caseId);
-    if (!caseId) return;
+    if (!caseId) { explainBlocked('اختار قضية الأول عشان نستورد بياناتها.'); return; }
     const found = cases.find((c) => c.id === caseId);
-    if (!found) return;
+    if (!found) { explainBlocked('القضية المختارة مش موجودة في قضايا المكتب.'); return; }
 
     const useAppeal = Boolean(found.appealNo);
     const parsed = parseCaseNumberAndYear(useAppeal ? found.appealNo : found.no);
@@ -1228,8 +1228,17 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     });
   };
 
+  /**
+   * زرار مش قادر ينفّذ: لازم يقول السبب. قبل كده كان `return` صامت، فالزرار
+   * كان بيبان ميت والمستخدم يدوس ومفيش أي رد فعل.
+   */
+  const explainBlocked = (reason: string) => {
+    setNoticeMsg(reason);
+    onNotify?.(reason);
+  };
+
   const handleCopyPrompt = () => {
-    if (!generatedDoc) return;
+    if (!generatedDoc) { explainBlocked('مفيش ورقة متولّدة بعد — دوس «توليد/تحديث الورقة» الأول عشان يتنسخ نصها.'); return; }
     navigator.clipboard.writeText(buildCourtDocumentPlainText(generatedDoc));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -1237,7 +1246,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   };
 
   const handlePrint = () => {
-    if (!generatedDoc) return;
+    if (!generatedDoc) { explainBlocked('مفيش ورقة متولّدة بعد — دوس «توليد/تحديث الورقة» الأول عشان تتطبع.'); return; }
     const html = renderEgyptianCourtDocumentHtml(generatedDoc, { forWord: false });
     printHtmlDocument({
       html,
@@ -1248,7 +1257,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   };
 
   const handleDownloadWord = () => {
-    if (!generatedDoc) return;
+    if (!generatedDoc) { explainBlocked('مفيش ورقة متولّدة بعد — دوس «توليد/تحديث الورقة» الأول عشان تتنزّل.'); return; }
     const html = renderEgyptianCourtDocumentHtml(generatedDoc, { forWord: true });
     const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -1266,7 +1275,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
   /** يفتح المتن كمستند واحد قابل للتنسيق، ويبدأ من نفس نص العريضة المعروضة. */
   const handleToggleWordMode = () => {
-    if (!generatedDoc) return;
+    if (!generatedDoc) { explainBlocked('مفيش ورقة متولّدة بعد — دوس «توليد/تحديث الورقة» الأول عشان تفتح المتن للتنسيق.'); return; }
     if (!isWordMode) {
       // نفس العريضة: نحتفظ بتنسيقه. عريضة جديدة: نبدأ من نصها هي.
       const signature = [
@@ -1286,7 +1295,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
   /** ينزّل الملف بصيغة .docx حقيقية: تنسيقه فوق الترويسة والهامش، بدون أي مكتبة خارجية. */
   const handleExportDocx = async () => {
-    if (!generatedDoc) return;
+    if (!generatedDoc) { explainBlocked('مفيش ورقة متولّدة بعد — دوس «توليد/تحديث الورقة» الأول عشان يتنزّل ملف Word.'); return; }
     try {
       const bodyHtml = richBodyHtml.trim() ? richBodyHtml : buildRichBodySeed(generatedDoc);
       const activeLogo = logoDataUri || FORM_LOGO_DATA_URI;
@@ -1321,7 +1330,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   };
 
   const handleSaveToOfficeCases = () => {
-    if (!onAddCase) return;
+    if (!onAddCase) { explainBlocked('الحفظ في قضايا المكتب مش متاح من الشاشة دي — افتح الاستوديو من تاب «الذكاء القضائي».'); return; }
     const cleanNo =
       caseNumber && caseYear
         ? `${caseNumber} لسنة ${caseYear}`
@@ -1345,7 +1354,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   };
 
   const handleSendToNoticeSchedule = () => {
-    if (!onAddNotice) return;
+    if (!onAddNotice) { explainBlocked('جدول الإعلانات مش متاح من الشاشة دي — افتح الاستوديو من تاب «الذكاء القضائي».'); return; }
     const targetDate = nextSessionDate || new Date().toISOString().split('T')[0];
     onAddNotice({
       type: 'إعلان قضائي',

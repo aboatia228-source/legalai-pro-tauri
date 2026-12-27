@@ -208,18 +208,29 @@ export function useSession(): SessionController {
     // وضع العرض: مفيش مكتب ومفيش ربط، الحالة التجريبية بتفضل زي ما هي.
     if (isDemoMode()) return;
     const cachedBefore = readCachedProfile();
-    // سقف زمني للفحص كله: الفحص بيرجع بعد 5 ثواني مهما حصل. من غير السقف ده
-    // الجهاز بيقعد على «جارٍ التحقق» لحد ~50 ثانية، لأن كل نداء GET بيعيد
-    // المحاولة 3 مرات × 8 ثواني + استراحة، والفحص بينادي مرتين ورا بعض.
+    // سقف زمني للفحص كله: الفحص بيرجع بعد 5 ثواني مهما حصل (و20 ثانية في
+    // نسخة المكتب لو السقف الأول ما جابش نتيجة). من غير السقف ده الجهاز بيقعد
+    // على «جارٍ التحقق» لحد ~50 ثانية، لأن كل نداء GET بيعيد المحاولة 3 مرات
+    // × 8 ثواني + استراحة، والفحص بينادي مرتين ورا بعض.
     const probeOnce = (async () => {
       const health = await hubHealth();
       const who = await hubWhoami();
       return { health, who };
     })().catch(() => null);
-    const capped = await Promise.race([
-      probeOnce,
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
-    ]);
+    const raceWithCap = (capMs: number) =>
+      Promise.race([
+        probeOnce,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), capMs)),
+      ]);
+    let capped = await raceWithCap(5000);
+    // سقف الـ5 ثواني أقصر من مهلة الطلب نفسه (8 ثواني لكل نداء)، فمكتب شغّال
+    // بس مشغول (أول فتح للمخزن + تنزيل الموديل) كان بيوصل للسقف ويطلع
+    // «المكتب غير متاح» وهو شغّال — والبوابة كانت هي اللي بتقوله. نسخة المكتب
+    // بتاخد فرصة تانية بسقف أطول قبل ما نحكم إن المكتب مش موجود؛ باقي الأجهزة
+    // زي ما هي (الكاش بيغطيها).
+    if (!capped && isOfficeHostEdition()) {
+      capped = await raceWithCap(20000);
+    }
     const health = capped?.health || { available: false, apiVersion: 0, capabilities: [], claimed: false, mode: 'off', status: 0 };
     const who = capped?.who || { available: false, claimed: false, profile: null, capabilities: [] } as any;
 

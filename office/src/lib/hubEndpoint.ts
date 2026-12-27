@@ -81,6 +81,28 @@ export function getHubBaseUrlResult(): { ok: boolean; base: string; error?: stri
 }
 
 /**
+ * العنوان الفعلي اللي الواجهة بتكلّم المكتب بيه على الجهاز ده.
+ *
+ * على جهاز المكتب مفيش عنوان متخزّن (المكتب هو أصل التطبيق نفسه)، والتقرير
+ * كان بيطبع `getHubBaseUrl()` فاضي ويكتب «(مفيش عنوان محفوظ)» على مكتب شغّال.
+ * الدالة دي هي نفس القاعدة اللي الفحص بيمشي عليها، عشان الفحص والتقرير
+ * ما يختلفوش أبداً.
+ */
+export function effectiveHubBase(): string {
+  const result = getHubBaseUrlResult();
+  if (result.base) return result.base;
+  if (
+    result.ok &&
+    isOfficeHostEdition() &&
+    typeof window !== 'undefined' &&
+    /^https?:$/.test(window.location.protocol)
+  ) {
+    return String(window.location.origin || '');
+  }
+  return '';
+}
+
+/**
  * العنوان المتخزّن بيتأكد قبل الاستخدام: لو /api/health مش بيرد، بيتشال
  * والجهاز يرجع للـsame-origin بدل ما يفضل يقول «غير متصل» على الفاضي.
  */

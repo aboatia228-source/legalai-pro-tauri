@@ -487,7 +487,16 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
 
   const send = async (textRaw?: string) => {
     const text = (textRaw ?? input).trim();
-    if (!text || typing) return;
+    if (!text) return;
+    // كان `return` صامت: لو الرد السابق لسه بيجي، كل دوسة على السؤال أو على
+    // اقتراح كانت بتتبلع من غير أي رد فعل — والمساعد يبان ميت.
+    if (typing) {
+      setMessages((prev) => [
+        ...prev,
+        { id: nextId(), from: 'bot', text: 'الرد السابق لسه بيجي — استنى لحظة وبعدها ابعت سؤالك تاني.', actions: [] },
+      ]);
+      return;
+    }
 
     const userMsg: ChatMessage = { id: nextId(), from: 'user', text };
     const nextHistory = [...messages, userMsg];

@@ -113,6 +113,10 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const [showMatrix, setShowMatrix] = useState(false);
 
   const [newUsername, setNewUsername] = useState('');
+  // نتيجة الإضافة بتتكتب جوه الفورم نفسه. التوست كان بيختفي في ثانيتين ونص،
+  // وأي رسالة تانية كانت بتمسح اللي قبلها — فالمستخدم كان بيدوس ومش شايف حاجة
+  // خالص، والحساب بيتضاف فعلًا على المكتب.
+  const [formMsg, setFormMsg] = useState<{ kind: 'ok' | 'warn' | 'error'; text: string } | null>(null);
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('assistant_lawyer');
 
@@ -147,10 +151,20 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormMsg(null);
     setBusyKey('add');
     const username = newUsername.trim().toLowerCase();
+    // تحقق في الكود مش في المتصفح: حقل required كان بيمنع الإرسال بفقاعة أصلية
+    // ما بتبانش جوه الغلاف، فالمستخدم بيدوس ومفيش أي رد فعل.
+    if (!username) {
+      setFormMsg({ kind: 'error', text: 'اسم المستخدم مطلوب.' });
+      setBusyKey(null);
+      return;
+    }
     if (!USERNAME_PATTERN.test(username)) {
-      onNotify('⚠️ اسم المستخدم لازم يكون من 3 إلى 32 حرفًا: حروف إنجليزية أو أرقام أو . _ - بدون مسافات. مثال: lawyer1');
+      const text = 'اسم المستخدم لازم يكون من 3 إلى 32 حرفًا: حروف إنجليزية أو أرقام أو . _ - بدون مسافات. مثال: lawyer1';
+      setFormMsg({ kind: 'error', text });
+      onNotify(`⚠️ ${text}`);
       setBusyKey(null);
       return;
     }
@@ -161,18 +175,24 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
       await addUser({ username, displayName: newName, role: newRole, branchId: actor.branchId || 'main' }, actor);
       setNewUsername('');
       setNewName('');
+      setFormMsg({ kind: 'ok', text: `تم إضافة «${username}» على المكتب. جاري تجهيز رمز ربط جهازه…` });
       onNotify('✅ تم إضافة المستخدم. جهّزت رمز ربط جهازه على طول.');
       await loadAll();
       const rows = await listUsers();
       const created = rows.find((u) => String(u.username || '').toLowerCase() === username);
       if (created) {
         setJustAddedUid(created.uid);
+        setFormMsg({ kind: 'ok', text: `تم إضافة «${username}» على المكتب، ورمز ربط جهازه اتجهّز.` });
         await issuePairingFor(created);
       } else {
+        // الحساب اتضاف على المكتب فعلًا؛ اللي فشل هو قراءة القايمة/رمز الربط.
+        setFormMsg({ kind: 'warn', text: `الحساب «${username}» اتضاف على المكتب ✓ — بس القايمة ما اتقرأتش أو رمز الربط ما اتجهّزش. اضغط «تحديث» أو «ربط جهاز» على صف الحساب.` });
         onNotify('⚠️ الحساب اتضاف بس تعذر تجهيز رمز الربط. اضغط «ربط جهاز» على صف الحساب.');
       }
     } catch (err: any) {
-      onNotify(`⚠️ ${err?.message || 'تعذر إضافة المستخدم.'}`);
+      const text = err?.message || 'تعذر إضافة المستخدم.';
+      setFormMsg({ kind: 'error', text });
+      onNotify(`⚠️ ${text}`);
     } finally {
       setBusyKey(null);
     }
@@ -770,7 +790,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
           </div>
         </div>
       ) : (
-      <form onSubmit={handleAdd} className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+      <form onSubmit={handleAdd} noValidate className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
         <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
           <UserPlus className="w-4 h-4" />
           <span>إضافة مستخدم جديد</span>
@@ -782,7 +802,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             autoComplete="off"
             spellCheck={false}
             value={newUsername}
-            onChange={(e) => setNewUsername(e.target.value)}
+            onChange={(e) => { setNewUsername(e.target.value); if (formMsg) setFormMsg(null); }}
             placeholder="اسم المستخدم (مثال: lawyer1)"
             className={inputClass}
             dir="ltr"
@@ -816,6 +836,21 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
             الحساب بيوقف الجهاز فوراً.
           </span>
         </div>
+        {formMsg ? (
+          <div
+            data-add-user-message={formMsg.kind}
+            role="status"
+            className={`rounded-xl border px-3 py-2 text-[11px] leading-relaxed font-bold ${
+              formMsg.kind === 'ok'
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+                : formMsg.kind === 'warn'
+                  ? 'border-amber-500/30 bg-amber-500/10 text-amber-100'
+                  : 'border-rose-500/30 bg-rose-500/10 text-rose-200'
+            }`}
+          >
+            {formMsg.text}
+          </div>
+        ) : null}
       </form>
       )}
 

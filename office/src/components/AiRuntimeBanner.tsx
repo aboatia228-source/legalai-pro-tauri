@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Cpu, RefreshCw } from 'lucide-react';
+import { Cpu, RefreshCw, X } from 'lucide-react';
 
 /**
  * حالة الذكاء المحلي على أول تشغيل: التنزيل، التحقق، التحميل، والفشل.
@@ -22,6 +22,11 @@ const GB = (bytes: number) => (bytes / 1073741824).toFixed(2);
 export function AiRuntimeBanner() {
   const [runtime, setRuntime] = useState<RuntimeState | null>(null);
   const [busy, setBusy] = useState(false);
+  // الشريط فوق كل التابات (قرار المستخدم لسه ما اتاخدش) — بس يقدر يقفله من
+  // غير ما يخبّي الحالة عن نفسه للأبد: القفل بيخلص مع الجلسة.
+  const [hidden, setHidden] = useState(() => {
+    try { return sessionStorage.getItem('legalai_ai_banner_hidden') === '1'; } catch { return false; }
+  });
 
   useEffect(() => {
     let alive = true;
@@ -45,10 +50,14 @@ export function AiRuntimeBanner() {
   }, []);
 
   const state = String(runtime?.state || '');
+  if (hidden) return null;
   if (!runtime || state === '' || state === 'idle' || state === 'ready') return null;
 
   const total = Number(runtime.totalBytes || 0);
-  const done = Number(runtime.downloadedBytes || 0);
+  // نفس التقصيص: العدد الجاي من التنزيل ممكن يعدّي الحجم المعلن لو ملف الجزء
+  // اتخرّب، فيطلع رقم مستحيل زي «3.78 من 2.94 جيجا».
+  const rawDone = Number(runtime.downloadedBytes || 0);
+  const done = total > 0 ? Math.min(rawDone, total) : rawDone;
   const percent = Math.max(0, Math.min(100, Number(runtime.progress || 0)));
   const failed = state === 'error';
 
@@ -89,6 +98,14 @@ export function AiRuntimeBanner() {
           <span className="block h-full rounded-full bg-sky-500" style={{ width: `${percent}%` }} />
         </span>
       )}
+      <button
+        type="button"
+        aria-label="إخفاء شريط حالة الذكاء"
+        onClick={() => { setHidden(true); try { sessionStorage.setItem('legalai_ai_banner_hidden', '1'); } catch { /* ignore */ } }}
+        className="inline-flex items-center rounded p-0.5 opacity-70 hover:opacity-100"
+      >
+        <X className="size-3.5" aria-hidden="true" />
+      </button>
       {failed && (
         <button
           type="button"

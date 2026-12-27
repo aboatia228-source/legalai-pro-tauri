@@ -85,6 +85,9 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
   // صفحة القوالب: 60 في المرة، والبحث والتصفية بيشتغلوا على المكتبة كلها.
   const PAGE_SIZE = 60;
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
+  // إعادة تحميل القوالب من نفس التاب بدل ما الشاشة تفضل ميتة لحد ما يقفل
+  // البرنامج. القوالب ملفات جوه البرنامج — مش محتاجة إنترنت ولا محرك ذكاء.
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
     setPageSize(PAGE_SIZE);
@@ -92,6 +95,8 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
 
   useEffect(() => {
     let alive = true;
+    setLoading(true);
+    setLoadError(null);
     loadTemplates()
       .then((all) => {
         if (!alive) return;
@@ -106,7 +111,7 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
     return () => {
       alive = false;
     };
-  }, []);
+  }, [reloadNonce]);
 
   useEffect(() => {
     setDrafts(listRequests());
@@ -344,8 +349,19 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
         </div>
       )}
       {loadError && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 text-red-700 p-4 text-sm">
-          تعذّر تحميل القوالب: {loadError}
+        <div className="rounded-2xl border border-red-200 bg-red-50 text-red-700 p-4 text-sm space-y-2">
+          <div className="font-bold">تعذّر تحميل القوالب: {loadError}</div>
+          <p className="text-[11px] leading-relaxed">
+            القوالب ملفات جوه البرنامج — مش محتاجة إنترنت ولا محرك الذكاء المحلي. لو الرسالة اتكررت، جرّب «حاول تاني»،
+            ولو لسه، ابعت الرسالة دي زي ما هي.
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadNonce((n) => n + 1)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white/60 px-3 py-1.5 text-[11px] font-bold hover:bg-white"
+          >
+            <Loader2 className="w-3.5 h-3.5" /> حاول تاني
+          </button>
         </div>
       )}
 
