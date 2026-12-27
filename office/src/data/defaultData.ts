@@ -1,6 +1,7 @@
 import { Client, Session, CaseItem, ExecutionItem, BorrowItem, LawyerProfile, FinanceTransaction } from '../types';
 
 export const DEFAULT_LAWYER_PROFILE: LawyerProfile = {
+  officeName: '',
   name: '',
   title: '',
   union: '',

@@ -74,6 +74,14 @@ jobs:
           $res = 'tauri/src-tauri/resources/dist'
           New-Item -ItemType Directory -Force -Path $res | Out-Null
           Copy-Item 'office/dist/*' $res -Recurse -Force
+          # شاشة الإعداد بتتحمّل من ui-placeholder مباشرة، وخطوطها وأرضيتها هي
+          # نفس أصول الواجهة — بتتنسخ وقت البناء عشان المصدر يفضل واحد.
+          $ui = 'tauri/ui-placeholder'
+          New-Item -ItemType Directory -Force -Path (Join-Path $ui 'fonts') | Out-Null
+          Copy-Item 'office/public/fonts/*' (Join-Path $ui 'fonts') -Force
+          New-Item -ItemType Directory -Force -Path (Join-Path $ui 'assets') | Out-Null
+          Copy-Item 'office/public/assets/floor-dark-wide.jpg','office/public/assets/floor-dark-tall.jpg' (Join-Path $ui 'assets') -Force
+          Write-Host ("SETUP_UI_ASSETS: {0} ملف" -f (Get-ChildItem (Join-Path $ui 'fonts') -File).Count)
           # سكربتات النسخة الاحتياطية والاستعادة (نفس ملفات إلكترون) — الغلاف
           # بيشغّلها بـnode الـsidecar، فلازم تكون جوه الحزمة.
           $resElectron = 'tauri/src-tauri/resources/electron'
@@ -124,6 +132,30 @@ jobs:
           npx --yes '@tauri-apps/cli@^2' build --verbose 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP/tauri.log"
           if ($LASTEXITCODE -ne 0) { Write-Error 'بناء Tauri فشل'; exit 1 }
           Get-ChildItem 'target/release/bundle/nsis' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("BUNDLE: {0} {1} بايت" -f $_.Name, $_.Length) }
+
+      - name: «أول تشغيل» على نسخة نضيفة — المكتب لازم يفتح فعلًا
+        # البوابة اللي كانت ناقصة: 1.1.11–1.1.13 اتنشرت والمكتب ما بيفتحش أصلًا،
+        # لأن الاختبار القديم كان بيعدّي بمجرد ما مجلد المكتب يتعمل (بيتعمل قبل
+        # ما الهب يقوم) وكان بيحسب شاشة الإعداد نفسها «شباك المكتب». الاختبار
+        # دلوقتي بيكمّل الإعداد على APPDATA فاضي وبيتأكد إن صفحة المكتب على
+        # http://app.localhost ظهرت، وإن سجل الهب فيه «office window built».
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Get-ChildItem 'tauri/src-tauri/target/release' -Filter '*.exe' |
+            Where-Object { $_.Name -notlike '*setup*' } | Select-Object -First 1
+          if (-not $exe) { Write-Error 'مفيش exe للتشغيل'; exit 1 }
+          $clean = Join-Path $env:RUNNER_TEMP 'appdata-first-run'
+          New-Item -ItemType Directory -Force -Path $clean | Out-Null
+          $env:APPDATA = $clean
+          Push-Location office
+          node scripts/tests/first-run-readiness.mjs
+          if ($LASTEXITCODE -ne 0) { Pop-Location; Write-Error 'عقد أول تشغيل مكسور بين الغلاف والهب'; exit 1 }
+          node scripts/uitest/tauri-first-run-setup.mjs --exe="$($exe.FullName)" --port=9253
+          $code = $LASTEXITCODE
+          Pop-Location
+          if ($code -ne 0) { Write-Error 'أول تشغيل فشل — المكتب ما اتفتحش على نسخة نضيفة'; exit 1 }
 
       - name: تسمية المثبّت بالاسم اللي بيشوفه صاحب المكتب
         shell: pwsh

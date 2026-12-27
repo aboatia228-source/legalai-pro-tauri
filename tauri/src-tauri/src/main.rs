@@ -389,6 +389,21 @@ fn port_open(port: u16) -> bool {
     }
 }
 
+/// استعداد الهب من البورت نفسه، مش من نص بيطبعه السيرفر.
+/// نص الـstdout اتغيّر مرة (`0.0.0.0 … Mesh VPN API` بقى `127.0.0.1 … office
+/// loopback`) والغلاف فضل مستني السطر القديم لحد المهلة، فالإعداد فشل على كل
+/// جهاز. اللي بيثبت إن الخدمة قامت هو إن البورت بقى بيرد، مش صياغة سطر.
+fn wait_port_open(port: u16, secs: u64) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(secs) {
+        if port_open(port) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    false
+}
+
 /// الهب بيكتب ملف السر أول ما يوصل له أول طلب على /api. عشان الغلاف مايفضلش
 /// مستني على الفاضي (والواجهة تفتح على «دخول الأجهزة»)، بنبعت الطلب بنفسنا
 /// مرة واحدة بعد ما المنفذ يفتح.
@@ -430,18 +445,31 @@ fn hub_health_body(port: u16, read_timeout_secs: u64) -> Option<String> {
     Some(body)
 }
 
-/// المخزن جاهز = الهب ردّ على /api/health وقال إن المخزن جاهز ومصدره مش فشل.
-/// الرد العام مبقاش فيه مسار المخزن (ده كان بيتعرض لأي حد على الشبكة)، فبنقرا
-/// العلامة المخصصة: storeReady / storeSource.
+/// المخزن جاهز = الهب ردّ على /api/health وقال إن مصدر المخزن مش فشل.
+/// الشكل المعتمد هو رد واجهة المكتب: `store.source` (نفس اللي كان بيتقرا قبل
+/// 1.1.11). والعلامتين المسطّحتين `storeReady`/`storeSource` بيفضلوا مقبولين
+/// كـfallback لو السيرفر رجّعهم، بدل ما الغلاف يعتمد على شكل واحد بالظبط.
 fn hub_store_ready(port: u16) -> bool {
     let Some(body) = hub_health_body(port, 12) else {
         return false;
     };
     match serde_json::from_str::<serde_json::Value>(&body) {
         Ok(json) => {
-            let ready = json.get("storeReady").and_then(|v| v.as_bool()).unwrap_or(false);
-            let source = json.get("storeSource").and_then(|v| v.as_str()).unwrap_or("");
-            ready && source != "failed"
+            let nested = json
+                .get("store")
+                .and_then(|s| s.get("source"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let source = if nested.is_empty() {
+                json.get("storeSource").and_then(|v| v.as_str()).unwrap_or("")
+            } else {
+                nested
+            };
+            let ready = json
+                .get("storeReady")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(!nested.is_empty());
+            ready && !source.is_empty() && source != "failed"
         }
         // لو الجسم اتقطّع (chunked أو قراءة ناقصة) بنعتبره مش جاهز ونعيد،
         // مش بنفتح النافذة على شك.
@@ -643,8 +671,51 @@ fn offices_root() -> PathBuf {
 struct Office {
     key: String,
     dir: PathBuf,
+    /// اسم المكتب اللي بيظهر في البرنامج: نفس اسم الأستاذ المحامي، زي ما
+    /// الواجهة نفسها بتستخدم `settings.profile.name` كاسم للمكتب.
     name: String,
     port: u16,
+    /// هوية المحامي اللي اتكتبت في شاشة أول تشغيل (نفس حقول بطاقة الهوية في
+    /// الإعدادات). بتتحقن في تفضيلات الواجهة أول مرة، وبعدها تعديل المستخدم
+    /// هو الأصل.
+    profile: serde_json::Value,
+}
+
+/// حقول هوية المحامي في سجل الإعداد — نفس أسماء LawyerProfile في الواجهة
+/// (src/types.ts)، عشان اللي بيتكتب في أول تشغيل يتحقن في `app_lawyer_profile`
+/// من غير أي ترجمة أسماء.
+const PROFILE_FIELDS: [(&str, &str, usize); 10] = [
+    ("officeName", "officeName", 120),
+    ("name", "lawyerName", 100),
+    ("title", "lawyerTitle", 120),
+    ("union", "unionNo", 40),
+    ("national", "nationalId", 20),
+    ("phone", "phone", 45),
+    ("address", "address", 250),
+    ("officeSubtitleAr", "officeSubtitleAr", 160),
+    ("officeNameEn", "officeNameEn", 160),
+    ("officeSubtitleEn", "officeSubtitleEn", 160),
+];
+
+fn profile_from_fields(fields: &serde_json::Value) -> serde_json::Value {
+    let mut profile = serde_json::Map::new();
+    for (key, field, max) in PROFILE_FIELDS {
+        profile.insert(
+            key.to_string(),
+            serde_json::Value::String(field_text(fields, field, max)),
+        );
+    }
+    serde_json::Value::Object(profile)
+}
+
+/// نفس الهوية من سجل الإعداد المحفوظ (تشغيل بعد أول مرة).
+fn profile_from_record(record: &serde_json::Value) -> serde_json::Value {
+    let mut profile = serde_json::Map::new();
+    for (key, field, _max) in PROFILE_FIELDS {
+        let value = record_text(record, field);
+        profile.insert(key.to_string(), serde_json::Value::String(value));
+    }
+    serde_json::Value::Object(profile)
 }
 
 /// بيانات الإعداد اللي كتبها صاحب المكتب على الجهاز ده.
@@ -670,7 +741,8 @@ fn office_from_dir(dir: PathBuf) -> Option<Office> {
     if name.is_empty() || key.is_empty() || port == 0 || port > u16::MAX as u64 {
         return None;
     }
-    Some(Office { key, dir, name, port: port as u16 })
+    let profile = profile_from_record(&record);
+    Some(Office { key, dir, name, port: port as u16, profile })
 }
 
 /// المكتب اللي البرنامج بيفتحه: اللي سجل الإعداد بيقول إنه الأخير المستخدم.
@@ -876,7 +948,10 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
         close_starting(app);
         return Err("hub".into());
     };
-    let ready = ready_signal.recv_timeout(Duration::from_secs(30)).is_ok();
+    // القناة مسار سريع بس (لو السيرفر طبع سطر الجاهزية)، والفحص الحقيقي على
+    // البورت: لو النص اتغيّر تاني الإعداد ما يفشلش بسببه.
+    let ready = ready_signal.recv_timeout(Duration::from_secs(2)).is_ok()
+        || wait_port_open(office.port, 30);
     append_hub_log(&office.dir, &format!("hub ready {}", ready));
     if ready {
         poke_hub(office.port);
@@ -916,7 +991,13 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
         mint_office_identity(office.port, &office.dir);
     }
     append_hub_log(&office.dir, "opening office window");
-    open_office(app, &secret, office.port, office.dir.clone());
+    open_office(
+        app,
+        &secret,
+        office.port,
+        office.dir.clone(),
+        profile_seed_script(office),
+    );
     Ok(())
 }
 
@@ -927,9 +1008,13 @@ fn finish_distribution_setup(
     app: tauri::AppHandle,
     fields: serde_json::Value,
 ) -> Result<(), String> {
-    let name = field_text(&fields, "officeName", 100);
+    // اسم المكتب هو المطلوب الأول: هو اللي بيظهر في العنوان وعلى المطبوعات.
+    let name = field_text(&fields, "officeName", 120);
     if name.is_empty() {
         return Err("OFFICE_NAME_REQUIRED".into());
+    }
+    if field_text(&fields, "lawyerName", 100).is_empty() {
+        return Err("LAWYER_NAME_REQUIRED".into());
     }
     let root = offices_root();
     let key = format!("office-{}", now_iso());
@@ -947,16 +1032,22 @@ fn finish_distribution_setup(
         return Err("NO_FREE_PORT".into());
     };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let record = serde_json::json!({
+    // نفس حقول بطاقة هوية المحامي اللي في الإعدادات، وبنفس الاسم اللي
+    // الواجهة بتقرا بيه (LawyerProfile). "officeName" هو اسم الأستاذ المحامي،
+    // وده اللي البرنامج بيستخدمه كاسم للمكتب في العنوان والمطبوعات.
+    let profile = profile_from_fields(&fields);
+    let mut record = serde_json::json!({
         "officeKey": key.clone(),
         "officeName": name,
-        "branch": field_text(&fields, "branch", 100),
-        "phone": field_text(&fields, "phone", 45),
-        "address": field_text(&fields, "address", 250),
         "hubPort": port,
         "createdAt": now_iso(),
-        "formatVersion": 1,
+        "formatVersion": 2,
     });
+    if let (Some(map), serde_json::Value::Object(fields_map)) = (record.as_object_mut(), profile.clone()) {
+        for (k, v) in fields_map {
+            map.insert(k, v);
+        }
+    }
     let marker = dir.join(SETUP_FILE);
     let tmp = dir.join(format!("{}.tmp", SETUP_FILE));
     std::fs::write(&tmp, serde_json::to_vec_pretty(&record).map_err(|e| e.to_string())?)
@@ -964,11 +1055,20 @@ fn finish_distribution_setup(
     std::fs::rename(&tmp, &marker).map_err(|e| e.to_string())?;
     std::fs::write(root.join("active-office"), &key).map_err(|e| e.to_string())?;
     append_hub_log(&dir, &format!("setup saved for office: {} on port {}", name, port));
-    let office = Office { key, dir: dir.clone(), name, port };
+    let office = Office { key, dir: dir.clone(), name, port, profile };
     if let Err(reason) = launch_office(&app, &office, true) {
         let _ = std::fs::remove_file(&marker);
         let _ = std::fs::remove_file(root.join("active-office"));
-        append_hub_log(&dir, &format!("setup rolled back: {}", reason));
+        // محاولة فاشلة ما تسيبش مجلد مكتب يتيم على الجهاز (سجل ناقص، مفتاح
+        // مخزن، وملفات الهب). آخر سطور سجلها بتتنقل لسجل الجذر قبل الحذف،
+        // عشان السبب يفضل موجود للتشخيص.
+        let attempt_log = std::fs::read_to_string(dir.join("hub.log")).unwrap_or_default();
+        let tail: Vec<&str> = attempt_log.lines().rev().take(20).collect();
+        for line in tail.into_iter().rev() {
+            append_hub_log(&root, &format!("[attempt] {}", line));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        append_hub_log(&root, &format!("setup rolled back: {} — attempt folder removed", reason));
         return Err(reason);
     }
     maybe_show_legacy_notice(&app);
@@ -1702,7 +1802,28 @@ fn clear_webview_caches_if_version_changed(office_dir: &Path) {
     append_hub_log(office_dir, &format!("webview cache version stamped: {DISPLAY_VERSION}"));
 }
 
-fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf) {
+/// حقن هوية المحامي في تفضيلات الواجهة أول مرة بس: لو المستخدم عدّلها بعد كده
+/// من الإعدادات، تعديله هو الأصل والكود ده ما بيمسحهوش (بيتخطى لو المفتاح موجود).
+fn profile_seed_script(office: &Office) -> String {
+    // سجل قديم من غير حقول الهوية: ما نكتبش ملف شخصي فاضي فوق الافتراضي.
+    if office
+        .profile
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .is_empty()
+    {
+        return String::new();
+    }
+    let json_text = office.profile.to_string();
+    let literal = serde_json::to_string(&json_text).unwrap_or_else(|_| "\"{}\"".to_string());
+    format!(
+        "try{{if(!localStorage.getItem('app_lawyer_profile')){{localStorage.setItem('app_lawyer_profile',{});}}}}catch(e){{}}",
+        literal
+    )
+}
+
+fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf, profile_script: String) {
     // 1.1.2: النافذة بتتحمّل من أصل التطبيق (http://app.localhost) عن طريق
     // بروكسي في Rust بيحوّل كل طلب للهب. الأصل القديم (http://localhost:PORT)
     // كان أصل خارجي عند Tauri، فالـACL كان بيرفض كل أوامر التطبيق — وده كان
@@ -1726,10 +1847,11 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
     // الجسر الأول وبعده الترحيل: لو الترحيل وقع لأي سبب، الجسر يبقى اتحقن
     // والواجهة تعرف نفسها إنها نسخة المكتب بدل ما تقف على كارت «جهاز عميل».
     let script = format!(
-        "{}\n{}\n{}",
+        "{}\n{}\n{}\n{}",
         error_probe_script(),
         bridge_script(secret, DISPLAY_VERSION, port),
-        origin_migration_script(port, check_storage, seed_old)
+        origin_migration_script(port, check_storage, seed_old),
+        profile_script
     );
     let handle = app.clone();
     // النافذة بتتبني على الخيط الرئيسي دايمًا. من مسار الإعداد الطلب بييجي من

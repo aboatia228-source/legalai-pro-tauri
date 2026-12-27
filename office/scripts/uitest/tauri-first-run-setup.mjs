@@ -1,7 +1,9 @@
 /**
  * أول تشغيل للمثبّت: بنكمّل شاشة الإعداد (اسم المكتب والتليفون) وبنسيب المكتب
- * بيتعمل. القياس بعد كده بيلاقي مجلد المكتب تحت LegalAIPro-Offices وبيحط
- * السجلات جواه — بدل ما كان بيحطها في مسار إلكترون القديم والبرنامج ما يقراهاش.
+ * بيتعمل. القياس مش على إن مجلد المكتب اتعمل — المجلد بيتعمل قبل ما الهب يقوم،
+ * فوجوده مش دليل إن المكتب فتح. القياس على المكتب نفسه: صفحة على
+ * http://app.localhost، ولا رسالة فشل على شاشة الإعداد، وسجل الهب فيه
+ * «office window built» ومفيهوش «setup rolled back».
  *
  * الاستخدام: node scripts/uitest/tauri-first-run-setup.mjs --exe=<path> [--port=9252]
  */
@@ -82,6 +84,7 @@ try {
   console.log('SETUP_SCREEN=yes');
 
   await setupPage.locator('#office-name').fill(officeName);
+  await setupPage.locator('#lawyer-name').fill('محمد عطية');
   await setupPage.locator('#phone').fill('01000000000');
   await setupPage.getByRole('button', { name: 'حفظ وفتح المكتب' }).click();
   console.log('SETUP_SUBMITTED=yes');
@@ -93,14 +96,52 @@ try {
     else await sleep(300);
   }
   if (!officeDir) throw new Error('مفيش مجلد مكتب اتعمل بعد الحفظ');
-  // نستنى الهب يفتح المكتب فعلًا قبل ما نقفل
-  for (let i = 0; i < 120; i += 1) {
-    const ready = browser.contexts().flatMap((c) => c.pages()).some((p) => !p.url().startsWith('devtools://') && !p.url().startsWith('data:'));
-    if (ready) break;
+  console.log('OFFICE_DIR=' + officeDir);
+
+  // القياس الحقيقي: المكتب نفسه. مجلد المكتب بيتعمل قبل ما الهب يقوم، وشاشة
+  // الإعداد نفسها كانت بتتحسب «شباك المكتب» — عشان كده عيب «الإعداد ما اتحفظش»
+  // عدّى من هنا. المطلوب دلوقتي:
+  //   ١) شاشة الإعداد ما تعرضش رسالة فشل.
+  //   ٢) تظهر صفحة على أصل التطبيق http://app.localhost (المكتب الحقيقي).
+  //   ٣) سجل الهب يقول «office window built» ومفيهوش «setup rolled back».
+  const statusText = async () => String(await setupPage.locator('#status').innerText().catch(() => '')).trim();
+  const officePage = () => browser.contexts().flatMap((c) => c.pages())
+    .find((p) => p.url().startsWith('http://app.localhost'));
+
+  let setupError = '';
+  for (let i = 0; i < 400; i += 1) {
+    const text = await statusText().catch(() => '');
+    if (text) { setupError = text; break; }
+    if (officePage()) break;
     await sleep(500);
   }
+  if (setupError) throw new Error('شاشة الإعداد عرضت رسالة: ' + setupError.replace(/\s+/g, ' ').slice(0, 160));
+  if (!officePage()) {
+    const urls = browser.contexts().flatMap((c) => c.pages()).map((p) => p.url()).join(' | ');
+    throw new Error('المكتب ما اتفتحش — مفيش صفحة على http://app.localhost. الصفحات: ' + urls.slice(0, 200));
+  }
+  console.log('OFFICE_WINDOW=' + officePage().url());
+
+  // سطر «office window built» بيتكتب بعد ما الشباك يتبني، فممكن يتأخر لحظة عن
+  // الصفحة نفسها — بنستناه بدل ما نفشل على سباق.
+  const hubLogPath = path.join(officeDir, 'hub.log');
+  const readLog = () => (fs.existsSync(hubLogPath) ? fs.readFileSync(hubLogPath, 'utf8') : '');
+  let hubLog = readLog();
+  for (let i = 0; i < 20 && !hubLog.includes('office window built'); i += 1) {
+    await sleep(500);
+    hubLog = readLog();
+  }
+  if (!hubLog.includes('office window built')) {
+    const tail = hubLog.split('\n').slice(-8).join(' / ').slice(-400);
+    throw new Error('hub.log مفيهوش «office window built». آخر السجل: ' + tail);
+  }
+  if (hubLog.includes('setup rolled back')) {
+    throw new Error('hub.log فيه «setup rolled back» — الإعداد اترجع تاني.');
+  }
+  if (hubLog.includes('hub ready false')) {
+    throw new Error('hub.log فيه «hub ready false» — الغلاف ما اعتبرش الهب جاهز.');
+  }
   ok = true;
-  console.log('OFFICE_DIR=' + officeDir);
   console.log('SETUP_DONE');
 } catch (error) {
   console.log('SETUP_FAIL ' + String((error && error.message) || error).slice(0, 200));

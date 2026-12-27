@@ -2,14 +2,39 @@
 <html lang="ar" dir="rtl"><meta charset="utf-8"><title>تعذّر فتح المكتب</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-body{margin:0;background:#0b1220;color:#e2e8f0;font:16px 'Segoe UI',sans-serif;line-height:1.7}
-main{margin:4vh auto;padding:1.4rem;max-width:760px;background:#111a2c;border:1px solid #1f2a44;border-radius:16px}
-h1{margin:0 0 6px;font-size:22px}
-.code{display:inline-block;margin:6px 0 12px;padding:4px 10px;border-radius:999px;background:#1e293b;border:1px solid #334155;font-family:ui-monospace,monospace;font-size:13px;direction:ltr}
-p{margin:8px 0}
-pre{margin:10px 0 0;padding:10px;max-height:220px;overflow:auto;background:#020617;border:1px solid #1e293b;border-radius:10px;font-family:ui-monospace,monospace;font-size:12px;direction:ltr;text-align:left;white-space:pre-wrap}
-.path{font-family:ui-monospace,monospace;font-size:12px;direction:ltr;word-break:break-all;color:#93c5fd}
-button{margin-top:10px;padding:7px 14px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font:inherit;font-size:14px;cursor:pointer}
+/* نفس لغة تصميم البرنامج: أرضية الوضع الليلي + لوحة زجاجية + خط Cairo.
+   الشاشة دي شاشة تشخيص (بتفتح لما المكتب ما يقدرش يقوم)، فالسجل فيها بيفضل
+   بخط ثابت واتجاه LTR. */
+@font-face{font-family:'Cairo';font-style:normal;font-weight:400;font-display:swap;src:url('fonts/cairo-400-arabic.woff2') format('woff2')}
+@font-face{font-family:'Cairo';font-style:normal;font-weight:700;font-display:swap;src:url('fonts/cairo-700-arabic.woff2') format('woff2')}
+:root{color-scheme:dark;--app-bg:#0B1727;--accent:#1858A8;--accent-light:#2068C8;--accent-glow:rgba(24,88,168,.30);--accent-border:rgba(24,88,168,.48);--muted:#8A99AD}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;padding:20px 18px;color:#F0F8F8;font:16px/1.7 'Cairo',system-ui,'Segoe UI',Tahoma,sans-serif;
+  background-color:var(--app-bg);background-image:url('assets/floor-dark-wide.jpg');background-size:cover;
+  background-position:center 58%;background-repeat:no-repeat;background-attachment:fixed;overflow-y:auto}
+@media (max-width:640px){body{background-image:url('assets/floor-dark-tall.jpg');background-position:center 52%}}
+main{position:relative;z-index:1;margin:3vh auto;padding:1.4rem;max-width:760px;
+  border:1px solid rgba(255,255,255,.14);border-radius:19px;
+  background-color:rgba(15,23,42,.42);
+  background-image:linear-gradient(135deg,rgba(15,23,42,.46) 0%,rgba(30,41,59,.34) 100%);
+  -webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%);
+  box-shadow:0 8px 32px 0 rgba(0,0,0,.28),0 24px 60px -30px rgba(0,0,0,.55),inset 0 1px 1px 0 rgba(255,255,255,.16)}
+main::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;border-radius:inherit;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);pointer-events:none}
+h1{margin:0 0 6px;font-size:22px;font-weight:700}
+.code{display:inline-block;margin:6px 0 12px;padding:4px 10px;border-radius:999px;
+  background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.45);color:#FDE68A;
+  font-family:ui-monospace,monospace;font-size:13px;direction:ltr}
+p{margin:8px 0;color:#DCE6F2}
+pre{margin:10px 0 0;padding:10px;max-height:220px;overflow:auto;background:rgba(2,6,23,.72);
+  border:1px solid rgba(255,255,255,.12);border-radius:10px;font-family:ui-monospace,monospace;
+  font-size:12px;direction:ltr;text-align:left;white-space:pre-wrap;color:#CBD5E1}
+.path{font-family:ui-monospace,monospace;font-size:12px;direction:ltr;word-break:break-all;color:#8FC0FF}
+button{margin-top:10px;padding:8px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.22);
+  background:linear-gradient(135deg,var(--accent-light) 0%,var(--accent) 100%);color:#fff;font:inherit;font-size:14px;
+  font-weight:600;cursor:pointer;box-shadow:0 8px 20px -10px rgba(24,88,168,.9),inset 0 1px 1px rgba(255,255,255,.28)}
+button:hover{transform:translateY(-1px)}
 </style>
 <main>
   <h1>تعذّر فتح المكتب</h1>

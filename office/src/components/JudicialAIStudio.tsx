@@ -341,6 +341,8 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   }, [generatedDoc, isDirectSheetEdit]);
 
   useEffect(() => {
+    // اسم المكتب في الترويسة مصدره هوية المحامي، مش اسم المحامي نفسه.
+    if (profile?.officeName && officeTitle === 'مكتب الأستاذ') setOfficeTitle(profile.officeName);
     if (profile?.name && !lawyerName) setLawyerName(profile.name);
     if (profile?.title && lawyerTitle === 'المحامي') setLawyerTitle(profile.title);
     if (profile?.phone && !officePhone) setOfficePhone(profile.phone);

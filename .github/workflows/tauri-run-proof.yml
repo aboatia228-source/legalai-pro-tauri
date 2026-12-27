@@ -67,6 +67,14 @@ jobs:
           $res = 'tauri/src-tauri/resources/dist'
           New-Item -ItemType Directory -Force -Path $res | Out-Null
           Copy-Item 'office/dist/*' $res -Recurse -Force
+          # شاشة الإعداد بتتحمّل من ui-placeholder مباشرة، وخطوطها وأرضيتها هي
+          # نفس أصول الواجهة — بتتنسخ وقت البناء عشان المصدر يفضل واحد.
+          $ui = 'tauri/ui-placeholder'
+          New-Item -ItemType Directory -Force -Path (Join-Path $ui 'fonts') | Out-Null
+          Copy-Item 'office/public/fonts/*' (Join-Path $ui 'fonts') -Force
+          New-Item -ItemType Directory -Force -Path (Join-Path $ui 'assets') | Out-Null
+          Copy-Item 'office/public/assets/floor-dark-wide.jpg','office/public/assets/floor-dark-tall.jpg' (Join-Path $ui 'assets') -Force
+          Write-Host ("SETUP_UI_ASSETS: {0} ملف" -f (Get-ChildItem (Join-Path $ui 'fonts') -File).Count)
           New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data' | Out-Null
           if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
           Write-Host ("RESOURCES_READY: {0} ملف" -f (Get-ChildItem $res -Recurse -File).Count)

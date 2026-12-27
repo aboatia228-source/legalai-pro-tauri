@@ -304,6 +304,8 @@ export interface AudioNoteItem {
 }
 
 export interface LawyerProfile {
+  /** اسم المكتب كما يظهر على المطبوعات — مستقل عن اسم المحامي. */
+  officeName?: string;
   name: string;
   title: string;
   union: string; // رقم القيد بالنقابة

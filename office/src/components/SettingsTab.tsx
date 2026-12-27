@@ -679,6 +679,16 @@ export const SettingsTab: React.FC<Props> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div>
+            <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">اسم المكتب:</label>
+            <input
+              type="text"
+              value={prof.officeName || ''}
+              onChange={(e) => setProf({ ...prof, officeName: e.target.value })}
+              placeholder="اسم المكتب كما يظهر على المطبوعات"
+              className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-100 focus:outline-none transition-all"
+            />
+          </div>
+          <div>
             <label className="block text-slate-500 dark:text-slate-300 font-medium mb-1.5">اسم الأستاذ المحامي بالكامل:</label>
             <input
               type="text"

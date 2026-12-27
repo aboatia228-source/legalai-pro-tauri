@@ -139,7 +139,7 @@ async function main() {
     process.env.__PROOF_DEBUG_PORT = '9251';
     first = await launch(appData, 9251);
     const setupPage = await findPage(first.browser, isSetupPage, 'setup window');
-    for (const field of ['office-name', 'branch', 'phone', 'address']) {
+    for (const field of ['office-name', 'lawyer-name', 'lawyer-title', 'union-no', 'national-id', 'phone', 'address', 'office-subtitle-ar', 'office-name-en', 'office-subtitle-en']) {
       assert.equal(await setupPage.locator(`#${field}`).inputValue(), '', `${field} must start empty`);
     }
     assert.equal(officeDirs(appData).length, 0, 'no office may exist before setup');
@@ -149,6 +149,7 @@ async function main() {
 
     // ---------- 2) الحفظ: مكتب مستقل بمنفذه ومجلده وهويته ----------
     await setupPage.locator('#office-name').fill(OFFICE_NAME);
+    await setupPage.locator('#lawyer-name').fill('محمد عطية');
     await setupPage.locator('#phone').fill('01000000000');
     await setupPage.getByRole('button', { name: 'حفظ وفتح المكتب' }).click();
 

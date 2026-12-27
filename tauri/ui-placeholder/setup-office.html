@@ -1,29 +1,69 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="theme-dark palette-cblue">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>إعداد المكتب | LegalAI Pro</title>
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="setup-office.css">
 <script src="setup-office.js" defer></script>
 </head>
 <body>
+<div class="ambient" aria-hidden="true">
+  <span class="orb orb-1"></span>
+  <span class="orb orb-2"></span>
+  <span class="orb orb-3"></span>
+</div>
 <main class="setup-shell">
   <header class="brand"><span class="brand-icon" aria-hidden="true">§</span><span>LegalAI Pro</span><span class="badge">أول تشغيل</span></header>
   <section class="card" aria-labelledby="title">
     <div class="intro">
       <div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 21V7l8-4 8 4v14M2 21h20M9 21v-4h6v4M8 9h1m6 0h1m-8 4h1m6 0h1" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-      <div><h1 id="title">إعداد مكتبك</h1><p>اكتب البيانات اللي عايز تظهر في البرنامج وعلى المطبوعات.</p></div>
+      <div><h1 id="title">إعداد مكتبك</h1><p>نفس بيانات هوية المحامي: هتظهر في البرنامج وعلى المطبوعات.</p></div>
     </div>
     <form id="setup">
-      <label for="office-name">اسم المكتب <span class="required">مطلوب</span></label>
-      <input id="office-name" name="officeName" autocomplete="organization" placeholder="اسم مكتب المحاماة" maxlength="100" required>
-      <div class="two">
-        <div><label for="branch">اسم الفرع <small>اختياري</small></label><input id="branch" name="branch" placeholder="لو عندك فرع، اكتب اسمه" maxlength="100"></div>
-        <div><label for="phone">رقم التليفون للمطبوعات <small>اختياري</small></label><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="الرقم اللي تحب يظهر على الورق" maxlength="45"></div>
+      <div class="fields">
+        <div class="field">
+          <label for="office-name">اسم المكتب: <span class="required">مطلوب</span></label>
+          <input id="office-name" name="officeName" autocomplete="organization" placeholder="اسم المكتب كما يظهر على المطبوعات" maxlength="120" required>
+        </div>
+        <div class="field">
+          <label for="lawyer-name">اسم الأستاذ المحامي بالكامل: <span class="required">مطلوب</span></label>
+          <input id="lawyer-name" name="lawyerName" autocomplete="name" placeholder="اسم المحامي..." maxlength="100" required>
+        </div>
+        <div class="field">
+          <label for="lawyer-title">الدرجة والصفة القضائية:</label>
+          <input id="lawyer-title" name="lawyerTitle" placeholder="مثال: محامٍ بالنقض والدستورية والإدارية العليا" maxlength="120">
+        </div>
+        <div class="field">
+          <label for="union-no">رقم القيد بنقابة المحامين:</label>
+          <input id="union-no" name="unionNo" placeholder="رقم القيد بالنقابة" maxlength="40">
+        </div>
+        <div class="field">
+          <label for="national-id">الرقم القومي:</label>
+          <input id="national-id" name="nationalId" placeholder="الرقم القومي (14 رقم)" inputmode="numeric" maxlength="20">
+        </div>
+        <div class="field">
+          <label for="phone">رقم الهاتف / المحمول:</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="رقم الهاتف" maxlength="45">
+        </div>
+        <div class="field">
+          <label for="address">عنوان المكتب والمراسلات:</label>
+          <input id="address" name="address" autocomplete="street-address" placeholder="عنوان المكتب بالتفصيل" maxlength="250">
+        </div>
+        <div class="field">
+          <label for="office-subtitle-ar">وصف المكتب بترويسة العرائض (عربي):</label>
+          <input id="office-subtitle-ar" name="officeSubtitleAr" placeholder="مثال: للمحاماة والاستشارات القانونية" maxlength="160">
+        </div>
+        <div class="field">
+          <label for="office-name-en">اسم المكتب بالإنجليزية (لترويسة A4):</label>
+          <input id="office-name-en" name="officeNameEn" dir="ltr" placeholder="Law Office of ..." maxlength="160">
+        </div>
+        <div class="field">
+          <label for="office-subtitle-en">وصف المكتب بالإنجليزية (لترويسة A4):</label>
+          <input id="office-subtitle-en" name="officeSubtitleEn" dir="ltr" placeholder="Legal Services and Consultancy" maxlength="160">
+        </div>
       </div>
-      <label for="address">عنوان المكتب للمطبوعات <small>اختياري</small></label>
-      <textarea id="address" name="address" rows="2" autocomplete="street-address" placeholder="العنوان اللي تحب يظهر على الورق" maxlength="250"></textarea>
       <p id="status" class="status" role="status" hidden></p>
       <div class="actions"><button type="submit">حفظ وفتح المكتب</button><button id="cancel" type="button" class="secondary">إلغاء</button></div>
     </form>

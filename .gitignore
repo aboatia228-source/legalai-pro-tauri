@@ -59,3 +59,7 @@ node_modules
 
 # حزمة الأندرويد المبنية (بتتبني في الـCI) — مش مصدر
 office/dist-android/
+
+# أصول شاشة الإعداد (خطوط وأرضية) بتتنسخ من office/public وقت البناء — مصدر واحد
+/tauri/ui-placeholder/fonts/
+/tauri/ui-placeholder/assets/
