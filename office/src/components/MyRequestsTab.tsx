@@ -352,7 +352,7 @@ export const MyRequestsTab: React.FC<Props> = ({ onNotify, userName = 'المس�
         <div className="rounded-2xl border border-red-200 bg-red-50 text-red-700 p-4 text-sm space-y-2">
           <div className="font-bold">تعذّر تحميل القوالب: {loadError}</div>
           <p className="text-[11px] leading-relaxed">
-            القوالب ملفات جوه البرنامج — مش محتاجة إنترنت ولا محرك الذكاء المحلي. لو الرسالة اتكررت، جرّب «حاول تاني»،
+            القوالب ملفات جوه البرنامج — مش محتاجة إنترنت ولا أي خدمة خارجية. لو الرسالة اتكررت، جرّب «حاول تاني»،
             ولو لسه، ابعت الرسالة دي زي ما هي.
           </p>
           <button
