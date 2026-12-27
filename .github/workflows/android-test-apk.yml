@@ -77,7 +77,7 @@ jobs:
           LEGALAI_WEB_DIR: dist-android
         run: npx cap sync android
 
-      - name: بوابة: صفر أثر للذكاء القضائي والنسخ الاحتياطي في حزمة الأندرويد
+      - name: "بوابة — صفر أثر للذكاء القضائي والنسخ الاحتياطي في حزمة الأندرويد"
         working-directory: office
         run: node scripts/verify-android-bundle.mjs dist-android
 
