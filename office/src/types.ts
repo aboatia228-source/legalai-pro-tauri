@@ -117,6 +117,10 @@ export interface CaseItem {
   court: string;
   dir: string; // Local folder path
   status?: string; // حالة القضية
+  /** القسم: مفتاح ثابت من CASE_SECTIONS (جنائي/مدني/أسرة/مجلس الدولة/دستورية/اقتصادي). */
+  caseSection?: string;
+  /** النوع: قيمة من قايمة القسم نفسه. الدستورية بدون نوع. */
+  caseKind?: string;
   next_session_date?: string;
   notes?: string;
   chamber?: string; // الدائرة القضائية

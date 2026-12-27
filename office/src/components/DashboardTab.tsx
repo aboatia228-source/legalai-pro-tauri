@@ -25,6 +25,7 @@ import { useCountUp } from '../hooks/useCountUp';
 import { DEMO_DASH } from '../demo/dashboardFixture';
 import { readOfficeCache, writeOfficeCache } from '../renderer/core/officeCache';
 import { isDemoMode } from '../demo/demoMode';
+import { CASE_SECTIONS, CASE_UNSPECIFIED, sectionByKey } from '../lib/caseTaxonomy';
 import {
   getTodayDateStr,
   getTomorrowDateStr,
@@ -253,19 +254,20 @@ export const DashboardTab: React.FC<Props> = ({
     .slice(0, 4);
 
   // ===== توزيع القضايا =====
-  const caseKinds: { key: string; label: string; match: RegExp }[] = [
-    { key: 'civil', label: 'مدني', match: /مدني|تعويض|عقد|إيجار|ملكية/ },
-    { key: 'criminal', label: 'جنائي', match: /جنائي|جنايات|جنح|مخالفات/ },
-    { key: 'family', label: 'أسرة', match: /أسرة|نفقة|حضانة|طلاق|ميراث|وصية/ },
-    { key: 'admin', label: 'إداري', match: /إداري|مجلس الدولة|قضاء إداري/ },
-    { key: 'commercial', label: 'تجاري', match: /تجاري|شركات|شيك|إفلاس/ },
-  ];
+  // من الحقل المخزّن (`caseSection`) بالمفتاح — مش مطابقة نص الموضوع والمحكمة.
+  // المطابقة النصية كانت بتطلّع «مفيش قضايا مسجّلة» وفيه قضايا، لأن موضوع
+  // القضية ممكن ميطابقش أي كلمة من الكلمات المفتاحية.
   const activeCases = cases.filter((c) => !c.isDeleted && !c.isArchived);
-  const distribution = caseKinds
-    .map((k) => ({ label: k.label, count: activeCases.filter((c) => k.match.test(`${c.sub || ''} ${c.court || ''}`)).length }))
+  const distribution = [
+    ...CASE_SECTIONS.map((section) => ({
+      label: section.label,
+      count: activeCases.filter((c) => c.caseSection === section.key).length,
+    })),
+    // القضايا القديمة اللي القسم فيها فاضي: بتظهر «غير محدد»، ومفيش تخمين.
+    { label: CASE_UNSPECIFIED, count: activeCases.filter((c) => !sectionByKey(c.caseSection)).length },
+  ]
     .filter((row) => row.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 4);
+    .sort((a, b) => b.count - a.count);
   const distributionMax = Math.max(1, ...distribution.map((r) => r.count));
 
   // قايمة تنبيهات رول الغد: الهوية من السجل نفسه، والمقروء بيتفلتر بالهوية.

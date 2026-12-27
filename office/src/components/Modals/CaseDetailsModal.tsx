@@ -46,6 +46,7 @@ import {
 } from '../../lib/sessionUtils';
 import { buildCaseWhatsAppSummary, openWhatsApp } from '../../lib/whatsappUtils';
 import { RecordHistory } from '../RecordHistory';
+import { sectionLabel, sectionHasKinds, kindLabel } from '../../lib/caseTaxonomy';
 import { printCaseSummaryPdf } from '../../lib/printPdfUtils';
 
 
@@ -407,6 +408,11 @@ export const CaseDetailsModal: React.FC<Props> = ({
                 </span>
                 <span className="text-[10px] md:text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-950 text-amber-400 whitespace-nowrap shrink-0">
                   {caseItem.status || 'متداولة'}
+                </span>
+                {/* القسم والنوع: من الحقل المخزّن، والقضية القديمة «غير محدد». */}
+                <span data-case-section className="text-[10px] md:text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-950 text-sky-300 whitespace-nowrap shrink-0">
+                  {sectionLabel(caseItem.caseSection)}
+                  {sectionHasKinds(caseItem.caseSection) ? ` · ${kindLabel(caseItem.caseKind)}` : ''}
                 </span>
                 {caseItem.appealNo && (
                   <span className="md:hidden text-[10px] font-bold px-2 py-0.5 rounded-lg bg-slate-950 text-amber-300 border border-slate-950/30 inline-flex items-center gap-1 whitespace-nowrap shrink-0">

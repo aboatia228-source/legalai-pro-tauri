@@ -1,6 +1,7 @@
 import { UI } from '../../lib/uiText';
 import { ModalHeader, ModalError } from './ModalShell';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { CASE_SECTIONS, kindsOfSection, normalizeKind, sectionHasKinds } from '../../lib/caseTaxonomy';
 import { isNativeShell } from '../../lib/hubEndpoint';
 import {
   FolderPlus,
@@ -73,6 +74,9 @@ export const CaseModal: React.FC<Props> = ({
   const [appealOpponentRole, setAppealOpponentRole] = useState('');
   const [showAppealFields, setShowAppealFields] = useState(false);
   const [status, setStatus] = useState('متداولة');
+  // القسم والنوع: مفاتيح ثابتة، والنوع بيتفلتر على القسم.
+  const [caseSection, setCaseSection] = useState('');
+  const [caseKind, setCaseKind] = useState('');
   const [nextSessionDate, setNextSessionDate] = useState('');
   const [notes, setNotes] = useState('');
   const [dir, setDir] = useState('');
@@ -148,6 +152,8 @@ export const CaseModal: React.FC<Props> = ({
           )
         );
         setStatus(caseToEdit.status || 'متداولة');
+        setCaseSection(caseToEdit.caseSection || '');
+        setCaseKind(normalizeKind(caseToEdit.caseSection, caseToEdit.caseKind));
         setNextSessionDate(caseToEdit.next_session_date || '');
         setNotes(caseToEdit.notes || '');
         setDir(caseToEdit.dir || '');
@@ -167,6 +173,8 @@ export const CaseModal: React.FC<Props> = ({
         setAppealOpponentRole('');
         setShowAppealFields(false);
         setStatus('متداولة');
+        setCaseSection('');
+        setCaseKind('');
         setNextSessionDate('');
         setNotes('');
         setDir('');
@@ -370,6 +378,8 @@ export const CaseModal: React.FC<Props> = ({
         court: court.trim(),
         chamber: chamber.trim() || undefined,
         status: status.trim() || 'متداولة',
+        caseSection: caseSection || undefined,
+        caseKind: sectionHasKinds(caseSection) ? normalizeKind(caseSection, caseKind) || undefined : undefined,
         next_session_date: nextSessionDate.trim() || undefined,
         notes: notes.trim() || undefined,
         dir: computedDir,
@@ -1076,6 +1086,39 @@ export const CaseModal: React.FC<Props> = ({
 
           {/* Case Status, Next Session Date & Notes */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* القسم والنوع: القايمتين مترابطتين — النوع بيتفلتر على القسم،
+                والقسم اللي مالوش فروع (دستورية) النوع بيختفي خالص. */}
+            <div>
+              <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5">نوع القسم</label>
+              <select
+                value={caseSection}
+                onChange={(e) => {
+                  setCaseSection(e.target.value);
+                  setCaseKind('');
+                }}
+                className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 focus:outline-none cursor-pointer"
+              >
+                <option value="">غير محدد</option>
+                {CASE_SECTIONS.map((section) => (
+                  <option key={section.key} value={section.key}>{section.label}</option>
+                ))}
+              </select>
+            </div>
+            {sectionHasKinds(caseSection) && (
+              <div>
+                <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5">نوع القضية</label>
+                <select
+                  value={caseKind}
+                  onChange={(e) => setCaseKind(e.target.value)}
+                  className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border border-slate-300 dark:border-white/10 focus:outline-none cursor-pointer"
+                >
+                  <option value="">غير محدد</option>
+                  {kindsOfSection(caseSection).map((kind) => (
+                    <option key={kind} value={kind}>{kind}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1.5">حالة القضية</label>
               <select
