@@ -191,7 +191,7 @@ export async function queryIndexFile(
       // bm25 بيرجّع قيمة سالبة أصغر = أحسن؛ بنقلبها لدرجة موجبة للمقارنة والعرض.
       score: Math.round(-row.rank * 1000) / 1000,
       // المقتطف من النص الأصلي (مش المطبّع) عشان يبان مقروء للمستخدم.
-      snippet: row.body ? buildSnippet(row.body, tokenise(text)) : row.snip ?? '',
+      snippet: row.body ? buildSnippet(cleanSnippetText(row.body), tokenise(text)) : row.snip ?? '',
     }));
   } catch {
     return null;
@@ -220,4 +220,24 @@ export function describeFsError(error: unknown, prefix: string): string {
   if (code === 'EBUSY') return `${prefix}: الملف مقفول من برنامج تاني`;
   const message = (error as { message?: string } | null)?.message ?? String(error ?? '');
   return `${prefix}: ${message.slice(0, 160)}`;
+}
+
+/** تنضيف نص المقتطف من زخرفة الجداول والفواصل اللي بتيجي من مستندات المكتبة
+ *  المنسوخة من ملفات Word: خطوط `+-----+` و`=====` و`|` المتكررة، وسطور الفراغ.
+ *  من غير التنضيف ده المقتطف بيطلع «+------------------------------+» بدل كلام. */
+export function cleanSnippetText(text: string): string {
+  return String(text ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => {
+      if (!line) return false;
+      // سطر كله رموز جدول/فواصل: مش كلام.
+      if (/^[+\-=_|*~#\s]+$/.test(line)) return false;
+      // سطر أغلبه رموز (أقل من 3 حروف/أرقام عربية أو لاتينية): مش كلام.
+      const letters = (line.match(/[\u0621-\u064Aa-zA-Z0-9]/g) ?? []).length;
+      return letters >= 3;
+    })
+    .map((line) => line.replace(/\|/g, ' ').replace(/\s{2,}/g, ' ').trim())
+    .filter(Boolean)
+    .join(' ');
 }

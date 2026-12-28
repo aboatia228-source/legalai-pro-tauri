@@ -10,6 +10,7 @@
  */
 
 import { keyTerms } from '../retriever';
+import { cleanSnippetText } from './store';
 import { searchAsync } from './search';
 import type { RetrievalHit, RetrievalResult } from './types';
 
@@ -57,7 +58,12 @@ export async function relatedForTemplate(input: RelatedTemplateInput, limit = 6)
   const push = (hit: RetrievalHit, weight: number) => {
     if (seen.has(hit.citation.id)) return;
     seen.add(hit.citation.id);
-    merged.push({ ...hit, score: Math.round(hit.score * weight * 1000) / 1000 });
+    // المقتطف بيتنضف من زخرفة الجداول قبل ما يظهر للمحامي.
+    merged.push({
+      ...hit,
+      snippet: cleanSnippetText(hit.snippet || hit.text).slice(0, 220),
+      score: Math.round(hit.score * weight * 1000) / 1000,
+    });
   };
   for (const hit of titleResult?.hits ?? []) push(hit, TITLE_WEIGHT);
   for (const hit of bodyResult?.hits ?? []) push(hit, 1);
