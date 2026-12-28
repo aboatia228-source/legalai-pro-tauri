@@ -14,9 +14,12 @@
  */
 
 import { searchLegalCorpus } from '../assistantCorpus';
+import { ensureRetrievalIndex, defaultIndexPath } from './build';
+import { queryIndexFile } from './store';
 import { retrieve } from '../retriever';
-import { citationOfArticle, citationOfBookPage, citationOfLibraryDocument, deadlineId } from './citationId';
-import type { CitationRef, RetrievalHit, RetrievalResult, RetrievalSource, SearchOptions } from './types';
+import { citationOfArticle, citationOfBookPage, citationOfLibraryDocument, deadlineId, parseCitationId } from './citationId';
+import { tokenise } from '../normalise';
+import type { CitationRef, RetrievalHit, RetrievalKind, RetrievalResult, RetrievalSource, SearchOptions } from './types';
 
 const DEFAULT_LIMIT = 12;
 
@@ -136,4 +139,51 @@ export function search(query: string, options: SearchOptions = {}): RetrievalRes
     found: hits.length > 0,
     tookMs: Date.now() - started,
   };
+}
+
+/** بحث على الفهرس على القرص (FTS5) لما يكون موجود ومتاح.
+ *
+ * النسخة دي **غير متزامنة** لأن قراءة الفهرس من القرص async. المسارات الحالية
+ * كلها بتستخدم `search()` المتزامن (الذاكرة) لحد ما بوابة المطابقة تثبت إن
+ * الفهرس بيطلّع نفس التغطية — بعد كده الشاشات تتحوّل على الدالة دي.
+ */
+export async function searchAsync(query: string, options: SearchOptions & { indexPath?: string } = {}): Promise<RetrievalResult> {
+  const started = Date.now();
+  const text = String(query ?? '').trim();
+  if (!text) return { query: '', terms: [], hits: [], bySource: emptyBySource(), found: false, tookMs: 0 };
+
+  const indexPath = options.indexPath ?? defaultIndexPath();
+  const ready = await ensureRetrievalIndex(indexPath);
+  if (!ready) return search(query, options);
+
+  const limit = options.limit ?? DEFAULT_LIMIT;
+  const rows = await queryIndexFile(ready, text, limit);
+  if (rows === null) return search(query, options);
+
+  const bySource = emptyBySource();
+  const terms = tokenise(text);
+  const details = await Promise.all(
+    rows.map(async (row) => {
+      const parsed = parseCitationId(row.id);
+      const source: RetrievalSource = parsed.source === 'book' ? 'book' : parsed.source === 'library' ? 'library' : 'article';
+      const citation: CitationRef = {
+        id: row.id,
+        kind: (source === 'book' ? 'book' : source === 'library' ? 'library' : 'article') as RetrievalKind,
+        citationAr: row.id,
+        code: parsed.code,
+        number: parsed.number,
+        bookKey: parsed.bookKey,
+        page: parsed.page,
+        docId: parsed.docId,
+        verified: false,
+      };
+      return { source, hit: { citation, text: row.snippet, snippet: row.snippet, score: row.score, termsMatched: 0 } };
+    }),
+  );
+  for (const entry of details) {
+    if (options.sources && !options.sources.includes(entry.source)) continue;
+    bySource[entry.source].push(entry.hit);
+  }
+  const hits = [...bySource.article, ...bySource.library, ...bySource.book, ...bySource.deadline];
+  return { query: text, terms, hits, bySource, found: hits.length > 0, tookMs: Date.now() - started };
 }
