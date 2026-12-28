@@ -51,7 +51,7 @@ function readGzipJson<T>(path: string): T | null {
   }
 }
 
-function readJson<T>(path: string): T | null {
+function readDataJson<T>(path: string): T | null {
   try {
     if (!existsSync(path)) return null;
     return JSON.parse(readFileSync(path, 'utf8')) as T;
@@ -62,7 +62,7 @@ function readJson<T>(path: string): T | null {
 
 /** مواد القوانين من `core-articles.json`. */
 export function articleDocuments(dataDir = DATA_DIR): IndexDoc[] {
-  const file = readJson<{ codes: Array<{ key: string; title: string }>; articles: RawCoreArticle[] }>(
+  const file = readDataJson<{ codes: Array<{ key: string; title: string }>; articles: RawCoreArticle[] }>(
     join(dataDir, 'core-articles.json'),
   );
   if (!file) return [];

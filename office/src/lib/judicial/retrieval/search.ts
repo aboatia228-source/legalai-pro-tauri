@@ -141,49 +141,98 @@ export function search(query: string, options: SearchOptions = {}): RetrievalRes
   };
 }
 
-/** بحث على الفهرس على القرص (FTS5) لما يكون موجود ومتاح.
+/** أوزان المصادر للاسترجاع الواسع: المادة القانونية أولى من صفحة كتاب،
+ *  وصفحة الكتاب أولى من مستند مكتبة عام. الأوزان بتتطبّق على نتايج الفهرس بس —
+ *  نتايج القاموس بتحتفظ بدرجاتها زي ما هي عشان مطابقتها ما تتغيّرش. */
+const SOURCE_WEIGHT: Record<RetrievalSource, number> = {
+  article: 1,
+  deadline: 1,
+  book: 0.6,
+  library: 0.5,
+};
+
+/** أقصى عدد نتايج بيرجّعها الفهرس قبل الدمج — الاسترجاع الواسع محتاج أفق أوسع. */
+const RECALL_LIMIT = 40;
+
+/** بحث موحّد بيدمج طبقتين:
  *
- * النسخة دي **غير متزامنة** لأن قراءة الفهرس من القرص async. المسارات الحالية
- * كلها بتستخدم `search()` المتزامن (الذاكرة) لحد ما بوابة المطابقة تثبت إن
- * الفهرس بيطلّع نفس التغطية — بعد كده الشاشات تتحوّل على الدالة دي.
+ *  1) **الدقة**: `search()` — قاموس المسائل + الموسوعة + المكتبة (زي ما هي بالحرف).
+ *  2) **الاسترجاع الواسع**: فهرس FTS5 — صفحات الكتب ومستندات المكتبة، وأي حاجة
+ *     القاموس ما وصلهاش (زي القوالب اللي بيرجّع فيها صفر).
+ *
+ *  النتايج الدقيقة بتفضل زي ما هي وبنفس ترتيبها، والفهرس بيضيف اللي مش موجود
+ *  بمعرّف الاستشهاد (منع تكرار واحد)، وبوزن لكل مصدر. كده السرعة والتغطية
+ *  بتزيد من غير ما دقة القاموس تقل.
  */
-export async function searchAsync(query: string, options: SearchOptions & { indexPath?: string } = {}): Promise<RetrievalResult> {
+export async function searchAsync(
+  query: string,
+  options: SearchOptions & { indexPath?: string } = {},
+): Promise<RetrievalResult> {
   const started = Date.now();
   const text = String(query ?? '').trim();
   if (!text) return { query: '', terms: [], hits: [], bySource: emptyBySource(), found: false, tookMs: 0 };
 
+  const precision = search(text, options);
   const indexPath = options.indexPath ?? defaultIndexPath();
   const ready = await ensureRetrievalIndex(indexPath);
-  if (!ready) return search(query, options);
+  if (!ready) return precision;
 
-  const limit = options.limit ?? DEFAULT_LIMIT;
-  const rows = await queryIndexFile(ready, text, limit);
-  if (rows === null) return search(query, options);
+  const rows = (await queryIndexFile(ready, text, RECALL_LIMIT)) ?? [];
+  if (!rows.length) return { ...precision, tookMs: Date.now() - started };
 
   const bySource = emptyBySource();
-  const terms = tokenise(text);
-  const details = await Promise.all(
-    rows.map(async (row) => {
-      const parsed = parseCitationId(row.id);
-      const source: RetrievalSource = parsed.source === 'book' ? 'book' : parsed.source === 'library' ? 'library' : 'article';
-      const citation: CitationRef = {
-        id: row.id,
-        kind: (source === 'book' ? 'book' : source === 'library' ? 'library' : 'article') as RetrievalKind,
-        citationAr: row.id,
-        code: parsed.code,
-        number: parsed.number,
-        bookKey: parsed.bookKey,
-        page: parsed.page,
-        docId: parsed.docId,
-        verified: false,
-      };
-      return { source, hit: { citation, text: row.snippet, snippet: row.snippet, score: row.score, termsMatched: 0 } };
-    }),
-  );
-  for (const entry of details) {
-    if (options.sources && !options.sources.includes(entry.source)) continue;
-    bySource[entry.source].push(entry.hit);
+  const known = new Set<string>();
+  const push = (source: RetrievalSource, hit: RetrievalHit) => {
+    if (known.has(hit.citation.id)) return;
+    known.add(hit.citation.id);
+    bySource[source].push(hit);
+  };
+
+  // الدقة الأول: بتحدد الترتيب والدرجات.
+  for (const source of ['article', 'library', 'book', 'deadline'] as RetrievalSource[]) {
+    for (const hit of precision.bySource[source]) push(source, hit);
+  }
+
+  // بعدها الاسترجاع الواسع: اللي مش موجود بس.
+  const wanted = options.sources ? new Set(options.sources) : null;
+  for (const row of rows) {
+    const parsed = parseCitationId(row.id);
+    const source: RetrievalSource = parsed.source === 'book' ? 'book' : parsed.source === 'library' ? 'library' : 'article';
+    if (wanted && !wanted.has(source)) continue;
+    if (known.has(row.id)) continue;
+    const citation: CitationRef = {
+      id: row.id,
+      kind: (source === 'book' ? 'book' : source === 'library' ? 'library' : 'article') as RetrievalKind,
+      citationAr: row.id,
+      code: parsed.code,
+      number: parsed.number,
+      bookKey: parsed.bookKey,
+      page: parsed.page,
+      docId: parsed.docId,
+      verified: false,
+    };
+    push(source, {
+      citation,
+      text: row.snippet,
+      snippet: row.snippet,
+      score: Math.round(row.score * SOURCE_WEIGHT[source] * 1000) / 1000,
+      termsMatched: 0,
+    });
+  }
+
+  const limit = options.limit ?? DEFAULT_LIMIT;
+  for (const source of Object.keys(bySource) as RetrievalSource[]) {
+    bySource[source] = bySource[source]
+      .slice(0, Math.max(limit, source === 'article' ? bySource[source].length : limit))
+      .sort((a, b) => b.score - a.score);
   }
   const hits = [...bySource.article, ...bySource.library, ...bySource.book, ...bySource.deadline];
-  return { query: text, terms, hits, bySource, found: hits.length > 0, tookMs: Date.now() - started };
+  return {
+    query: text,
+    terms: precision.terms.length ? precision.terms : tokenise(text),
+    hits,
+    bySource,
+    found: hits.length > 0,
+    tookMs: Date.now() - started,
+  };
 }
