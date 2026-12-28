@@ -27,6 +27,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use anyhow::{anyhow, bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
+pub mod sealed;
+
 pub const SCHEMA: &str = "legalai-backup-v2";
 pub const FORMAT_VERSION: u32 = 2;
 pub const MANIFEST_NAME: &str = "legalai-backup.json";
@@ -139,6 +141,9 @@ pub struct BackupOptions<'a> {
     /// مسارات بتحل محل محتوى الملف على القرص (مثال: المخزن مقفول بمفتاح جهاز،
     /// والغلاف بيدّي هنا نسخته المكشوفة عشان الأرشيف يبقى محمول).
     pub replace: BTreeMap<String, Vec<u8>>,
+    /// مفتاح قفل المخزن (٣٢ بايت بالهيكس). لو موجود والمخزن مقفول، المحرك بيفك
+    /// قفله ويحط النسخة المكشوفة في الأرشيف — وإلا بيرفض يعمل نسخة.
+    pub store_key_hex: Option<String>,
     pub on_progress: Option<&'a dyn Fn(Progress)>,
 }
 
@@ -154,6 +159,7 @@ impl<'a> BackupOptions<'a> {
             level: 6,
             keep: 2,
             replace: BTreeMap::new(),
+            store_key_hex: None,
             on_progress: None,
         }
     }
@@ -442,7 +448,7 @@ pub fn create_backup(opts: &BackupOptions) -> Result<BackupReport> {
         let mut tar = tar::Builder::new(&mut zstd_writer);
 
         for (index, entry) in entries.iter().enumerate() {
-            let (size, mut reader, replaced): (u64, Box<dyn Read + '_>, bool) =
+            let (mut size, mut reader, replaced): (u64, Box<dyn Read + '_>, bool) =
                 match opts.replace.get(&entry.rel) {
                     Some(bytes) => (
                         bytes.len() as u64,
@@ -457,19 +463,22 @@ pub fn create_backup(opts: &BackupOptions) -> Result<BackupReport> {
                     }
                 };
             if !replaced && entry.rel == STORE_FILE {
-                // المخزن المقفول بمفتاح الجهاز مش هيتفتح على جهاز تاني، فبنرفض
-                // بدل ما نحط في الأرشيف ملف يضحك على المستخدم.
-                let mut head = [0u8; 9];
-                let read = reader.read(&mut head).unwrap_or(0);
-                if read > 0 && String::from_utf8_lossy(&head[..read]).trim_start().starts_with("{\"sealed\"") {
-                    bail!(
-                        "مخزن المكتب مقفول بمفتاح الجهاز ومفتاحه مش متاح — النسخة دي مش هتفتح على جهاز تاني. اقفل البرنامج وافتحه تاني وجرب."
-                    );
+                // المخزن ممكن يكون مقفول بمفتاح الجهاز. القفل ده هو اللي بيمنع
+                // النسخة إنها تفتح على جهاز تاني، فبنفكه بمفتاح الغلاف ونحط
+                // النسخة المكشوفة. لو المفتاح مش موجود: بنرفض بدل ما نحط في
+                // الأرشيف ملف يضحك على المستخدم.
+                let raw = fs::read_to_string(&entry.abs)
+                    .with_context(|| format!("مش قادر أقرا المخزن: {}", entry.abs.display()))?;
+                if sealed::is_sealed(&raw) {
+                    let Some(key) = opts.store_key_hex.as_deref() else {
+                        bail!(
+                            "مخزن المكتب مقفول بمفتاح الجهاز ومفتاحه مش متاح — النسخة دي مش هتفتح على جهاز تاني. اقفل البرنامج وافتحه تاني وجرب."
+                        );
+                    };
+                    let plain = sealed::open(&raw, key)?;
+                    size = plain.len() as u64;
+                    reader = Box::new(std::io::Cursor::new(plain));
                 }
-                let file = File::open(&entry.abs).with_context(|| {
-                    format!("مش قادر أقرا المخزن: {}", entry.abs.display())
-                })?;
-                reader = Box::new(BufReader::with_capacity(COPY_BUF, file));
             }
 
             let archive_path = format!("{DATA_ROOT}/{}", entry.rel);

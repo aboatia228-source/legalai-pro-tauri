@@ -15,7 +15,9 @@ path = "src/bin/laip_open.rs"
 
 [dependencies]
 age = { version = "0.13", default-features = false }
+aes-gcm = "0.10"
 anyhow = "1"
+base64 = "0.22"
 blake3 = "1"
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
