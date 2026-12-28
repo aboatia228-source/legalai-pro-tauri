@@ -66,6 +66,7 @@
         oldExternalCopy: false,
         destination: { folder, chosen: Boolean(folder), unavailable },
         restore: null,
+        lastStoreChanged: Boolean(last && last.storeChanged),
       };
     };
 

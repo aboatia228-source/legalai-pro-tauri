@@ -13,6 +13,8 @@ export type BackupState = {
   localUnavailable: boolean; offsiteUnavailable: boolean; oldLocalCopy: boolean; oldExternalCopy: boolean;
   cleanupWarnings?: string[];
   destination?: { folder: string; chosen: boolean; unavailable: boolean };
+  /** المكتب عدّل حاجة والمحرك شغّال: النسخة سليمة، بس ممكن تكون مش شايلة آخر تعديل. */
+  lastStoreChanged?: boolean;
   restore: null | { ok: boolean; setAside?: string; message?: string };
 };
 type RestorePreview = { ticket: string; createdAt: string; file: string; sealed?: boolean; documents?: number; editions: { name: string; counts: BackupCounts | null }[] };
@@ -199,6 +201,7 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
         </p>
       </div>}
       <p className={detail}>آخر نسخة كاملة: {when(archive?.lastOkAt)}{archive?.sizeBytes ? ` · ${size(archive.sizeBytes)} بعد الضغط والتشفير` : ''}{archive?.documents ? ` · ${formatNumber(archive.documents)} ملف مستندات` : ''}</p>
+      {state.lastStoreChanged && <p className="text-xs text-amber-800 dark:text-amber-300">اتعدّل حاجة أثناء آخر نسخة: النسخة اللي فوق سليمة ومتسقة، بس ممكن تكون مش شايلة آخر تعديل — اعمل نسخة تانية لو محتاج أحدث نسخة.</p>}
       {archive?.counts && <Counts counts={archive.counts} />}
       {archive?.lastOkAt && stale(archive.lastOkAt) && <p className="text-xs text-amber-800 dark:text-amber-300">آخر نسخة كاملة بقالها أكتر من 48 ساعة. لو المجلد اتغير أو Drive وقف، ده بيبان من التاريخ ده.</p>}
       {archive?.error && <p className="text-xs text-red-700 dark:text-red-300">{archive.error}</p>}
