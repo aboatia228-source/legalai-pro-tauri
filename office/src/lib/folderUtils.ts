@@ -1,4 +1,61 @@
 import { CaseItem, CaseParty, DEFAULT_CLIENTS_BASE_PATH } from '../types';
+import { getHubBaseUrl, isNativeShell } from './hubEndpoint';
+
+/**
+ * أقصى مهلة لخطوة تنظيم المجلدات. بعدها بنكمّل بمسارات محسوبة من غير انتظار:
+ * تنظيم المجلدات مش شرط للحفظ، وممنوع يعلّق الواجهة.
+ */
+const FOLDER_DEADLINE_MS = 5000;
+
+/**
+ * بترجع نتيجة الشغل، أو البديل بعد المهلة، حتى لو النداء الأصلي لسه معلّق.
+ * على الأندرويد نداء الجسر/الشبكة ممكن ما يردّش أبداً، والـawait عليه كان
+ * بيسيب زرار الحفظ واقف.
+ */
+function withDeadline<T>(work: Promise<T>, fallback: () => T | null, ms: number = FOLDER_DEADLINE_MS): Promise<T | null> {
+  return new Promise<T | null>((resolve, reject) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      resolve(fallback());
+    }, ms);
+    work.then(
+      (value) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+/**
+ * هل فيه سيرفر مكتب فعلاً يستقبل /api/ensure-client-case-folder؟
+ * على غلاف الأندرويد الصفحة متخدمة من التطبيق نفسه على http، فالنداء النسبي
+ * بيروح لسيرفر مش موجود. بنكلّم المكتب بس لو فيه عنوان مكتب مضبوط.
+ */
+function folderApiAvailable(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (!isNativeShell()) return true;
+  return Boolean(getHubBaseUrl());
+}
+
+/** قراءة جسم الرد بمهلة: res.json() ممكن يعلّق هو كمان. */
+async function readJsonWithDeadline<T>(res: Response): Promise<T | null> {
+  try {
+    return await withDeadline<T>(res.json() as Promise<T>, () => null);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * تنظيف اسم المجلد أو الملف من أي أحرف غير مقبولة في أنظمة الملفات (Windows / Linux)
@@ -319,7 +376,7 @@ export async function ensureClientCaseFolderOnDisk(options: {
   // 1. In Desktop Electron mode, create real OS folders directly via IPC
   if (typeof window !== 'undefined' && window.hostApi?.ensureCaseFolders) {
     try {
-      const ipcRes = await window.hostApi.ensureCaseFolders(ipcPayload);
+      const ipcRes = await withDeadline(window.hostApi.ensureCaseFolders(ipcPayload), () => null);
       if (ipcRes?.success) {
         return {
           success: true,
@@ -335,15 +392,19 @@ export async function ensureClientCaseFolderOnDisk(options: {
   }
 
   // 2. If running over HTTP/dev server, also call Express endpoint
-  if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+  if (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && folderApiAvailable()) {
     try {
-      const res = await fetch('/api/ensure-client-case-folder', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(ipcPayload),
-      });
-      if (res.ok) {
-        return await res.json();
+      const res = await withDeadline(
+        fetch('/api/ensure-client-case-folder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(ipcPayload),
+        }),
+        () => null
+      );
+      if (res && res.ok) {
+        const body = await readJsonWithDeadline<any>(res);
+        if (body) return body;
       }
     } catch (err: any) {
       console.warn('Folder auto-creation notice:', err?.message);
@@ -384,7 +445,7 @@ export async function organizeClientCasesOnDisk(options: {
       const primaryOpp = opps[0]?.name || cs.opp || 'خصم غير محدد';
       createdOpps.add(sanitizeFolderName(primaryOpp) || 'خصم_غير_محدد');
       try {
-        await window.hostApi.ensureCaseFolders({
+        await withDeadline(window.hostApi.ensureCaseFolders({
           clientsBasePath: options.clientsBasePath,
           clientName: options.clientName,
           clients: getCaseClientsList(cs),
@@ -398,7 +459,7 @@ export async function organizeClientCasesOnDisk(options: {
           allCasesForClientOpp: options.cases
             .filter((c) => normalizePartyName(getCaseOpponentsList(c)[0]?.name || c.opp) === normalizePartyName(primaryOpp))
             .map((c) => ({ no: c.no, sub: c.sub, court: c.court })),
-        });
+        }), () => null);
       } catch {
         // non-blocking per case
       }
@@ -413,15 +474,19 @@ export async function organizeClientCasesOnDisk(options: {
   }
 
   // 2. HTTP Express server fallback
-  if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
+  if (typeof window !== 'undefined' && window.location.protocol.startsWith('http') && folderApiAvailable()) {
     try {
-      const res = await fetch('/api/organize-client-cases', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(options),
-      });
-      if (res.ok) {
-        return await res.json();
+      const res = await withDeadline(
+        fetch('/api/organize-client-cases', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(options),
+        }),
+        () => null
+      );
+      if (res && res.ok) {
+        const body = await readJsonWithDeadline<any>(res);
+        if (body) return body;
       }
     } catch (err: any) {
       console.warn('Batch folder organize notice:', err?.message);

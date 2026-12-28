@@ -81,7 +81,6 @@ export const CaseModal: React.FC<Props> = ({
   const [notes, setNotes] = useState('');
   const [dir, setDir] = useState('');
   const [isManualDir, setIsManualDir] = useState(false);
-  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Active popup dropdown indices
@@ -304,7 +303,7 @@ export const CaseModal: React.FC<Props> = ({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     const cleanedClients: CaseParty[] = clientParties
@@ -338,27 +337,12 @@ export const CaseModal: React.FC<Props> = ({
       dir.trim() ||
       buildOpponentFolderPath(clientsBasePath, sanitizeFolderName(primaryClient), sanitizeFolderName(primaryOpp), no.trim());
 
-    setIsCreatingFolder(true);
-    try {
-      await ensureClientCaseFolderOnDisk({
-        clientsBasePath,
-        clientName: primaryClient,
-        clients: cleanedClients,
-        opponentName: cleanedOpponents[0]?.name || 'خصم غير محدد',
-        opponents: cleanedOpponents,
-        clientRole: cleanedClients[0]?.role,
-        opponentRole: cleanedOpponents[0]?.role,
-        caseNo: no.trim(),
-        caseSub: sub.trim(),
-        caseCourt: court.trim(),
-        allCases: cases,
-      });
-    } catch (err) {
-      console.warn('Folder creation notification:', err);
-    } finally {
-      setIsCreatingFolder(false);
-    }
-
+    // الحفظ الأول وبعدين تنظيم المجلدات — مش العكس.
+    // على الأندرويد الصفحة متخدمة على http (androidScheme) ومفيش سيرفر بيرد
+    // على /api، فانتظار تنظيم المجلدات كان بيسيب الزرار على
+    // «جارٍ تنظيم المجلدات...» للأبد والقضية ما بتتحفظش أصلاً.
+    // دلوقتي: الحفظ والواجهة فورًا، والتنظيم best-effort في الخلفية
+    // بمهلة محدودة ويسجّل الخطأ لو فشل.
     onSave(
       {
         no: no.trim(),
@@ -392,6 +376,22 @@ export const CaseModal: React.FC<Props> = ({
     );
 
     onClose();
+
+    void ensureClientCaseFolderOnDisk({
+      clientsBasePath,
+      clientName: primaryClient,
+      clients: cleanedClients,
+      opponentName: cleanedOpponents[0]?.name || 'خصم غير محدد',
+      opponents: cleanedOpponents,
+      clientRole: cleanedClients[0]?.role,
+      opponentRole: cleanedOpponents[0]?.role,
+      caseNo: no.trim(),
+      caseSub: sub.trim(),
+      caseCourt: court.trim(),
+      allCases: cases,
+    }).catch((err) => {
+      console.warn('Folder creation notification:', err);
+    });
   };
 
   return (
@@ -1217,10 +1217,9 @@ export const CaseModal: React.FC<Props> = ({
             </button>
             <button
               type="submit"
-              disabled={isCreatingFolder}
-              className="px-4 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer disabled:opacity-60"
+              className="px-4 py-2 liquid-glass-btn bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold rounded-xl transition-all border-amber-400/40 shadow-[0_0_12px_var(--accent-glow)] cursor-pointer"
             >
-              {isCreatingFolder ? 'جارٍ تنظيم المجلدات...' : isEditing ? 'حفظ التعديلات' : 'فتح ملف القضية'}
+              {isEditing ? 'حفظ التعديلات' : 'فتح ملف القضية'}
             </button>
           </div>
         </form>
