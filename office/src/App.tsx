@@ -824,7 +824,9 @@ export default function App() {
           <AiRuntimeBanner />
 
           {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
-          <BackupBanner state={desktopBackup} onSettings={() => setActiveTab('settings')} />
+          {/* «إعدادات النسخ» كانت بتفتح تبويب الإعدادات العام (إعدادات المستخدم)
+              بدل شاشة النسخ الاحتياطي نفسها. */}
+          <BackupBanner state={desktopBackup} onSettings={() => setActiveTab((BACKUP_TAB_ID || 'settings') as TabId)} />
 
           {/* Tab Views Container */}
           <main
