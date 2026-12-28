@@ -1075,6 +1075,7 @@ html.theme-dark .app-bottombar {
   backdrop-filter: blur(10px);
 }
 
+/* الكروت: البلور من --card-blur اللي السلايدر بيكتبه — مفيش حد أدنى ١٢px. */
 html.theme-dark .liquid-glass-card,
 html.theme-dark .app-card {
   -webkit-backdrop-filter: blur(var(--card-blur, 2px));
@@ -2497,24 +2498,20 @@ html.floor-tint-soft .app-zoom-root {
   border: 1px solid var(--app-border, rgba(148, 163, 184, 0.35)) !important;
 }
 
-/* كروت الشاشات: سطح شفاف من توكنز الثيم + بلور + حد، ومفيش background-image
-   عليها خالص. الصورة بقت طبقة واحدة على الهيكل (body)، فالكارت بيعرض جزء منها
-   كنقش متصل مش طبعة مقصوصة جوه كل كارت.
-   البلور مش أقل من 12px حتى لو سلايدر الشفافية على صفر: بدرجة أقل من كده
-   الشكل الدائري في الصورة بيتقري جوه الكارت كأنه مطبوع فيه ومقطوع على حدوده.
+/* قرار المستخدم ٢٦ ديسمبر (المرجع المعتمد c3446f3): كروت الشاشات كلها شبه شفافة
+   (٠٫١٠) + ضباب خفيف (4px) + ظل على النص عشان الكتابة تفضل مقروءة فوق الصورة.
+   الشفافية والبلور من التوكنز اللي السلايدرز بيكتبوها على `:root`
+   (--card-alpha افتراضي ٠٫١، --card-blur افتراضي ٤px) — مفيش تثبيت ومفيش
+   حد أدنى مفروض. e407d21 كان ثبّت ٧٢٪ و`max(..., 12px)` فقتل السلايدرين.
    النوافذ المنبثقة والقوايم المنسدلة والشريط السفلي بترندر بره #app-main،
    فمابتتأثرش — تفضل معتمة زي ما هي (قرار المستخدم). */
 #app-main .app-card,
-#app-main .liquid-glass-card,
-#app-main .dash-kpi,
-#app-main .dash-card,
-#app-main .dash-panel {
-  background: color-mix(in srgb, var(--app-surface, #111A27) 72%, transparent) !important;
+#app-main .liquid-glass-card {
+  background: rgba(15, 23, 42, var(--card-alpha, 0.1)) !important;
   background-image: none !important;
-  -webkit-backdrop-filter: blur(max(var(--card-blur, 4px), 12px)) !important;
-  backdrop-filter: blur(max(var(--card-blur, 4px), 12px)) !important;
-  border: 1px solid var(--app-border, #22303F) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  -webkit-backdrop-filter: blur(var(--card-blur, 4px));
+  backdrop-filter: blur(var(--card-blur, 4px));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10) !important;
 }
 
 /* القوايم المنسدلة جوه #app-main: معتمة دايمًا.
@@ -2528,38 +2525,16 @@ html.floor-tint-soft .app-zoom-root {
   background-image: none !important;
 }
 
-/* الظل على نص الكروت وعناوينها. الأيقونات SVG مش بتاخده، والشريط السفلي بره.
-   كان ظلّين فوق بعض (2px بـ0.7 + هالة 1px): على عربي 10-12px بيسدّ فراغات
-   الحروف ويخليها تبان ملزوقة. ظل واحد أخف بيكفي بعد ما الكارت بقى سطح أغمق. */
+/* الظل على نص الكروت وعناوينها. الأيقونات SVG مش بتاخده، والشريط السفلي بره. */
 #app-main .app-card *,
 #app-main .liquid-glass-card * {
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 1px rgba(0, 0, 0, 0.5);
 }
 
-/* ── صفحة الطلبات: المقروئية من غير ما تتغيّر مادة الكارت ──
-   DESIGN.md §٤: الكارت الزجاج مادته ثابتة. فالمقروئية بتتحل من تلات حاجات
-   مسموحة: ضباب أقوى، وظل نص أوضح، وتعتيم موضعي للي *ورا* منطقة المحتوى. */
-#app-main [data-requests-page='1'] .app-card,
-#app-main [data-requests-page='1'] .liquid-glass-card {
-  --card-blur: 14px;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-}
-#app-main [data-requests-page='1'] .app-card *,
-#app-main [data-requests-page='1'] .liquid-glass-card * {
-  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.95), 0 0 10px rgba(2, 6, 23, 0.8);
-}
-/* تعتيم موضعي: طبقة تحت محتوى الصفحة (فوق الأرضية، تحت الكروت) بتخفّف
-   الميزان في نص الشاشة من غير ما تتلمس الصورة نفسها ولا الكروت. */
-[data-requests-page='1'] { position: relative; }
-[data-requests-page='1']::before {
-  content: '';
-  position: absolute;
-  inset: -8px;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(ellipse at 50% 42%, rgba(8, 13, 22, 0.78) 0%, rgba(8, 13, 22, 0.45) 55%, rgba(8, 13, 22, 0) 82%);
-}
+/* ── صفحة الطلبات ──
+   الكارت هنا زي باقي الشاشات بالتوكنز — مفيش بلور ١٤px خاص بالصفحة. واللي
+   اتشال كمان: ظل نص تقيل وطبقة `radial-gradient` غامقة كانت فوق الأرضية وتخفّف
+   الميزان في نص الشاشة (تعتيم على الصورة نفسها، ممنوع في DESIGN.md §٣). */
 /* الورق جوه المحرر مش كارت زجاج: صفحات A4 ما تاخدش ظل النص ولا ضباب الكارت. */
 #app-main [data-requests-page='1'] .rq-pages,
 #app-main [data-requests-page='1'] .rq-pages * {
