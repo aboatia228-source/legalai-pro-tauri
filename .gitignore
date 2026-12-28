@@ -63,3 +63,6 @@ office/dist-android/
 # أصول شاشة الإعداد (خطوط وأرضية) بتتنسخ من office/public وقت البناء — مصدر واحد
 /tauri/ui-placeholder/fonts/
 /tauri/ui-placeholder/assets/
+
+# حزمة بناء محرك النسخ (بتتبني محليًا)
+/tauri/backup-engine/target/
