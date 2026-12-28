@@ -22,6 +22,8 @@ import {
   Download,
   FileText,
   Gavel,
+  Eye,
+  EyeOff,
   History,
   Loader2,
   PenLine,
@@ -422,6 +424,8 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   const [bodyHtml, setBodyHtml] = useState('');
   const [status, setStatus] = useState<RequestStatus>('draft');
   const [marginText, setMarginText] = useState('');
+  /** إخفاء خانة الهامش (الصندوق ونصه مع بعض) — بيتحفظ مع الطلب. */
+  const [marginHidden, setMarginHidden] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -524,7 +528,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
    *  ولا معاينة ولا طباعة. مربوطة بالجهة (authorityOf) مش باسم القالب،
    *  والافتراضي (جهة غير متحددة) فيه هامش. */
   const marginAllowed = !(editor?.template && authorityOf(editor.template) === 'prosecution');
-  const effectiveMargin = marginAllowed ? marginText : '';
+  const effectiveMargin = marginAllowed && !marginHidden ? marginText : '';
   const missingFields = templateFields.filter((field) => !(values[field.key] ?? '').trim());
   const filledHtml = useMemo(() => fillFields(bodyHtml, values), [bodyHtml, values]);
   const currentRecord = editor?.recordId ? records.find((record) => record.id === editor.recordId) : undefined;
@@ -556,6 +560,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     setStatus('draft');
     // نص الهامش: عنوان القالب (خانة قابلة للتعديل)، مش السطور الافتراضية.
     setMarginText(template.title);
+    setMarginHidden(false);
     setShowVersions(false);
     setSaveError(null);
     setCopied(false);
@@ -573,6 +578,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     setBodyHtml('');
     setStatus('draft');
     setMarginText('طلب حر');
+    setMarginHidden(false);
     setShowVersions(false);
     setSaveError(null);
   };
@@ -586,6 +592,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     setBodyHtml(record.bodyHtml ?? templateToHtml(record.body));
     setStatus(record.status);
     setMarginText(record.margin ?? design.marginBox.fixedLines.join('\n'));
+    setMarginHidden(Boolean(record.marginHidden));
     setShowVersions(false);
     setSaveError(null);
     setCopied(false);
@@ -607,6 +614,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
         body: htmlToPlain(filledHtml),
         bodyHtml: filledHtml,
         margin: marginText,
+        marginHidden,
         values,
         templateId: editor?.template?.id ?? null,
         status: next,
@@ -681,8 +689,21 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   const handleWord = () => {
     try {
       const header = officeHeader;
+      // القوالب المتعددة (OFF-023): متن Word من نفس صفحات الشاشة، وبينها فواصل
+      // صفحات — فالجداول تطلع جداول Word حقيقية مش نص. الترويسة وخانة الهامش
+      // بيرسمهم ملف Word نفسه، فمش بنكررهم هنا.
+      const wordBody = editorPages
+        ? editorPages
+            .map(
+              (page, index) =>
+                `${index > 0 ? '<div style="page-break-after: always"></div>' : ''}${pageInnerHtml(page, values, {
+                  first: false,
+                })}`,
+            )
+            .join('')
+        : filledHtml;
       const bytes = buildPleadingDocx({
-        bodyHtml: filledHtml,
+        bodyHtml: wordBody,
         letterhead: {
           officeTitle: header?.officeName ?? '',
           lawyerName: '',
@@ -696,7 +717,10 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
           showWatermark: true,
         },
         marginTitle: title,
-        marginLines: marginText.split('\n'),
+        marginLines: effectiveMargin ? marginText.split('\n') : [],
+        hideMarginBox: !marginAllowed || marginHidden,
+        // الترويسة على الصفحة الأولى بس — الباقي متن خالص.
+        letterheadFirstPageOnly: true,
         design,
         logoPng: dataUriToBytes(APP_LOGO_DATA_URI),
         watermarkPng: dataUriToBytes(FORM_WATERMARK_DATA_URI),
@@ -1129,6 +1153,23 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
           >
             <Download className="w-3.5 h-3.5" /> Word (.docx)
           </button>
+          {marginAllowed && (
+            <button
+              type="button"
+              data-rq-margin-toggle="1"
+              aria-pressed={marginHidden}
+              onClick={() => setMarginHidden((value) => !value)}
+              title={marginHidden ? 'إظهار خانة الهامش ونصها' : 'إخفاء خانة الهامش ونصها'}
+              className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                marginHidden
+                  ? 'border-[color:var(--accent-border)] text-[color:var(--accent-text)] bg-white/5'
+                  : 'border-[color:var(--app-border)] text-slate-200 hover:bg-white/5'
+              }`}
+            >
+              {marginHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+              {marginHidden ? 'إظهار الهامش' : 'إخفاء الهامش'}
+            </button>
+          )}
           <button
             type="button"
             data-rq-copy="1"
@@ -1336,7 +1377,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
                       <RequestEditorSurface editor={richEditor} />
                     </div>
                   </div>
-                  {design.marginBox.show && marginAllowed && (
+                  {design.marginBox.show && marginAllowed && !marginHidden && (
                     <div
                       data-rq-margin-box="1"
                       style={{

@@ -31,6 +31,8 @@ export interface RequestRecord {
   pinned?: boolean;
   /** نص خانة الهامش زي ما اتحفظ وقت الكتابة. */
   margin?: string;
+  /** المستخدم خبّى خانة الهامش (الصندوق ونصه) — الحالة بتتحفظ وتتطبع زي ما هي. */
+  marginHidden?: boolean;
   templateId: string | null;
   caseId: string | null;
   clientId: string | null;
@@ -92,6 +94,7 @@ export interface SaveInput {
   body: string;
   bodyHtml?: string;
   margin?: string;
+  marginHidden?: boolean;
   values: Record<string, string>;
   templateId: string | null;
   status: RequestStatus;
@@ -109,6 +112,7 @@ export function saveRequest(input: SaveInput): RequestRecord {
     existing.body = input.body;
     existing.bodyHtml = input.bodyHtml;
     existing.margin = input.margin;
+    existing.marginHidden = input.marginHidden ?? false;
     existing.values = input.values;
     existing.status = input.status;
     existing.templateId = input.templateId;
@@ -129,6 +133,7 @@ export function saveRequest(input: SaveInput): RequestRecord {
     body: input.body,
     bodyHtml: input.bodyHtml,
     margin: input.margin,
+    marginHidden: input.marginHidden ?? false,
     templateId: input.templateId,
     caseId: null,
     clientId: null,

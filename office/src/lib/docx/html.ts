@@ -358,13 +358,84 @@ function paragraph(
   return `<w:p>${paragraphProperties(blockCss, defaults, extra)}${content || ''}</w:p>`;
 }
 
+interface TableRowRef {
+  row: HtmlNode;
+  /** صف عنوان: جاي من thead أو كل خلاياه th. */
+  header: boolean;
+}
+
+/** صفوف الجدول ممكن تكون جوه thead أو tbody أو tfoot — Tiptap دايمًا بيلفّها في tbody،
+ *  والقارئ القديم كان بيدوّر على tr كأولاد مباشرين فالجدول كان بيختفي من ملف Word. */
+function collectTableRows(node: HtmlNode, out: TableRowRef[] = [], header = false): TableRowRef[] {
+  for (const child of node.children) {
+    if (child.tag === 'tr') out.push({ row: child, header });
+    else if (child.tag === 'thead') collectTableRows(child, out, true);
+    else if (child.tag === 'tbody' || child.tag === 'tfoot') collectTableRows(child, out, header);
+  }
+  return out;
+}
+
+const INLINE_CELL_TAGS = new Set([
+  '#text', 'span', 'b', 'i', 'u', 's', 'strong', 'em', 'br', 'font', 'a', 'sub', 'sup',
+]);
+
+/** محتوى الخلية: فقرات من p/div، وأي نص سايب بيتجمّع في فقرة لوحده. */
+function cellParagraphs(cell: HtmlNode, style: InlineStyle, defaults: BlockDefaults): string {
+  // داخل الجدول: سطور أقرب لبعضها ومحاذاة لبداية الخلية — تباعد المتن (1.75)
+  // وتبرير الطرفين بيخلّي صفوف الجدول طويلة ومقطّعة في ملف Word.
+  // وإزاحة المتن اللي بتتساب لها الهامش مالهاش لازمة جوه الخلية: بتنقص عرض
+  // الخلية فيلفّ النص بدري.
+  defaults = {
+    ...defaults,
+    lineSpacing: Math.min(defaults.lineSpacing, 1.2),
+    align: 'right', // بداية السطر في RTL = اليمين
+    indentLeftPt: 0,
+    indentRightPt: 0,
+  };
+  const out: string[] = [];
+  let inline: HtmlNode[] = [];
+  const flush = () => {
+    if (inline.length === 0) return;
+    const has = inline.some((n) => (n.tag === '#text' ? n.text.trim().length > 0 : n.tag !== 'br'));
+    if (has) out.push(paragraph(inline, style, {}, defaults));
+    inline = [];
+  };
+  for (const child of cell.children) {
+    if (INLINE_CELL_TAGS.has(child.tag)) {
+      inline.push(child);
+      continue;
+    }
+    flush();
+    if (child.tag === 'p' || child.tag === 'div') {
+      out.push(paragraph(child.children, mergeInline(style, child), parseStyle(child.attrs.style), defaults));
+    } else if (child.tag === 'table') {
+      out.push(tableXml(child, defaults));
+    } else {
+      out.push(paragraph([child], style, {}, defaults));
+    }
+  }
+  flush();
+  if (out.length === 0) out.push(`<w:p>${paragraphProperties({}, defaults)}</w:p>`);
+  return out.join('');
+}
+
+const clampInt = (raw: string | undefined, min: number, max: number) => {
+  const value = parseInt(raw ?? '', 10);
+  return Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : min;
+};
+
+/** جدول Word حقيقي: شبكة، حدود، صف عنوان بيتكرر على كل صفحة، ودمج خلايا (colspan/rowspan). */
 function tableXml(node: HtmlNode, defaults: BlockDefaults): string {
-  const rows = node.children.filter((child) => child.tag === 'tr');
+  const rows = collectTableRows(node);
   if (rows.length === 0) return '';
-  const columnCount = Math.max(
-    1,
-    ...rows.map((row) => row.children.filter((cell) => cell.tag === 'td' || cell.tag === 'th').length)
+
+  // حساب عدد الأعمدة: مجموع gridSpan في كل صف (الخلايا المدمجة رأسيًا بتتحسب في صفها الأول).
+  const spans = rows.map(({ row }) =>
+    row.children
+      .filter((child) => child.tag === 'td' || child.tag === 'th')
+      .reduce((sum, cell) => sum + clampInt(cell.attrs.colspan, 1, 20), 0)
   );
+  const columnCount = Math.max(1, ...spans);
   const totalWidth = 9180;
   const cellWidth = Math.floor(totalWidth / columnCount);
 
@@ -376,28 +447,51 @@ function tableXml(node: HtmlNode, defaults: BlockDefaults): string {
       .join('') +
     '</w:tblBorders>';
 
+  // vMerge: كل عمود شايل عدد الصفوف اللي لسه بتكمل الدمج تحته.
+  const pendingMerge: number[] = [];
   const body = rows
-    .map((row) => {
+    .map(({ row, header }) => {
       const cells = row.children.filter((child) => child.tag === 'td' || child.tag === 'th');
-      const cellsXml = cells
-        .map((cell) => {
-          const cellStyle = mergeInline({}, cell);
-          const blocks = cell.children.filter((child) => child.tag !== '#text' && child.tag !== 'span');
-          const inlineOnly = cell.children.filter((child) => child.tag === '#text' || child.tag === 'span' || cell.tag === 'th');
-          const paragraphs: string[] = [];
-          for (const block of blocks) {
-            if (block.tag === 'p' || block.tag === 'div') {
-              paragraphs.push(paragraph(block.children, cellStyle, parseStyle(block.attrs.style), defaults));
-            }
-          }
-          if (paragraphs.length === 0 || inlineOnly.length > 0) {
-            const inlineNodes = cell.children.filter((child) => child.tag === '#text' || child.tag === 'span' || child.tag === 'b' || child.tag === 'i' || child.tag === 'u');
-            paragraphs.unshift(paragraph(inlineNodes, cellStyle, {}, defaults));
-          }
-          return `<w:tc><w:tcPr><w:tcW w:w="${cellWidth}" w:type="dxa"/></w:tcPr>${paragraphs.join('')}</w:tc>`;
-        })
-        .join('');
-      return `<w:tr>${cellsXml}</w:tr>`;
+      const cellsXml: string[] = [];
+      let column = 0;
+      const pushContinuation = () => {
+        cellsXml.push(
+          `<w:tc><w:tcPr><w:tcW w:w="${cellWidth}" w:type="dxa"/><w:vMerge/>` +
+            `<w:tcMar><w:top w:w="60" w:type="dxa"/><w:start w:w="80" w:type="dxa"/>` +
+            `<w:bottom w:w="60" w:type="dxa"/><w:end w:w="80" w:type="dxa"/></w:tcMar></w:tcPr>` +
+            `<w:p>${paragraphProperties({}, defaults)}</w:p></w:tc>`
+        );
+      };
+      for (const cell of cells) {
+        while ((pendingMerge[column] ?? 0) > 0) {
+          pendingMerge[column] -= 1;
+          pushContinuation();
+          column += 1;
+        }
+        const gridSpan = clampInt(cell.attrs.colspan, 1, 20);
+        const rowSpan = clampInt(cell.attrs.rowspan, 1, 100);
+        const cellStyle: InlineStyle = header ? { ...mergeInline({}, cell), bold: true } : mergeInline({}, cell);
+        const width = cellWidth * gridSpan;
+        const props: string[] = [`<w:tcW w:w="${width}" w:type="dxa"/>`];
+        if (gridSpan > 1) props.push(`<w:gridSpan w:val="${gridSpan}"/>`);
+        if (rowSpan > 1) props.push('<w:vMerge w:val="restart"/>');
+        if (header) props.push('<w:shd w:val="clear" w:color="auto" w:fill="EEF2F7"/>');
+        props.push(
+          '<w:tcMar><w:top w:w="60" w:type="dxa"/><w:start w:w="80" w:type="dxa"/>' +
+            '<w:bottom w:w="60" w:type="dxa"/><w:end w:w="80" w:type="dxa"/></w:tcMar>'
+        );
+        cellsXml.push(`<w:tc><w:tcPr>${props.join('')}</w:tcPr>${cellParagraphs(cell, cellStyle, defaults)}</w:tc>`);
+        for (let k = 0; k < gridSpan; k += 1) pendingMerge[column + k] = Math.max(0, rowSpan - 1);
+        column += gridSpan;
+      }
+      // أي دمج لسه مكمل لآخر الصف لازم خلية فاضية مكانه.
+      while (column < columnCount && (pendingMerge[column] ?? 0) > 0) {
+        pendingMerge[column] -= 1;
+        pushContinuation();
+        column += 1;
+      }
+      const rowProps = header ? '<w:trPr><w:tblHeader/></w:trPr>' : '';
+      return `<w:tr>${rowProps}${cellsXml.join('')}</w:tr>`;
     })
     .join('');
 
@@ -429,6 +523,11 @@ function blocksXml(
     }
 
     flushInline();
+
+    // فاصل صفحات من محرر الطلبات: <div style="page-break-after: always">.
+    if (/page-break-(after|before)\s*:\s*always|break-(after|before)\s*:\s*page/.test(node.attrs.style || '')) {
+      out += `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
+    }
 
     if (node.tag === 'p' || node.tag === 'div' || node.tag === 'blockquote' || node.tag === 'pre') {
       const hasBlocks = node.children.some((child) =>

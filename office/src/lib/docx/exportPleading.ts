@@ -31,6 +31,10 @@ export interface PleadingDocxInput {
   lineSpacing?: number;
   /** التصميم المحفوظ في البرنامج: مقاس الورق والهوامش والهامش والعلامة المائية والمتن */
   design?: PleadingDesign;
+  /** الطلبات المقدمة للنيابة من غير خانة هامش خالص — الورقة تطلع نضيفة. */
+  hideMarginBox?: boolean;
+  /** الترويسة على الصفحة الأولى بس — الصفحات اللي بعدها متن خالص. */
+  letterheadFirstPageOnly?: boolean;
   /** PNG bytes for the office logo and the pale watermark. */
   logoPng?: Uint8Array | null;
   watermarkPng?: Uint8Array | null;
@@ -111,7 +115,7 @@ export function buildPleadingDocx(input: PleadingDocxInput): Uint8Array {
   const lineSpacing = input.lineSpacing || design.body.lineSpacing;
 
   // The هامش column floats over the page, so the body is inset past it on whichever side it sits.
-  const boxOnLeft = design.marginBox.show && design.marginBox.side === 'left';
+  const boxOnLeft = !input.hideMarginBox && design.marginBox.show && design.marginBox.side === 'left';
   const boxWidth = design.marginBox.widthPt || 68;
   const bodyIndentLeftPt = boxOnLeft ? Math.max(0, 33 + boxWidth + 12 - design.marginLeftPt) : 0;
 
@@ -152,8 +156,12 @@ export function buildPleadingDocx(input: PleadingDocxInput): Uint8Array {
     watermarkRelId: hasWatermark ? 'rIdWatermark' : '',
   };
 
-  const firstHeader = buildFirstPageHeader(input.letterhead, headerImages, marginLines, design);
-  const defaultHeader = buildDefaultHeader(input.letterhead, headerImages, design);
+  const firstHeader = input.hideMarginBox
+    ? buildDefaultHeader(input.letterhead, headerImages, design)
+    : buildFirstPageHeader(input.letterhead, headerImages, marginLines, design);
+  const defaultHeader = input.letterheadFirstPageOnly
+    ? `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p/></w:hdr>`
+    : buildDefaultHeader(input.letterhead, headerImages, design);
 
   const documentXml =
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
