@@ -722,13 +722,15 @@ export function registerJudicialAiRoutes(
     const mergeEnabled = process.env.LEGALAI_RETRIEVAL_MERGE === '1';
     if (!mergeEnabled) return res.json({ success: true, enabled: false, sources: [] });
 
-    const query = clampText(req.body?.query, 2000);
-    if (!query) return res.status(400).json({ error: 'يرجى إرسال نص القالب في الحقل query.' });
+    const title = clampText(req.body?.title || req.body?.query, 400);
+    const body = clampText(req.body?.body, 4000);
+    if (!title && !body) return res.status(400).json({ error: 'يرجى إرسال عنوان القالب أو متنه.' });
     const limit = Math.max(1, Math.min(12, Number(req.body?.limit) || 6));
 
     try {
-      const { searchAsync } = await import('../src/lib/judicial/retrieval/search');
-      const result = await searchAsync(query, { limit });
+      // بناء الاستعلام: العنوان بوزن أعلى + كلمات مفتاحية من المتن (مش أول 600 حرف).
+      const { relatedForTemplate } = await import('../src/lib/judicial/retrieval/related');
+      const result = await relatedForTemplate({ title, body }, limit);
       return res.json({
         success: true,
         enabled: true,

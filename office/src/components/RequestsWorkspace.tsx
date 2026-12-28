@@ -386,7 +386,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     }
     const controller = new AbortController();
     setRelatedState('loading');
-    fetchRelatedSources(`${template.title}\n${(template.body ?? '').slice(0, 600)}`, 6, controller.signal)
+    fetchRelatedSources({ title: template.title, body: template.body }, 6, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return;
         setRelatedSources(result.sources);

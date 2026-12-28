@@ -26,6 +26,7 @@
     "verify:coverage": "tsx scripts/test-retrieval-coverage.ts",
     "verify:assistant-merge": "tsx scripts/test-assistant-merge.ts",
     "verify:pipeline-merge": "tsx scripts/test-pipeline-merge.ts",
+    "verify:related-quality": "tsx scripts/test-related-quality.ts",
     "build:retrieval-index": "tsx scripts/build-retrieval-index.ts"
   },
   "dependencies": {

@@ -639,16 +639,17 @@ export interface RelatedSource {
 /** مواد ومراجع ذات صلة بالقالب — الشاشة بتعرضها جنب المحرر.
  *  الفلاج مقفول افتراضيًا: بترجّع `enabled: false` ومفيش مصادر. */
 export async function fetchRelatedSources(
-  query: string,
+  input: { title: string; body?: string } | string,
   limit = 6,
   signal?: AbortSignal,
 ): Promise<{ enabled: boolean; sources: RelatedSource[]; error?: string }> {
+  const payload = typeof input === 'string' ? { title: input } : { title: input.title, body: input.body };
   const data = await postAiEndpoint<{
     success?: boolean;
     enabled?: boolean;
     sources?: RelatedSource[];
     error?: string;
-  }>('/api/retrieval/related', { query, limit }, signal);
+  }>('/api/retrieval/related', { ...payload, limit }, signal);
   return {
     enabled: Boolean(data?.enabled),
     sources: Array.isArray(data?.sources) ? data.sources : [],
