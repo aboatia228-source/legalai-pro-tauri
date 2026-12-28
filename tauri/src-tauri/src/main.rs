@@ -625,11 +625,31 @@ fn hidden(cmd: &mut Command) {
     }
 }
 
-/// فتح رابط في البرنامج الافتراضي للجهاز (واتساب، بريد، صفحة).
-/// الأوامر المسموحة بس — مفيش تمرير نص خام للـshell.
+/// فتح رابط في البرنامج الافتراضي للجهاز (المتصفح الافتراضي للروابط، واتساب، بريد).
+/// البروتوكولات المسموحة بس — مفيش تمرير نص خام لأي shell.
+///
+/// 28 ديسمبر: `cmd /C start "" <url>` كان بيقسّم الرابط على `&` (cmd بتفسّرها
+/// كفاصل أوامر)، فروابط زي `https://wa.me/?text=...&phone=...` كانت بتتقص
+/// واللي بعد `&` بيتنفّذ كأمر تاني. بقى النداء لـShellExecuteW مباشرة: مفيش
+/// shell، مفيش تفسير لحروف، والرابط بيوصل للمتصفح الافتراضي زي ما هو.
 #[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
-    let trimmed = url.trim();
+    let target = external_url(&url)?;
+    #[cfg(target_os = "windows")]
+    {
+        return shell_execute(target);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = target;
+        Err("فتح الروابط من الغلاف على ويندوز بس".to_string())
+    }
+}
+
+/// الرابط المسموح: http/https/whatsapp/tel/mailto، من غير علامات تنصيص أو
+/// أسطر جديدة. الباقي بيترفض بالاسم.
+fn external_url(raw: &str) -> Result<&str, String> {
+    let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err("مفيش رابط".to_string());
     }
@@ -638,19 +658,36 @@ fn open_external(url: String) -> Result<(), String> {
     if !allowed.iter().any(|prefix| lower.starts_with(prefix)) {
         return Err("الرابط ده مش مسموح".to_string());
     }
-    if lower.contains('"') || lower.contains('\n') || lower.contains('\r') {
+    if trimmed.contains('"') || trimmed.contains('\n') || trimmed.contains('\r') {
         return Err("الرابط فيه حروف مش مسموحة".to_string());
     }
-    let mut command = std::process::Command::new("cmd");
-    command.args(["/C", "start", "", trimmed]);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000);
+    Ok(trimmed)
+}
+
+/// الفتح نفسه على ويندوز: ShellExecuteW بيفتح الرابط ببرنامج الجهاز الافتراضي
+/// (المتصفح الافتراضي)، من غير cmd ومن غير نافذة كونسول. أي كود راجع <= 32
+/// معناه إن النظام ما لقاش برنامج يفتح الرابط — بنرجّعه خطأ بدل ما نفضل ساكتين.
+#[cfg(target_os = "windows")]
+fn shell_execute(url: &str) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide = |text: &str| -> Vec<u16> {
+        std::ffi::OsStr::new(text).encode_wide().chain(std::iter::once(0)).collect()
+    };
+    let file = wide(url);
+    let verb = wide("open");
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1,
+        )
+    } as isize;
+    if result <= 32 {
+        return Err(format!("الرابط ما اتفتحش: كود {result}"));
     }
-    command
-        .spawn()
-        .map_err(|err| format!("الرابط ما اتفتحش: {err}"))?;
     Ok(())
 }
 
@@ -661,6 +698,21 @@ fn open_external(url: String) -> Result<(), String> {
 #[link(name = "dwmapi")]
 extern "system" {
     fn DwmSetWindowAttribute(hwnd: isize, attr: u32, pv: *const std::ffi::c_void, cb: u32) -> i32;
+}
+
+/// فتح الرابط ببرنامج الجهاز الافتراضي: الرابط بيروح للنظام كنص واحد، مش
+/// جملة أوامر — فمفيش تفسير لحروف زي `&` أو `%` أو `^` جوّاه.
+#[cfg(windows)]
+#[link(name = "shell32")]
+extern "system" {
+    fn ShellExecuteW(
+        hwnd: *mut std::ffi::c_void,
+        operation: *const u16,
+        file: *const u16,
+        parameters: *const u16,
+        directory: *const u16,
+        show: i32,
+    ) -> *mut std::ffi::c_void;
 }
 
 fn parse_hex_rgb(text: &str) -> Option<(u8, u8, u8)> {
@@ -2199,4 +2251,38 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod external_open_tests {
+    use super::*;
+
+    /// رابط فيه `&`: لازم يفضل زي ما هو. العيب القديم كان بيقصّه عند `&`
+    /// لأن cmd كانت بتفسّرها كفاصل أوامر.
+    #[test]
+    fn ampersand_url_survives_intact() {
+        let url = "https://wa.me/?text=مرحبا%20بك&phone=201505665556&x=1";
+        assert_eq!(external_url(url).expect("الرابط لازم يعدي"), url);
+    }
+
+    /// الفتح مابيعدّيش على cmd خالص: مفيش shell يفسّر `&` كفاصل أوامر.
+    /// الأسماء بتتبني وقت التشغيل عشان الاختبار مايلاقيش نفسه في الملف.
+    #[test]
+    fn the_url_never_reaches_a_shell() {
+        let source = include_str!("main.rs");
+        let shell_call = format!("Command::new({:?})", "cmd");
+        assert!(!source.contains(&shell_call), "الرابط لسه بيتبعت لـcmd");
+        let api = format!("Shell{}", "ExecuteW");
+        assert!(source.contains(&api), "الفتح لازم يبقى عن طريق واجهة النظام مباشرة");
+    }
+
+    /// البروتوكولات الغلط والعلامات الممنوعة بتترفض بالاسم.
+    #[test]
+    fn dangerous_urls_are_refused() {
+        assert!(external_url("javascript:alert(1)").is_err());
+        assert!(external_url("file:///C:/Windows/System32").is_err());
+        assert!(external_url("https://x.test/?a=\"b\"").is_err());
+        assert!(external_url("   ").is_err());
+        assert!(external_url("https://moj.gov.eg").is_ok());
+    }
 }

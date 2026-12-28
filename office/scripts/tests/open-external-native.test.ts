@@ -57,4 +57,21 @@ assert.equal(await openExternalUrl('https://egyls.com'), false, 'الويب: ل�
 // 5) لينك فاضي: مفيش أي نداء
 assert.equal(await openExternalUrl(''), false, 'اللينك الفاضي: مفيش نداء');
 
+// 6) رابط فيه `&` (زي روابط واتساب): لازم يوصل للجهاز زي ما هو — ده اللي كان
+// بيتقص على ويندوز لما كان الفتح بيعدّي على cmd.
+const shareUrl = 'https://wa.me/?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7&phone=201505665556&x=1';
+opened.length = 0;
+g.Capacitor = {
+  isNativePlatform: () => true,
+  Plugins: { GovBrowser: { openExternal: (options: { url: string }) => { opened.push(options.url); return Promise.resolve(); } } },
+};
+assert.equal(await openExternalUrl(shareUrl), true, 'رابط فيه & على التليفون: لازم ترجّع true');
+assert.deepEqual(opened, [shareUrl], 'رابط فيه & على التليفون: لازم يوصل كامل مش مقصوص');
+
+let sharedDesktopUrl = '';
+g.Capacitor = undefined;
+g.hostApi = { openExternal: (url: string) => { sharedDesktopUrl = url; return Promise.resolve({ success: true }); } };
+assert.equal(await openExternalUrl(shareUrl), true, 'رابط فيه & على الكمبيوتر: لازم ترجّع true');
+assert.equal(sharedDesktopUrl, shareUrl, 'رابط فيه & على الكمبيوتر: لازم يوصل كامل مش مقصوص');
+
 console.log('PASS  اللينكات الخارجية بتفتح في متصفح النظام على التليفون (GovBrowser.openExternal) والفشل بيرجّع false');
