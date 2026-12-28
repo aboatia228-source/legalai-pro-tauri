@@ -40,6 +40,8 @@ import type { LawyerProfile } from '../types';
 import type { RequestHeader, RequestTemplate } from '../lib/requests/types';
 import { loadTemplates } from '../lib/requests/library';
 import { fieldKeyOf } from '../lib/requests/fields';
+import { fillPageText, pagesFor } from '../lib/requests/pages';
+import type { RequestPage } from '../lib/requests/pages';
 import { AUTHORITIES, authorityCounts, authorityOf, type AuthorityId } from '../lib/requests/authorities';
 import {
   STATUS_LABELS,
@@ -52,7 +54,8 @@ import {
   sortForLog,
 } from '../lib/requests/store';
 import type { RequestRecord, RequestStatus } from '../lib/requests/store';
-import { PleadingWordEditor, WORD_TOOLBAR_SLOT_ID } from './PleadingWordEditor';
+import { WORD_TOOLBAR_SLOT_ID } from './PleadingWordEditor';
+import { RequestEditorSurface, RequestToolbar, useRequestEditor } from './requests/RichRequestEditor';
 import { PAPER_POINTS, loadDesign } from '../lib/docx/design';
 import type { PleadingDesign } from '../lib/docx/design';
 import { buildPleadingDocx, dataUriToBytes, saveDocx } from '../lib/docx/exportPleading';
@@ -96,6 +99,104 @@ const AUTHORITY_ICONS: Record<AuthorityId, React.ElementType> = {
   courts: Gavel,
   police: ShieldCheck,
 };
+
+/** ستايل صفحات A4 المتعددة — واحد للشاشة وللطباعة والمعاينة. */
+const PAGED_CSS = `
+.rq-pages { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.rq-page { width: 595px; min-height: 842px; background: #fff; color: #000; font-family: ${PAPER_FONT};
+  font-size: 15.5px; line-height: 1.75; padding: 40px 34px; box-sizing: border-box; position: relative;
+  border: 1px solid #cbd5e1; box-shadow: 0 10px 30px -12px rgba(0,0,0,.5); }
+.rq-page .rq-head { text-align: center; margin-bottom: 6px; }
+.rq-page .rq-office { font-size: 13.5px; font-weight: 700; }
+.rq-page .rq-cap, .rq-page .rq-addr, .rq-page .rq-tel { font-size: 9px; }
+.rq-page .rq-rule { border-top: 1.2pt solid #000; margin: 6px 0 10px; }
+/* خانة الهامش: بتبدأ ١٠مم تحت الترويسة وتنتهي ٩٠مم قبل آخر الصفحة —
+   بنسب من ارتفاع الصفحة (12% ≈ ارتفاع الترويسة) مش أرقام ثابتة. */
+.rq-page .rq-margin { position: absolute; left: 6px; top: calc(12% + 10mm); bottom: 90mm; width: 34px;
+  border: 1pt solid #000; border-radius: 6px; padding: 6px 2px; text-align: center; font-size: 8.5px; line-height: 1.9; overflow: hidden; }
+.rq-page .rq-body { padding-left: 46px; }
+.rq-page p { margin: 0 0 10px; text-align: justify; }
+.rq-page h3 { font-size: 15px; font-weight: 700; margin: 6px 0 10px; text-align: center; }
+.rq-page table.rq-table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 12.5px; }
+.rq-page table.rq-table th, .rq-page table.rq-table td { border: 1px solid #000; padding: 5px 6px; text-align: right; vertical-align: top; }
+.rq-page table.rq-table th { background: #eef2f7; font-weight: 700; }
+.rq-page table.rq-table td.rq-lbl { width: 30%; font-weight: 700; }
+.rq-page .rq-row { display: grid; grid-template-columns: 34% 66%; gap: 6px; border-bottom: 1px dotted #94a3b8; padding: 5px 0; font-size: 13.5px; }
+.rq-page .rq-row .rq-lbl { font-weight: 700; }
+`;
+
+/** صفحة واحدة كـHTML — نفس المتن للشاشة والطباعة. */
+function pageInnerHtml(
+  page: RequestPage,
+  values: Record<string, string>,
+  options: { header?: RequestHeader; margin?: string; first: boolean },
+): string {
+  const { header, margin, first } = options;
+  const head = first && header
+    ? `<div class="rq-head">
+         <div class="rq-office">${escapeHtml(header.officeName ?? '')}</div>
+         ${header.capacity ? `<div class="rq-cap">${escapeHtml(header.capacity)}</div>` : ''}
+         ${header.address ? `<div class="rq-addr">${escapeHtml(header.address)}</div>` : ''}
+         ${header.phones ? `<div class="rq-tel">${escapeHtml(header.phones)}</div>` : ''}
+         <div class="rq-rule"></div>
+       </div>`
+    : '';
+  const marginBox = first && margin && margin.trim()
+    ? `<div class="rq-margin">${margin.split('\n').map((line) => `<div>${escapeHtml(line) || '&nbsp;'}</div>`).join('')}</div>`
+    : '';
+  const body = page.blocks
+    .map((block) => {
+      if (block.kind === 'text') return `<p>${escapeHtml(fillPageText(block.text, values))}</p>`;
+      if (block.kind === 'table') {
+        const rows = block.rows
+          .map((row) => `<tr><td class="rq-lbl">${escapeHtml(row.label)}</td>${row.cells
+            .map((cell) => `<td>${escapeHtml((values[cell] ?? '').trim() || '................')}</td>`)
+            .join('')}</tr>`)
+          .join('');
+        return `<table class="rq-table"><thead><tr>${block.head.map((cell) => `<th>${escapeHtml(cell)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+      }
+      const rows = block.rows
+        .map((row) => `<div class="rq-row"><div class="rq-lbl">${escapeHtml(row.label)}</div><div>${escapeHtml((values[row.field] ?? '').trim() || '................')}</div></div>`)
+        .join('');
+      return `<div>${rows}</div>`;
+    })
+    .join('');
+  return `${head}${marginBox}<div class="rq-body">${page.title ? `<h3>${escapeHtml(page.title)}</h3>` : ''}${body}</div>`;
+}
+
+/** مستند الطباعة/المعاينة للقوالب المتعددة: صفحة A4 لكل صفحة + فصل صفحات. */
+function buildPagedDocument(pagesHtml: string[], title: string): string {
+  return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/>
+  <title>${escapeHtml(title)}</title>
+  <style>
+    ${paperFontFaces()}
+    @page { size: A4; margin: 0; }
+    html, body { margin: 0; padding: 0; background: #0f172a; color: #000; }
+    .page { width: 210mm; height: 297mm; padding: 16mm 14mm; box-sizing: border-box; background: #fff;
+      color: #000; font-family: ${PAPER_FONT}; font-size: 11pt; line-height: 1.9; position: relative;
+      overflow: hidden; margin: 0 auto 8mm; }
+    .page .rq-head { text-align: center; margin-bottom: 6pt; }
+    .page .rq-office { font-size: 12.5pt; font-weight: 700; }
+    .page .rq-cap, .page .rq-addr, .page .rq-tel { font-size: 8.5pt; }
+    .page .rq-rule { border-top: 1.2pt solid #000; margin: 6pt 0 10pt; }
+    .page .rq-margin { position: absolute; left: 4mm; top: calc(12% + 10mm); bottom: 90mm; width: 40pt;
+      border: 1pt solid #000; border-radius: 8pt; padding: 6pt 2pt; text-align: center; font-size: 8.5pt; line-height: 1.9; overflow: hidden; }
+    .page .rq-body { padding-left: 50pt; }
+    .page p { margin: 0 0 8pt; text-align: justify; }
+    .page h3 { font-size: 13pt; font-weight: 700; margin: 4pt 0 8pt; text-align: center; }
+    .page table.rq-table { width: 100%; border-collapse: collapse; margin: 4pt 0 8pt; font-size: 10pt; }
+    .page table.rq-table th, .page table.rq-table td { border: 0.8pt solid #000; padding: 3pt 4pt; text-align: right; vertical-align: top; }
+    .page table.rq-table th { background: #eef2f7; font-weight: 700; }
+    .page table.rq-table td.rq-lbl { width: 30%; font-weight: 700; }
+    .page .rq-row { display: grid; grid-template-columns: 34% 66%; gap: 4pt; border-bottom: 0.5pt dotted #64748b; padding: 3pt 0; font-size: 10.5pt; }
+    .page .rq-row .rq-lbl { font-weight: 700; }
+    @media print {
+      html, body { background: #fff; }
+      .page { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
+      .page:last-child { page-break-after: auto; break-after: auto; }
+    }
+  </style></head><body>${pagesHtml.map((inner) => `<div class="page">${inner}</div>`).join('')}</body></html>`;
+}
 
 const escapeAttr = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -215,14 +316,16 @@ function buildPaperDocument(input: {
     html, body { margin: 0; padding: 0; background: white; color: black; }
     body { font-family: ${PAPER_FONT}; font-size: 11pt; line-height: 1.9; }
     .head { text-align: center; margin-bottom: 6pt; }
-    .office { font-size: 16pt; font-weight: 700; }
-    .cap, .addr, .tel { font-size: 9.5pt; }
+    .office { font-size: 12.5pt; font-weight: 700; }
+    .cap, .addr, .tel { font-size: 8.5pt; }
     .rule { border-top: 1.2pt solid black; margin: 6pt 0 12pt; }
     .sheet { position: relative; padding-left: 54pt; }
     .sheet .margin { position: absolute; left: 0; top: 60pt; width: 46pt; }
     .body p { margin: 0 0 8pt; text-align: justify; }
     .body { min-width: 0; }
-    .margin { border: 1pt solid black; border-radius: 8pt; padding: 6pt 2pt; text-align: center; font-size: 8.5pt; line-height: 1.9; min-height: 300pt; }
+    .margin { border: 1pt solid black; border-radius: 8pt; padding: 6pt 2pt; text-align: center; font-size: 8.5pt; line-height: 1.9; }
+    /* فاصل الصفحة اليدوي من المحرر: يتقسم في الطباعة ما يتقصّش. */
+    [data-page-break] { height: 0; margin: 0; border: 0; page-break-after: always; break-after: page; }
   </style></head><body>${head}${
     marginBox ? `<div class="sheet"><div class="body">${bodyHtml}</div>${marginBox}</div>` : `<div class="body">${bodyHtml}</div>`
   }</body></html>`;
@@ -285,7 +388,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   /** بانل الخانات الجانبي: بيتطوى عشان الورقة تكبر على ١٣٦٦×٧٦٨. */
   const [showFields, setShowFields] = useState(false);
   /** معاينة قبل الطباعة: الورقة زي ما هتطلع + زرار طباعة وزرار رجوع. */
-  const [preview, setPreview] = useState<{ printHtml: string; previewHtml: string; title: string; height: number } | null>(null);
+  const [preview, setPreview] = useState<{ printHtml: string; previewHtml: string; title: string; height: number; pageCount: number } | null>(null);
 
   const design: PleadingDesign = useMemo(() => loadDesign(), []);
   const deskRef = useRef<HTMLDivElement | null>(null);
@@ -311,9 +414,28 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     };
   }, [reloadNonce]);
 
+  /** سطح التحرير: Tiptap. الخانات بتولّد النص، وبعد أول تعديل يدوي النص
+   *  بيبقى ملك المستخدم — مفيش إعادة توليد تفوّق على شغله. */
+  const [userEdited, setUserEdited] = useState(false);
+  const richEditor = useRequestEditor(bodyHtml, (html) => {
+    setUserEdited(true);
+    setBodyHtml(html);
+  }, editor?.template?.id ?? 'blank');
+
   useEffect(() => {
     setRecords(sortForLog(listRequests()));
   }, []);
+
+  // الخانات بتتعبّى في المحرر طول ما المستخدم ما عدّلش بنفسه.
+  useEffect(() => {
+    if (!richEditor || userEdited) return;
+    const template = editor?.template;
+    if (!template) return;
+    const next = fillFields(templateToHtml(template.body), values);
+    richEditor.commands.setContent(next || '<p></p>', { emitUpdate: false } as any);
+    setBodyHtml(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values, userEdited, richEditor, editor?.template?.id]);
 
   // مقاس الورقة على الشاشة: بتتصغّر على قد ما المكان متاح، والقيمة بتتحسب
   // من مقاس مساحة الورقة نفسها (مش من الشاشة) عشان تظبط على ١٣٦٦×٧٦٨.
@@ -356,6 +478,8 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   const freeTemplate = useMemo(() => templates.find((t) => t.id === 'OFF-026') ?? null, [templates]);
 
   const templateFields = editor?.template?.fields ?? [];
+  /** القوالب متعددة الصفحات (OFF-023): نفس هيكل الطباعة. */
+  const editorPages = editor?.template ? pagesFor(editor.template.id) : null;
   const missingFields = templateFields.filter((field) => !(values[field.key] ?? '').trim());
   const filledHtml = useMemo(() => fillFields(bodyHtml, values), [bodyHtml, values]);
   const currentRecord = editor?.recordId ? records.find((record) => record.id === editor.recordId) : undefined;
@@ -379,6 +503,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     : undefined);
 
   const openTemplate = (template: RequestTemplate) => {
+    setUserEdited(false);
     setEditor({ template, recordId: null });
     setTitle(template.title);
     setValues({});
@@ -391,6 +516,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   };
 
   const openBlank = () => {
+    setUserEdited(false);
     if (freeTemplate) {
       openTemplate(freeTemplate);
       return;
@@ -407,6 +533,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
 
   const openRecord = (record: RequestRecord) => {
     const template = templates.find((t) => t.id === record.templateId) ?? null;
+    setUserEdited(true);
     setEditor({ template, recordId: record.id });
     setTitle(record.title);
     setValues(record.values ?? {});
@@ -455,7 +582,23 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   };
 
   /** فتح معاينة الطباعة. الطباعة نفسها مش بتضرب غير من جوه المعاينة. */
-  const printPaper = (paperBodyHtml: string, paperMargin: string, paperTitle: string, header?: RequestHeader) => {
+  const printPaper = (
+    paperBodyHtml: string,
+    paperMargin: string,
+    paperTitle: string,
+    header?: RequestHeader,
+    paged?: { templateId?: string | null; values?: Record<string, string> },
+  ) => {
+    // قالب متعدد الصفحات (OFF-023): صفحات A4 صريحة، والطباعة تطلع ٣ صفحات.
+    const pagedPages = paged?.templateId ? pagesFor(paged.templateId) : null;
+    if (pagedPages) {
+      const html = buildPagedDocument(
+        pagedPages.map((page, index) => pageInnerHtml(page, paged?.values ?? {}, { header, margin: paperMargin, first: index === 0 })),
+        paperTitle,
+      );
+      setPreview({ printHtml: html, previewHtml: html, title: paperTitle, height: 0, pageCount: pagedPages.length });
+      return;
+    }
     const html = buildPaperDocument({
       header,
       margin: paperMargin,
@@ -468,7 +611,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
       '</head>',
       '<style>html,body{margin:0;padding:16mm 14mm;box-sizing:border-box;background:white;}</style></head>',
     );
-    setPreview({ printHtml: html, previewHtml, title: paperTitle, height: 0 });
+    setPreview({ printHtml: html, previewHtml, title: paperTitle, height: 0, pageCount: 0 });
   };
 
   const runPreviewPrint = async () => {
@@ -476,7 +619,8 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     await printHtmlDocument({ html: preview.printHtml, fileName: preview.title, title: preview.title, onNotify });
   };
 
-  const handlePrint = () => printPaper(filledHtml, marginText, title, officeHeader);
+  const handlePrint = () =>
+    printPaper(filledHtml, marginText, title, officeHeader, { templateId: editor?.template?.id ?? null, values });
 
   const handleWord = () => {
     try {
@@ -560,7 +704,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   // ── معاينة الطباعة ──────────────────────────────────────────────────────
   const previewOverlay = preview ? (() => {
     const PAGE_PX = Math.round((PAPER_POINTS.a4.h / 72) * 96); // A4 = 842pt ≈ 1123px
-    const pages = preview.height > 0 ? Math.max(1, Math.ceil(preview.height / PAGE_PX)) : 1;
+    const pages = preview.pageCount > 0 ? preview.pageCount : preview.height > 0 ? Math.max(1, Math.ceil(preview.height / PAGE_PX)) : 1;
     // portal على body: صفحة الطلبات جوه حاوية فيها animation/zoom بتعمل
     // stacking context، فالشريط السفلي كان بيطلع فوق المعاينة.
     return createPortal(
@@ -598,7 +742,15 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
           </div>
         </div>
         <div className="flex-1 overflow-auto p-4 flex justify-center">
-          <div className="relative bg-white shadow-2xl" style={{ width: '794px', minHeight: `${PAGE_PX}px` }}>
+          <div
+            className="relative shadow-2xl"
+            style={{
+              width: '794px',
+              minHeight: `${PAGE_PX}px`,
+              background: preview.pageCount > 0 ? 'transparent' : '#fff',
+              boxShadow: preview.pageCount > 0 ? 'none' : undefined,
+            }}
+          >
             <iframe
               title="معاينة الطلب"
               srcDoc={preview.previewHtml}
@@ -611,7 +763,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
               style={{ display: 'block', width: '794px', height: preview.height > 0 ? `${preview.height}px` : `${PAGE_PX}px`, border: '0' }}
             />
             {/* خطوط فواصل الصفحات: الورقة اللي هتطلع من الطباعة */}
-            {Array.from({ length: Math.max(0, pages - 1) }, (_, index) => (
+            {preview.pageCount === 0 && Array.from({ length: Math.max(0, pages - 1) }, (_, index) => (
               <div
                 key={index}
                 aria-hidden="true"
@@ -803,7 +955,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
                       </div>
                     </button>
                     <div className="mt-1 flex items-center gap-0.5">
-                      <IconAction label="طباعة / PDF" testId="print" onClick={() => printPaper(record.bodyHtml ?? templateToHtml(record.body), record.margin ?? '', record.title, headerForRecord(record))}>
+                      <IconAction label="طباعة / PDF" testId="print" onClick={() => printPaper(record.bodyHtml ?? templateToHtml(record.body), record.margin ?? '', record.title, headerForRecord(record), { templateId: record.templateId, values: record.values ?? {} })}>
                         <Printer className="w-3.5 h-3.5" />
                       </IconAction>
                       <IconAction label="نسخ" testId="copy" onClick={() => copyToClipboard(recordText(record))}>
@@ -914,7 +1066,9 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
       </div>
 
       {/* شريط تنسيق Word بيطلع هنا فوق الورقة، مش فوق النص */}
-      <div id={WORD_TOOLBAR_SLOT_ID} className="shrink-0 rounded-xl border border-[color:var(--app-border)] bg-slate-900/60 px-2 py-1" />
+      <div id={WORD_TOOLBAR_SLOT_ID} data-rq-toolbar-slot="1" className="shrink-0 rounded-xl border border-[color:var(--app-border)] bg-slate-900/60 px-2 py-1">
+        {!editorPages && <RequestToolbar editor={richEditor} />}
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start">
         <div
@@ -1020,9 +1174,24 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
             className="liquid-glass liquid-glass-card rounded-2xl border border-[color:var(--app-border)] p-1 flex items-start justify-center overflow-auto"
             style={{ height: 'calc(100vh - 306px)', minHeight: '360px' }}
           >
+            {editorPages && (
+              <div className="rq-pages" data-rq-pages="1">
+                <style>{PAGED_CSS}</style>
+                {editorPages.map((page, index) => (
+                  <div
+                    key={index}
+                    className="rq-page"
+                    data-rq-page={index + 1}
+                    dangerouslySetInnerHTML={{
+                      __html: pageInnerHtml(page, values, { header: officeHeader, margin: marginText, first: index === 0 }),
+                    }}
+                  />
+                ))}
+              </div>
+            )}
             <div
               className="relative shrink-0"
-              style={{ width: PAPER_POINTS.a4.w * scale, height: PAPER_POINTS.a4.h * scale }}
+              style={{ width: PAPER_POINTS.a4.w * scale, height: PAPER_POINTS.a4.h * scale, display: editorPages ? 'none' : undefined }}
             >
               <div
                 data-rq-preview="1"
@@ -1071,13 +1240,8 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
                         pointerEvents: 'none',
                       }}
                     />
-                    <div style={{ position: 'relative' }}>
-                      <PleadingWordEditor
-                        html={filledHtml}
-                        onChange={setBodyHtml}
-                        fontStyle={{ fontFamily: PAPER_FONT, fontSize: '15.5pt', lineHeight: 1.75 }}
-                        placeholder="اكتب الطلب هنا، أو املأ الخانات فيمين الصفحة."
-                      />
+                    <div style={{ position: 'relative' }} data-rq-rich="1">
+                      <RequestEditorSurface editor={richEditor} />
                     </div>
                   </div>
                   {design.marginBox.show && (

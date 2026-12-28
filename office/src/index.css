@@ -2530,16 +2530,34 @@ html.floor-tint-soft .app-zoom-root {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 1px rgba(0, 0, 0, 0.5);
 }
 
-/* ── صفحة الطلبات: سطح الكارت صلب، مش شفافية ──
-   قرار ٢٦ ديسمبر (كروت #app-main بشفافية ٠٫١٠ + ضباب + ظل على النص) كان
-   بيخلي صورة الميزان الساطعة في نص الشاشة تغرق أسماء القوالب وخانات المحرر،
-   ومحمد شافها وماقراش النص. الصفحة دي بس بتاخد سطح الثيم الصلب — مش تعتيم
-   فوق الصورة، لأن الشفافية هي اللي كانت بتخلي الصورة جوه الكارت أصلاً. */
+/* ── صفحة الطلبات: المقروئية من غير ما تتغيّر مادة الكارت ──
+   DESIGN.md §٤: الكارت الزجاج مادته ثابتة. فالمقروئية بتتحل من تلات حاجات
+   مسموحة: ضباب أقوى، وظل نص أوضح، وتعتيم موضعي للي *ورا* منطقة المحتوى. */
 #app-main [data-requests-page='1'] .app-card,
 #app-main [data-requests-page='1'] .liquid-glass-card {
-  background: var(--app-surface, #1B2D47) !important;
-  background-image: none !important;
+  --card-blur: 14px;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+#app-main [data-requests-page='1'] .app-card *,
+#app-main [data-requests-page='1'] .liquid-glass-card * {
+  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.95), 0 0 10px rgba(2, 6, 23, 0.8);
+}
+/* تعتيم موضعي: طبقة تحت محتوى الصفحة (فوق الأرضية، تحت الكروت) بتخفّف
+   الميزان في نص الشاشة من غير ما تتلمس الصورة نفسها ولا الكروت. */
+[data-requests-page='1'] { position: relative; }
+[data-requests-page='1']::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, rgba(8, 13, 22, 0.78) 0%, rgba(8, 13, 22, 0.45) 55%, rgba(8, 13, 22, 0) 82%);
+}
+/* الورق جوه المحرر مش كارت زجاج: صفحات A4 ما تاخدش ظل النص ولا ضباب الكارت. */
+#app-main [data-requests-page='1'] .rq-pages,
+#app-main [data-requests-page='1'] .rq-pages * {
+  text-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
-  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--app-border, rgba(148, 163, 184, 0.35)) !important;
 }
