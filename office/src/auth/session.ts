@@ -271,6 +271,9 @@ export function useSession(): SessionController {
           pendingInvite: null,
           error: null,
           offline: true,
+          revoked: false,
+          hubCapabilities: [],
+          detail: null,
         });
         return;
       }
@@ -405,6 +408,9 @@ export function useSession(): SessionController {
         pendingInvite: null,
         error: null,
         offline: false,
+        revoked: false,
+        hubCapabilities: [],
+        detail: null,
       });
       return;
     }
@@ -451,6 +457,9 @@ export function useSession(): SessionController {
       pendingInvite: null,
       error: who.claimed ? 'هذا الجهاز غير مربوط بأي حساب بعد. اربطه من شاشة المستخدمين على جهاز المكتب.' : null,
       offline: false,
+      revoked: false,
+      hubCapabilities: [],
+      detail: null,
     });
   }, []);
 

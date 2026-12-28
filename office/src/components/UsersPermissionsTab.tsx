@@ -1124,7 +1124,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                 <span className="font-mono" dir="ltr">
                   {t.code}
                 </span>
-                <span className="text-slate-600 dark:text-slate-400">{t.displayName || t.username || t.email || ROLE_LABELS[t.role] || t.role}</span>
+                <span className="text-slate-600 dark:text-slate-400">{t.displayName || t.email || ROLE_LABELS[t.role] || t.role}</span>
                 <button
                   type="button"
                   onClick={() => void handleRevokePairing(t.code)}

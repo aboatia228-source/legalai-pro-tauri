@@ -207,7 +207,10 @@ export const DashboardTab: React.FC<Props> = ({
   const newClientsThisMonth = clients.filter((c) => String(c.created_at || c.updated_at || '').startsWith(monthKey)).length;
   const todaySessions = sessions.filter((s) => s.date === todayStr && !s.isDeleted);
   const todayCourts = new Set(todaySessions.map((s) => s.court).filter(Boolean)).size;
-  const todayAppeals = todaySessions.filter((s) => s.litigationDegree === 'استئناف' || /استئناف/.test(String(s.court || ''))).length;
+  // درجة التقاضي بتتخزن بقيمتين بس ('first_instance' | 'appeal'): شاشة الجلسة بتكتبهم
+  // وsyncNormalizer بيرجّع أي قيمة داخلة لواحدة منهم. فعدّاد الاستئناف بيقارن على
+  // 'appeal'، واسم المحكمة اللي فيه «استئناف» بيفضل يعدّ كحالة تانية.
+  const todayAppeals = todaySessions.filter((s) => s.litigationDegree === 'appeal' || /استئناف/.test(String(s.court || ''))).length;
 
   const kpis = [
     { key: 'cases', label: 'إجمالي القضايا', value: formatNumber(cases.filter((c) => !c.isDeleted && !c.isArchived).length), delta: `+${formatNumber(newCasesThisMonth)} هذا الشهر`, go: () => onNavigateTab('cases') },

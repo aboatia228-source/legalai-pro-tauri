@@ -520,6 +520,8 @@ export interface LawyerDeviceCredential {
   meshIp?: string;
   ipAddress?: string;
   authToken?: string | null;
+  /** التوكين اللي السيرفر بيرجّعه كاسم تاني لنفس توكين الجلسة (server.ts بيبعت الاتنين). */
+  sessionToken?: string | null;
   isActive: boolean;
   status?: 'active' | 'revoked' | 'blocked';
   isOnline?: boolean;

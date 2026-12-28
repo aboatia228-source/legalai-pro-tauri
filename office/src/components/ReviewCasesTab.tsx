@@ -1,4 +1,3 @@
-import { isFullAccessRole } from '../auth/roles';
 import { UI } from '../lib/uiText';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -73,11 +72,10 @@ export const ReviewCasesTab: React.FC<Props> = ({
   // صفوف لسه مستنية قرار المكتب: بتتعلم على الشاشة بدل ما تختفي.
   const pendingApprovalIds = usePendingApprovalRows();
   // الإسناد: مين مسؤول عن القضية. السيرفر بيفلتر على `assigned_to`، فالشاشة
-  // لازم تكتب نفس الشكل. المدير العام بس هما اللي بيسندوا.
-  const canAssign =
-    canAssignProp !== undefined
-      ? canAssignProp
-      : !profile || isFullAccessRole(profile.role);
+  // لازم تكتب نفس الشكل. المدير العام بس هما اللي بيسندوا — والقرار بيتحسب فوق
+  // من دور الحساب (RoleProfile) وبيوصل جاهز في canAssign؛ الـ profile هنا هو
+  // ملف المكتب (اسم/نقابة/عنوان) ومفيهوش دور أصلاً.
+  const canAssign = canAssignProp !== undefined ? canAssignProp : !profile;
   const [assignUsers, setAssignUsers] = useState<Array<{ uid: string; name: string; role?: string }>>([]);
   const [selectedRowIds, setSelectedRowIds] = useState<string[]>([]);
   const [bulkAssignee, setBulkAssignee] = useState('');

@@ -189,7 +189,9 @@ export default function App() {
       if (typeof data.welcomeRole === 'string') settings.setWelcomeRole(data.welcomeRole);
       if (data.basePath) settings.setBasePath(data.basePath);
       if (data.clientsBasePath) settings.setClientsBasePath(data.clientsBasePath);
-      if (data.themeMode === 'light' || data.themeMode === 'dark') settings.setThemeMode(data.themeMode);
+      // الوضع الفاتح اتشال: setThemeMode بتثبّت الغامق دايمًا، فالنسخة الاحتياطية
+      // اللي فيها «light» بتتحوّل لغامق هنا زي أي قراءة تانية (مصدر واحد للحقيقة).
+      if (data.themeMode === 'light' || data.themeMode === 'dark') settings.setThemeMode();
       // إعدادات المظهر الرقمية: النسخة الاحتياطية بتحملها، فلازم تتطبق عند
       // الاستيراد — قبل كده كانت بتتحفظ في الملف وتتجاهل عند الرجوع.
       if (Number.isFinite(Number(data.cardBlur))) settings.setCardBlur(Number(data.cardBlur));
@@ -1074,7 +1076,6 @@ export default function App() {
                 transactions={visibleFinance}
                 clients={visibleClients}
                 cases={visibleCases}
-                profile={settings.profile}
                 clientAgreedFees={settings.clientAgreedFees}
                 clientSettlements={settings.clientSettlements}
                 agreedFees={settings.clientAgreedFees}
@@ -1117,12 +1118,11 @@ export default function App() {
                   modals.setStatementReceiptTx(tx);
                   modals.setIsStatementModalOpen(true);
                 }}
-                onOpenClientDossier={(cl) => modals.setSelectedDossierClient(cl)}
                 onNotify={showToast}
               />
             )}
 
-            {activeTab === JUDICIAL_AI_TAB_ID && JUDICIAL_AI_TAB_ID !== '' && canAccess(JUDICIAL_AI_TAB_ID) && (
+            {activeTab === JUDICIAL_AI_TAB_ID && canAccess(JUDICIAL_AI_TAB_ID) && (
               <AIAssistantTab {...aiAssistantProps} />
             )}
 
@@ -1301,7 +1301,6 @@ export default function App() {
               <SettingsTab
                 officeSyncReport={isOfficeHostEdition() ? sync.officeSyncReport : undefined}
                 themeMode={settings.themeMode}
-                palette={settings.palette}
                 opacity={settings.opacity}
                 cardBlur={settings.cardBlur}
                 onUpdateCardBlur={settings.setCardBlur}

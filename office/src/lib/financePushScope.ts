@@ -12,7 +12,7 @@ import { isFullAccessRole } from '../auth/roles';
 export type FinancePushDecision =
   | { mode: 'all'; rows: any[] }
   | { mode: 'field-only'; rows: any[] }
-  | { mode: 'refuse'; rows: []; reason: 'ROLE_CACHE_UNREADABLE' | 'ROLE_CACHE_EMPTY'; message: string };
+  | { mode: 'refuse'; rows: any[]; reason: 'ROLE_CACHE_UNREADABLE' | 'ROLE_CACHE_EMPTY'; message: string };
 
 export function resolveFinanceForPush(params: {
   rows: any[] | null | undefined;
