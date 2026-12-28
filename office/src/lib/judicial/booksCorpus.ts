@@ -15,8 +15,8 @@
  * يعني الذاكرة اللي البحث بيستخدمها ثابتة مهما كبرت الموسوعة، والاستشهاد دايمًا
  * «الكتاب + الصفحة» — وده اللي citationCheck بيعتمد عليه.
  *
- * الصفحات الضعيفة (ثقة OCR أقل من ٦٠) مش بترجع كدليل: نصها مشوّه، ومحدش يستشهد بيه.
- * والكتاب اللي أغلب صفحاته ضعيفة (الكتاب الذهبي ٦٩.٦٩٪) بيتعلّم ocrWeak في الاستشهاد.
+ * الصفحات الضعيفة (ثقة OCR أقل من 60) مش بترجع كدليل: نصها مشوّه، ومحدش يستشهد بيه.
+ * والكتاب اللي أغلب صفحاته ضعيفة (الكتاب الذهبي 69.69٪) بيتعلّم ocrWeak في الاستشهاد.
  */
 
 import { closeSync, existsSync, openSync, readFileSync, readSync } from 'node:fs';
@@ -64,7 +64,7 @@ export interface BookHit {
   part: string;
   /** الكتاب نفسه ضعيف OCR — الاستشهاد لازم ينبّه صاحبه يراجع الأصل. */
   ocrWeak: boolean;
-  /** ثقة OCR للصفحة (٠–١٠٠). أقل من ٦٠ = صفحة ضعيفة، ومابتطلعش كدليل. */
+  /** ثقة OCR للصفحة (0–100). أقل من 60 = صفحة ضعيفة، ومابتطلعش كدليل. */
   confidence: number;
 }
 
@@ -86,9 +86,9 @@ interface BooksState {
   text: number;
 }
 
-/** سجل الكلمة في terms.bin: ٨ بصمة + ٤ مكان النص + ٢ طول + ٤ مكان القائمة + ٤ العدد + ٢ حشو. */
+/** سجل الكلمة في terms.bin: 8 بصمة + 4 مكان النص + 2 طول + 4 مكان القائمة + 4 العدد + 2 حشو. */
 const TERM_RECORD = 24;
-/** سجل الصفحة في pages.bin: كتاب ٢ + صفحة ٤ + باب ٢ + مادة ٢ + أعلام ١ + ثقة ١ + مكان ٤ + طول ٤. */
+/** سجل الصفحة في pages.bin: كتاب 2 + صفحة 4 + باب 2 + مادة 2 + أعلام 1 + ثقة 1 + مكان 4 + طول 4. */
 const PAGE_RECORD = 20;
 
 let state: BooksState | null | undefined;
@@ -174,7 +174,7 @@ export function booksStats(): BookManifest['totals'] | null {
   return current ? current.manifest.totals : null;
 }
 
-/** FNV-1a ٦٤ بت — نفس اللي الفهرس اتبنى بيه. */
+/** FNV-1a 64 بت — نفس اللي الفهرس اتبنى بيه. */
 function hashTerm(term: string): bigint {
   let hash = 0xcbf29ce484222325n;
   const bytes = Buffer.from(term, 'utf8');
@@ -211,7 +211,7 @@ function readTermString(current: BooksState, record: TermRecord): string {
   return buffer.toString('utf8');
 }
 
-/** بحث ثنائي في القاموس على الملف: ٢٤ بايت × عدد الكلمات، مفيش تحميل كامل. */
+/** بحث ثنائي في القاموس على الملف: 24 بايت × عدد الكلمات، مفيش تحميل كامل. */
 function lookupTerm(current: BooksState, term: string): TermRecord | null {
   const total = current.manifest.totals.terms;
   if (!total) return null;
@@ -373,6 +373,26 @@ export function searchBooks(terms: string[], options: { limit?: number; minTerms
     return hits;
   } catch {
     return [];
+  }
+}
+
+/** أول صفحة مفهرسة في الكتاب — الشاشة بتفتح الكتاب عليها بدل ما تخمّن. */
+export function bookFirstPage(bookKey: string): number {
+  try {
+    const current = open();
+    if (!current) return 0;
+    const book = current.manifest.books.find((item) => item.key === bookKey);
+    if (!book || !book.indexedPages) return 0;
+    const start = book.firstOrdinal || 0;
+    // أول صفحة قوية، مش أول صفحة في الملف: صفحة العنوان نفسها غالبًا ضعيفة OCR
+    // ومش من حق القارئ يفتح الكتاب على نص مشوّه.
+    for (let ordinal = start; ordinal < start + Math.min(30, book.indexedPages); ordinal += 1) {
+      const record = readPageRecord(current, ordinal);
+      if (!record.weak) return record.page;
+    }
+    return readPageRecord(current, start).page;
+  } catch {
+    return 0;
   }
 }
 

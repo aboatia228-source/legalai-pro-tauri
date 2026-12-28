@@ -12,7 +12,7 @@ import {
   libraryInventory,
   topCitedArticles,
 } from '../src/lib/judicial/assistantCorpus';
-import { bookCatalogue, booksStats } from '../src/lib/judicial/booksCorpus';
+import { bookCatalogue, bookFirstPage, booksStats } from '../src/lib/judicial/booksCorpus';
 import { deadlineTopic, formatDeadlineReply } from '../src/lib/judicial/deadlineReply';
 import { isProgramQuestion, findProgramFacts } from '../src/lib/program/programKnowledge';
 import { checkCitationCoverage, coverageWarning } from '../src/lib/judicial/citationCheck';
@@ -735,7 +735,7 @@ export function registerJudicialAiRoutes(
   });
 
   /**
-   * كتب المرجعية اللي دخلت الموسوعة (٦ كتب OCR): عناوينها وصفحاتها وحالة نسختها.
+   * كتب المرجعية اللي دخلت الموسوعة (6 كتب OCR): عناوينها وصفحاتها وحالة نسختها.
    * البحث نفسه بيرجع صفحاتها كأدلة مع الاستشهاد، والمسار ده للعرض في شاشة الموسوعة.
    */
   app.post('/api/assistant/books', (req: Request, res: Response) => {
@@ -752,6 +752,7 @@ export function registerJudicialAiRoutes(
         pages: book.pages,
         bodyPages: book.bodyPages,
         indexedPages: book.indexedPages,
+        firstPage: bookFirstPage(book.key),
         articles: book.articles,
         parts: book.parts.length,
         weakPages: book.weakPages,

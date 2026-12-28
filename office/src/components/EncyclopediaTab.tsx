@@ -5,6 +5,8 @@ import { CaseItem, ExecutionItem, LawyerProfile } from '../types';
 import { JudicialCategory } from './JudicialAIStudio';
 import { getDocument, listDocuments, searchInLibrary, libraryCounts } from '../lib/judicial/libraryCorpus';
 import { isDemoMode } from '../demo/demoMode';
+import { fetchBookPage, fetchLibraryBooks } from '../lib/judicial/booksClient';
+import type { BookPage, LibraryBook } from '../lib/judicial/booksClient';
 import type { LibraryDoc } from '../lib/judicial/libraryCorpus';
 
 interface Props {
@@ -58,6 +60,8 @@ const PAGE = 30;
 const BRANCH_LABELS: Record<string, string> = {
   civil: 'مدني', criminal: 'جنائي', property: 'عقاري', personal_status: 'أحوال',
   administrative: 'إداري', companies_commercial: 'تجاري', labour: 'عمالي', unclassified: 'غير مصنف',
+  // فروع كتب المكتبة المرجعية
+  practice: 'المحاماة', international: 'دولي', contracts: 'عقود',
 };
 
 export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
@@ -72,10 +76,18 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
   const [results, setResults] = useState<Array<LibraryDoc & { score: number; snippet: string }>>([]);
   const [doc, setDoc] = useState<LibraryDoc | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  // كتب المكتبة المرجعية: الفهرس على جهاز المكتب، والقسم بيختفي لو الهب مش متاح.
+  const [books, setBooks] = useState<LibraryBook[]>([]);
+  const [book, setBook] = useState<LibraryBook | null>(null);
+  const [bookPage, setBookPage] = useState<BookPage | null>(null);
+  const [bookPageError, setBookPageError] = useState<string | null>(null);
+  const [bookLoading, setBookLoading] = useState(false);
+  const [pageInput, setPageInput] = useState('');
 
   const library = libraryId ? LIBRARIES.find((l) => l.id === libraryId) : undefined;
 
   useEffect(() => {
+    void fetchLibraryBooks().then(setBooks);
     libraryCounts().then(setCounts).catch(() => setError('ملف المكتبة مش متاح على الجهاز.'));
     if (isDemoMode()) {
       const wanted = new URLSearchParams(window.location.search).get('library');
@@ -165,6 +177,27 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
     } finally { setLoading(false); }
   };
 
+  const openBookPage = async (target: LibraryBook, page: number) => {
+    setBookLoading(true); setBookPageError(null);
+    try {
+      const found = await fetchBookPage(target.key, page);
+      if (found) {
+        setBookPage(found);
+        setPageInput(String(found.page));
+      } else {
+        setBookPage(null);
+        setBookPageError(`الصفحة ${page} مش في نسخة الكتاب دي (مقدمة أو صفحة أقصر من نص). جرّب رقم قريب.`);
+      }
+    } finally {
+      setBookLoading(false);
+    }
+  };
+
+  const openBook = (target: LibraryBook) => {
+    setBook(target); setBookPage(null); setBookPageError(null); setPageInput('');
+    void openBookPage(target, target.firstPage || 1);
+  };
+
   const resultRow = (row: LibraryDoc & { snippet?: string }) => (
     <button key={row.id} onClick={() => void openDoc(row.id)}
             className="w-full text-right rounded-xl border border-slate-200 dark:border-white/10 p-3 cursor-pointer hover:border-amber-400/60">
@@ -175,6 +208,75 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
       <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-6 line-clamp-3">{row.snippet || row.text.slice(0, 160)}</div>
     </button>
   );
+
+  // ---------- book reader (كتب المكتبة) ----------
+  if (book) {
+    const currentPage = bookPage?.page || book.firstPage || 1;
+    return (
+      <div className="min-h-full flex flex-col p-4 sm:p-5 liquid-glass liquid-glass-card app-card rounded-2xl gap-3 border border-slate-200/70 dark:border-white/10 shadow-xl">
+        <div className="flex items-center justify-between gap-2">
+          <button onClick={() => { setBook(null); setBookPage(null); setBookPageError(null); }}
+                  className="flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-300 cursor-pointer">
+            <ChevronRight className="w-4 h-4" /> الكتب
+          </button>
+          <h3 className="text-sm font-black text-slate-800 dark:text-slate-100 text-left">{book.title}</h3>
+        </div>
+
+        {book.weakOcr && (
+          <div className="flex items-start gap-2 rounded-xl border border-amber-400/40 bg-amber-500/5 p-3 text-[11px] leading-6 text-slate-700 dark:text-slate-200">
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+            <span>
+              نسخة OCR ضعيفة: {book.weakPages} صفحة من {book.indexedPages} اتقرت بثقة أقل من 60، وممكن يكون النص مشوّه.
+              راجع أصل الكتاب قبل الاعتماد على أي صفحة منها.
+            </span>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => void openBookPage(book, currentPage - 1)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer">السابق</button>
+          <input value={pageInput} onChange={(e) => setPageInput(e.target.value)}
+                 onKeyDown={(e) => { if (e.key === 'Enter') void openBookPage(book, Number(pageInput) || currentPage); }}
+                 placeholder={String(currentPage)} inputMode="numeric"
+                 className="w-20 rounded-lg border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-white/5 px-2 py-1.5 text-[11px] text-slate-800 dark:text-slate-100 text-center" />
+          <button onClick={() => void openBookPage(book, Number(pageInput) || currentPage)}
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-500 text-[var(--accent-contrast)] text-[11px] font-black cursor-pointer">اذهب</button>
+          <button onClick={() => void openBookPage(book, currentPage + 1)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer">التالي</button>
+          <span className="text-[10px] text-slate-500 dark:text-slate-400 mr-auto">
+            صفحة {currentPage} من {book.pages} · {book.indexedPages} صفحة مفهرسة
+          </span>
+        </div>
+
+        {bookPageError && (
+          <div className="flex items-start gap-2 rounded-xl border border-amber-400/40 bg-amber-500/5 p-3 text-[11px] text-slate-700 dark:text-slate-200">
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" /><span>{bookPageError}</span>
+          </div>
+        )}
+
+        {bookLoading && <p className="text-[11px] text-slate-500 dark:text-slate-400">جاري التحميل…</p>}
+
+        {bookPage && (
+          <div className="rounded-xl border border-slate-200/70 dark:border-white/10 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                «{book.title}» — ص {bookPage.page}
+              </span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-md border shrink-0 ${
+                bookPage.confidence < 60
+                  ? 'border-amber-400/50 text-amber-600 dark:text-amber-300'
+                  : 'border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400'
+              }`}>
+                ثقة OCR {bookPage.confidence}%{bookPage.confidence < 60 ? ' — صفحة ضعيفة' : ''}
+              </span>
+            </div>
+            {bookPage.part && <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{bookPage.part}</p>}
+            <p className="text-[13px] leading-7 whitespace-pre-wrap mt-2 text-slate-800 dark:text-slate-200">{bookPage.text}</p>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   // ---------- reader ----------
   if (doc) {
@@ -292,6 +394,7 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
         {results.length > 0 ? (
           <div className="space-y-2">{results.map(resultRow)}</div>
         ) : (
+          <div className="flex flex-col gap-3">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 content-start">
             {LIBRARIES.map((lib) => {
               const count = countFor(lib);
@@ -310,6 +413,41 @@ export const EncyclopediaTab: React.FC<Props> = ({ onOpenAIStudio, initialQuery,
                 </button>
               );
             })}
+          </div>
+
+          {books.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 text-amber-500" /> كتب المكتبة
+                </h4>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                  {books.length} كتب · {books.reduce((sum, item) => sum + item.indexedPages, 0)} صفحة مقروءة
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 content-start">
+                {books.map((item) => (
+                  <button key={item.key} onClick={() => openBook(item)}
+                          className="text-right p-3.5 rounded-xl border border-slate-200/70 dark:border-white/10 liquid-glass hover:border-amber-400/60 transition-all cursor-pointer flex flex-col gap-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <h5 className="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100 line-clamp-2">{item.title}</h5>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 shrink-0">{item.indexedPages} صفحة</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {BRANCH_LABELS[item.branch] || item.branch} · {item.parts} باب
+                      </span>
+                      {item.weakOcr && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md border border-amber-400/50 text-amber-600 dark:text-amber-300">
+                          نسخة OCR ضعيفة
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           </div>
         )}
       </div>

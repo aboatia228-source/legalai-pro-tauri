@@ -478,6 +478,11 @@ export interface LibraryDocument {
   source: string;
   verified: boolean;
   text: string;
+  /** كتب المكتبة بس: رقم الصفحة والباب وثقة OCR وحالة النسخة الضعيفة. */
+  page?: number;
+  part?: string;
+  confidence?: number;
+  ocrWeak?: boolean;
 }
 
 function documentTitle(doc: CorpusDocument): string {
@@ -544,6 +549,10 @@ export function getLibraryDocument(id: string): LibraryDocument | undefined {
       source: book.source,
       verified: false,
       text: book.part ? `${book.part}\n\n${book.text}` : book.text,
+      page: book.page,
+      part: book.part,
+      confidence: book.confidence,
+      ocrWeak: book.ocrWeak,
     };
   }
   return {
