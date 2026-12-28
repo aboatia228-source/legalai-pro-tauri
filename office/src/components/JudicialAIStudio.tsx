@@ -52,6 +52,7 @@ import { printHtmlDocument } from '../lib/printPdfUtils';
 import { APP_LOGO_DATA_URI, APP_LOGO_PRINT_DATA_URI } from '../lib/appLogo';
 import { FORM_LOGO_DATA_URI, FORM_WATERMARK_DATA_URI } from '../lib/docx/formAssets';
 import { PleadingWordEditor, WORD_TOOLBAR_SLOT_ID } from './PleadingWordEditor';
+import { WordCanvas } from './document/WordCanvas';
 import { PleadingDesignPanel } from './PleadingDesignPanel';
 import { PAPER_POINTS, loadDesign, ptToPx, saveDesign } from '../lib/docx/design';
 import type { PleadingDesign } from '../lib/docx/design';
@@ -139,37 +140,6 @@ function parseCaseNumberAndYear(rawNo?: string): { number: string; year: string 
 }
 
 /** Auto-growing borderless textarea for seamless free-form editing inside the A4 paper */
-const SheetTextarea: React.FC<{
-  value: string;
-  onChange: (val: string) => void;
-  className?: string;
-  style?: React.CSSProperties;
-  placeholder?: string;
-  rows?: number;
-  dir?: 'rtl' | 'ltr';
-}> = ({ value, onChange, className = '', style, placeholder, rows = 1, dir = 'rtl' }) => {
-  const ref = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
-
-  return (
-    <textarea
-      ref={ref}
-      rows={rows}
-      dir={dir}
-      value={value}
-      placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value)}
-      style={style}
-      className={`w-full bg-transparent border border-dashed border-slate-300/80 hover:border-amber-600/60 focus:border-amber-700 focus:bg-amber-50/30 rounded px-1 py-0.5 focus:outline-none resize-none overflow-hidden transition-colors ${className}`}
-    />
-  );
-};
 
 export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   mode = 'tab',
@@ -263,7 +233,6 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
   const [loading, setLoading] = useState<boolean>(false);
   const [generatedDoc, setGeneratedDoc] = useState<CourtDocumentData | null>(null);
-  const [isDirectSheetEdit, setIsDirectSheetEdit] = useState<boolean>(true);
   const [sheetZoom, setSheetZoom] = useState<number>(0.86);
   const [isAutoFitZoom, setIsAutoFitZoom] = useState<boolean>(true);
   const [autoFitScale, setAutoFitScale] = useState<number>(0.86);
@@ -338,7 +307,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     const observer = new ResizeObserver(updateSheetHeight);
     observer.observe(sheetEl);
     return () => observer.disconnect();
-  }, [generatedDoc, isDirectSheetEdit]);
+  }, [generatedDoc]);
 
   useEffect(() => {
     // اسم المكتب في الترويسة مصدره هوية المحامي، مش اسم المحامي نفسه.
@@ -2268,19 +2237,6 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setIsDirectSheetEdit((v) => !v)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
-                    isDirectSheetEdit
-                      ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-500'
-                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-700'
-                  }`}
-                >
-                  {isDirectSheetEdit ? <Eye className="w-3.5 h-3.5" /> : <FileEdit className="w-3.5 h-3.5" />}
-                  <span>{isDirectSheetEdit ? 'معاينة طباعة صافية' : 'تحرير حر داخل الورقة'}</span>
-                </button>
-
-                <button
-                  type="button"
                   onClick={handleToggleWordMode}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
                     isWordMode
@@ -2388,15 +2344,23 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                 }}
                 className="shrink-0 relative"
               >
-                <div
-                  ref={paperSheetRef}
-                  className="print-paper-sheet absolute top-0 right-0 bg-white text-black shadow-[0_12px_40px_rgba(15,23,42,0.22)] select-text origin-top-right"
-                  style={{
-                    width: `${sheetWidthPx}px`,
-                    minHeight: `${sheetHeightPx}px`,
-                    transform: `scale(${effectiveZoom})`,
-                    transformOrigin: 'top right',
-                    padding: `${ptToPx(design.borderSpacePt || 24)}px`,
+                <WordCanvas
+                  bare
+                  sheetRef={paperSheetRef}
+                  width={sheetWidthPx}
+                  height={sheetHeightPx}
+                  padding={`${ptToPx(design.borderSpacePt || 24)}px`}
+                  scale={effectiveZoom}
+                  sheetClassName="print-paper-sheet absolute top-0 right-0 bg-white text-black shadow-[0_12px_40px_rgba(15,23,42,0.22)] select-text origin-top-right"
+                  frameBorder={
+                    !design.pageBorder
+                      ? 'none'
+                      : /thick/i.test(design.borderStyle || '')
+                      ? '3px double #000'
+                      : '1.5px solid #000'
+                  }
+                  pageRules={false}
+                  sheetStyle={{
                     ...COURT_FONT_STYLE,
                     fontFamily: design.body.fontFamily
                       ? `${design.body.fontFamily}, 'Traditional Arabic', serif`
@@ -2404,20 +2368,9 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                     fontSize: `${design.body.fontSizePt}pt`,
                     lineHeight: design.body.lineSpacing,
                   }}
-                  dir="rtl"
                 >
-                  {/* Outer A4 Border Matching PDF Exactly */}
-                  <div
-                    className="bg-white flex flex-col"
-                    style={{
-                      minHeight: `${Math.max(0, sheetHeightPx - 2 * ptToPx(design.borderSpacePt || 24))}px`,
-                      border: !design.pageBorder
-                        ? 'none'
-                        : /thick/i.test(design.borderStyle || '')
-                        ? '3px double #000'
-                        : '1.5px solid #000',
-                    }}
-                  >
+                  {/* محتوى الورقة: الترويسة ثم المتن وخانة الهامش */}
+                  <div className="bg-white flex flex-col" style={{ flex: 1, minHeight: 0 }}>
                     {/* Header: the logo alone in its box closed by the rule (his blank form), or the bilingual text */}
                     {design.letterhead.showText ? (
                     <div className="grid grid-cols-[1fr_110px_1fr] items-center border-b-[1.5px] border-black px-4 py-2.5 gap-2">
@@ -2545,134 +2498,6 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                               fontStyle={COURT_FONT_STYLE}
                               placeholder="اكتب أو نسّق العريضة كما تشاء، ثم نزّلها Word بنفس التنسيق."
                             />
-                          ) : isDirectSheetEdit ? (
-                            <>
-                              <SheetTextarea
-                                value={generatedDoc.openingLine}
-                                onChange={(val) => updateGeneratedField({ openingLine: val })}
-                                style={COURT_FONT_STYLE}
-                                className="text-[15.5px] leading-[1.7]"
-                              />
-                              <SheetTextarea
-                                value={generatedDoc.requestorLine}
-                                onChange={(val) => updateGeneratedField({ requestorLine: val })}
-                                style={COURT_FONT_STYLE}
-                                className="text-[15.5px] leading-[1.7]"
-                              />
-                              <SheetTextarea
-                                value={generatedDoc.domicileLine}
-                                onChange={(val) => updateGeneratedField({ domicileLine: val })}
-                                style={COURT_FONT_STYLE}
-                                className="text-[15.5px] leading-[1.7]"
-                              />
-                              <SheetTextarea
-                                value={generatedDoc.bailiffLine}
-                                onChange={(val) => updateGeneratedField({ bailiffLine: val })}
-                                style={COURT_FONT_STYLE}
-                                className="text-[15.5px] leading-[1.7]"
-                              />
-
-                              <div className="space-y-1">
-                                {generatedDoc.defendants.map((def, idx) => (
-                                  <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                    <SheetTextarea
-                                      value={`${generatedDoc.defendants.length > 1 ? `${idx + 1}. ` : ''}السيد / ${cleanPartyPrefix(def.name)}${
-                                        def.role ? ` (${def.role})` : ''
-                                      }`}
-                                      onChange={(val) => {
-                                        const nextDefs = [...generatedDoc.defendants];
-                                        nextDefs[idx] = {
-                                          ...nextDefs[idx],
-                                          name: val.replace(/^\d+\.\s*/, '').replace(/^السيد\s*\/\s*/, ''),
-                                          role: '',
-                                        };
-                                        updateGeneratedField({ defendants: nextDefs });
-                                      }}
-                                      style={COURT_FONT_STYLE}
-                                      className="text-[15px]"
-                                    />
-                                    <SheetTextarea
-                                      value={def.address || ''}
-                                      placeholder="عنوان المعلن إليه..."
-                                      onChange={(val) => {
-                                        const nextDefs = [...generatedDoc.defendants];
-                                        nextDefs[idx] = { ...nextDefs[idx], address: val };
-                                        updateGeneratedField({ defendants: nextDefs });
-                                      }}
-                                      style={COURT_FONT_STYLE}
-                                      className="text-[15px]"
-                                    />
-                                  </div>
-                                ))}
-                                <SheetTextarea
-                                  value={`مخاطباً مع / ${generatedDoc.addressedWith}`}
-                                  onChange={(val) =>
-                                    updateGeneratedField({
-                                      addressedWith: val.replace(/^مخاطباً\s+مع\s*\/\s*/, ''),
-                                    })
-                                  }
-                                  style={COURT_FONT_STYLE}
-                                  className="text-[15px]"
-                                />
-                              </div>
-
-                              {/* (((الموضوع))) */}
-                              <div className="pt-2">
-                                <input
-                                  type="text"
-                                  value={generatedDoc.subjectHeading}
-                                  onChange={(e) => updateGeneratedField({ subjectHeading: e.target.value })}
-                                  style={COURT_FONT_STYLE}
-                                  className="w-full text-center font-bold text-[17px] bg-transparent border border-dashed border-slate-300/80 hover:border-amber-600/60 focus:border-amber-700 rounded py-0.5 focus:outline-none mb-1.5"
-                                />
-                                <SheetTextarea
-                                  rows={6}
-                                  value={generatedDoc.subjectBody}
-                                  onChange={(val) => updateGeneratedField({ subjectBody: val })}
-                                  style={COURT_FONT_STYLE}
-                                  className="text-[15.5px] leading-[1.75] text-justify"
-                                />
-                              </div>
-
-                              {/* (((بناءً عليه))) */}
-                              <div className="pt-2">
-                                <input
-                                  type="text"
-                                  value={generatedDoc.summonsHeading}
-                                  onChange={(e) => updateGeneratedField({ summonsHeading: e.target.value })}
-                                  style={COURT_FONT_STYLE}
-                                  className="w-full text-center font-bold text-[17px] bg-transparent border border-dashed border-slate-300/80 hover:border-amber-600/60 focus:border-amber-700 rounded py-0.5 focus:outline-none mb-1.5"
-                                />
-                                <SheetTextarea
-                                  rows={3}
-                                  value={generatedDoc.summonsText}
-                                  onChange={(val) => updateGeneratedField({ summonsText: val })}
-                                  style={COURT_FONT_STYLE}
-                                  className="text-[15.5px] leading-[1.75] text-justify"
-                                />
-                                <div className="mt-1.5 pr-3">
-                                  <div className="text-[11px] text-slate-600 dark:text-slate-400 font-sans mb-1">
-                                    الطلبات (كل سطر يظهر كنقطة مستقلة • في الطباعة):
-                                  </div>
-                                  <SheetTextarea
-                                    rows={3}
-                                    value={generatedDoc.requestsBody}
-                                    onChange={(val) => updateGeneratedField({ requestsBody: val })}
-                                    style={COURT_FONT_STYLE}
-                                    className="text-[15.5px] font-bold leading-[1.75] text-justify"
-                                  />
-                                </div>
-                              </div>
-
-                              <div className="pt-3">
-                                <SheetTextarea
-                                  value={generatedDoc.closingNote}
-                                  onChange={(val) => updateGeneratedField({ closingNote: val })}
-                                  style={COURT_FONT_STYLE}
-                                  className="text-[15.5px] font-bold"
-                                />
-                              </div>
-                            </>
                           ) : (
                             /* Pure Print-Fidelity Read-Only A4 Preview */
                             <>
@@ -2745,67 +2570,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                             display: design.marginBox.show ? undefined : 'none',
                           }}
                         >
-                          {isDirectSheetEdit ? (
-                            <>
-                              <SheetTextarea
-                                rows={3}
-                                value={generatedDoc.marginDocTitleLines.join('\n')}
-                                onChange={(val) =>
-                                  updateGeneratedField({
-                                    marginDocTitleLines: val
-                                      .split('\n')
-                                      .map((s) => s.trim())
-                                      .filter(Boolean),
-                                  })
-                                }
-                                style={COURT_FONT_STYLE}
-                                className="text-center font-bold text-[14.5px]"
-                              />
-                              <SheetTextarea
-                                rows={3}
-                                value={generatedDoc.marginResponsibilityLines.join('\n')}
-                                onChange={(val) =>
-                                  updateGeneratedField({
-                                    marginResponsibilityLines: val
-                                      .split('\n')
-                                      .map((s) => s.trim())
-                                      .filter(Boolean),
-                                  })
-                                }
-                                style={COURT_FONT_STYLE}
-                                className="text-center font-bold text-[14.5px]"
-                              />
-                              <SheetTextarea
-                                rows={2}
-                                value={generatedDoc.marginAgentLines.join('\n')}
-                                onChange={(val) =>
-                                  updateGeneratedField({
-                                    marginAgentLines: val
-                                      .split('\n')
-                                      .map((s) => s.trim())
-                                      .filter(Boolean),
-                                  })
-                                }
-                                style={COURT_FONT_STYLE}
-                                className="text-center font-bold text-[14.5px]"
-                              />
-                              <SheetTextarea
-                                rows={1}
-                                value={generatedDoc.marginLawyerLines.join('\n')}
-                                onChange={(val) =>
-                                  updateGeneratedField({
-                                    marginLawyerLines: val
-                                      .split('\n')
-                                      .map((s) => s.trim())
-                                      .filter(Boolean),
-                                  })
-                                }
-                                style={COURT_FONT_STYLE}
-                                className="text-center font-bold text-[14.5px]"
-                              />
-                            </>
-                          ) : (
-                            <>
+                          <>
                               <div className="mt-6 space-y-0.5">
                                 {generatedDoc.marginDocTitleLines.map((line, i) => (
                                   <div key={i}>{line}</div>
@@ -2826,13 +2591,12 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                                   <div key={i}>{line}</div>
                                 ))}
                               </div>
-                            </>
-                          )}
+                          </>
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
+                </WordCanvas>
               </div>
             )}
           </div>

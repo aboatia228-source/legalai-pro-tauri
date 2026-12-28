@@ -1,10 +1,12 @@
 /** ورقة المستند المشتركة (WordCanvas): صفحة A4 بالترويسة وخانة الهامش
  *  والمتن — أو صفحات جاهزة للقوالب متعددة الصفحات.
  *
- * نفس القواعد في كل شاشة: A4 عند 96dpi (794×1123)، ترويسة المكتب فوق
- * الصفحة الأولى، خانة هامش بارتفاع ثابت بينتهي عند ٧٥٪ من الصفحة (زي
- * الطباعة بالحرف) وبتختفي بنصّها، وخطوط فواصل الصفحات على الشاشة بمقاس
- * صفحة الطباعة.
+ * نفس القواعد في كل شاشة: A4، ترويسة المكتب فوق الصفحة الأولى، خانة هامش
+ * بارتفاع ثابت بينتهي عند ٧٥٪ من الصفحة (زي الطباعة بالحرف) وبتختفي
+ * بنصّها، وخطوط فواصل الصفحات على الشاشة بمقاس صفحة الطباعة.
+ *
+ * الاستوديو بيستخدمها بوضع `bare`: هو عنده مكتبه وتكبيره الخاص، فبياخد
+ * الورقة لوحدها ويحط جواه ترويسته بالصورة والشعار والختم وخانته الغنية.
  */
 
 import React from 'react';
@@ -25,10 +27,12 @@ export interface WordCanvasProps {
   header?: RequestHeader;
   /** ترويسة جاهزة (صورة/شعار/ختم) بدل الترويسة النصية — للاستوديو. */
   letterhead?: React.ReactNode;
-  /** محتوى المتن بدل سطح Tiptap (لما الشاشة عندها محررها). */
+  /** محتوى المتن بدل سطح Tiptap (لما الشاشة عندها محررها أو محتواها). */
   children?: React.ReactNode;
   /** نص خانة الهامش (سطر لكل div). */
   marginText?: string;
+  /** محتوى خانة الهامش كـnode (لما الشاشة عندها خانة غنية مش نص). */
+  marginNode?: React.ReactNode;
   /** عرض خانة الهامش أصلًا ولا لأ (قاعدة الجهة: النيابة من غير هامش). */
   showMarginBox?: boolean;
   /** قوالب متعددة الصفحات: صفحات جاهزة بدل محرر واحد. */
@@ -39,6 +43,24 @@ export interface WordCanvasProps {
   deskHeight?: string;
   /** مرجع للمكتب — الشاشة بتستخدمه في التمرير. */
   deskRef?: React.RefObject<HTMLDivElement | null>;
+  /** مرجع للورقة نفسها (الاستوديو بيطبعها). */
+  sheetRef?: React.RefObject<HTMLDivElement | null>;
+  /** ورقة لوحدها من غير مكتب ولا خلفية (الشاشة عندها مكتبها). */
+  bare?: boolean;
+  /** مقاس الورقة بالبكسل (الاستوديو بيحسبها من مقاس الورق في التصميم). */
+  width?: number;
+  height?: number;
+  padding?: string;
+  /** تكبير/تصغير الشاشة (الاستوديو بيحسبه من عرض المكتب). */
+  scale?: number;
+  /** كلاس الورقة (الاستوديو بيحتاج print-paper-sheet للطباعة). */
+  sheetClassName?: string;
+  /** إطار الصفحة: '1.5px solid #000' أو '3px double #000' … */
+  frameBorder?: string;
+  /** خطوط فواصل الصفحات على الشاشة. */
+  pageRules?: boolean;
+  /** ستايل الورقة الإضافي (خط/مقاس/تباعد الشاشة اللي بتحدده). */
+  sheetStyle?: React.CSSProperties;
 }
 
 export function WordCanvas({
@@ -47,13 +69,117 @@ export function WordCanvas({
   letterhead,
   children,
   marginText = '',
+  marginNode,
   showMarginBox = false,
   pages = null,
   values = {},
   watermarkSrc,
   deskHeight = 'calc(100vh - 306px)',
   deskRef,
+  sheetRef,
+  bare = false,
+  width = PAGE_WIDTH,
+  height = PAGE_HEIGHT,
+  padding = PAGE_PADDING,
+  scale = 1,
+  sheetClassName,
+  frameBorder,
+  pageRules = true,
+  sheetStyle,
 }: WordCanvasProps) {
+  const sheet = (
+    <div
+      ref={sheetRef}
+      data-rq-preview="1"
+      data-doc-sheet="1"
+      className={`relative select-text ${sheetClassName ?? 'shadow-2xl'}`}
+      dir="rtl"
+      style={{
+        width,
+        minHeight: height,
+        transform: scale !== 1 ? `scale(${scale})` : undefined,
+        transformOrigin: 'top right',
+        // خطوط فواصل الصفحات: نفس ارتفاع صفحة A4 عند 96dpi
+        backgroundImage: pageRules
+          ? 'repeating-linear-gradient(to bottom, transparent 0, transparent 1117px, #94a3b8 1117px, #94a3b8 1118px, transparent 1118px, transparent 1123px)'
+          : undefined,
+        padding,
+        boxSizing: 'border-box',
+        background: 'white', // color-gate-allow: ورق الطباعة أبيض مقصود
+        color: 'black', // color-gate-allow: ورق الطباعة أسود مقصود
+        fontFamily: PAPER_FONT,
+        fontSize: '14.7px',
+        lineHeight: 1.75,
+        border: frameBorder ?? '1.5px solid black', // color-gate-allow: إطار الورقة أسود مقصود
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+        overflow: 'auto',
+        ...sheetStyle,
+      }}
+    >
+      {letterhead ??
+        (header && (
+          <div style={{ textAlign: 'center', marginBottom: '2px' }}>
+            <div style={{ fontSize: '15px', fontWeight: 700 }}>{header.officeName}</div>
+            {header.capacity && <div style={{ fontSize: '10.5px' }}>{header.capacity}</div>}
+            {header.address && <div style={{ fontSize: '10px' }}>{header.address}</div>}
+            {header.phones && <div style={{ fontSize: '10px' }}>{header.phones}</div>}
+            <div style={{ borderTop: '1.2pt solid black', margin: '6px 0 8px' }} />
+          </div>
+        ))}
+      <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'auto' }}>
+        {watermarkSrc && (
+          <img
+            src={watermarkSrc}
+            alt=""
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              margin: 'auto',
+              width: '72%',
+              opacity: 0.07,
+              pointerEvents: 'none',
+            }}
+          />
+        )}
+        <div style={{ position: 'relative', paddingLeft: showMarginBox ? '68px' : 0 }} data-rq-rich="1">
+          {children ?? <DocumentSurface editor={editor} />}
+        </div>
+      </div>
+      {showMarginBox && marginNode}
+      {showMarginBox && !marginNode && (
+        <div
+          data-rq-margin-box="1"
+          style={{
+            position: 'absolute',
+            left: '6px',
+            // نفس صندوق الطباعة بالحرف: يبدأ تحت الترويسة وينتهي عند ٧٥٪ من الصفحة.
+            // النص الأطول من الصندوق بيتقصّ، والصندوق بيفضل ثابت.
+            top: 'calc(9% + 10mm)',
+            bottom: '25%',
+            width: '58px',
+            border: '1pt solid black', // color-gate-allow: إطار خانة الهامش أسود مقصود
+            borderRadius: '8px',
+            padding: '6px 2px',
+            textAlign: 'center',
+            fontSize: '8.5px',
+            lineHeight: 1.9,
+            overflow: 'hidden',
+          }}
+        >
+          {marginText.split('\n').map((line, index) => (
+            <div key={index}>{line || '\u00a0'}</div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  // الاستوديو: هو عنده المكتب والتكبير، فبياخد الورقة لوحدها.
+  if (bare) return <>{sheet}</>;
+
   return (
     <div
       ref={deskRef}
@@ -61,7 +187,7 @@ export function WordCanvas({
       className="liquid-glass liquid-glass-card rounded-2xl border border-[color:var(--app-border)] p-1 flex items-start justify-center overflow-auto"
       style={{ height: deskHeight, minHeight: '360px' }}
     >
-      {pages && (
+      {pages ? (
         <div className="rq-pages" data-rq-pages="1">
           <style>{PAGED_CSS}</style>
           {pages.map((page, index) => (
@@ -79,90 +205,11 @@ export function WordCanvas({
             />
           ))}
         </div>
-      )}
-      <div className="relative shrink-0" style={{ width: PAGE_WIDTH, display: pages ? 'none' : undefined }}>
-        <div
-          data-rq-preview="1"
-          data-doc-sheet="1"
-          className="relative shadow-2xl select-text"
-          dir="rtl"
-          style={{
-            width: PAGE_WIDTH,
-            minHeight: PAGE_HEIGHT,
-            // خطوط فواصل الصفحات: نفس ارتفاع صفحة A4 عند 96dpi
-            backgroundImage:
-              'repeating-linear-gradient(to bottom, transparent 0, transparent 1117px, #94a3b8 1117px, #94a3b8 1118px, transparent 1118px, transparent 1123px)',
-            padding: PAGE_PADDING,
-            boxSizing: 'border-box',
-            background: 'white', // color-gate-allow: ورق الطباعة أبيض مقصود
-            color: 'black', // color-gate-allow: ورق الطباعة أسود مقصود
-            fontFamily: PAPER_FONT,
-            fontSize: '14.7px',
-            lineHeight: 1.75,
-            border: '1.5px solid black', // color-gate-allow: إطار الورقة أسود مقصود
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            overflow: 'auto',
-          }}
-        >
-          {letterhead ??
-            (header && (
-              <div style={{ textAlign: 'center', marginBottom: '2px' }}>
-                <div style={{ fontSize: '15px', fontWeight: 700 }}>{header.officeName}</div>
-                {header.capacity && <div style={{ fontSize: '10.5px' }}>{header.capacity}</div>}
-                {header.address && <div style={{ fontSize: '10px' }}>{header.address}</div>}
-                {header.phones && <div style={{ fontSize: '10px' }}>{header.phones}</div>}
-                <div style={{ borderTop: '1.2pt solid black', margin: '6px 0 8px' }} />
-              </div>
-            ))}
-          <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'auto' }}>
-            {watermarkSrc && (
-              <img
-                src={watermarkSrc}
-                alt=""
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  margin: 'auto',
-                  width: '72%',
-                  opacity: 0.07,
-                  pointerEvents: 'none',
-                }}
-              />
-            )}
-            <div style={{ position: 'relative', paddingLeft: showMarginBox ? '68px' : 0 }} data-rq-rich="1">
-              {children ?? <DocumentSurface editor={editor} />}
-            </div>
-          </div>
-          {showMarginBox && (
-            <div
-              data-rq-margin-box="1"
-              style={{
-                position: 'absolute',
-                left: '6px',
-                // نفس صندوق الطباعة بالحرف: يبدأ تحت الترويسة وينتهي عند ٧٥٪ من الصفحة.
-                // النص الأطول من الصندوق بيتقصّ، والصندوق بيفضل ثابت.
-                top: 'calc(9% + 10mm)',
-                bottom: '25%',
-                width: '58px',
-                border: '1pt solid black', // color-gate-allow: إطار خانة الهامش أسود مقصود
-                borderRadius: '8px',
-                padding: '6px 2px',
-                textAlign: 'center',
-                fontSize: '8.5px',
-                lineHeight: 1.9,
-                overflow: 'hidden',
-              }}
-            >
-              {marginText.split('\n').map((line, index) => (
-                <div key={index}>{line || '\u00a0'}</div>
-              ))}
-            </div>
-          )}
+      ) : (
+        <div className="relative shrink-0" style={{ width }}>
+          {sheet}
         </div>
-      </div>
+      )}
     </div>
   );
 }
