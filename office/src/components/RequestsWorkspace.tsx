@@ -100,19 +100,57 @@ const AUTHORITY_ICONS: Record<AuthorityId, React.ElementType> = {
   police: ShieldCheck,
 };
 
+/** ارتفاع محتوى صفحة A4 (1123px - هوامش 30px فوق وتحت). */
+const PAGE_CONTENT_PX = 1063;
+
+/** ترويسة الورقة + خانة الهامش كـHTML (للطباعة والمعاينة). */
+function paperHeadHtml(header?: RequestHeader, margin?: string): string {
+  const head = header
+    ? `<div class="rq-head">
+         <div class="rq-office">${escapeHtml(header.officeName ?? '')}</div>
+         ${header.capacity ? `<div class="rq-cap">${escapeHtml(header.capacity)}</div>` : ''}
+         ${header.address ? `<div class="rq-addr">${escapeHtml(header.address)}</div>` : ''}
+         ${header.phones ? `<div class="rq-tel">${escapeHtml(header.phones)}</div>` : ''}
+         <div class="rq-rule"></div>
+       </div>`
+    : '';
+  const box = margin && margin.trim()
+    ? `<div class="rq-margin">${margin.split('\n').map((line) => `<div>${escapeHtml(line) || '&nbsp;'}</div>`).join('')}</div>`
+    : '';
+  return head + box;
+}
+
+/** تقسيم محتوى المحرر لصفحات: بيقيس كل بلوك في الشاشة ويرصّه في صفحات
+ *  بارتفاع محتوى A4 — فاللي على الشاشة هو اللي في الطباعة. */
+function paginateEditorDom(root: HTMLElement, contentHeight: number): string[] {
+  const blocks = Array.from(root.children) as HTMLElement[];
+  const pages: string[][] = [[]];
+  let used = 0;
+  for (const block of blocks) {
+    const height = block.getBoundingClientRect().height || 0;
+    if (used > 0 && used + height > contentHeight) {
+      pages.push([]);
+      used = 0;
+    }
+    pages[pages.length - 1].push(block.outerHTML);
+    used += height;
+  }
+  return pages.map((html) => html.join(''));
+}
+
 /** ستايل صفحات A4 المتعددة — واحد للشاشة وللطباعة والمعاينة. */
 const PAGED_CSS = `
 .rq-pages { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.rq-page { width: 595px; min-height: 842px; background: #fff; color: #000; font-family: ${PAPER_FONT};
-  font-size: 15.5px; line-height: 1.75; padding: 40px 34px; box-sizing: border-box; position: relative;
+.rq-page { width: 794px; min-height: 1123px; background: #fff; color: #000; font-family: ${PAPER_FONT};
+  font-size: 14.7px; line-height: 1.75; padding: 30px 42px; box-sizing: border-box; position: relative;
   border: 1px solid #cbd5e1; box-shadow: 0 10px 30px -12px rgba(0,0,0,.5); }
 .rq-page .rq-head { text-align: center; margin-bottom: 6px; }
-.rq-page .rq-office { font-size: 13.5px; font-weight: 700; }
-.rq-page .rq-cap, .rq-page .rq-addr, .rq-page .rq-tel { font-size: 9px; }
+.rq-page .rq-office { font-size: 11px; font-weight: 700; }
+.rq-page .rq-cap, .rq-page .rq-addr, .rq-page .rq-tel { font-size: 7.5px; }
 .rq-page .rq-rule { border-top: 1.2pt solid #000; margin: 6px 0 10px; }
 /* خانة الهامش: بتبدأ ١٠مم تحت الترويسة وتنتهي ٩٠مم قبل آخر الصفحة —
    بنسب من ارتفاع الصفحة (12% ≈ ارتفاع الترويسة) مش أرقام ثابتة. */
-.rq-page .rq-margin { position: absolute; left: 6px; top: calc(12% + 10mm); bottom: 90mm; width: 34px;
+.rq-page .rq-margin { position: absolute; left: 6px; top: calc(9% + 10mm); bottom: 90mm; width: 34px;
   border: 1pt solid #000; border-radius: 6px; padding: 6px 2px; text-align: center; font-size: 8.5px; line-height: 1.9; overflow: hidden; }
 .rq-page .rq-body { padding-left: 46px; }
 .rq-page p { margin: 0 0 10px; text-align: justify; }
@@ -172,14 +210,14 @@ function buildPagedDocument(pagesHtml: string[], title: string): string {
     ${paperFontFaces()}
     @page { size: A4; margin: 0; }
     html, body { margin: 0; padding: 0; background: #0f172a; color: #000; }
-    .page { width: 210mm; height: 297mm; padding: 16mm 14mm; box-sizing: border-box; background: #fff;
+    .page { width: 210mm; height: 297mm; padding: 10mm 14mm; box-sizing: border-box; background: #fff;
       color: #000; font-family: ${PAPER_FONT}; font-size: 11pt; line-height: 1.9; position: relative;
       overflow: hidden; margin: 0 auto 8mm; }
     .page .rq-head { text-align: center; margin-bottom: 6pt; }
-    .page .rq-office { font-size: 12.5pt; font-weight: 700; }
-    .page .rq-cap, .page .rq-addr, .page .rq-tel { font-size: 8.5pt; }
+    .page .rq-office { font-size: 11pt; font-weight: 700; }
+    .page .rq-cap, .page .rq-addr, .page .rq-tel { font-size: 7.5pt; }
     .page .rq-rule { border-top: 1.2pt solid #000; margin: 6pt 0 10pt; }
-    .page .rq-margin { position: absolute; left: 4mm; top: calc(12% + 10mm); bottom: 90mm; width: 40pt;
+    .page .rq-margin { position: absolute; left: 4mm; top: calc(9% + 10mm); bottom: 90mm; width: 40pt;
       border: 1pt solid #000; border-radius: 8pt; padding: 6pt 2pt; text-align: center; font-size: 8.5pt; line-height: 1.9; overflow: hidden; }
     .page .rq-body { padding-left: 50pt; }
     .page p { margin: 0 0 8pt; text-align: justify; }
@@ -242,7 +280,9 @@ function fillFields(html: string, values: Record<string, string>): string {
     root.querySelectorAll('[data-rq-token]').forEach((el) => {
       const label = el.getAttribute('data-rq-token') || '';
       const value = (values[label] ?? '').trim();
-      el.textContent = value || `{{${label}}}`;
+      // الحقل الفاضي يبان فراغ منقّط زي النماذج الورقية — مش {{أقواس}} خام
+      // في ورقة رسمية؛ اسم الحقل ظاهر في بانل الخانات.
+      el.textContent = value || '................';
     });
     return root.innerHTML;
   } catch {
@@ -312,12 +352,12 @@ function buildPaperDocument(input: {
   <title>${escapeHtml(title)}</title>
   <style>
     ${paperFontFaces()}
-    @page { size: A4; margin: 16mm 14mm; }
+    @page { size: A4; margin: 10mm 14mm; }
     html, body { margin: 0; padding: 0; background: white; color: black; }
     body { font-family: ${PAPER_FONT}; font-size: 11pt; line-height: 1.9; }
     .head { text-align: center; margin-bottom: 6pt; }
-    .office { font-size: 12.5pt; font-weight: 700; }
-    .cap, .addr, .tel { font-size: 8.5pt; }
+    .office { font-size: 11pt; font-weight: 700; }
+    .cap, .addr, .tel { font-size: 7.5pt; }
     .rule { border-top: 1.2pt solid black; margin: 6pt 0 12pt; }
     .sheet { position: relative; padding-left: 54pt; }
     .sheet .margin { position: absolute; left: 0; top: 60pt; width: 46pt; }
@@ -509,7 +549,8 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     setValues({});
     setBodyHtml(templateToHtml(template.body));
     setStatus('draft');
-    setMarginText(design.marginBox.fixedLines.join('\n'));
+    // نص الهامش: عنوان القالب (خانة قابلة للتعديل)، مش السطور الافتراضية.
+    setMarginText(template.title);
     setShowVersions(false);
     setSaveError(null);
     setCopied(false);
@@ -526,7 +567,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     setValues({});
     setBodyHtml('');
     setStatus('draft');
-    setMarginText(design.marginBox.fixedLines.join('\n'));
+    setMarginText('طلب حر');
     setShowVersions(false);
     setSaveError(null);
   };
@@ -587,7 +628,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     paperMargin: string,
     paperTitle: string,
     header?: RequestHeader,
-    paged?: { templateId?: string | null; values?: Record<string, string> },
+    paged?: { templateId?: string | null; values?: Record<string, string>; fromEditor?: boolean },
   ) => {
     // قالب متعدد الصفحات (OFF-023): صفحات A4 صريحة، والطباعة تطلع ٣ صفحات.
     const pagedPages = paged?.templateId ? pagesFor(paged.templateId) : null;
@@ -597,6 +638,17 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
         paperTitle,
       );
       setPreview({ printHtml: html, previewHtml: html, title: paperTitle, height: 0, pageCount: pagedPages.length });
+      return;
+    }
+    // المتن العادي: بنقسّم محتوى المحرر لصفحات بنفس مقاس صفحة الطباعة.
+    if (paged?.fromEditor && richEditor) {
+      const pages = paginateEditorDom(richEditor.view.dom as HTMLElement, PAGE_CONTENT_PX);
+      const head = paperHeadHtml(header, paperMargin);
+      const html = buildPagedDocument(
+        pages.map((inner, index) => `${index === 0 ? head : ''}<div class="rq-body">${inner}</div>`),
+        paperTitle,
+      );
+      setPreview({ printHtml: html, previewHtml: html, title: paperTitle, height: 0, pageCount: pages.length });
       return;
     }
     const html = buildPaperDocument({
@@ -620,7 +672,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   };
 
   const handlePrint = () =>
-    printPaper(filledHtml, marginText, title, officeHeader, { templateId: editor?.template?.id ?? null, values });
+    printPaper(filledHtml, marginText, title, officeHeader, { templateId: editor?.template?.id ?? null, values, fromEditor: true });
 
   const handleWord = () => {
     try {
@@ -1191,23 +1243,24 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
             )}
             <div
               className="relative shrink-0"
-              style={{ width: PAPER_POINTS.a4.w * scale, height: PAPER_POINTS.a4.h * scale, display: editorPages ? 'none' : undefined }}
+              style={{ width: 794, display: editorPages ? 'none' : undefined }}
             >
               <div
                 data-rq-preview="1"
-                className="absolute top-0 right-0 shadow-2xl select-text"
+                className="relative shadow-2xl select-text"
                 dir="rtl"
                 style={{
-                  width: PAPER_POINTS.a4.w,
-                  height: PAPER_POINTS.a4.h,
-                  transform: `scale(${scale})`,
-                  transformOrigin: 'top right',
-                  padding: '26px',
+                  width: 794,
+                  minHeight: 1123,
+                  // خطوط فواصل الصفحات: نفس ارتفاع صفحة A4 عند 96dpi
+                  backgroundImage:
+                    'repeating-linear-gradient(to bottom, transparent 0, transparent 1117px, #94a3b8 1117px, #94a3b8 1118px, transparent 1118px, transparent 1123px)',
+                  padding: '30px 42px',
                   boxSizing: 'border-box',
                   background: 'white', // color-gate-allow: ورق الطباعة أبيض مقصود
                   color: 'black', // color-gate-allow: ورق الطباعة أسود مقصود
                   fontFamily: PAPER_FONT,
-                  fontSize: '15.5pt',
+                  fontSize: '14.7px',
                   lineHeight: 1.75,
                   border: '1.5px solid black', // color-gate-allow: إطار الورقة أسود مقصود
                   display: 'flex',
