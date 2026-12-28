@@ -92,7 +92,7 @@ export async function openWhatsApp({
     }
   }
 
-  if (openExternalUrl(url)) {
+  if (await openExternalUrl(url)) {
     onNotify?.(longMessage
       ? (copied ? 'تم فتح واتساب ونسخ التقرير الكامل. الصقه في المحادثة لإرساله.' : 'التقرير طويل على رابط واتساب. افتح المحادثة وانسخ التقرير من التطبيق يدوياً.')
       : waPhone ? '💬 تم فتح محادثة واتساب مع الموكل' : '💬 تم فتح واتساب لإرسال الرسالة');

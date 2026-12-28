@@ -839,7 +839,7 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
                           onClick={() => {
                             // الأولوية للمادة جوّه الموسوعة. الرابط الخارجي احتياطي بس.
                             if (onOpenCitation) onOpenCitation(c.citation);
-                            else if (c.source) openExternalUrl(c.source);
+                            else if (c.source) void openExternalUrl(c.source);
                           }}
                           className="w-full text-right px-2 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-[10.5px] font-semibold text-amber-800 dark:text-amber-200 cursor-pointer"
                           title={c.source || ''}

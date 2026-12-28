@@ -64,8 +64,9 @@ export const GovBrowserTab: React.FC<{
             key={site.id}
             type="button"
             onClick={() => {
-              const opened = openExternalUrl(site.url);
-              onNotify?.(opened ? `بيتم فتح ${site.title} في المتصفح.` : `مفيش متصفح متاح لفتح ${site.title}.`);
+              void openExternalUrl(site.url).then((opened) => {
+                onNotify?.(opened ? `بيتم فتح ${site.title} في المتصفح.` : `مفيش متصفح متاح لفتح ${site.title}.`);
+              });
             }}
             title={`فتح ${site.title} في المتصفح`}
             className="text-right p-4 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 hover:border-[var(--accent-border)] transition cursor-pointer space-y-2"

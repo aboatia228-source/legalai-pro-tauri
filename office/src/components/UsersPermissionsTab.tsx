@@ -311,7 +311,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
 
   const sharePairWhatsApp = (offer: PairingOffer) => {
     const url = `https://wa.me/?text=${encodeURIComponent(pairShareText(offer))}`;
-    openExternalUrl(url);
+    void openExternalUrl(url);
   };
 
   const sharePairSystem = async (offer: PairingOffer) => {
