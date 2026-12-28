@@ -23,6 +23,9 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  Eraser,
+  IndentDecrease,
+  IndentIncrease,
   Italic,
   List,
   ListOrdered,
@@ -62,6 +65,88 @@ const FontSize = Extension.create({
   },
 });
 
+/** لون النص وتظليفه: نفس أسلوب حجم الخط — صفات على mark الـTextStyle،
+ *  فبتتحفظ في الـHTML وبتقراها الطباعة وملف Word زي ما هي. */
+const TextStyleExtras = Extension.create({
+  name: 'textStyleExtras',
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['textStyle'],
+        attributes: {
+          color: {
+            default: null,
+            parseHTML: (element: HTMLElement) => element.style.color || null,
+            renderHTML: (attributes: Record<string, unknown>) =>
+              attributes.color ? { style: `color: ${String(attributes.color)}` } : {},
+          },
+          backgroundColor: {
+            default: null,
+            parseHTML: (element: HTMLElement) => element.style.backgroundColor || null,
+            renderHTML: (attributes: Record<string, unknown>) =>
+              attributes.backgroundColor ? { style: `background-color: ${String(attributes.backgroundColor)}` } : {},
+          },
+        },
+      },
+    ];
+  },
+  addCommands() {
+    return {
+      setTextColor:
+        (color: string) =>
+        ({ chain }: { chain: () => any }) =>
+          chain().setMark('textStyle', { color }).run(),
+      setTextBackground:
+        (color: string) =>
+        ({ chain }: { chain: () => any }) =>
+          chain().setMark('textStyle', { backgroundColor: color }).run(),
+      unsetTextBackground:
+        () =>
+        ({ chain }: { chain: () => any }) =>
+          chain().setMark('textStyle', { backgroundColor: null }).run(),
+    } as any;
+  },
+});
+
+/** المسافة البادئة وتباعد الأسطر: صفات على الفقرة/العنوان (بدل أوامر
+ *  document.execCommand اللي كانت في المحرر القديم). */
+const BlockStyle = Extension.create({
+  name: 'blockStyle',
+  addGlobalAttributes() {
+    return [
+      {
+        types: ['paragraph', 'heading'],
+        attributes: {
+          indent: {
+            default: 0,
+            parseHTML: (element: HTMLElement) => Number(element.getAttribute('data-indent') || 0) || 0,
+            renderHTML: (attributes: Record<string, unknown>) =>
+              attributes.indent ? { 'data-indent': attributes.indent, style: `margin-right: ${Number(attributes.indent) * 24}px` } : {},
+          },
+          lineHeight: {
+            default: null,
+            parseHTML: (element: HTMLElement) => element.style.lineHeight || null,
+            renderHTML: (attributes: Record<string, unknown>) =>
+              attributes.lineHeight ? { style: `line-height: ${String(attributes.lineHeight)}` } : {},
+          },
+        },
+      },
+    ];
+  },
+  addCommands() {
+    return {
+      setBlockIndent:
+        (value: number) =>
+        ({ commands }: { commands: any }) =>
+          commands.updateAttributes('paragraph', { indent: Math.max(0, Math.min(8, value)) }),
+      setBlockLineHeight:
+        (value: string) =>
+        ({ commands }: { commands: any }) =>
+          commands.updateAttributes('paragraph', { lineHeight: value }),
+    } as any;
+  },
+});
+
 /** فاصل صفحة: عنصر ذرّي بيترجم في الطباعة لـpage-break-after. */
 const PageBreak = Node.create({
   name: 'pageBreak',
@@ -92,6 +177,8 @@ export function useDocumentEditor(initialHtml: string, onChange: (html: string) 
       StarterKit.configure({ heading: { levels: [2, 3] } }),
       TextStyle,
       FontSize,
+      TextStyleExtras,
+      BlockStyle,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Table.configure({ resizable: false }),
       TableRow,
@@ -185,6 +272,47 @@ export function DocumentToolbar({ editor }: { editor: Editor | null }) {
       <Btn title="قايمة أرقام" active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered className="w-3.5 h-3.5" /></Btn>
       <Btn title="جدول" onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table2 className="w-3.5 h-3.5" /></Btn>
       <Btn title="فاصل صفحة" onClick={() => (editor.chain().focus() as any).setPageBreak().run()}><SeparatorHorizontal className="w-3.5 h-3.5" /></Btn>
+      <label title="لون النص" className="flex items-center justify-center rounded-md border border-[color:var(--app-border)] px-1.5 py-1">
+        <span className="me-1 text-[10px] text-slate-300">لون</span>
+        <input
+          type="color"
+          data-rq-textcolor="1"
+          defaultValue="#111111"
+          onChange={(event) => (editor.chain().focus() as any).setTextColor(event.target.value).run()}
+          className="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
+        />
+      </label>
+      <label title="تظليل النص" className="flex items-center justify-center rounded-md border border-[color:var(--app-border)] px-1.5 py-1">
+        <span className="me-1 text-[10px] text-slate-300">تظليل</span>
+        <input
+          type="color"
+          data-rq-highlight="1"
+          defaultValue="#fff59d"
+          onChange={(event) => (editor.chain().focus() as any).setTextBackground(event.target.value).run()}
+          className="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
+        />
+      </label>
+      <span className="mx-1 h-5 w-px bg-white/15" />
+      <Btn title="زيادة المسافة البادئة" onClick={() => (editor.chain().focus() as any).setBlockIndent(Number(editor.getAttributes('paragraph').indent || 0) + 1).run()}>
+        <IndentIncrease className="w-3.5 h-3.5" />
+      </Btn>
+      <Btn title="تقليل المسافة البادئة" onClick={() => (editor.chain().focus() as any).setBlockIndent(Math.max(0, Number(editor.getAttributes('paragraph').indent || 0) - 1)).run()}>
+        <IndentDecrease className="w-3.5 h-3.5" />
+      </Btn>
+      <select
+        data-rq-linespacing="1"
+        defaultValue="1.75"
+        onChange={(event) => (editor.chain().focus() as any).setBlockLineHeight(event.target.value).run()}
+        title="تباعد الأسطر"
+        className="rounded-md border border-[color:var(--app-border)] bg-slate-900/70 px-1 py-1 text-[11px] text-slate-100"
+      >
+        {['1', '1.15', '1.5', '1.75', '2'].map((value) => (
+          <option key={value} value={value}>{value}</option>
+        ))}
+      </select>
+      <Btn title="إزالة التنسيق" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}>
+        <Eraser className="w-3.5 h-3.5" />
+      </Btn>
       <span className="mx-1 h-5 w-px bg-white/15" />
       <Btn title="تراجع" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()}><Undo2 className="w-3.5 h-3.5" /></Btn>
       <Btn title="تقدم" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()}><Redo2 className="w-3.5 h-3.5" /></Btn>
