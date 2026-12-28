@@ -65,14 +65,27 @@ function normalizeHeader(raw?: Record<string, unknown> | RequestHeader): Request
   };
 }
 
+/** سطر التحية اللي بيفصل الجهة المخاطبة عن كلام الطالب. */
+const GREETING = 'تحية طيبة وبعد ،،،';
+
 function normalizeOfficeStyle(item: OfficeStyleTemplate, header?: RequestHeader): RequestTemplate {
+  const rawBody = item.body_with_fields ?? '';
   const parts: string[] = [];
-  if (item.client_line) parts.push(item.client_line);
-  if (item.addressee?.length) parts.push(...item.addressee);
-  if (item.subject) parts.push(`الموضوع: ${item.subject}`);
-  // ترتيب الورقة المطبوعة: الطالب ← الجهة المخاطبة ← الموضوع ← المتن.
-  // كان المتن الأول وبعده الجهة والموضوع، فالطباعة كانت بتطلع مقلوبة.
-  const body = [...parts, item.body_with_fields ?? ''].filter(Boolean).join('\n\n').trim();
+  // ترتيب العريضة المصرية: الجهة المخاطبة ← التحية ← الطالب ← «الموضوع» ← المتن.
+  // كان الطالب الأول والجهة والموضوع بعد المتن، فالورقة كانت بتطلع مقلوبة.
+  // التحية بتتحط مع الجهة بس: القوالب اللي ملهاش جهة مخاطبة (إعلان المحضر)
+  // بتبدأ بـ«إنه في يوم …» ومفيهاش سطر تحية أصلًا.
+  const addressee = (item.addressee ?? []).map((line) => line?.trim()).filter(Boolean) as string[];
+  if (addressee.length) {
+    parts.push(...addressee);
+    if (!rawBody.includes('تحية طيبة')) parts.push(GREETING);
+  }
+  // القوالب اللي client_line فيها فاضي (OFF-018، OFF-025) متطلّعش سطر زيادة.
+  const clientLine = item.client_line?.trim();
+  if (clientLine) parts.push(clientLine);
+  const subject = item.subject?.trim();
+  if (subject) parts.push(`الموضوع: ${subject}`);
+  const body = [...parts, rawBody].filter(Boolean).join('\n\n').trim();
   return {
     // بادئة للتمييز: قوالب المكتب بتعيد صياغة نفس صيغ المكتبة بنفس المعرّف،
     // فبلا البادئة بيبقى في القايمة معرّفين متكررين (مفتاح React مكرر ومسودة
