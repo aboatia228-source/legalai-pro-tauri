@@ -2,8 +2,9 @@
  *  والمتن — أو صفحات جاهزة للقوالب متعددة الصفحات.
  *
  * نفس القواعد في كل شاشة: A4 عند 96dpi (794×1123)، ترويسة المكتب فوق
- * الصفحة الأولى، خانة هامش ٣ أرباع ارتفاع الصفحة وبتختفي بنصّها، وخطوط
- * فواصل الصفحات على الشاشة بمقاس صفحة الطباعة.
+ * الصفحة الأولى، خانة هامش بارتفاع ثابت بينتهي عند ٧٥٪ من الصفحة (زي
+ * الطباعة بالحرف) وبتختفي بنصّها، وخطوط فواصل الصفحات على الشاشة بمقاس
+ * صفحة الطباعة.
  */
 
 import React from 'react';
@@ -20,8 +21,12 @@ export const PAGE_PADDING = '37.8px 52.9px';
 
 export interface WordCanvasProps {
   editor?: Editor | null;
-  /** ترويسة المكتب — بتظهر في أول الصفحات بس. */
+  /** ترويسة المكتب النصية — بتظهر في أول الصفحات بس. */
   header?: RequestHeader;
+  /** ترويسة جاهزة (صورة/شعار/ختم) بدل الترويسة النصية — للاستوديو. */
+  letterhead?: React.ReactNode;
+  /** محتوى المتن بدل سطح Tiptap (لما الشاشة عندها محررها). */
+  children?: React.ReactNode;
   /** نص خانة الهامش (سطر لكل div). */
   marginText?: string;
   /** عرض خانة الهامش أصلًا ولا لأ (قاعدة الجهة: النيابة من غير هامش). */
@@ -39,6 +44,8 @@ export interface WordCanvasProps {
 export function WordCanvas({
   editor = null,
   header,
+  letterhead,
+  children,
   marginText = '',
   showMarginBox = false,
   pages = null,
@@ -99,61 +106,61 @@ export function WordCanvas({
             overflow: 'auto',
           }}
         >
-          {header && (
-            <div style={{ textAlign: 'center', marginBottom: '2px' }}>
-              <div style={{ fontSize: '15px', fontWeight: 700 }}>{header.officeName}</div>
-              {header.capacity && <div style={{ fontSize: '10.5px' }}>{header.capacity}</div>}
-              {header.address && <div style={{ fontSize: '10px' }}>{header.address}</div>}
-              {header.phones && <div style={{ fontSize: '10px' }}>{header.phones}</div>}
-              <div style={{ borderTop: '1.2pt solid black', margin: '6px 0 8px' }} />
+          {letterhead ??
+            (header && (
+              <div style={{ textAlign: 'center', marginBottom: '2px' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700 }}>{header.officeName}</div>
+                {header.capacity && <div style={{ fontSize: '10.5px' }}>{header.capacity}</div>}
+                {header.address && <div style={{ fontSize: '10px' }}>{header.address}</div>}
+                {header.phones && <div style={{ fontSize: '10px' }}>{header.phones}</div>}
+                <div style={{ borderTop: '1.2pt solid black', margin: '6px 0 8px' }} />
+              </div>
+            ))}
+          <div style={{ flex: 1, minHeight: 0, position: 'relative', overflow: 'auto' }}>
+            {watermarkSrc && (
+              <img
+                src={watermarkSrc}
+                alt=""
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  margin: 'auto',
+                  width: '72%',
+                  opacity: 0.07,
+                  pointerEvents: 'none',
+                }}
+              />
+            )}
+            <div style={{ position: 'relative', paddingLeft: showMarginBox ? '68px' : 0 }} data-rq-rich="1">
+              {children ?? <DocumentSurface editor={editor} />}
+            </div>
+          </div>
+          {showMarginBox && (
+            <div
+              data-rq-margin-box="1"
+              style={{
+                position: 'absolute',
+                left: '6px',
+                // نفس صندوق الطباعة بالحرف: يبدأ تحت الترويسة وينتهي عند ٧٥٪ من الصفحة.
+                // النص الأطول من الصندوق بيتقصّ، والصندوق بيفضل ثابت.
+                top: 'calc(9% + 10mm)',
+                bottom: '25%',
+                width: '58px',
+                border: '1pt solid black', // color-gate-allow: إطار خانة الهامش أسود مقصود
+                borderRadius: '8px',
+                padding: '6px 2px',
+                textAlign: 'center',
+                fontSize: '8.5px',
+                lineHeight: 1.9,
+                overflow: 'hidden',
+              }}
+            >
+              {marginText.split('\n').map((line, index) => (
+                <div key={index}>{line || '\u00a0'}</div>
+              ))}
             </div>
           )}
-          <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: '10px', alignItems: 'stretch', overflow: 'auto' }}>
-            <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-              {watermarkSrc && (
-                <img
-                  src={watermarkSrc}
-                  alt=""
-                  aria-hidden="true"
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    margin: 'auto',
-                    width: '72%',
-                    opacity: 0.07,
-                    pointerEvents: 'none',
-                  }}
-                />
-              )}
-              <div style={{ position: 'relative' }} data-rq-rich="1">
-                <DocumentSurface editor={editor} />
-              </div>
-            </div>
-            {showMarginBox && (
-              <div
-                data-rq-margin-box="1"
-                style={{
-                  width: '58px',
-                  flexShrink: 0,
-                  border: '1pt solid black', // color-gate-allow: إطار خانة الهامش أسود مقصود
-                  borderRadius: '8px',
-                  padding: '6px 2px',
-                  textAlign: 'center',
-                  fontSize: '8.5px',
-                  lineHeight: 1.9,
-                  alignSelf: 'flex-start',
-                  marginTop: '60px',
-                  // ارتفاع ثابت: ٣ أرباع ارتفاع الصفحة من فوق (المتفق عليه)
-                  maxHeight: '75%',
-                  overflow: 'hidden',
-                }}
-              >
-                {marginText.split('\n').map((line, index) => (
-                  <div key={index}>{line || '\u00a0'}</div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>
