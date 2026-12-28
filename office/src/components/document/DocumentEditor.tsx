@@ -226,8 +226,8 @@ const Btn = ({
     disabled={disabled}
     className={`flex items-center justify-center rounded-md border px-1.5 py-1 text-[11px] transition ${
       active
-        ? 'border-transparent bg-white/15 text-white'
-        : 'border-[color:var(--app-border)] text-slate-200 hover:bg-white/5'
+        ? 'border-transparent bg-[color:var(--accent-bg-subtle)] text-[color:var(--accent-text)]'
+        : 'border-[color:var(--app-border)] text-[color:var(--app-text)] hover:bg-[color:var(--app-surface)]'
     } ${disabled ? 'opacity-40' : ''}`}
   >
     {children}
@@ -246,23 +246,23 @@ export function DocumentToolbar({ editor }: { editor: Editor | null }) {
   if (!editor) return <div className="h-8" />;
   const currentSize = (editor.getAttributes('textStyle').fontSize as string) || '';
   return (
-    <div className="flex flex-wrap items-center gap-1" data-rq-toolbar="1">
+    <div className="flex flex-wrap items-center gap-1 text-[color:var(--app-text)]" data-rq-toolbar="1">
       <Btn title="عريض" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Bold className="w-3.5 h-3.5" /></Btn>
       <Btn title="مائل" active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic className="w-3.5 h-3.5" /></Btn>
       <Btn title="تحته خط" active={editor.isActive('underline')} onClick={() => (editor.chain().focus() as any).toggleUnderline().run()}><UnderlineIcon className="w-3.5 h-3.5" /></Btn>
       <Btn title="يتوسطه خط" active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough className="w-3.5 h-3.5" /></Btn>
-      <span className="mx-1 h-5 w-px bg-white/15" />
+      <span className="mx-1 h-5 w-px bg-[color:var(--app-border)]" />
       <Btn title="محاذاة يمين" active={editor.isActive({ textAlign: 'right' })} onClick={() => editor.chain().focus().setTextAlign('right').run()}><AlignRight className="w-3.5 h-3.5" /></Btn>
       <Btn title="محاذاة وسط" active={editor.isActive({ textAlign: 'center' })} onClick={() => editor.chain().focus().setTextAlign('center').run()}><AlignCenter className="w-3.5 h-3.5" /></Btn>
       <Btn title="محاذاة شمال" active={editor.isActive({ textAlign: 'left' })} onClick={() => editor.chain().focus().setTextAlign('left').run()}><AlignLeft className="w-3.5 h-3.5" /></Btn>
       <Btn title="ضبط" active={editor.isActive({ textAlign: 'justify' })} onClick={() => editor.chain().focus().setTextAlign('justify').run()}><AlignJustify className="w-3.5 h-3.5" /></Btn>
-      <span className="mx-1 h-5 w-px bg-white/15" />
+      <span className="mx-1 h-5 w-px bg-[color:var(--app-border)]" />
       <select
         data-rq-fontsize="1"
         value={FONT_SIZES.includes(currentSize) ? currentSize : '15.5px'}
         onChange={(event) => setSize(event.target.value)}
         title="حجم الخط"
-        className="rounded-md border border-[color:var(--app-border)] bg-slate-900/70 px-1 py-1 text-[11px] text-slate-100"
+        className="rounded-md border border-[color:var(--app-border)] bg-[color:var(--app-surface)] px-1 py-1 text-[11px] text-[color:var(--app-text)]"
       >
         {FONT_SIZES.map((size) => (
           <option key={size} value={size}>{size.replace('px', '')}</option>
@@ -273,7 +273,7 @@ export function DocumentToolbar({ editor }: { editor: Editor | null }) {
       <Btn title="جدول" onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}><Table2 className="w-3.5 h-3.5" /></Btn>
       <Btn title="فاصل صفحة" onClick={() => (editor.chain().focus() as any).setPageBreak().run()}><SeparatorHorizontal className="w-3.5 h-3.5" /></Btn>
       <label title="لون النص" className="flex items-center justify-center rounded-md border border-[color:var(--app-border)] px-1.5 py-1">
-        <span className="me-1 text-[10px] text-slate-300">لون</span>
+        <span className="me-1 text-[10px] text-[color:var(--app-muted)]">لون</span>
         <input
           type="color"
           data-rq-textcolor="1"
@@ -283,7 +283,7 @@ export function DocumentToolbar({ editor }: { editor: Editor | null }) {
         />
       </label>
       <label title="تظليل النص" className="flex items-center justify-center rounded-md border border-[color:var(--app-border)] px-1.5 py-1">
-        <span className="me-1 text-[10px] text-slate-300">تظليل</span>
+        <span className="me-1 text-[10px] text-[color:var(--app-muted)]">تظليل</span>
         <input
           type="color"
           data-rq-highlight="1"
@@ -292,7 +292,7 @@ export function DocumentToolbar({ editor }: { editor: Editor | null }) {
           className="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
         />
       </label>
-      <span className="mx-1 h-5 w-px bg-white/15" />
+      <span className="mx-1 h-5 w-px bg-[color:var(--app-border)]" />
       <Btn title="زيادة المسافة البادئة" onClick={() => (editor.chain().focus() as any).setBlockIndent(Number(editor.getAttributes('paragraph').indent || 0) + 1).run()}>
         <IndentIncrease className="w-3.5 h-3.5" />
       </Btn>
@@ -304,7 +304,7 @@ export function DocumentToolbar({ editor }: { editor: Editor | null }) {
         defaultValue="1.75"
         onChange={(event) => (editor.chain().focus() as any).setBlockLineHeight(event.target.value).run()}
         title="تباعد الأسطر"
-        className="rounded-md border border-[color:var(--app-border)] bg-slate-900/70 px-1 py-1 text-[11px] text-slate-100"
+        className="rounded-md border border-[color:var(--app-border)] bg-[color:var(--app-surface)] px-1 py-1 text-[11px] text-[color:var(--app-text)]"
       >
         {['1', '1.15', '1.5', '1.75', '2'].map((value) => (
           <option key={value} value={value}>{value}</option>
@@ -313,7 +313,7 @@ export function DocumentToolbar({ editor }: { editor: Editor | null }) {
       <Btn title="إزالة التنسيق" onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}>
         <Eraser className="w-3.5 h-3.5" />
       </Btn>
-      <span className="mx-1 h-5 w-px bg-white/15" />
+      <span className="mx-1 h-5 w-px bg-[color:var(--app-border)]" />
       <Btn title="تراجع" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()}><Undo2 className="w-3.5 h-3.5" /></Btn>
       <Btn title="تقدم" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()}><Redo2 className="w-3.5 h-3.5" /></Btn>
     </div>
