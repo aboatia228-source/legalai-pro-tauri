@@ -28,7 +28,10 @@
    تاني بلون الثيم وطالعة شريط غامق مختلف عن باقي الشاشة.
    الصورة نفسها هي الأرضية: مفيش overlay تغميق ولا filter ولا تعديل سطوع/تشبع —
    الظبط كله على ألوان المقدمة والسطحات. ── */
-html.theme-dark body {
+/* الأرضية على الهيكل من غير شرط الثيم: الثيم واحد (غامق) والقاعدة كانت
+   مربوطة بـhtml.theme-dark، فأي لحظة قبل ما الكلاس يتحط على <html> كانت
+   الشاشة تطلع من غير أرضية. الصورة واللون من الثيم نفسه. */
+body {
   background-color: var(--app-bg, #080D16) !important;
   background-image: url('/assets/floor-dark-wide.jpg');
   background-size: cover;
@@ -38,7 +41,7 @@ html.theme-dark body {
 }
 
 @media (max-width: 640px) {
-  html.theme-dark body {
+  body {
     background-image: url('/assets/floor-dark-tall.jpg');
     background-position: center 52%;
   }

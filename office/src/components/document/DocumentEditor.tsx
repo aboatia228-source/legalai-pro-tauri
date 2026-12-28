@@ -277,7 +277,7 @@ export function DocumentToolbar({ editor }: { editor: Editor | null }) {
         <input
           type="color"
           data-rq-textcolor="1"
-          defaultValue="#111111"
+          defaultValue="#111111" // color-gate-allow: لون نص المستند الافتراضي (حبر أسود) — محتوى ورق مش واجهة
           onChange={(event) => (editor.chain().focus() as any).setTextColor(event.target.value).run()}
           className="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
         />
@@ -287,7 +287,7 @@ export function DocumentToolbar({ editor }: { editor: Editor | null }) {
         <input
           type="color"
           data-rq-highlight="1"
-          defaultValue="#fff59d"
+          defaultValue="#fff59d" // color-gate-allow: تظليل نص المستند الافتراضي (أصفر علامة) — محتوى ورق
           onChange={(event) => (editor.chain().focus() as any).setTextBackground(event.target.value).run()}
           className="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
         />

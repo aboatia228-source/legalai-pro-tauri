@@ -680,7 +680,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
             style={{
               width: '794px',
               minHeight: `${PAGE_PX}px`,
-              background: preview.pageCount > 0 ? 'transparent' : '#fff',
+              background: preview.pageCount > 0 ? 'transparent' : '#fff', // color-gate-allow: ورقة الطلب (A4) أبيض ورق مش لون واجهة
               boxShadow: preview.pageCount > 0 ? 'none' : undefined,
             }}
           >
@@ -700,7 +700,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
               <div
                 key={index}
                 aria-hidden="true"
-                style={{ position: 'absolute', right: 0, left: 0, top: `${(index + 1) * PAGE_PX}px`, borderTop: '1px dashed #94a3b8', pointerEvents: 'none' }}
+                style={{ position: 'absolute', right: 0, left: 0, top: `${(index + 1) * PAGE_PX}px`, borderTop: '1px dashed #94a3b8', pointerEvents: 'none' }} // color-gate-allow: خط فاصل صفحات الورقة (رمادي ورق)
               />
             ))}
           </div>

@@ -18,6 +18,7 @@ const ALLOWED = [
   ['src/components/DocumentScanner/CornerCropper.tsx', 'رسم على canvas (أخضر/أزرق مؤشرات السحب) — مش واجهة'],
   ['src/components/JudicialAIStudio.tsx', 'خطوط سوداء في معاينة الطباعة (A4) — لون ورق مش لون واجهة'],
   ['src/components/PleadingWordEditor.tsx', 'HTML مطبوع للعريضة — أسود/أبيض ورق'],
+  ['src/components/document/paper.ts', 'ورقة A4 المطبوعة (الطلبات/استوديو الصياغة) — أبيض/أسود ورق مش ألوان واجهة'],
   ['src/lib/docx/letterhead.ts', 'توليد مستند Word'],
   ['src/lib/docx/exportPleading.ts', 'توليد مستند Word'],
   ['src/lib/lawsuitDraftEngine.ts', 'HTML مستند مطبوع'],
@@ -46,10 +47,15 @@ for (const rel of files) {
   if (allowed.has(normalized)) continue;
   const lines = fs.readFileSync(path.join(root, rel), 'utf8').split('\n');
   lines.forEach((line, i) => {
-    if (line.trim().startsWith('//') || line.trim().startsWith('*')) return;
+    const trimmed = line.trim();
+    // سطور التعليقات (// أو /* ... */) مش كود — مفيش لون بيتنفّذ منها.
+    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
+    // قيمة احتياطية جوه var(--theme, #fff) مش لون ثابت: اللون نفسه من متغيّر
+    // الثيم، والاحتياطي بيتنفّذ بس لو المتغيّر مش موجود.
+    const code = line.replace(/var\([^()]*\)/g, 'var()');
     // استثناء مكتوب على السطر نفسه: // color-gate-allow: <السبب>
     if (/color-gate-allow:\s*\S/.test(line)) return;
-    if (PATTERN.test(line)) hits.push(`${normalized}:${i + 1}: ${line.trim().slice(0, 100)}`);
+    if (PATTERN.test(code)) hits.push(`${normalized}:${i + 1}: ${line.trim().slice(0, 100)}`);
   });
 }
 

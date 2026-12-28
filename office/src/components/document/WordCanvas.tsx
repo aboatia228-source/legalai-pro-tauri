@@ -101,7 +101,7 @@ export function WordCanvas({
         transformOrigin: 'top right',
         // خطوط فواصل الصفحات: نفس ارتفاع صفحة A4 عند 96dpi
         backgroundImage: pageRules
-          ? 'repeating-linear-gradient(to bottom, transparent 0, transparent 1117px, #94a3b8 1117px, #94a3b8 1118px, transparent 1118px, transparent 1123px)'
+          ? 'repeating-linear-gradient(to bottom, transparent 0, transparent 1117px, #94a3b8 1117px, #94a3b8 1118px, transparent 1118px, transparent 1123px)' // color-gate-allow: خطوط فواصل صفحات الورقة (رمادي ورق)
           : undefined,
         padding,
         boxSizing: 'border-box',
