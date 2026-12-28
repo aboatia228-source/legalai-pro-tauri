@@ -2005,6 +2005,10 @@ html.theme-dark #sphere-floor {
    الأساسي بيتحسب من .app-zoom-root، والمحتوى فوقه شفاف. */
 .app-zoom-root { background: var(--app-bg, #030712); }
 .app-zoom-root #app-main { background-color: transparent !important; }
+/* #sphere-floor عليها z-index:0، والمحتوى الساكن بيترسم قبل أي عنصر
+   positioned — فالنتيجة إن صورة الميزان كانت بتطلع *فوق* الكروت والنص،
+   مش أرضية تحتها. المحتوى بياخد طبقة أعلى منها فالكورة ترجع أرضية. */
+.app-zoom-root #app-main { position: relative; z-index: 1; }
 
 /* ==========================================================================
    لوحة المعلومات — تصميم المرجع المعتمد (٢٣ ديسمبر)
@@ -2040,6 +2044,13 @@ html.theme-dark #sphere-floor {
   border-radius: var(--glass-radius, 20px);
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+/* صفحة الطلبات: الكروت الزجاج ٧٤٪ كانت بتخلي الميزان الساطع في نص الشاشة
+   يغرق أسماء القوالب والنص. هنا بس (مش كل الشاشات) الكارت بيبقى معتم ٩٤٪
+   عشان النص يتقرا، والميزان يفضل باين من بره الكروت. */
+.app-zoom-root [data-requests-page='1'] .liquid-glass-card {
+  background: color-mix(in srgb, var(--app-surface, #171516) 86%, transparent) !important;
 }
 
 .dash-split { display: grid; gap: 12px; align-items: start; }

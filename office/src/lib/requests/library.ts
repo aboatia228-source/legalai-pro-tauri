@@ -50,6 +50,21 @@ function normalizeLibraryItem(item: LibraryItem, header?: RequestHeader): Reques
   };
 }
 
+/** ترويسة ملف قوالب المكتب مكتوبة بـsnake_case (office_name)، والشاشة
+ *  بتقرا camelCase — من غير التحويل ده اسم المكتب كان بيطلع فاضي والترويسة
+ *  تبان متقطعة من فوق. */
+function normalizeHeader(raw?: Record<string, unknown> | RequestHeader): RequestHeader | undefined {
+  if (!raw) return undefined;
+  const r = raw as Record<string, unknown>;
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+  return {
+    officeName: text(r.officeName) ?? text(r.office_name),
+    capacity: text(r.capacity),
+    address: text(r.address),
+    phones: text(r.phones) ?? text(r.phone),
+  };
+}
+
 function normalizeOfficeStyle(item: OfficeStyleTemplate, header?: RequestHeader): RequestTemplate {
   const parts: string[] = [];
   if (item.client_line) parts.push(item.client_line);
@@ -65,7 +80,7 @@ function normalizeOfficeStyle(item: OfficeStyleTemplate, header?: RequestHeader)
     id: `office-style:${item.id}`,
     title: item.title?.trim() || item.id,
     category: item.category?.trim() || OTHER_CATEGORY,
-    header: item.header ?? header,
+    header: normalizeHeader(item.header) ?? header,
     clientLine: item.client_line,
     addressee: item.addressee,
     subject: item.subject,
@@ -85,9 +100,10 @@ export async function loadTemplates(): Promise<RequestTemplate[]> {
     import('../../data/legal-formulas-library.json'),
   ]);
   const officeFile = (officeMod.default ?? officeMod) as unknown as OfficeStyleFile;
+  const fileHeader = normalizeHeader(officeFile.header);
   const libraryList = (libraryMod.default ?? libraryMod) as unknown as LibraryItem[];
-  const office = (officeFile.templates ?? []).map((t) => normalizeOfficeStyle(t, officeFile.header));
-  const library = libraryList.map((t) => normalizeLibraryItem(t, officeFile.header));
+  const office = (officeFile.templates ?? []).map((t) => normalizeOfficeStyle(t, fileHeader));
+  const library = libraryList.map((t) => normalizeLibraryItem(t, fileHeader));
   cache = [...office, ...library];
   return cache;
 }

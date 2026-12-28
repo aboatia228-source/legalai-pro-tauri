@@ -14,6 +14,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   Check,
@@ -33,6 +34,7 @@ import {
   Star,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import type { LawyerProfile } from '../types';
 import type { RequestHeader, RequestTemplate } from '../lib/requests/types';
@@ -65,7 +67,28 @@ interface Props {
 }
 
 const PAGE_SIZE = 60;
-const PAPER_FONT = '"Noto Naskh Arabic", "Traditional Arabic", "Sakkal Majalla", serif';
+/** خط الورقة: Amiri المتضمّن في البرنامج (public/fonts) — مش خط نظام.
+ *  الخطوط دي محزومة مع التطبيق، فالشكل واحد على ويندوز وأندرويد وأي جهاز. */
+const PAPER_FONT = 'Amiri, "Noto Naskh Arabic", "Traditional Arabic", serif';
+
+/** @font-face للورقة/الطباعة/المعاينة: مسار مطلق محسوب من document.baseURI،
+ *  لأن الطباعة والمعاينة بيشتغلوا في إطار (blob/srcdoc) والمسار النسبي
+ *  بيتحل على الإطار مش على التطبيق. */
+function paperFontFaces(): string {
+  const url = (file: string) => {
+    try {
+      return new URL(`fonts/${file}`, document.baseURI).href;
+    } catch {
+      return `/fonts/${file}`;
+    }
+  };
+  return `
+    @font-face { font-family: 'Amiri'; font-style: normal; font-weight: 400; font-display: block;
+      src: url('${url('amiri-400-arabic.woff2')}') format('woff2'); }
+    @font-face { font-family: 'Amiri'; font-style: normal; font-weight: 700; font-display: block;
+      src: url('${url('amiri-700-arabic.woff2')}') format('woff2'); }
+  `;
+}
 const STATUS_ORDER: RequestStatus[] = ['draft', 'review', 'final'];
 const AUTHORITY_ICONS: Record<AuthorityId, React.ElementType> = {
   family: Users,
@@ -187,6 +210,7 @@ function buildPaperDocument(input: {
   return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/>
   <title>${escapeHtml(title)}</title>
   <style>
+    ${paperFontFaces()}
     @page { size: A4; margin: 16mm 14mm; }
     html, body { margin: 0; padding: 0; background: white; color: black; }
     body { font-family: ${PAPER_FONT}; font-size: 11pt; line-height: 1.9; }
@@ -194,7 +218,8 @@ function buildPaperDocument(input: {
     .office { font-size: 16pt; font-weight: 700; }
     .cap, .addr, .tel { font-size: 9.5pt; }
     .rule { border-top: 1.2pt solid black; margin: 6pt 0 12pt; }
-    .sheet { display: grid; grid-template-columns: 1fr 58pt; gap: 10pt; align-items: start; }
+    .sheet { position: relative; padding-left: 54pt; }
+    .sheet .margin { position: absolute; left: 0; top: 60pt; width: 46pt; }
     .body p { margin: 0 0 8pt; text-align: justify; }
     .body { min-width: 0; }
     .margin { border: 1pt solid black; border-radius: 8pt; padding: 6pt 2pt; text-align: center; font-size: 8.5pt; line-height: 1.9; min-height: 300pt; }
@@ -257,6 +282,10 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
   const [copied, setCopied] = useState(false);
+  /** بانل الخانات الجانبي: بيتطوى عشان الورقة تكبر على ١٣٦٦×٧٦٨. */
+  const [showFields, setShowFields] = useState(false);
+  /** معاينة قبل الطباعة: الورقة زي ما هتطلع + زرار طباعة وزرار رجوع. */
+  const [preview, setPreview] = useState<{ printHtml: string; previewHtml: string; title: string; height: number } | null>(null);
 
   const design: PleadingDesign = useMemo(() => loadDesign(), []);
   const deskRef = useRef<HTMLDivElement | null>(null);
@@ -296,8 +325,9 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
       const width = desk.clientWidth - 8;
       const height = desk.clientHeight - 8;
       if (width <= 0 || height <= 0) return;
-      const next = Math.min(width / PAPER_POINTS.a4.w, height / PAPER_POINTS.a4.h, 0.95);
-      setScale(Math.max(0.3, next));
+      // الورقة بتتعرض بمقاسها الحقيقي (٥٩٥px) — مش بتتصغّر عشان تدخل في
+      // المساحة. لو المساحة أصغر، الورقة بتتزحلق جوه الإطار.
+      setScale(1);
     };
     compute();
     const observer = new ResizeObserver(compute);
@@ -307,7 +337,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
       observer.disconnect();
       window.removeEventListener('resize', compute);
     };
-  }, [editor]);
+  }, [editor, showFields]);
 
   useEffect(() => {
     setPageSize(PAGE_SIZE);
@@ -424,14 +454,26 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     }
   };
 
-  const printPaper = async (paperBodyHtml: string, paperMargin: string, paperTitle: string, header?: RequestHeader) => {
+  /** فتح معاينة الطباعة. الطباعة نفسها مش بتضرب غير من جوه المعاينة. */
+  const printPaper = (paperBodyHtml: string, paperMargin: string, paperTitle: string, header?: RequestHeader) => {
     const html = buildPaperDocument({
       header,
       margin: paperMargin,
       bodyHtml: paperBodyHtml,
       title: paperTitle,
     });
-    await printHtmlDocument({ html, fileName: paperTitle, title: paperTitle, onNotify });
+    // المعاينة بتحتاج هوامش الورقة (الطباعة بتاخدها من @page اللي مش بيتطبّق
+    // جوه الإطار)، فالنسختين بنفس المحتوى: واحدة للطباعة وواحدة للعرض.
+    const previewHtml = html.replace(
+      '</head>',
+      '<style>html,body{margin:0;padding:16mm 14mm;box-sizing:border-box;background:white;}</style></head>',
+    );
+    setPreview({ printHtml: html, previewHtml, title: paperTitle, height: 0 });
+  };
+
+  const runPreviewPrint = async () => {
+    if (!preview) return;
+    await printHtmlDocument({ html: preview.printHtml, fileName: preview.title, title: preview.title, onNotify });
   };
 
   const handlePrint = () => printPaper(filledHtml, marginText, title, officeHeader);
@@ -515,10 +557,79 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
 
   const recordText = (record: RequestRecord) => record.body || htmlToPlain(record.bodyHtml ?? '');
 
+  // ── معاينة الطباعة ──────────────────────────────────────────────────────
+  const previewOverlay = preview ? (() => {
+    const PAGE_PX = Math.round((PAPER_POINTS.a4.h / 72) * 96); // A4 = 842pt ≈ 1123px
+    const pages = preview.height > 0 ? Math.max(1, Math.ceil(preview.height / PAGE_PX)) : 1;
+    // portal على body: صفحة الطلبات جوه حاوية فيها animation/zoom بتعمل
+    // stacking context، فالشريط السفلي كان بيطلع فوق المعاينة.
+    return createPortal(
+      <div dir="rtl" data-rq-preview-overlay="1" className="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-sm flex flex-col">
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-slate-900 border-b border-white/10">
+          <div className="text-xs font-bold text-slate-100">معاينة قبل الطباعة — {preview.title}</div>
+          <div className="text-[11px] text-slate-400">{pages > 1 ? `${pages} صفحات` : 'صفحة واحدة'}</div>
+          <div className="ms-auto flex items-center gap-2">
+            <button
+              type="button"
+              data-rq-preview-print="1"
+              onClick={() => void runPreviewPrint()}
+              className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-bold"
+              style={{ background: 'var(--accent-primary)', color: 'var(--accent-contrast)' }}
+            >
+              <Printer className="w-3.5 h-3.5" /> طباعة
+            </button>
+            <button
+              type="button"
+              data-rq-preview-back="1"
+              onClick={() => setPreview(null)}
+              className="flex items-center gap-1 rounded-lg border border-white/20 px-3 py-1.5 text-[11px] font-bold text-slate-100 hover:bg-white/10"
+            >
+              <ArrowRight className="w-3.5 h-3.5" /> رجوع
+            </button>
+            <button
+              type="button"
+              data-rq-preview-close="1"
+              onClick={() => setPreview(null)}
+              className="rounded-lg border border-white/20 p-1.5 text-slate-200 hover:bg-white/10"
+              aria-label="إغلاق المعاينة"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+        <div className="flex-1 overflow-auto p-4 flex justify-center">
+          <div className="relative bg-white shadow-2xl" style={{ width: '794px', minHeight: `${PAGE_PX}px` }}>
+            <iframe
+              title="معاينة الطلب"
+              srcDoc={preview.previewHtml}
+              onLoad={(event) => {
+                const doc = event.currentTarget.contentDocument;
+                if (!doc) return;
+                const measured = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
+                setPreview((current) => (current && Math.abs(current.height - measured) > 2 ? { ...current, height: measured } : current));
+              }}
+              style={{ display: 'block', width: '794px', height: preview.height > 0 ? `${preview.height}px` : `${PAGE_PX}px`, border: '0' }}
+            />
+            {/* خطوط فواصل الصفحات: الورقة اللي هتطلع من الطباعة */}
+            {Array.from({ length: Math.max(0, pages - 1) }, (_, index) => (
+              <div
+                key={index}
+                aria-hidden="true"
+                style={{ position: 'absolute', right: 0, left: 0, top: `${(index + 1) * PAGE_PX}px`, borderTop: '1px dashed #94a3b8', pointerEvents: 'none' }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>,
+      document.body,
+    );
+  })() : null;
+
   // ── شاشة القايمة ────────────────────────────────────────────────────────
   if (!editor) {
     return (
       <div dir="rtl" className="flex flex-col gap-3 animate-fadeIn" data-requests-page="1">
+        {previewOverlay}
         <div className="liquid-glass liquid-glass-card rounded-2xl border border-[color:var(--app-border)] px-3 py-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <div className="text-sm font-bold text-slate-100">الطلبات</div>
@@ -728,6 +839,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
 
   return (
     <div dir="rtl" className="flex flex-col gap-2 animate-fadeIn" data-requests-page="1" data-rq-editor="1">
+      {previewOverlay}
       <div className="liquid-glass liquid-glass-card rounded-2xl border border-[color:var(--app-border)] px-2.5 py-1.5 flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -784,6 +896,14 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
           </button>
           <button
             type="button"
+            data-rq-toggle-fields="1"
+            onClick={() => setShowFields((value) => !value)}
+            className="flex items-center gap-1 rounded-lg border border-[color:var(--app-border)] px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:bg-white/5"
+          >
+            <FileText className="w-3.5 h-3.5" /> {showFields ? 'تكبير الورقة' : 'إظهار الخانات'}
+          </button>
+          <button
+            type="button"
             data-rq-share="1"
             onClick={() => handleShare(htmlToPlain(filledHtml), title)}
             className="flex items-center gap-1 rounded-lg border border-[color:var(--app-border)] px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:bg-white/5"
@@ -798,7 +918,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start">
         <div
-          className="lg:col-span-4 liquid-glass liquid-glass-card rounded-2xl border border-[color:var(--app-border)] p-2.5 flex flex-col gap-2"
+          className={`${showFields ? 'lg:col-span-4' : 'hidden'} liquid-glass liquid-glass-card rounded-2xl border border-[color:var(--app-border)] p-2.5 flex flex-col gap-2`}
           style={{ height: 'calc(100vh - 306px)', minHeight: '360px' }}
         >
           <div className="flex items-center gap-2">
@@ -894,7 +1014,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
           )}
         </div>
 
-        <div className="lg:col-span-8">
+        <div className={showFields ? 'lg:col-span-8' : 'lg:col-span-12'}>
           <div
             ref={deskRef}
             className="liquid-glass liquid-glass-card rounded-2xl border border-[color:var(--app-border)] p-1 flex items-start justify-center overflow-auto"
@@ -924,7 +1044,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
-                  overflow: 'hidden',
+                  overflow: 'auto',
                 }}
               >
                 {officeHeader && (

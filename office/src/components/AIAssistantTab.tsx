@@ -79,8 +79,10 @@ export const AIAssistantTab: React.FC<Props> = ({
   return (
     <div className="flex flex-col gap-3 animate-fadeIn" dir="rtl">
       {/* حالة موديل الذكاء المحلي: التنزيل والتحقق والتحميل — مكانها الطبيعي
-          عند شاشة الذكاء القضائي عشان المستخدم يشوف اللي بيحصل. */}
-      <AiModelPanel />
+          عند شاشة الذكاء القضائي عشان المستخدم يشوف اللي بيحصل.
+          صفحة «طلباتي» مستثناة: البانل بياخد ~١٥٠px من شاشة ٧٦٨ من غير ما
+          يفيد المحرر، والمحرر محتاج المساحة دي للورقة. */}
+      {workspaceMode !== 'requests' && <AiModelPanel />}
       {/* Top Bar & Workspace Mode Switcher */}
       <div
         style={{ borderColor: 'var(--app-border)' }}
