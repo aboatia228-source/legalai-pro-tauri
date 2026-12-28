@@ -100,7 +100,8 @@ export default function App() {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   // زر «المزيد» بيدي موضعه، والقايمة بتتفتح ملزوقة فيه (قرار المستخدم 26 ديسمبر).
   const [moreAnchor, setMoreAnchor] = useState<{ left: number; top: number; width: number } | null>(null);
-  const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? window.electronAPI.backup : undefined);
+  // شريط «آخر نسخة»: نفس مصدر الشاشة — المحرك الجديد لو الغلاف ركّبه، وإلا القديم.
+  const { state: desktopBackup } = useBackupState(window.electronAPI?.platform === 'win32' && canAccessModule(roleProfile, 'settings') ? ((window.electronAPI as any)?.backupV2 || window.electronAPI.backup) : undefined);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // على جهاز المكتب نفسه: عدد الأجهزة المربوطة فعلاً، عشان الشريط يقول
   // «المكتب الرئيسي» وحالة الربط، مش «متصل بالمكتب» كأنه جهاز بيتصل بنفسه.

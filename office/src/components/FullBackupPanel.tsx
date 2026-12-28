@@ -16,15 +16,21 @@ export type BackupState = {
   restore: null | { ok: boolean; setAside?: string; message?: string };
 };
 type RestorePreview = { ticket: string; createdAt: string; file: string; sealed?: boolean; documents?: number; editions: { name: string; counts: BackupCounts | null }[] };
+/// حالة الجدول: النسخة التلقائية كل يوم الساعة ١٢ بالليل.
+export type BackupSchedule = { enabled: boolean; lastDate: string; passphraseSaved: boolean; today: string };
 export type FullBackupAPI = {
   state(): Promise<BackupState>;
   chooseFolder(payload: { kind: 'local' | 'offsite'; suggested?: boolean }): Promise<BackupState>;
   externalEnabled(enabled: boolean): Promise<BackupState>;
   passphrase(payload: { passphrase: string; acknowledge: boolean }): Promise<BackupState>;
   runNow(): Promise<BackupState>;
-  runPortable(payload: { passphrase: string }): Promise<BackupState>;
+  runPortable(payload: { passphrase: string; save?: boolean }): Promise<BackupState>;
   inspect(payload?: { passphrase?: string; retry?: boolean }): Promise<RestorePreview | null>;
   restore(payload: { ticket: string }): Promise<{ queued: boolean }>;
+  // النسخة التلقائية: موجودة في المحرك الجديد بس، فالقديم بيسيبها فاضية.
+  schedule?(): Promise<BackupSchedule>;
+  setSchedule?(enabled: boolean): Promise<BackupSchedule>;
+  forgetPassphrase?(): Promise<BackupState>;
 };
 
 const cta = 'rounded-lg border border-amber-400/60 bg-amber-100 px-3 py-2 text-xs font-bold text-amber-950 hover:bg-amber-200 disabled:opacity-50 dark:bg-amber-500/15 dark:text-amber-100';
@@ -102,6 +108,17 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
   const [archiveAck, setArchiveAck] = useState(false);
   const [restorePass, setRestorePass] = useState('');
   const [preview, setPreview] = useState<RestorePreview | null>(null);
+  // «احفظ العبارة للنسخة التلقائية» و«الجدول» — للمحرك الجديد بس.
+  const [savePass, setSavePass] = useState(false);
+  const [schedule, setSchedule] = useState<BackupSchedule | null>(null);
+  useEffect(() => {
+    if (!api.schedule) return;
+    let disposed = false;
+    void api.schedule()
+      .then((value) => { if (!disposed) setSchedule(value); })
+      .catch(() => { if (!disposed) setSchedule(null); });
+    return () => { disposed = true; };
+  }, [api]);
   const enabled = !(busy || state?.busy);
   // سقف لكل عملية: لو النسخة اتأخرت، الشاشة تفك وحدها وتقول إنها لسه شغالة.
   const run = async (fn: () => Promise<BackupState>) => {
@@ -161,9 +178,26 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
       <label className="block text-xs">عبارة المرور<input className={field} type="password" autoComplete="new-password" value={archivePass} onChange={(e) => setArchivePass(e.target.value)} /></label>
       <label className="block text-xs">كرر عبارة المرور<input className={field} type="password" autoComplete="new-password" value={archiveAgain} onChange={(e) => setArchiveAgain(e.target.value)} /></label>
       <label className="flex gap-2 text-xs"><input type="checkbox" checked={archiveAck} onChange={(e) => setArchiveAck(e.target.checked)} /> فاهم إن النسخة دي لو ضاعت عبارتها مش هتفتح، لا عندي ولا عند أي حد، والبرنامج ما بيحتفظش بيها.</label>
+      {api.schedule && <label className="flex gap-2 text-xs"><input type="checkbox" checked={savePass} onChange={(e) => setSavePass(e.target.checked)} /> احفظ العبارة على الجهاز للنسخة التلقائية (مقفولة بحساب ويندوز ده، وما بتنفعش على جهاز تاني)</label>}
       <button type="button" className={cta} disabled={!enabled || blockers.length > 0}
-        onClick={async () => { if (await run(() => api.runPortable({ passphrase: archivePass }))) { setArchivePass(''); setArchiveAgain(''); setArchiveAck(false); } }}>اعمل النسخة الكاملة دلوقتي</button>
+        onClick={async () => { if (await run(() => api.runPortable({ passphrase: archivePass, save: savePass }))) { setArchivePass(''); setArchiveAgain(''); setArchiveAck(false); } }}>اعمل النسخة الكاملة دلوقتي</button>
       {blockers.length > 0 && <p role="status" className="text-xs text-amber-800 dark:text-amber-300">الزرار بيتفعّل لما تخلص: {blockers.join(' · ')}</p>}
+      {api.schedule && <div className="space-y-1 rounded-lg border border-slate-200 p-2 dark:border-white/10">
+        <label className="flex gap-2 text-xs">
+          <input type="checkbox" checked={Boolean(schedule?.enabled)} disabled={!schedule?.passphraseSaved && !savePass}
+            onChange={async (e) => {
+              setFeedback('');
+              try { setSchedule(await api.setSchedule!(e.target.checked)); }
+              catch (err) { setFeedback(String((err as Error)?.message || err)); }
+            }} />
+          نسخة تلقائية كل يوم الساعة ١٢ بالليل
+        </label>
+        <p className={detail}>
+          {schedule?.passphraseSaved || savePass
+            ? (schedule?.lastDate ? `آخر نسخة مجدولة: ${schedule.lastDate}` : 'لسه ما اتعملتش نسخة مجدولة.')
+            : 'محتاجة عبارة المرور محفوظة على الجهاز الأول (الخانة اللي فوق).'}
+        </p>
+      </div>}
       <p className={detail}>آخر نسخة كاملة: {when(archive?.lastOkAt)}{archive?.sizeBytes ? ` · ${size(archive.sizeBytes)} بعد الضغط والتشفير` : ''}{archive?.documents ? ` · ${formatNumber(archive.documents)} ملف مستندات` : ''}</p>
       {archive?.counts && <Counts counts={archive.counts} />}
       {archive?.lastOkAt && stale(archive.lastOkAt) && <p className="text-xs text-amber-800 dark:text-amber-300">آخر نسخة كاملة بقالها أكتر من 48 ساعة. لو المجلد اتغير أو Drive وقف، ده بيبان من التاريخ ده.</p>}

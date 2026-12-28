@@ -101,11 +101,22 @@
         return readState();
       },
 
-      // نسخة كاملة بعبارة المرور اللي المستخدم كتبها دلوقتي.
+      // نسخة كاملة بعبارة المرور اللي المستخدم كتبها دلوقتي. `save` معناها
+      // احفظها للنسخة التلقائية (DPAPI في الغلاف) — باختيار المستخدم بس.
       async runPortable(payload) {
         const passphrase = String((payload && payload.passphrase) || '');
-        await invoke('backup_v2_run', { passphrase, label: localLabel(), savePassphrase: false });
+        const save = payload && payload.save === true;
+        await invoke('backup_v2_run', { passphrase, label: localLabel(), savePassphrase: save });
         return readState();
+      },
+
+      // حالة الجدول: النسخة التلقائية كل يوم الساعة ١٢ بالليل.
+      async schedule() {
+        return parse(await invoke('backup_v2_schedule_state'));
+      },
+
+      async setSchedule(enabled) {
+        return parse(await invoke('backup_v2_set_schedule', { enabled: Boolean(enabled) }));
       },
 
       // نسخة تلقائية/سريعة بالعبارة المحفوظة (DPAPI).

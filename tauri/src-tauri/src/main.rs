@@ -2329,6 +2329,243 @@ fn open_startup_problem(app: &tauri::AppHandle, reason: &str) -> Result<(), Box<
     Ok(())
 }
 
+// ---------- النسخة التلقائية كل يوم الساعة ١٢ بالليل ----------
+//
+// الخيط ده بيسأل كل دقيقة: إحنا في نافذة ١٢:٠٠–١٢:٠٩ بالليل المحلي؟ وفيه عبارة
+// مرور محفوظة (DPAPI)؟ وآخر نسخة مجدولة النهاردة ما اتعملتش؟ لو أي شرط ناقص،
+// بيعدّي. النسخة اليدوية والنسخة المجدولة ما بيشتغلوش في نفس اللحظة (قفل واحد).
+
+static BACKUP_V2_RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+struct BackupV2Lock;
+
+impl BackupV2Lock {
+    fn acquire() -> Option<Self> {
+        if BACKUP_V2_RUNNING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            None
+        } else {
+            Some(Self)
+        }
+    }
+}
+
+impl Drop for BackupV2Lock {
+    fn drop(&mut self) {
+        BACKUP_V2_RUNNING.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// الوقت المحلي كما يراه المستخدم — النسخة الساعة ١٢ بالليل معناها ١٢ بالليل
+/// عنده، مش UTC.
+#[cfg(target_os = "windows")]
+mod localtime {
+    #[repr(C)]
+    #[derive(Default)]
+    pub struct SystemTime {
+        pub year: u16,
+        pub month: u16,
+        pub day_of_week: u16,
+        pub day: u16,
+        pub hour: u16,
+        pub minute: u16,
+        pub second: u16,
+        pub milliseconds: u16,
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetLocalTime(out: *mut SystemTime);
+    }
+
+    /// (سنة، شهر، يوم، ساعة، دقيقة)
+    pub fn now() -> (i32, u32, u32, u32, u32) {
+        let mut value = SystemTime::default();
+        unsafe { GetLocalTime(&mut value) };
+        (
+            value.year as i32,
+            value.month as u32,
+            value.day as u32,
+            value.hour as u32,
+            value.minute as u32,
+        )
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+mod localtime {
+    /// على غير ويندوز (تطوير بس) بنستخدم UTC.
+    pub fn now() -> (i32, u32, u32, u32, u32) {
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0) as i64;
+        let days = secs.div_euclid(86_400);
+        let rem = secs.rem_euclid(86_400);
+        let z = days + 719_468;
+        let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+        let doe = z - era * 146_097;
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let year = yoe + era * 400;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let day = (doy - (153 * mp + 2) / 5 + 1) as u32;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+        let year = if month <= 2 { year + 1 } else { year };
+        (year as i32, month, day, (rem / 3600) as u32, ((rem % 3600) / 60) as u32)
+    }
+}
+
+const BACKUP_V2_SCHEDULE_FILE: &str = "backup-v2-schedule.json";
+
+fn backup_v2_schedule_path(dir: &Path) -> PathBuf {
+    dir.join(BACKUP_V2_SCHEDULE_FILE)
+}
+
+fn backup_v2_read_schedule(dir: &Path) -> serde_json::Value {
+    std::fs::read_to_string(backup_v2_schedule_path(dir))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| serde_json::json!({ "enabled": false, "lastDate": "" }))
+}
+
+fn backup_v2_write_schedule(dir: &Path, value: &serde_json::Value) {
+    let _ = std::fs::write(backup_v2_schedule_path(dir), value.to_string());
+}
+
+fn backup_v2_schedule_enabled(dir: &Path) -> bool {
+    backup_v2_read_schedule(dir)
+        .get("enabled")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}
+
+fn backup_v2_today() -> String {
+    let (year, month, day, _, _) = localtime::now();
+    format!("{year:04}-{month:02}-{day:02}")
+}
+
+/// الحالة اللي الشاشة بتعرضها: الجدول مفعّل؟ العبارة محفوظة؟ آخر نسخة إمتى؟
+#[tauri::command]
+fn backup_v2_schedule_state() -> Result<String, String> {
+    let dir = backup_v2_dir()?;
+    let schedule = backup_v2_read_schedule(&dir);
+    Ok(serde_json::json!({
+        "enabled": schedule.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false),
+        "lastDate": schedule.get("lastDate").and_then(|v| v.as_str()).unwrap_or(""),
+        "passphraseSaved": backup_v2_saved_passphrase(&dir).is_some(),
+        "today": backup_v2_today(),
+    })
+    .to_string())
+}
+
+/// تشغيل/إيقاف النسخة التلقائية. التشغيل محتاج عبارة مرور محفوظة، وإلا بنرفض
+/// برسالة مفهومة بدل ما الجدول يفضل شغال وما بيعملش حاجة.
+#[tauri::command]
+fn backup_v2_set_schedule(enabled: bool) -> Result<String, String> {
+    let dir = backup_v2_dir()?;
+    if enabled && backup_v2_saved_passphrase(&dir).is_none() {
+        return Err("احفظ عبارة المرور الأول (للنسخة التلقائية بس) وبعدها شغّل الجدول.".to_string());
+    }
+    let mut schedule = backup_v2_read_schedule(&dir);
+    schedule["enabled"] = serde_json::Value::Bool(enabled);
+    if !schedule.get("lastDate").is_some() {
+        schedule["lastDate"] = serde_json::Value::String(String::new());
+    }
+    backup_v2_write_schedule(&dir, &schedule);
+    backup_v2_schedule_state()
+}
+
+fn backup_v2_scheduled_run(app: &tauri::AppHandle) {
+    let Ok(dir) = backup_v2_dir() else { return };
+    let Some(folder) = backup_v2_folder(&dir) else { return };
+    let Some(pass) = backup_v2_saved_passphrase(&dir) else { return };
+    let Some(_guard) = BackupV2Lock::acquire() else { return };
+    let store_key = store_seal_key(&dir).ok();
+    let label = {
+        let (year, month, day, hour, minute) = localtime::now();
+        format!("{year:04}-{month:02}-{day:02}-{hour:02}{minute:02}")
+    };
+    let data_dir = dir.clone();
+    let at = now_iso();
+    let outcome = std::thread::spawn(move || {
+        let mut opts = legalai_backup::BackupOptions::new(&data_dir, &folder, &pass);
+        opts.store_key_hex = store_key;
+        opts.keep = BACKUP_V2_KEEP;
+        opts.label = Some(label.as_str());
+        legalai_backup::create_backup(&opts)
+    })
+    .join();
+    let result = match outcome {
+        Ok(result) => result,
+        Err(_) => {
+            // الخيط اللي شغّل النسخة اتوقف (panic): بنسجّل السبب ونرجع، مش بنكمل
+            // بنتيجة مش موجودة.
+            backup_v2_write_last(
+                &dir,
+                &serde_json::json!({
+                    "ok": false,
+                    "at": at,
+                    "error": "خيط النسخة التلقائية اتوقف قبل ما يخلص",
+                    "scheduled": true,
+                }),
+            );
+            append_hub_log(&dir, "backup v2: scheduled backup thread died");
+            return;
+        }
+    };
+    match result {
+        Ok(report) => {
+            backup_v2_write_last(
+                &dir,
+                &serde_json::json!({
+                    "ok": true,
+                    "at": at,
+                    "name": report.name,
+                    "file": report.file.display().to_string(),
+                    "bytes": report.bytes,
+                    "files": report.files,
+                    "durationMs": report.duration_ms,
+                    "scheduled": true,
+                }),
+            );
+            let mut schedule = backup_v2_read_schedule(&dir);
+            schedule["lastDate"] = serde_json::Value::String(backup_v2_today());
+            backup_v2_write_schedule(&dir, &schedule);
+            append_hub_log(&dir, &format!("backup v2: scheduled backup ok ({})", report.name));
+            let _ = app;
+        }
+        Err(err) => {
+            let message = format!("{err:#}");
+            backup_v2_write_last(
+                &dir,
+                &serde_json::json!({ "ok": false, "at": at, "error": message, "scheduled": true }),
+            );
+            append_hub_log(&dir, &format!("backup v2: scheduled backup failed: {message}"));
+        }
+    }
+}
+
+/// الخيط اللي بيشغّل النسخة كل يوم الساعة ١٢ بالليل (نافذة ١٠ دقايق).
+fn start_backup_v2_scheduler(app: tauri::AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        let Ok(dir) = backup_v2_dir() else { continue };
+        if !backup_v2_schedule_enabled(&dir) {
+            continue;
+        }
+        let (_, _, _, hour, minute) = localtime::now();
+        if hour != 0 || minute > 9 {
+            continue;
+        }
+        let today = backup_v2_today();
+        let last = backup_v2_read_schedule(&dir);
+        if last.get("lastDate").and_then(|v| v.as_str()) == Some(today.as_str()) {
+            continue;
+        }
+        backup_v2_scheduled_run(&app);
+    });
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -2356,8 +2593,10 @@ fn main() {
             });
         })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, backup_snapshot, open_external, backup_job, restart_app, pick_backup_file, backup_v2_state, backup_v2_choose_folder, backup_v2_save_passphrase, backup_v2_forget_passphrase, backup_v2_run, backup_v2_verify, backup_v2_restore])
+        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, backup_snapshot, open_external, backup_job, restart_app, pick_backup_file, backup_v2_state, backup_v2_choose_folder, backup_v2_save_passphrase, backup_v2_forget_passphrase, backup_v2_run, backup_v2_verify, backup_v2_restore, backup_v2_schedule_state, backup_v2_set_schedule])
         .setup(|app| {
+            // النسخة التلقائية كل يوم الساعة ١٢ بالليل (بتتخطى لو مفيش عبارة محفوظة).
+            start_backup_v2_scheduler(app.handle().clone());
             let boot = Instant::now();
             let handle = app.handle().clone();
             let root = offices_root();
