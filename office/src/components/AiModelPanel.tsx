@@ -106,7 +106,7 @@ export function AiModelPanel() {
   const retryAt = runtime?.nextRetryAt ? Date.parse(runtime.nextRetryAt) : 0;
   const secondsLeft = retryAt ? Math.max(0, Math.ceil((retryAt - now) / 1000)) : 0;
   // «جاهز» بالمعنى الحقيقي: الملف متحقق منه على القرص + المحرك بيرد فعلاً على
-  // /v1/models. مش مجرد إن التنزيل وصل ١٠٠٪ — الشكل ما بيتغيّرش قبل كده.
+  // /v1/models. مش مجرد إن التنزيل وصل 100٪ — الشكل ما بيتغيّرش قبل كده.
   const ready = state === 'ready' && engineOk === true;
 
   const post = async (kind: 'retry' | 'verify') => {

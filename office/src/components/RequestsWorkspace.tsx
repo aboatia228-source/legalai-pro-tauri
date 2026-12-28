@@ -1,6 +1,6 @@
 /** صفحة الطلبات داخل «الذكاء القضائي» — شاشة واحدة، مش شاشات منفصلة.
  *
- * الشكل اللي صاحب المكتب حدّده (٢٨ ديسمبر ٢٠٢٦):
+ * الشكل اللي صاحب المكتب حدّده (28 ديسمبر 2026):
  *  - فوق: أربع جهات كأزرار تنقّل (الأسرة · النيابة · المحاكم · الشرطة) +
  *    «كتابة طلب حر». الضغط على جهة بيعرض قوالبها هي في نفس الصفحة.
  *  - تحتهم: قايمة القوالب (بحث + القايمة).
@@ -10,7 +10,7 @@
  *    الهامش، شريط تنسيق زي Word، خانات {{الحقول}}، معاينة، وحفظ Word.
  *
  * المرجع اللي اعتمده: تطبيق «منشئ الطلبات والدعاوى PDF». الثيم واحد غامق
- * أزرق مؤسسي (مفيش برتقالي)، والشكل مضبوط على ١٣٦٦×٧٦٨، والقوايم معتمة.
+ * أزرق مؤسسي (مفيش برتقالي)، والشكل مضبوط على 1366×768، والقوايم معتمة.
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -105,7 +105,7 @@ const escapeAttr = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** نص القالب → HTML بفقرات، وكل {{حقل}} بيتحوّل لعلامة بتفضل مربوطة بالخانة. */
-/** فراغات مكتبة الصيغ (٤٧١ قالب): نقاط كتير أو قالب تاريخ نقطي — نفس تعبير
+/** فراغات مكتبة الصيغ (471 قالب): نقاط كتير أو قالب تاريخ نقطي — نفس تعبير
  *  `extractFields` بالحرف، عشان الترقيم يتطابق مع مفاتيح الخانات f1, f2… */
 const DOTTED_BLANK = /\.{4,}|\.\.-\.\.-\.{4}/g;
 
@@ -248,7 +248,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
   const [copied, setCopied] = useState(false);
-  /** بانل الخانات الجانبي: بيتطوى عشان الورقة تكبر على ١٣٦٦×٧٦٨. */
+  /** بانل الخانات الجانبي: بيتطوى عشان الورقة تكبر على 1366×768. */
   const [showFields, setShowFields] = useState(false);
   /** معاينة قبل الطباعة: الورقة زي ما هتطلع + زرار طباعة وزرار رجوع. */
   const [preview, setPreview] = useState<{ printHtml: string; previewHtml: string; sliceHtml: string; title: string; height: number; pageCount: number; slice: number } | null>(null);
@@ -301,7 +301,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   }, [values, userEdited, richEditor, editor?.template?.id]);
 
   // مقاس الورقة على الشاشة: بتتصغّر على قد ما المكان متاح، والقيمة بتتحسب
-  // من مقاس مساحة الورقة نفسها (مش من الشاشة) عشان تظبط على ١٣٦٦×٧٦٨.
+  // من مقاس مساحة الورقة نفسها (مش من الشاشة) عشان تظبط على 1366×768.
   useEffect(() => {
     if (!editor) return;
     const desk = deskRef.current;
@@ -310,7 +310,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
       const width = desk.clientWidth - 8;
       const height = desk.clientHeight - 8;
       if (width <= 0 || height <= 0) return;
-      // الورقة بتتعرض بمقاسها الحقيقي (٥٩٥px) — مش بتتصغّر عشان تدخل في
+      // الورقة بتتعرض بمقاسها الحقيقي (595px) — مش بتتصغّر عشان تدخل في
       // المساحة. لو المساحة أصغر، الورقة بتتزحلق جوه الإطار.
       setScale(1);
     };
@@ -462,7 +462,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
     header?: RequestHeader,
     paged?: { templateId?: string | null; values?: Record<string, string>; fromEditor?: boolean },
   ) => {
-    // قالب متعدد الصفحات (OFF-023): صفحات A4 صريحة، والطباعة تطلع ٣ صفحات.
+    // قالب متعدد الصفحات (OFF-023): صفحات A4 صريحة، والطباعة تطلع 3 صفحات.
     const pagedPages = paged?.templateId ? pagesFor(paged.templateId) : null;
     if (pagedPages) {
       const html = buildPagedDocument(

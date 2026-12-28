@@ -39,7 +39,7 @@ export const PAGED_CSS = `
 .rq-page .rq-office { font-size: 11px; font-weight: 700; }
 .rq-page .rq-cap, .rq-page .rq-addr, .rq-page .rq-tel { font-size: 7.5px; }
 .rq-page .rq-rule { border-top: 1.2pt solid #000; margin: 6px 0 10px; }
-/* خانة الهامش: بتبدأ ١٠مم تحت الترويسة وتنتهي ٩٠مم قبل آخر الصفحة —
+/* خانة الهامش: بتبدأ 10مم تحت الترويسة وتنتهي 90مم قبل آخر الصفحة —
    بنسب من ارتفاع الصفحة (12% ≈ ارتفاع الترويسة) مش أرقام ثابتة. */
 .rq-page .rq-margin { position: absolute; left: 6px; top: calc(9% + 10mm); bottom: 25%; width: 34px;
   border: 1pt solid #000; border-radius: 6px; padding: 6px 2px; text-align: center; font-size: 8.5px; line-height: 1.9; overflow: hidden; }
