@@ -31,7 +31,6 @@ const isMachineKeyFile = (name) => {
 };
 const isWorkPath = (rel) => /(^|\/)(backup-work|incoming|inspect|portable-work|restore-stage|restore-aside)-/.test(rel);
 
-const digestFile = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 function listFiles(root, base = root, out = []) {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
@@ -66,20 +65,83 @@ function checkPassword(password) {
 const { isSealedStoreText } = require('../server/sealedText.cjs');
 
 /** بيفك قفل المخزن بمفتاح الجهاز (نفس صيغة server.ts: sealStorePayload). */
-function openSealedStore(raw, storeKeyHex) {
-  if (!isSealedStoreText(raw)) return raw;
+function storeKeyOf(storeKeyHex) {
   const keyHex = String(storeKeyHex || '').trim();
   if (!/^[a-fA-F0-9]{64}$/.test(keyHex)) {
     throw new Error('مفتاح المخزن مش متاح للنسخة — النسخة دي هتطلع غير محمولة. اقفل البرنامج وافتحه تاني وجرب.');
   }
-  let box;
-  try { box = JSON.parse(raw); } catch { throw new Error('المخزن المقفول تالف: مش قادر أقرا محتواه.'); }
-  const decipher = crypto.createDecipheriv('aes-256-gcm', Buffer.from(keyHex, 'hex'), Buffer.from(String(box.iv), 'base64'));
-  decipher.setAuthTag(Buffer.from(String(box.tag), 'base64'));
-  return Buffer.concat([decipher.update(Buffer.from(String(box.data), 'base64')), decipher.final()]).toString('utf8');
+  return Buffer.from(keyHex, 'hex');
 }
 
-/** آخر نسخة في المجلد: الاسم والحجم والتاريخ — اللي شاشة الإعدادات بتعرضه. */
+/** أول بايتات الملف كنص — للتعريف من غير قراءة الملف كله. */
+function textPrefix(file, bytes = 64 * 1024) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buffer = Buffer.alloc(bytes);
+    const read = fs.readSync(fd, buffer, 0, bytes, 0);
+    return buffer.subarray(0, read).toString('utf8');
+  } finally { fs.closeSync(fd); }
+}
+
+const STORE_HEADER_BYTES = 8 * 1024;
+
+/**
+ * المخزن بيدخل الأرشيف مكشوف (بعد فك قفله بمفتاح الجهاز الحالي)، لأن القفل
+ * نفسه هو اللي بيمنع النسخة من إنها تكون محمولة. الفك هنا **على دفعات**:
+ * الهيدر صغير (iv/tag)، والبيانات بتتفك قطعة قطعة على القرص — فمخزن كبير
+ * مش بيتحمل في الذاكرة ولا مرة.
+ */
+async function unsealStoreToFile(source, target, storeKeyHex) {
+  const head = textPrefix(source, STORE_HEADER_BYTES);
+  if (!isSealedStoreText(head)) { fs.copyFileSync(source, target); return false; }
+  // الهيدر هو اللي قبل `"data"` (البيانات نفسها ممكن تكون أطول من اللي اتقرا).
+  const dataAt = head.indexOf('"data"');
+  let box = null;
+  if (dataAt > 0) {
+    try { box = JSON.parse(`${head.slice(0, dataAt).replace(/,\s*$/, '')}}`); } catch { box = null; }
+  }
+  if (!box || typeof box.iv !== 'string' || typeof box.tag !== 'string') {
+    throw new Error('المخزن المقفول تالف: مش قادر أقرا محتواه.');
+  }
+  const key = storeKeyOf(storeKeyHex);
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(box.iv, 'base64'));
+    decipher.setAuthTag(Buffer.from(box.tag, 'base64'));
+    // البيانات بتبدأ بعد `"data":"` — الموقع في النص هو نفسه في الملف (UTF-8 ASCII).
+    // أول حرف في البيانات: بعد `"data":"` — الموقع في الهيدر هو نفسه في الملف.
+    const bodyStart = head.indexOf(':', dataAt) + 2;
+    const fd = fs.openSync(source, 'r');
+    const output = fs.openSync(target, 'wx', 0o600);
+    try {
+      let position = bodyStart;
+      let leftover = '';
+      let closed = false;
+      const buffer = Buffer.allocUnsafe(1024 * 1024);
+      while (!closed) {
+        const read = fs.readSync(fd, buffer, 0, buffer.length, position);
+        if (!read) break;
+        position += read;
+        let text = leftover + buffer.subarray(0, read).toString('latin1');
+        const end = text.indexOf('"');
+        if (end >= 0) { text = text.slice(0, end); closed = true; }
+        const usable = text.length - (text.length % 4);
+        leftover = text.slice(usable);
+        if (usable > 0) {
+          const plain = decipher.update(Buffer.from(text.slice(0, usable), 'base64'));
+          if (plain.length) { let offset = 0; while (offset < plain.length) offset += fs.writeSync(output, plain, offset, plain.length - offset); }
+        }
+      }
+      if (!closed) throw new Error('المخزن المقفول تالف: مش قادر أقرا محتواه.');
+      const tail = decipher.final();
+      if (tail.length) { let offset = 0; while (offset < tail.length) offset += fs.writeSync(output, tail, offset, tail.length - offset); }
+    } finally {
+      fs.closeSync(fd);
+      fs.closeSync(output);
+    }
+  } finally { key.fill(0); }
+  return true;
+}
+
 function state({ folder }) {
   const result = { folder: String(folder || ''), lastBackup: null, passwordStored: false };
   if (!result.folder || !fs.existsSync(result.folder)) return result;
@@ -104,48 +166,87 @@ async function backup({ dataDir, folder, password, storeKeyHex, onProgress }) {
   // مجلد العمل في temp النظام، مش في مجلد النسخ: المجلد ده غالبًا متزامن مع
   // Google Drive، والمخزن المكشوف لازم ما يعديش عليه ولا للحظة.
   const work = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'laip-backup-work-'));
-  const stage = path.join(work, 'stage');
-  fs.mkdirSync(stage, { recursive: true });
   try {
     onProgress?.({ phase: 'copy', done: 0, total: 0 });
     const files = listFiles(dataDir);
-    let storePlain = false;
-    for (const rel of files) {
-      const source = path.join(dataDir, ...rel.split('/'));
-      const target = path.join(stage, ...rel.split('/'));
-      fs.mkdirSync(path.dirname(target), { recursive: true });
-      if (rel === STORE_FILE) {
-        // المخزن بيدخل مكشوف: القفل بمفتاح الجهاز هو اللي بيمنع النسخة من إنها
-        // تكون محمولة. الأرشيف نفسه مقفول بعبارة المرور.
-        const raw = fs.readFileSync(source, 'utf-8');
-        const plain = openSealedStore(raw, storeKeyHex);
-        fs.writeFileSync(target, plain, 'utf-8');
-        storePlain = true;
-      } else {
-        fs.copyFileSync(source, target);
-      }
-    }
+    // المخزن بيدخل مكشوف: القفل بمفتاح الجهاز هو اللي بيمنع النسخة من إنها
+    // تكون محمولة. الأرشيف نفسه مقفول بعبارة المرور. الفك على دفعات.
+    const hasStore = files.includes(STORE_FILE);
+    const storeTemp = hasStore ? path.join(work, 'store.plain.json') : '';
+    const storePlain = hasStore ? await unsealStoreToFile(path.join(dataDir, STORE_FILE), storeTemp, storeKeyHex) : false;
+    const sourceOf = (rel) => (rel === STORE_FILE && storePlain ? storeTemp : path.join(dataDir, ...rel.split('/')));
+    // مفيش نسخ وسيط على القرص ومفيش قراءة كاملة لأي ملف: الأرشيف بيتكتب من
+    // مصدره على دفعات، والبصمات بتتحسب وهو بيكتب.
+    const entries = files.map((rel) => ({ name: rel, path: sourceOf(rel) }));
     const manifest = {
       schema: SCHEMA,
       createdAt: new Date().toISOString(),
       storePlain,
       machineKeysIncluded: false,
-      files: files.map((rel) => ({ path: rel, sha256: digestFile(path.join(stage, ...rel.split('/'))) })),
+      files: [],
     };
-    fs.writeFileSync(path.join(stage, MANIFEST), JSON.stringify(manifest, null, 2), 'utf-8');
-    onProgress?.({ phase: 'zip', done: files.length, total: files.length });
+    // البيان آخر مدخل: بصمة كل ملف بتبقى معروفة ساعتها، فمفيش قراءة تانية للبيانات.
+    entries.push({
+      name: MANIFEST,
+      provide: (digests) => {
+        manifest.files = files.map((rel) => ({ path: rel, sha256: digests.get(rel).sha256 }));
+        return JSON.stringify(manifest, null, 2);
+      },
+    });
+    onProgress?.({ phase: 'zip', done: 0, total: files.length });
     const plainZip = path.join(work, 'plain.zip');
-    await zip.zipFromDirectory(stage, plainZip);
+    await zip.zipEntries(entries, plainZip, {
+      onProgress: (p) => onProgress?.({ phase: 'zip', done: p.files, total: p.total }),
+    });
     const name = `LegalAI-Pro-backup-${new Date().toISOString().slice(0, 10)}-${Date.now().toString(36)}.laip`;
     const outPath = path.join(folder, name);
     onProgress?.({ phase: 'seal', done: 0, total: 0 });
     await portable.seal({ zipPath: plainZip, outPath, passphrase: password });
+    // الأرشيف الأصلي مش محتاجينه بعد القفل: مسحه هنا بيوفّر مساحة النسخة كلها
+    // على القرص المؤقت قبل خطوة الفحص.
+    fs.rmSync(plainZip, { force: true });
     const sizeBytes = fs.statSync(outPath).size;
-    // فحص بعد الكتابة: الملف بيتفتح بنفس العبارة، والبيان جواه سليم.
-    const check = await inspect({ archivePath: outPath, password });
+    // فحص بعد الكتابة: الملف بيتفتح بنفس العبارة، وكل بصمة جواه مطابقة للبيان —
+    // من غير ما نستخرج ٣ جيجا على القرص عشان نتأكد.
+    const check = await verifySealedArchive({ archivePath: outPath, password, work });
     return { ok: true, file: outPath, name, sizeBytes, records: check.files, createdAt: manifest.createdAt, portable: check.portable };
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/**
+ * فحص الأرشيف بعبارة المرور: بيفتحه، وبيقرا كل مدخل على دفعات ويقارن بصمته
+ * بالبيان. مفيش استخراج على القرص ومفيش مدخل بيتحمل في الذاكرة.
+ */
+async function verifySealedArchive({ archivePath, password, work }) {
+  const plain = path.join(work, `verify-${crypto.randomUUID()}.zip`);
+  await portable.openArchive({ archivePath, outPath: plain, passphrase: password });
+  try {
+    const { digests, contents, previews } = await zip.digestArchive(plain, { read: [MANIFEST], readPrefix: [STORE_FILE] });
+    const raw = contents.get(MANIFEST);
+    if (!raw) throw new Error('الملف ده مش نسخة احتياطية للبرنامج.');
+    const manifest = JSON.parse(raw.toString('utf8'));
+    let bad = 0;
+    for (const entry of manifest.files || []) {
+      const found = digests.get(String(entry.path));
+      if (!found || found.sha256 !== entry.sha256) bad += 1;
+    }
+    if (bad > 0) throw new Error(`النسخة فيها ${bad} ملف مش مطابق لبصمته — مش بنسترجع منها.`);
+    if (digests.size !== (manifest.files || []).length + 1) throw new Error('النسخة فيها ملفات مش موجودة في البيان.');
+    const names = [...digests.keys()];
+    const containsMachineKeys = names.some((rel) => isMachineKeyFile(path.basename(rel)));
+    const storeSealed = previews.has(STORE_FILE) ? isSealedStoreText(previews.get(STORE_FILE).toString('utf8')) : false;
+    return {
+      files: (manifest.files || []).length,
+      createdAt: manifest.createdAt,
+      schema: String(manifest.schema || 'legalai-tauri-backup-v1'),
+      containsMachineKeys,
+      storeSealed,
+      portable: !containsMachineKeys && !storeSealed,
+    };
+  } finally {
+    fs.rmSync(plain, { force: true });
   }
 }
 
@@ -154,6 +255,9 @@ function storeCounts(stage) {
   try {
     const file = path.join(stage, STORE_FILE);
     if (!fs.existsSync(file)) return null;
+    // معاينة الأعداد محتاجة المخزن كـJSON. مخزن ضخم مش بيتحمل في الذاكرة عشان
+    // شاشة معاينة: بنقول «مفيش أعداد» والاستعادة نفسها مابتتأثرش.
+    if (fs.statSync(file).size > 256 * 1024 * 1024) return null;
     const raw = fs.readFileSync(file, 'utf-8');
     if (isSealedStoreText(raw)) return null;
     const db = JSON.parse(raw);
@@ -190,21 +294,23 @@ async function inspect({ archivePath, password, keep = false, allowLegacyMachine
     }
     const stage = path.join(work, 'stage');
     fs.mkdirSync(stage, { recursive: true });
-    await zip.expandZipSafely(plain, stage);
+    // فك الأرشيف على دفعات: كل مدخل بيتكتب وهو بيتفك، وبصمته بتتحسب في نفس
+    // المرور — فمفيش قراءة تانية لكل ملف بعد الاستخراج.
+    const { digests } = await zip.extractArchive(plain, stage);
     const manifestPath = path.join(stage, MANIFEST);
     if (!fs.existsSync(manifestPath)) throw new Error('الملف ده مش نسخة احتياطية للبرنامج.');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
     let bad = 0;
     for (const entry of manifest.files || []) {
-      const full = path.join(stage, ...String(entry.path).split('/'));
-      if (!fs.existsSync(full) || digestFile(full) !== entry.sha256) bad += 1;
+      const found = digests.get(String(entry.path));
+      if (!found || found.sha256 !== entry.sha256) bad += 1;
     }
     if (bad > 0) throw new Error(`النسخة فيها ${bad} ملف مش مطابق لبصمته — مش بنسترجع منها.`);
     // محمولة = مفيش أي مفتاح جهاز جوه الأرشيف، والمخزن مش مقفول بمفتاح جهاز.
-    const all = listAllFiles(stage);
-    const containsMachineKeys = all.some((rel) => isMachineKeyFile(path.basename(rel)));
-    const storeRaw = fs.existsSync(path.join(stage, STORE_FILE)) ? fs.readFileSync(path.join(stage, STORE_FILE), 'utf-8') : '';
-    const storeSealed = isSealedStoreText(storeRaw);
+    const names = [...digests.keys()];
+    const containsMachineKeys = names.some((rel) => isMachineKeyFile(path.basename(rel)));
+    const storeFile = path.join(stage, STORE_FILE);
+    const storeSealed = fs.existsSync(storeFile) ? isSealedStoreText(textPrefix(storeFile)) : false;
     const isPortable = !containsMachineKeys && !storeSealed;
     // الأرشيف القديم بيتوقف هنا مش عند الاستعادة: الشاشة ما تعرضش «استعادة»
     // لملف مش هيفتح على جهاز تاني، والرسالة تقول السبب.
@@ -265,17 +371,20 @@ async function sealAside(asideDir, passphrase) {
     const stage = path.join(work, 'stage');
     fs.mkdirSync(stage, { recursive: true });
     const files = listAllFiles(asideDir);
+    const digests = new Map();
     for (const rel of files) {
       const target = path.join(stage, ...rel.split('/'));
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.copyFileSync(path.join(asideDir, ...rel.split('/')), target);
+      // البصمة على دفعات: ملف كبير في المجلد الجانبي مش بيتحمل في الذاكرة.
+      digests.set(rel, await zip.digestFile(target));
     }
     const manifest = {
       schema: 'legalai-tauri-rollback-v1',
       createdAt: new Date().toISOString(),
       storePlain: false,
       machineKeysIncluded: true,
-      files: files.map((rel) => ({ path: rel, sha256: digestFile(path.join(stage, ...rel.split('/'))) })),
+      files: files.map((rel) => ({ path: rel, sha256: digests.get(rel).sha256 })),
     };
     fs.writeFileSync(path.join(stage, MANIFEST), JSON.stringify(manifest, null, 2), 'utf-8');
     const plainZip = path.join(work, 'aside.zip');
@@ -286,13 +395,13 @@ async function sealAside(asideDir, passphrase) {
     fs.mkdirSync(verify, { recursive: true });
     const reopened = path.join(work, 'reopened.zip');
     await portable.openArchive({ archivePath: outPath, outPath: reopened, passphrase });
-    await zip.expandZipSafely(reopened, verify);
+    const { digests: sealed } = await zip.expandZipSafely(reopened, verify);
     const backManifest = JSON.parse(fs.readFileSync(path.join(verify, MANIFEST), 'utf-8'));
     const listed = new Set((backManifest.files || []).map((e) => String(e.path)));
     if (listed.size !== files.length) throw new Error('الأرشيف المقفول للحالة القديمة مش كامل');
     for (const entry of backManifest.files || []) {
-      const full = path.join(verify, ...String(entry.path).split('/'));
-      if (!fs.existsSync(full) || digestFile(full) !== entry.sha256) {
+      const found = sealed.get(String(entry.path));
+      if (!found || found.sha256 !== entry.sha256) {
         throw new Error(`ملف مش مطابق في أرشيف الحالة القديمة: ${entry.path}`);
       }
     }
