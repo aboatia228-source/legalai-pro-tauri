@@ -121,10 +121,10 @@ export function booksDirIfPresent(): string | null {
 }
 
 export function booksAvailable(): boolean {
-  return open() !== null;
+  return openBooksIndex() !== null;
 }
 
-function open(): BooksState | null {
+function openBooksIndex(): BooksState | null {
   if (state !== undefined) return state;
   const dir = booksDirIfPresent();
   if (!dir) {
@@ -165,12 +165,12 @@ export function closeBooks(): void {
 }
 
 export function bookCatalogue(): BookInfo[] {
-  const current = open();
+  const current = openBooksIndex();
   return current ? current.manifest.books : [];
 }
 
 export function booksStats(): BookManifest['totals'] | null {
-  const current = open();
+  const current = openBooksIndex();
   return current ? current.manifest.totals : null;
 }
 
@@ -299,7 +299,7 @@ function citationFor(book: BookInfo, record: PageRecord): string {
  */
 export function searchBooks(terms: string[], options: { limit?: number; minTerms?: number } = {}): BookHit[] {
   try {
-    const current = open();
+    const current = openBooksIndex();
     if (!current) return [];
     const limit = Math.max(1, Math.min(8, options.limit ?? 3));
     const totalPages = current.manifest.totals.pages;
@@ -379,7 +379,7 @@ export function searchBooks(terms: string[], options: { limit?: number; minTerms
 /** أول صفحة مفهرسة في الكتاب — الشاشة بتفتح الكتاب عليها بدل ما تخمّن. */
 export function bookFirstPage(bookKey: string): number {
   try {
-    const current = open();
+    const current = openBooksIndex();
     if (!current) return 0;
     const book = current.manifest.books.find((item) => item.key === bookKey);
     if (!book || !book.indexedPages) return 0;
@@ -399,7 +399,7 @@ export function bookFirstPage(bookKey: string): number {
 /** صفحة كتاب بعينها، لفتح الاستشهاد من المكتبة. */
 export function getBookPage(bookKey: string, page: number): BookHit | null {
   try {
-    const current = open();
+    const current = openBooksIndex();
     if (!current) return null;
     const bookIdx = current.manifest.books.findIndex((book) => book.key === bookKey);
     if (bookIdx < 0) return null;

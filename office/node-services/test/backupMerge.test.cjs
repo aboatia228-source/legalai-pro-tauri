@@ -77,9 +77,9 @@ test('the quick copy and the full encrypted archive both work, independently, in
   // الكاملة بتفتح بالعبارة وحدها من غير أي مفتاح جهاز.
   const checkDir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-'));
   const check = path.join(checkDir, 'open.zip');
-  await portable.open({ archivePath: fullFile, outPath: check, passphrase: PHRASE });
+  await portable.openArchive({ archivePath: fullFile, outPath: check, passphrase: PHRASE });
   assert.ok(fs.statSync(check).size > 0);
-  await assert.rejects(() => portable.open({ archivePath: fullFile, outPath: `${check}.bad`, passphrase: 'عبارة-غلط-طويلة-12' }), /عبارة المرور/);
+  await assert.rejects(() => portable.openArchive({ archivePath: fullFile, outPath: `${check}.bad`, passphrase: 'عبارة-غلط-طويلة-12' }), /عبارة المرور/);
   assert.equal(fs.existsSync(`${check}.bad`), false, 'عبارة غلط ما تسيبش ملف');
 
   // الاستعادة من الاتنين من نفس الشاشة: السريعة تفتح من غير عبارة، والكاملة بالعبارة.

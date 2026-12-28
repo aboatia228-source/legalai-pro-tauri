@@ -22,7 +22,7 @@ const PORTABLE_NAME = /^LegalAI-Pro-full-\d{4}-\d{2}-\d{2}\.laip$/;
 const KEEP_PORTABLE = 3;
 const blank = () => ({ lastRunAt: '', lastOkAt: '', localDay: '', sizeBytes: 0, file: '', counts: null, error: '' });
 const defaults = () => ({ localFolder: '', offsiteFolder: '', offsiteEnabled: false, passphraseWarningSeen: false });
-const errorText = (e, fallback) => e && typeof e.message === 'string' && /[\u0600-\u06ff]/.test(e.message) && !/[\r\n]/.test(e.message) ? e.message : fallback;
+const arabicErrorText = (e, fallback) => e && typeof e.message === 'string' && /[\u0600-\u06ff]/.test(e.message) && !/[\r\n]/.test(e.message) ? e.message : fallback;
 
 const dateKey = (d = new Date()) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 const folderAvailable = (name) => { try { return name && fs.statSync(name).isDirectory(); } catch { return false; } };
@@ -321,7 +321,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
         if (localTemporary) dropTemp(localTemporary);
         localTemporary = undefined;
       } else {
-        status.local.error = errorText(e, 'النسخ أو التحقق ما كملش. آخر نسخة سليمة لسه موجودة.');
+        status.local.error = arabicErrorText(e, 'النسخ أو التحقق ما كملش. آخر نسخة سليمة لسه موجودة.');
       }
       localPath = undefined;
     }
@@ -349,7 +349,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
         status.offsite = { ...status.offsite, lastOkAt: stamp, localDay: today, sizeBytes: bytes, file: encryptedName, error: '' };
         try { prune(folder, KEEP_OFFSITE, ENCRYPTED_NAME); } catch { status.offsite.error = 'الملف المشفر سليم، لكن حذف النسخ الخارجية القديمة ما كملش.'; }
       }
-    } catch (e) { status.offsite.error = errorText(e, 'النسخة المشفرة ما اتحفظتش في المجلد المختار.'); }
+    } catch (e) { status.offsite.error = arabicErrorText(e, 'النسخة المشفرة ما اتحفظتش في المجلد المختار.'); }
     finally {
       busy = false;
       for (const file of [localTemporary, offsiteTemporary, work]) dropTemp(file);
@@ -417,7 +417,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
       // تحقق من غير فك على القرص: بنفك التشفير لملف مضغوط واحد، وبنقارن
       // بصمة كل ملف بالبيان. مفيش استخراج ولا تنفيذ لأي حاجة.
       const checkZip = path.join(work, 'check.zip');
-      await portable.open({ archivePath: pending, outPath: checkZip, passphrase });
+      await portable.openArchive({ archivePath: pending, outPath: checkZip, passphrase });
       const check = await verifyArchive(checkZip, work);
       const bytes = fs.statSync(pending).size;
       const documents = (check.editions || []).reduce((sum, edition) => sum + (edition.inventory?.files || [])
@@ -431,7 +431,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
     } catch (e) {
       status.portable.error = cancelled
         ? 'اتلغت النسخة. مفيش ملف اتحفظ، والنسخة القديمة زي ما هي.'
-        : errorText(e, 'النسخة الكاملة ما اتحفظتش. آخر نسخة سليمة لسه موجودة.');
+        : arabicErrorText(e, 'النسخة الكاملة ما اتحفظتش. آخر نسخة سليمة لسه موجودة.');
       dropTemp(pending);
     } finally {
       busy = false;
@@ -455,7 +455,7 @@ function makeBackupService({ appData, home, storage, zip = winZip, isolatedApp =
           throw new Error('النسخة الكاملة دي مشفرة بعبارة مرور. اكتب العبارة اللي عملت بيها النسخة.');
         }
         const inner = path.join(work, 'inner.zip');
-        await portable.open({ archivePath: archive, outPath: inner, passphrase });
+        await portable.openArchive({ archivePath: archive, outPath: inner, passphrase });
         source = inner;
         unlockPhrase = passphrase;
       }

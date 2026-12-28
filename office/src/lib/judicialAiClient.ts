@@ -1,6 +1,7 @@
 import { CaseItem, Client, DocumentItem, ExecutionItem, NoteItem, Session } from '../types';
 import { getLocalPdfBlob } from '../utils/documentScanner/localPdfStore';
 import { getHubBaseUrl, isNativeShell, isOfficeHostEdition } from './hubEndpoint';
+import { asString } from './text';
 
 export type AiDraftMode = 'full_draft' | 'defenses_enrich' | 'refine_text' | 'rebuttal';
 
@@ -371,7 +372,6 @@ async function postAiEndpoint<T>(url: string, payload: unknown, signal?: AbortSi
   return data as T;
 }
 
-const asText = (value: unknown): string => (typeof value === 'string' ? value : value == null ? '' : String(value));
 
 const asRecord = (value: unknown): Record<string, any> =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, any>) : {};
@@ -385,56 +385,56 @@ function missingPayloadMessage(what: string): string {
 function normalizeJudicialDraft(value: unknown): AiJudicialDraftResult {
   const source = asRecord(value);
   return {
-    suggestedTitle: asText(source.suggestedTitle),
-    marginTitle: asText(source.marginTitle) || asText(source.suggestedTitle),
-    subjectBody: asText(source.subjectBody),
-    requestsBody: asText(source.requestsBody),
-    legalArticles: asText(source.legalArticles),
+    suggestedTitle: asString(source.suggestedTitle),
+    marginTitle: asString(source.marginTitle) || asString(source.suggestedTitle),
+    subjectBody: asString(source.subjectBody),
+    requestsBody: asString(source.requestsBody),
+    legalArticles: asString(source.legalArticles),
     defenses: asArray(source.defenses).map((defense) => {
       const item = asRecord(defense);
       return {
-        title: asText(item.title),
-        type: asText(item.type),
-        legalBasis: asText(item.legalBasis),
-        explanation: asText(item.explanation),
+        title: asString(item.title),
+        type: asString(item.type),
+        legalBasis: asString(item.legalBasis),
+        explanation: asString(item.explanation),
       };
     }),
-    refinementNotes: asArray(source.refinementNotes).map((note) => asText(note)),
+    refinementNotes: asArray(source.refinementNotes).map((note) => asString(note)),
   };
 }
 
 function normalizeCaseAnalysis(value: unknown): CaseAnalysisReport {
   const source = asRecord(value);
   return {
-    executiveSummary: asText(source.executiveSummary),
-    legalQualification: asText(source.legalQualification),
-    strengthPoints: asArray(source.strengthPoints).map((point) => asText(point)),
+    executiveSummary: asString(source.executiveSummary),
+    legalQualification: asString(source.legalQualification),
+    strengthPoints: asArray(source.strengthPoints).map((point) => asString(point)),
     gapsAndRisks: asArray(source.gapsAndRisks).map((risk) => {
       const item = asRecord(risk);
       return {
-        severity: asText(item.severity),
-        title: asText(item.title),
-        detail: asText(item.detail),
-        remedy: asText(item.remedy),
+        severity: asString(item.severity),
+        title: asString(item.title),
+        detail: asString(item.detail),
+        remedy: asString(item.remedy),
       };
     }),
     recommendedDefenses: asArray(source.recommendedDefenses).map((defense) => {
       const item = asRecord(defense);
       return {
-        title: asText(item.title),
-        type: asText(item.type),
-        legalBasis: asText(item.legalBasis),
-        argumentText: asText(item.argumentText),
+        title: asString(item.title),
+        type: asString(item.type),
+        legalBasis: asString(item.legalBasis),
+        argumentText: asString(item.argumentText),
       };
     }),
-    missingDocuments: asArray(source.missingDocuments).map((item) => asText(item)),
+    missingDocuments: asArray(source.missingDocuments).map((item) => asString(item)),
     urgentActions: asArray(source.urgentActions).map((action) => {
       const item = asRecord(action);
       return {
-        title: asText(item.title),
-        suggestedType: asText(item.suggestedType),
-        suggestedDate: asText(item.suggestedDate),
-        detail: asText(item.detail),
+        title: asString(item.title),
+        suggestedType: asString(item.suggestedType),
+        suggestedDate: asString(item.suggestedDate),
+        detail: asString(item.detail),
       };
     }),
   };
@@ -445,29 +445,29 @@ function normalizeDeadlinesResult(value: unknown): DeadlineAndPrecedentResult {
   const deadline = asRecord(source.deadlineCalculation);
   const reminder = asRecord(source.recommendedReminder);
   return {
-    title: asText(source.title),
+    title: asString(source.title),
     deadlineCalculation: {
       hasDeadline: Boolean(deadline.hasDeadline),
       legalDays: Number.isFinite(Number(deadline.legalDays)) ? Number(deadline.legalDays) : 0,
-      calculatedLastDate: asText(deadline.calculatedLastDate),
-      statusLabel: asText(deadline.statusLabel),
-      governingRule: asText(deadline.governingRule),
-      distanceAndHolidayNote: asText(deadline.distanceAndHolidayNote),
+      calculatedLastDate: asString(deadline.calculatedLastDate),
+      statusLabel: asString(deadline.statusLabel),
+      governingRule: asString(deadline.governingRule),
+      distanceAndHolidayNote: asString(deadline.distanceAndHolidayNote),
     },
     principles: asArray(source.principles).map((principle) => {
       const item = asRecord(principle);
       return {
-        courtName: asText(item.courtName),
-        principleTitle: asText(item.principleTitle),
-        summary: asText(item.summary),
-        citationNote: asText(item.citationNote),
+        courtName: asString(item.courtName),
+        principleTitle: asString(item.principleTitle),
+        summary: asString(item.summary),
+        citationNote: asString(item.citationNote),
       };
     }),
-    practicalSteps: asArray(source.practicalSteps).map((step) => asText(step)),
+    practicalSteps: asArray(source.practicalSteps).map((step) => asString(step)),
     recommendedReminder: {
-      title: asText(reminder.title),
-      suggestedDate: asText(reminder.suggestedDate),
-      actionText: asText(reminder.actionText),
+      title: asString(reminder.title),
+      suggestedDate: asString(reminder.suggestedDate),
+      actionText: asString(reminder.actionText),
     },
   };
 }
@@ -477,21 +477,21 @@ function normalizeAssistantChat(value: unknown): AiAssistantChatResponse {
   const draftIntent = asRecord(source.draftIntent);
   const noteDraft = asRecord(source.noteDraft);
   return {
-    reply: asText(source.reply),
-    suggestedTab: asText(source.suggestedTab),
+    reply: asString(source.reply),
+    suggestedTab: asString(source.suggestedTab),
     draftIntent: {
       hasDraft: Boolean(draftIntent.hasDraft),
-      category: asText(draftIntent.category),
-      title: asText(draftIntent.title),
-      facts: asText(draftIntent.facts),
-      requests: asText(draftIntent.requests),
+      category: asString(draftIntent.category),
+      title: asString(draftIntent.title),
+      facts: asString(draftIntent.facts),
+      requests: asString(draftIntent.requests),
     },
     noteDraft: {
       hasNote: Boolean(noteDraft.hasNote),
-      title: asText(noteDraft.title),
-      content: asText(noteDraft.content),
+      title: asString(noteDraft.title),
+      content: asString(noteDraft.content),
     },
-    followUpPrompts: asArray(source.followUpPrompts).map((prompt) => asText(prompt)),
+    followUpPrompts: asArray(source.followUpPrompts).map((prompt) => asString(prompt)),
   };
 }
 

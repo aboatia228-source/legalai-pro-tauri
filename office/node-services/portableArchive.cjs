@@ -65,7 +65,7 @@ async function seal({ zipPath, outPath, passphrase, onProgress, shouldCancel }) 
 }
 
 /** بيفتح الأرشيف المحمول ويرجّع ZIP على القرص. عبارة غلط = فشل واضح. */
-async function open({ archivePath, outPath, passphrase, onProgress, shouldCancel }) {
+async function openArchive({ archivePath, outPath, passphrase, onProgress, shouldCancel }) {
   const fd = fs.openSync(archivePath, 'r');
   try {
     const head = Buffer.alloc(MAGIC.length + 4 + SALT_BYTES + IV_BYTES);
@@ -122,4 +122,4 @@ async function open({ archivePath, outPath, passphrase, onProgress, shouldCancel
   }
 }
 
-module.exports = { seal, open, MAGIC, VERSION };
+module.exports = { seal, openArchive, MAGIC, VERSION };

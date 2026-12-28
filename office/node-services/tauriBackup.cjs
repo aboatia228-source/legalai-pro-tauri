@@ -183,7 +183,7 @@ async function inspect({ archivePath, password, keep = false, allowLegacyMachine
   try {
     const plain = path.join(work, 'plain.zip');
     try {
-      await portable.open({ archivePath, outPath: plain, passphrase: password });
+      await portable.openArchive({ archivePath, outPath: plain, passphrase: password });
     } catch (err) {
       if (process.env.LEGALAI_DEBUG_INSPECT) throw err;
       throw new Error('عبارة المرور مش صح، أو الملف اتغيّر بعد ما اتعمل. مفيش حاجة اتلمست في المكتب.');
@@ -285,7 +285,7 @@ async function sealAside(asideDir, passphrase) {
     const verify = path.join(work, 'verify');
     fs.mkdirSync(verify, { recursive: true });
     const reopened = path.join(work, 'reopened.zip');
-    await portable.open({ archivePath: outPath, outPath: reopened, passphrase });
+    await portable.openArchive({ archivePath: outPath, outPath: reopened, passphrase });
     await zip.expandZipSafely(reopened, verify);
     const backManifest = JSON.parse(fs.readFileSync(path.join(verify, MANIFEST), 'utf-8'));
     const listed = new Set((backManifest.files || []).map((e) => String(e.path)));

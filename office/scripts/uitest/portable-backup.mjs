@@ -139,7 +139,7 @@ cell('٤) الحالة القديمة بتتحفظ مقفولة بعبارة ا�
     if (!fs.existsSync(path.join(inside.stage, 'extra.txt'))) throw new Error('محتوى الحالة القديمة مش جوه الأرشيف');
     if (!fs.existsSync(path.join(inside.stage, '.office_sync_db.json'))) throw new Error('المخزن القديم مش جوه الأرشيف');
     let openedWithoutPass = false;
-    try { await portable.open({ archivePath: res.previousStoreKeptAt, outPath: path.join(root, 'nope.zip'), passphrase: 'غلط-غلط-غلط-غلط' }); } catch { openedWithoutPass = true; }
+    try { await portable.openArchive({ archivePath: res.previousStoreKeptAt, outPath: path.join(root, 'nope.zip'), passphrase: 'غلط-غلط-غلط-غلط' }); } catch { openedWithoutPass = true; }
     if (!openedWithoutPass) throw new Error('أرشيف الحالة القديمة اتفتح بعبارة غلط');
   } finally {
     fs.rmSync(inside.workDir, { recursive: true, force: true });
@@ -208,7 +208,7 @@ cell('٧) نفس الأرشيف القديم على نفس الجهاز (بمو�
 cell('٨) الأرشيف مش مقروء من غير عبارة المرور', async () => {
   const out = path.join(root, 'should-not-exist.zip');
   let failed = false;
-  try { await portable.open({ archivePath, outPath: out, passphrase: 'مش-العبارة-الصح-خالص' }); }
+  try { await portable.openArchive({ archivePath, outPath: out, passphrase: 'مش-العبارة-الصح-خالص' }); }
   catch { failed = true; }
   if (!failed) throw new Error('الأرشيف اتفتح بعبارة غلط');
   if (fs.existsSync(out)) throw new Error('ملف فك التشفير اتكتب');

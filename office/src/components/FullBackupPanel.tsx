@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { withCeiling } from '../lib/withCeiling';
 import { formatFileSize as size, formatWhen as when, formatNumber } from '../lib/format';
 import { Archive, FolderOpen, ShieldAlert } from 'lucide-react';
+import { BACKUP_STATE_CHANGED_EVENT, notifyBackupChange } from '../lib/backupEvents';
 
 export type BackupCounts = { clients: number; cases: number; sessions: number; finance: number };
 type CopyStatus = { lastOkAt: string; lastRunAt: string; sizeBytes: number; counts: BackupCounts | null; error: string };
@@ -74,12 +75,11 @@ export function useBackupState(api?: FullBackupAPI) {
       });
     refresh();
     const interval = window.setInterval(refresh, 60_000);
-    window.addEventListener('legalai-backup-state-changed', refresh);
-    return () => { disposed = true; window.clearInterval(interval); window.removeEventListener('legalai-backup-state-changed', refresh); };
+    window.addEventListener(BACKUP_STATE_CHANGED_EVENT, refresh);
+    return () => { disposed = true; window.clearInterval(interval); window.removeEventListener(BACKUP_STATE_CHANGED_EVENT, refresh); };
   }, [api]);
   return { state, setState, error };
 }
-const notifyBackupChange = () => window.dispatchEvent(new Event('legalai-backup-state-changed'));
 export function BackupBanner({ state, onSettings }: { state: BackupState | null; onSettings: () => void }) {
   if (!state) return null;
   const folder = state.destination?.folder ?? state.config?.localFolder ?? '';

@@ -17,6 +17,7 @@
  */
 import http from 'http';
 import https from 'https';
+import { postJson, type HttpReply } from '../lib/httpJson';
 
 export type AiProvider = 'ollama' | 'openai';
 
@@ -138,11 +139,13 @@ function buildMessages(request: AiGenerateRequest): AiMessage[] {
   return messages;
 }
 
-function postJson(
+/** إرسال POST عبر node:http — الواجهة بتستخدم fetch، والخادم ده. */
+function sendOverNodeHttp(
   url: string,
-  payload: unknown,
+  body: string,
+  headers: Record<string, string>,
   timeoutMs: number
-): Promise<{ status: number; body: string }> {
+): Promise<HttpReply> {
   return new Promise((resolve, reject) => {
     let parsed: URL;
     try {
@@ -152,7 +155,7 @@ function postJson(
       return;
     }
     const client = parsed.protocol === 'https:' ? https : http;
-    const data = Buffer.from(JSON.stringify(payload), 'utf-8');
+    const data = Buffer.from(body, 'utf-8');
 
     const req = client.request(
       {
@@ -160,7 +163,7 @@ function postJson(
         port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
         path: `${parsed.pathname}${parsed.search}`,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Content-Length': data.length },
+        headers: { ...headers, 'Content-Length': data.length },
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -246,6 +249,7 @@ export async function generateText(
 
   if (config.provider === 'ollama') {
     const { status, body } = await postJson(
+      sendOverNodeHttp,
       `${config.baseUrl}/api/chat`,
       {
         model,
@@ -266,6 +270,7 @@ export async function generateText(
   }
 
   const { status, body } = await postJson(
+    sendOverNodeHttp,
     `${config.baseUrl}/v1/chat/completions`,
     { model, messages, temperature, max_tokens: maxTokens, stream: false },
     config.timeoutMs

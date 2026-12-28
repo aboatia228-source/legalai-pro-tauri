@@ -11,6 +11,7 @@ import type {
   AuditLogEntry,
 } from '../types';
 import { hubHeaders, readHubIdentity } from '../auth/hubClient';
+import { errorText } from './errors';
 
 /**
  * كل نداءات الشبكة في هذا الملف تحمل هوية هذا الجهاز (معرّف الجهاز + توكن الربط)،
@@ -381,11 +382,6 @@ export function folderFromBackupState(state: unknown): string {
   const value = state as any;
   const candidate = value.destination?.folder ?? value.config?.localFolder ?? '';
   return typeof candidate === 'string' ? candidate.trim() : '';
-}
-
-function errorText(error: unknown, fallback: string): string {
-  const message = String((error as Error)?.message || error || '').trim();
-  return message || fallback;
 }
 
 export async function pickBackupFolder(current?: string): Promise<BackupFolderPick> {

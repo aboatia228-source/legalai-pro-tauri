@@ -6,6 +6,8 @@
  * ولو الهب مش متاح (جهاز مش مربوط، أو نسخة تجريبية) القسم بيختفي وما بيكسرش الشاشة.
  */
 
+import { postJson, sendJsonOverFetch } from '../httpJson';
+
 export interface LibraryBook {
   key: string;
   title: string;
@@ -35,23 +37,18 @@ export interface BookPage {
   ocrWeak: boolean;
 }
 
-async function postJson<T>(path: string, payload: unknown): Promise<T> {
-  const response = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  const raw = await response.text().catch(() => '');
+async function requestJson<T>(path: string, payload: unknown): Promise<T> {
+  const { status, body } = await postJson(sendJsonOverFetch, path, payload);
   let data: any = null;
-  if (raw) {
+  if (body) {
     try {
-      data = JSON.parse(raw);
+      data = JSON.parse(body);
     } catch {
       data = null;
     }
   }
-  if (!response.ok) {
-    throw new Error(String(data?.message || data?.error || `HTTP ${response.status}`));
+  if (status < 200 || status >= 300) {
+    throw new Error(String(data?.message || data?.error || `HTTP ${status}`));
   }
   return data as T;
 }
@@ -59,7 +56,7 @@ async function postJson<T>(path: string, payload: unknown): Promise<T> {
 /** فهرس الكتب اللي دخلت الموسوعة. بيرجع [] لو الهب مش متاح — مش استثناء. */
 export async function fetchLibraryBooks(): Promise<LibraryBook[]> {
   try {
-    const data = await postJson<{ books?: LibraryBook[] }>('/api/assistant/books', {});
+    const data = await requestJson<{ books?: LibraryBook[] }>('/api/assistant/books', {});
     return Array.isArray(data?.books) ? data.books : [];
   } catch {
     return [];
@@ -70,7 +67,7 @@ export async function fetchLibraryBooks(): Promise<LibraryBook[]> {
 export async function fetchBookPage(bookKey: string, page: number): Promise<BookPage | null> {
   const id = `bk:${bookKey}:${Math.max(1, Math.round(Number(page) || 1))}`;
   try {
-    const data = await postJson<{ document?: any }>('/api/assistant/document', { id });
+    const data = await requestJson<{ document?: any }>('/api/assistant/document', { id });
     const doc = data?.document;
     if (!doc || typeof doc.text !== 'string') return null;
     return {

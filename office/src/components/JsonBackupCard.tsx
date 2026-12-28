@@ -2,6 +2,8 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, HardDriveDownload, FolderOpen, Upload } from 'lucide-react';
 import { formatFileSize as size, formatWhen as when, formatNumber } from '../lib/format';
 import { createLocalBackup, fetchMeshConfig, listLocalBackups, openBackupDirectory, pickBackupFolder, saveMeshConfig } from '../lib/meshLinkClient';
+import { asText } from '../lib/text';
+import { notifyBackupChange } from '../lib/backupEvents';
 import type { LocalBackupInfo } from '../types';
 
 /**
@@ -24,12 +26,10 @@ function clean(message: string) {
   return message.replace(/^[A-Z][A-Z_]+:\s*/, '').replace(/^Error invoking remote method [^:]*: (Error: )?/, '');
 }
 
-// الحالة في الشاشة نص دايمًا. الغلاف بيرجّع حالة نسخة كاملة من اختيار المجلد،
+// الحالة في الشاشة نص دايمًا (asText): الغلاف بيرجّع حالة نسخة كاملة من اختيار المجلد،
 // ولو دخلت زي ما هي في الحالة بتترسم كنص، React بيشيل الشاشة كلها.
-const asText = (value: unknown) => (typeof value === 'string' ? value : '');
 
-// سطح النسخة الكاملة تحت بيقرا نفس الحدث ده، فأي اختيار مجلد يوصله فورًا.
-const notifyBackupChange = () => window.dispatchEvent(new Event('legalai-backup-state-changed'));
+// سطح النسخة الكاملة تحت بيقرا نفس الحدث ده (notifyBackupChange)، فأي اختيار مجلد يوصله فورًا.
 
 
 export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNotify, initialBackups, initialFolder }: {
