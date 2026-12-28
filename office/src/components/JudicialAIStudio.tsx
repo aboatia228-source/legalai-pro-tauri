@@ -20,6 +20,7 @@ import {
   RefreshCw,
   FileEdit,
   Eye,
+  EyeOff,
   UserPlus,
   Trash2,
   SlidersHorizontal,
@@ -53,6 +54,7 @@ import { APP_LOGO_DATA_URI, APP_LOGO_PRINT_DATA_URI } from '../lib/appLogo';
 import { FORM_LOGO_DATA_URI, FORM_WATERMARK_DATA_URI } from '../lib/docx/formAssets';
 import { PleadingWordEditor, WORD_TOOLBAR_SLOT_ID } from './PleadingWordEditor';
 import { WordCanvas } from './document/WordCanvas';
+import { loadDocSettings, saveDocSettings } from '../lib/studio/docSettings';
 import { PleadingDesignPanel } from './PleadingDesignPanel';
 import { PAPER_POINTS, loadDesign, ptToPx, saveDesign } from '../lib/docx/design';
 import type { PleadingDesign } from '../lib/docx/design';
@@ -242,6 +244,9 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
   // تنسيق حر مثل الوورد: المتن مستند واحد ينسّقه كما يشاء، والملف ينزل .docx بنفس التنسيق
   const [isWordMode, setIsWordMode] = useState<boolean>(false);
+  /** إعدادات المستند (الهامش مخفي/نصه) — بتتحفظ مع المستند نفسه. */
+  const [marginHidden, setMarginHidden] = useState<boolean>(false);
+  const [marginOverride, setMarginOverride] = useState<string | null>(null);
   const [richBodyHtml, setRichBodyHtml] = useState<string>('');
   const richSeedRef = useRef<string>('');
 
@@ -1242,6 +1247,46 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     onNotify?.('تم تنزيل الصحيفة بصيغة Word (.doc) بمقاس A4 مطابقة للنموذج');
   };
 
+  /** نسخة المستند: مفتاح حفظ إعداداته (هامش مخفي/نصه/تنسيق المتن). */
+  const docSignature = generatedDoc
+    ? [generatedDoc.docTitle, generatedDoc.caseNumber, generatedDoc.caseYear, generatedDoc.plaintiff].join('|')
+    : '';
+
+  /** سطور الهامش الأصلية من المحرك (قبل أي تعديل). */
+  const marginLines = generatedDoc
+    ? [
+        ...generatedDoc.marginDocTitleLines,
+        ...generatedDoc.marginResponsibilityLines,
+        ...generatedDoc.marginAgentLines,
+        ...generatedDoc.marginLawyerLines,
+      ]
+    : [];
+  const marginText = marginOverride ?? marginLines.join('\n');
+  const marginVisible = Boolean(marginText.trim()) && !marginHidden;
+
+  // فتح مستند: نرجّع إعداداته المحفوظة (الهامش مخفي/نصه/تنسيق المتن).
+  useEffect(() => {
+    if (!docSignature) return;
+    const saved = loadDocSettings(docSignature);
+    setMarginHidden(Boolean(saved?.marginHidden));
+    setMarginOverride(typeof saved?.marginOverride === 'string' ? saved.marginOverride : null);
+    if (saved?.richBodyHtml) {
+      setRichBodyHtml(saved.richBodyHtml);
+      richSeedRef.current = docSignature;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docSignature]);
+
+  // أي تغيير في الإعدادات بيتحفظ مع المستند نفسه.
+  useEffect(() => {
+    if (!docSignature) return;
+    saveDocSettings(docSignature, {
+      marginHidden,
+      marginOverride: marginOverride ?? undefined,
+      richBodyHtml,
+    });
+  }, [docSignature, marginHidden, marginOverride, richBodyHtml]);
+
   /** يفتح المتن كمستند واحد قابل للتنسيق، ويبدأ من نفس نص العريضة المعروضة. */
   const handleToggleWordMode = () => {
     if (!generatedDoc) { explainBlocked('مفيش ورقة متولّدة بعد — دوس «توليد/تحديث الورقة» الأول عشان تفتح المتن للتنسيق.'); return; }
@@ -2237,6 +2282,32 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
+                  data-studio-margin-toggle="1"
+                  aria-pressed={marginHidden}
+                  onClick={() => setMarginHidden((value) => !value)}
+                  title={marginHidden ? 'إظهار خانة الهامش ونصها' : 'إخفاء خانة الهامش ونصها'}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
+                    marginHidden
+                      ? 'bg-amber-500 text-[var(--accent-contrast)] border-amber-500'
+                      : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-100 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {marginHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  <span>{marginHidden ? 'إظهار الهامش' : 'إخفاء الهامش'}</span>
+                </button>
+                <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-100">
+                  <span className="whitespace-nowrap">نص الهامش</span>
+                  <textarea
+                    data-studio-margin-text="1"
+                    value={marginText}
+                    onChange={(event) => setMarginOverride(event.target.value)}
+                    rows={2}
+                    title="نوع الدعوى/العريضة وبيانات الوكيل — سطر لكل سطر"
+                    className="w-[210px] resize-none rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-[11px] leading-4 text-slate-800 dark:text-slate-100"
+                  />
+                </label>
+                <button
+                  type="button"
                   onClick={handleToggleWordMode}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
                     isWordMode
@@ -2567,30 +2638,17 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                             ...COURT_FONT_STYLE,
                             minHeight: `${ptToPx(design.marginBox.heightPt || 475)}px`,
                             fontSize: `${Math.max(9, design.body.fontSizePt - 1)}pt`,
-                            display: design.marginBox.show ? undefined : 'none',
+                            display: design.marginBox.show && marginVisible ? undefined : 'none',
                           }}
                         >
                           <>
-                              <div className="mt-6 space-y-0.5">
-                                {generatedDoc.marginDocTitleLines.map((line, i) => (
+                            <div className="mt-6 space-y-0.5">
+                              {marginText
+                                .split('\n')
+                                .map((line, i) => (
                                   <div key={i}>{line}</div>
                                 ))}
-                              </div>
-                              <div className="space-y-0.5">
-                                {generatedDoc.marginResponsibilityLines.map((line, i) => (
-                                  <div key={i}>{line}</div>
-                                ))}
-                              </div>
-                              <div className="space-y-0.5">
-                                {generatedDoc.marginAgentLines.map((line, i) => (
-                                  <div key={i}>{line}</div>
-                                ))}
-                              </div>
-                              <div className="mb-6 space-y-0.5">
-                                {generatedDoc.marginLawyerLines.map((line, i) => (
-                                  <div key={i}>{line}</div>
-                                ))}
-                              </div>
+                            </div>
                           </>
                         </div>
                       </div>
