@@ -17,6 +17,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowRight,
+  BookOpen,
   Check,
   Copy,
   Download,
@@ -41,6 +42,7 @@ import {
 import type { LawyerProfile } from '../types';
 import type { RequestHeader, RequestTemplate } from '../lib/requests/types';
 import { loadTemplates } from '../lib/requests/library';
+import { fetchRelatedSources, type RelatedSource } from '../lib/judicialAiClient';
 import { fieldKeyOf } from '../lib/requests/fields';
 import { fillPageText, pagesFor } from '../lib/requests/pages';
 import type { RequestPage } from '../lib/requests/pages';
@@ -243,6 +245,9 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   const [bodyHtml, setBodyHtml] = useState('');
   const [status, setStatus] = useState<RequestStatus>('draft');
   const [marginText, setMarginText] = useState('');
+  /** مواد ومراجع ذات صلة بالقالب — بتيجي من الاسترجاع الموحّد لما الفلاج مفتوح. */
+  const [relatedSources, setRelatedSources] = useState<RelatedSource[]>([]);
+  const [relatedState, setRelatedState] = useState<'idle' | 'loading' | 'ready' | 'off'>('idle');
   /** إخفاء خانة الهامش (الصندوق ونصه مع بعض) — بيتحفظ مع الطلب. */
   const [marginHidden, setMarginHidden] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -369,6 +374,31 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
         phones: profile.phone,
       }
     : undefined);
+
+  // مواد ومراجع ذات صلة بالقالب المفتوح: بنسأل الاسترجاع الموحّد بعنوان القالب
+  // وأول متنه. لو الفلاج مقفول أو السيرفر مش موجود، الشاشة بتفضل زي ما هي.
+  useEffect(() => {
+    const template = editor?.template;
+    if (!template) {
+      setRelatedSources([]);
+      setRelatedState('idle');
+      return;
+    }
+    const controller = new AbortController();
+    setRelatedState('loading');
+    fetchRelatedSources(`${template.title}\n${(template.body ?? '').slice(0, 600)}`, 6, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        setRelatedSources(result.sources);
+        setRelatedState(result.enabled ? 'ready' : 'off');
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setRelatedSources([]);
+        setRelatedState('off');
+      });
+    return () => controller.abort();
+  }, [editor?.template?.id]);
 
   const openTemplate = (template: RequestTemplate) => {
     setUserEdited(false);
@@ -1120,6 +1150,28 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
         </div>
 
         <div className={showFields ? 'lg:col-span-8' : 'lg:col-span-12'}>
+          {relatedState !== 'off' && (
+            <div data-rq-related="1" className="rounded-lg border border-[color:var(--app-border)] bg-slate-900/40 p-2">
+              <div className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-slate-200">
+                <BookOpen className="w-3.5 h-3.5" /> مواد ومراجع ذات صلة
+              </div>
+              {relatedState === 'loading' && <div className="text-[10.5px] text-slate-400">بيدوّر في الموسوعة…</div>}
+              {relatedState === 'ready' && relatedSources.length === 0 && (
+                <div className="text-[10.5px] text-slate-400">مفيش مراجع مطابقة للقالب ده.</div>
+              )}
+              {relatedState === 'ready' && relatedSources.length > 0 && (
+                <ul className="flex flex-col gap-1">
+                  {relatedSources.map((source) => (
+                    <li key={source.id} className="text-[10.5px] leading-5 text-slate-300">
+                      <span className="font-semibold text-slate-100">{source.citation}</span>
+                      {source.verified && <span className="ms-1 text-emerald-400">✓</span>}
+                      <div className="text-slate-400">{source.snippet.slice(0, 140)}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           <WordCanvas
             deskRef={deskRef}
             editor={richEditor}

@@ -627,6 +627,35 @@ export async function searchLegalEncyclopedia(
   };
 }
 
+/** مادة أو مرجع ذات صلة بقالب من «طلباتي» (فلاج الدمج). */
+export interface RelatedSource {
+  id: string;
+  kind: string;
+  citation: string;
+  verified: boolean;
+  snippet: string;
+}
+
+/** مواد ومراجع ذات صلة بالقالب — الشاشة بتعرضها جنب المحرر.
+ *  الفلاج مقفول افتراضيًا: بترجّع `enabled: false` ومفيش مصادر. */
+export async function fetchRelatedSources(
+  query: string,
+  limit = 6,
+  signal?: AbortSignal,
+): Promise<{ enabled: boolean; sources: RelatedSource[]; error?: string }> {
+  const data = await postAiEndpoint<{
+    success?: boolean;
+    enabled?: boolean;
+    sources?: RelatedSource[];
+    error?: string;
+  }>('/api/retrieval/related', { query, limit }, signal);
+  return {
+    enabled: Boolean(data?.enabled),
+    sources: Array.isArray(data?.sources) ? data.sources : [],
+    error: typeof data?.error === 'string' ? data.error : undefined,
+  };
+}
+
 export interface LibraryDocumentSummary {
   id: string;
   kind: string;

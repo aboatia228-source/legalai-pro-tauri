@@ -36,6 +36,8 @@ const INDEX_TEXT_CHARS: Record<string, number> = { article: 4000, library: 700, 
 
 export interface IndexQueryHit {
   id: string;
+  /** نص الاستشهاد اللي بيتعرض (من الفهرس نفسه). */
+  citation: string;
   /** درجة BM25 من SQLite (الأقل أفضل؛ بنقلبها لدرجة موجبة). */
   score: number;
   snippet: string;
@@ -170,7 +172,7 @@ export async function queryIndexFile(
   const db = new module.DatabaseSync(indexPath);
   try {
     const statement = db.prepare(
-      `SELECT docs.id AS id, bm25(docs_fts) AS rank, docs.text AS body
+      `SELECT docs.id AS id, docs.citation AS citation, bm25(docs_fts) AS rank, docs.text AS body
          FROM docs_fts JOIN docs ON docs.rowid = docs_fts.rowid
         WHERE docs_fts MATCH ?
         ORDER BY rank
@@ -178,12 +180,14 @@ export async function queryIndexFile(
     );
     const rows = statement.all(ftsQuery(tokenise(text).join(' ')), limit) as Array<{
       id: string;
+      citation: string;
       rank: number;
       snip: string;
       body: string;
     }>;
     return rows.map((row) => ({
       id: row.id,
+      citation: row.citation ?? row.id,
       // bm25 بيرجّع قيمة سالبة أصغر = أحسن؛ بنقلبها لدرجة موجبة للمقارنة والعرض.
       score: Math.round(-row.rank * 1000) / 1000,
       // المقتطف من النص الأصلي (مش المطبّع) عشان يبان مقروء للمستخدم.

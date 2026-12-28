@@ -711,6 +711,47 @@ export function registerJudicialAiRoutes(
     });
   });
 
+  /**
+   * مواد ومراجع ذات صلة لقالب من «طلباتي» (فلاج الدمج).
+   *
+   * القالب عنده عنوان ومتن؛ بنسأل بهم الاسترجاع الموحّد (قاموس + فهرس) عشان
+   * الشاشة تعرض جنبه المواد وصفحات الكتب اللي بتخدمه — بدل ما المحامي يدوّر
+   * بنفسه في الموسوعة. الفلاج مقفول افتراضيًا: من غيره الرد `enabled: false`.
+   */
+  app.post('/api/retrieval/related', async (req: Request, res: Response) => {
+    const mergeEnabled = process.env.LEGALAI_RETRIEVAL_MERGE === '1';
+    if (!mergeEnabled) return res.json({ success: true, enabled: false, sources: [] });
+
+    const query = clampText(req.body?.query, 2000);
+    if (!query) return res.status(400).json({ error: 'يرجى إرسال نص القالب في الحقل query.' });
+    const limit = Math.max(1, Math.min(12, Number(req.body?.limit) || 6));
+
+    try {
+      const { searchAsync } = await import('../src/lib/judicial/retrieval/search');
+      const result = await searchAsync(query, { limit });
+      return res.json({
+        success: true,
+        enabled: true,
+        tookMs: result.tookMs,
+        sources: result.hits.slice(0, limit).map((hit) => ({
+          id: hit.citation.id,
+          kind: hit.citation.kind,
+          citation: hit.citation.citationAr,
+          verified: hit.citation.verified,
+          snippet: hit.snippet,
+        })),
+      });
+    } catch (error) {
+      // الفهرس ما اشتغلش: بنقول السبب ونرجّع فاضي — الشاشة ما بتقعش.
+      return res.json({
+        success: false,
+        enabled: true,
+        sources: [],
+        error: (error as Error)?.message?.slice(0, 200) || 'تعذّر الاسترجاع',
+      });
+    }
+  });
+
   /** فهرس مكتبة: مستندات حقيقية من نفس الكوربس اللي المساعد بيقرأ منه. */
   app.post('/api/assistant/library', (req: Request, res: Response) => {
     if (!requireIdentity(req, res, 'فهرس المكتبة متاح للجهاز الموثق أو واجهة المكتب.')) return;

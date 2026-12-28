@@ -206,7 +206,7 @@ export async function searchAsync(
     const citation: CitationRef = {
       id: row.id,
       kind: (source === 'book' ? 'book' : source === 'library' ? 'library' : 'article') as RetrievalKind,
-      citationAr: row.id,
+      citationAr: row.citation || row.id,
       code: parsed.code,
       number: parsed.number,
       bookKey: parsed.bookKey,
