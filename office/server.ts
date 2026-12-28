@@ -9013,6 +9013,13 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
       const addrs = ts ? [ts] : [];
       return { mode: 'unset', addrs, note: 'LISTEN_NOT_CONFIGURED', address: '', port: configuredPort, configured: false, error: '' };
     }
+    if (rawAddress === '127.0.0.1' || rawAddress === 'localhost') {
+      // loopback صريح: ده عنوان حقيقي مش خطأ. السيرفر بيسمع عليه من الـlistener
+      // المخصص (loopbackServer تحت)، ومفيش واجهة تانية — فمفيش ربط أجهزة لحد
+      // ما صاحب المكتب يختار عنوان شبكة. قبل كده كان بيتقرا كـ
+      // LISTEN_ADDRESS_UNAVAILABLE واللوحة تقول «المكتب مش سامع على العنوان».
+      return { mode: 'loopback', addrs: [], note: 'LISTEN_LOOPBACK_ONLY', address: '127.0.0.1', port: configuredPort, configured: true, error: '' };
+    }
     if (rawAddress === '0.0.0.0' || present.includes(rawAddress)) {
       return { mode: 'explicit', addrs: [rawAddress], note: '', address: rawAddress, port: configuredPort, configured: true, error: '' };
     }
@@ -9047,7 +9054,15 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
       const meshIp = String(netInfo?.dedicatedMeshIp || netInfo?.meshIp || '').trim();
       const picked = String(lanIp || (isUsable(meshIp) ? meshIp : '') || '').trim();
       if (!picked) {
-        console.log('[bind] listen address still unset: no LAN interface at boot (will retry next start)');
+        // مفيش أي واجهة شبكة وقت الإقلاع (واي فاي مقفول / كابل مش موصول).
+        // قبل كده كان بيرجع من غير ما يسجّل عنوان، وعقد الجاهزية بيشترط
+        // عنوان مسجّل، فالمكتب ما بيفتحش خالص ويطلع «تعذّر فتح المكتب» —
+        // على جهاز سليم ومخزنه وهويته تمام. بنسجّل loopback مؤقتًا زي ما
+        // التعليق فوق بيقول، وكل إقلاع بيعيد المحاولة (127.0.0.1 بيتعامل
+        // كـ«لسه مش متسجل») ويستبدله بأول عنوان LAN يظهر.
+        (store.meshConfig as any).listenAddress = '127.0.0.1';
+        persistOfficeDbStoreSync();
+        console.log('[bind] listen address set to loopback for now: no LAN interface at boot (will retry next start)');
         return;
       }
       (store.meshConfig as any).listenAddress = picked;

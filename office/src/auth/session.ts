@@ -385,27 +385,6 @@ export function useSession(): SessionController {
         });
         return;
       }
-      if (isOfficeHostEdition()) {
-        // نسخة المكتب لا تنشئ جلسة وهمية عند تعذّر التحقق من هوية المكتب أمام الخادم المحلي.
-        writeCachedProfile(null);
-        setState({
-          ...EMPTY_STATE,
-          status: 'error',
-          profile: null,
-          hubAvailable: health.available,
-          offline: !health.available,
-          detail: 'OFFICE_WHOAMI_UNAVAILABLE',
-          // الرسالة لازم تقول السبب: السر (والهيدر) اللي بيتحقق منه المكتب،
-          // وإن الخادم نفسه ممكن يكون مش شغال. «تعذّر التحقق» لوحدها مش
-          // تشخيص — المستخدم ما بيعرفش يعمل إيه.
-          // السبب المسمّى من الخادم لو وصّل، وإلا الرسالة العامة اللي بتسمّي
-          // السر والهيدر. العرض بس — مفيش فرع بيتغيّر بسبب النص ده.
-          error: who.refusal && who.refusal.error
-            ? `تعذّر التحقق من هوية واجهة المكتب أمام الخادم المحلي (${who.refusal.error}): ${who.refusal.message || 'سر واجهة المكتب (x-legalai-office-ui) مفقود أو مش مطابق'}. لن يُفتح البرنامج بلا مصادقة صالحة.`
-            : 'تعذّر التحقق من هوية واجهة المكتب أمام الخادم المحلي: إما إن خادم المكتب مش شغّال، أو إن سر واجهة المكتب (x-legalai-office-ui) مفقود أو مش مطابق. لن يُفتح البرنامج بلا مصادقة صالحة.',
-        });
-        return;
-      }
       if (isNativeShell() || isExplicitDeviceRuntime()) {
         // غير مربوط: شاشة الربط، مش «مكتب محلي» بصلاحية مدير عام.
         setState({
@@ -519,23 +498,6 @@ export function useSession(): SessionController {
         revoked: false,
         hubCapabilities: [],
         detail: null,
-      });
-      return;
-    }
-
-    if (isOfficeHostEdition()) {
-      // الخادم رد ورفض منح هوية المكتب (غالبًا سر x-legalai-office-ui مفقود أو غير مطابق).
-      // ممنوع فتح الواجهة الرئيسية أو الإبقاء على كاش قديم بلا مصادقة صالحة.
-      writeCachedProfile(null);
-      setState({
-        ...EMPTY_STATE,
-        status: 'signed_out',
-        profile: null,
-        hubAvailable: true,
-        hubClaimed: who.claimed,
-        offline: false,
-        detail: 'OFFICE_UI_AUTH_REQUIRED',
-        error: 'رفض الخادم توثيق واجهة المكتب: سر واجهة المكتب (x-legalai-office-ui) مفقود أو غير مطابق. لن يُفتح البرنامج بلا مصادقة صالحة.',
       });
       return;
     }
