@@ -469,6 +469,7 @@ async fn backup_v2_run(
                     "durationMs": report.duration_ms,
                     "pruned": report.pruned.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
                     "pruneError": report.prune_error,
+                    "storeChanged": report.store_changed,
                 }),
             );
             Ok(serde_json::json!({
@@ -481,6 +482,7 @@ async fn backup_v2_run(
                 "durationMs": report.duration_ms,
                 "verified": report.verified,
                 "createdAt": report.manifest.created_at,
+                "storeChanged": report.store_changed,
             })
             .to_string())
         }
@@ -2545,24 +2547,30 @@ fn backup_v2_scheduled_run(app: &tauri::AppHandle) {
     }
 }
 
-/// الخيط اللي بيشغّل النسخة كل يوم الساعة ١٢ بالليل (نافذة ١٠ دقايق).
+/// الخيط اللي بيشغّل النسخة كل يوم الساعة ١٢ بالليل، **وبيعوّض** لو الجهاز
+/// كان مقفول: أول ما البرنامج يفتح بعد كده، بيعمل النسخة المجدولة مرة واحدة
+/// لنفس اليوم. مكتب محاماة بيقفل الجهاز بالليل — من غير التعويض مفيش نسخة
+/// تلقائية أصلًا. مرة واحدة في اليوم، ومش قبل ١٢ بالليل.
 fn start_backup_v2_scheduler(app: tauri::AppHandle) {
-    std::thread::spawn(move || loop {
-        std::thread::sleep(std::time::Duration::from_secs(60));
-        let Ok(dir) = backup_v2_dir() else { continue };
-        if !backup_v2_schedule_enabled(&dir) {
-            continue;
+    std::thread::spawn(move || {
+        // أول ٥ دقايق بعد الفتح: البرنامج بيلاقي الهب والمخزن ويثبت، مش وقت
+        // نسخة. (التعويض يستنى دقيقتين زيادة قبل أول محاولة.)
+        std::thread::sleep(std::time::Duration::from_secs(300));
+        loop {
+            let Ok(dir) = backup_v2_dir() else {
+                std::thread::sleep(std::time::Duration::from_secs(60));
+                continue;
+            };
+            if backup_v2_schedule_enabled(&dir) && backup_v2_saved_passphrase(&dir).is_some() {
+                let today = backup_v2_today();
+                let last = backup_v2_read_schedule(&dir);
+                let done_today = last.get("lastDate").and_then(|v| v.as_str()) == Some(today.as_str());
+                if !done_today {
+                    backup_v2_scheduled_run(&app);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(60));
         }
-        let (_, _, _, hour, minute) = localtime::now();
-        if hour != 0 || minute > 9 {
-            continue;
-        }
-        let today = backup_v2_today();
-        let last = backup_v2_read_schedule(&dir);
-        if last.get("lastDate").and_then(|v| v.as_str()) == Some(today.as_str()) {
-            continue;
-        }
-        backup_v2_scheduled_run(&app);
     });
 }
 

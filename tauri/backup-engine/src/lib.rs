@@ -177,6 +177,9 @@ pub struct BackupReport {
     pub pruned: Vec<PathBuf>,
     /// لو الإزالة فشلت (ملف مقفول مثلًا): النسخة نجحت، والمجلد ما اتمسحش فيه حاجة.
     pub prune_error: Option<String>,
+    /// المخزن اتغير والمحرك شغّال: الأرشيف سليم ومتسق جوّاه، بس ممكن يكون
+    /// فيه تعديلات اتعملت بعد ما اتقري — المستدعي بيقرر يعيد ولا لأ.
+    pub store_changed: bool,
     pub manifest: Manifest,
 }
 
@@ -257,6 +260,33 @@ fn encryptor_for(passphrase: &str) -> Result<age::Encryptor> {
     recipient.set_work_factor(SCRYPT_LOG_N);
     age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient))
         .map_err(|e| anyhow!("مش قادر أجهّز التشفير: {e}"))
+}
+
+
+/// مسار للتعامل مع القرص: على ويندوز، المسارات الأطول من ٢٦٠ حرف محتاجة بادئة
+/// `\\?\` وإلا الكتابة بتفشل بـ«المسار طويل جدًا» حتى لو النظام بيسمح بالطول.
+/// البادئة بتتشال من المسارات النسبية جوه الأرشيف — هي للقرص بس.
+fn io_path(path: &Path) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let text = path.to_string_lossy();
+        if path.is_absolute() && text.len() >= 240 && !text.starts_with(r"\\?\") {
+            return PathBuf::from(format!(r"\\?\{}", text.replace('/', r"\")));
+        }
+    }
+    path.to_path_buf()
+}
+
+/// بصمة سريعة لمخزن المكتب (الحجم + وقت التعديل) — للمقارنة قبل/بعد النسخة.
+fn store_stamp(data_dir: &Path) -> Option<(u64, i64)> {
+    let meta = fs::metadata(io_path(&data_dir.join(STORE_FILE))).ok()?;
+    let mtime = meta
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    Some((meta.len(), mtime))
 }
 
 fn normalize_rel(rel: &Path) -> String {
@@ -399,6 +429,10 @@ pub fn create_backup(opts: &BackupOptions) -> Result<BackupReport> {
     cleanup_stale_partials(opts.folder);
 
     let (entries, mut excluded) = scan(opts.data_dir)?;
+    // بصمة المخزن وقت القراءة: بنقارنها بعد الكتابة عشان نعرف لو المكتب كتب
+    // حاجة والمحرك شغّال (السيرفر بيكتب ملف كامل بترتيب ذرّي، فقراءة واحدة
+    // دايمًا نسخة متسقة — اللي بنكشفه هو إن فيه نسخة أحدث ظهرت بعدها).
+    let store_before = store_stamp(opts.data_dir);
     if entries.is_empty() {
         bail!("مفيش أي ملف في مجلد بيانات المكتب — مش هعمل نسخة فاضية.");
     }
@@ -436,7 +470,7 @@ pub fn create_backup(opts: &BackupOptions) -> Result<BackupReport> {
     // مكتوب لو البرنامج قفل أو الكهربا قطعت.
     let mut files: Vec<FileEntry> = Vec::with_capacity(entries.len());
     {
-        let file = File::create(&partial)
+        let file = File::create(io_path(&partial))
             .with_context(|| format!("مش قادر أكتب في مجلد النسخ: {}", partial.display()))?;
         let mut sink = BufWriter::with_capacity(COPY_BUF, file);
         let encryptor = encryptor_for(opts.passphrase)?;
@@ -456,7 +490,7 @@ pub fn create_backup(opts: &BackupOptions) -> Result<BackupReport> {
                         true,
                     ),
                     None => {
-                        let file = File::open(&entry.abs).with_context(|| {
+                        let file = File::open(io_path(&entry.abs)).with_context(|| {
                             format!("مش قادر أقرا الملف: {}", entry.abs.display())
                         })?;
                         (entry.size, Box::new(BufReader::with_capacity(COPY_BUF, file)), false)
@@ -467,7 +501,7 @@ pub fn create_backup(opts: &BackupOptions) -> Result<BackupReport> {
                 // النسخة إنها تفتح على جهاز تاني، فبنفكه بمفتاح الغلاف ونحط
                 // النسخة المكشوفة. لو المفتاح مش موجود: بنرفض بدل ما نحط في
                 // الأرشيف ملف يضحك على المستخدم.
-                let raw = fs::read_to_string(&entry.abs)
+                let raw = fs::read_to_string(io_path(&entry.abs))
                     .with_context(|| format!("مش قادر أقرا المخزن: {}", entry.abs.display()))?;
                 if sealed::is_sealed(&raw) {
                     let Some(key) = opts.store_key_hex.as_deref() else {
@@ -551,8 +585,8 @@ pub fn create_backup(opts: &BackupOptions) -> Result<BackupReport> {
         files = manifest.files.clone();
     }
 
-    let written = fs::metadata(&partial).context("الأرشيف المؤقت اختفى")?.len();
-    fs::rename(&partial, &final_path).with_context(|| {
+    let written = fs::metadata(io_path(&partial)).context("الأرشيف المؤقت اختفى")?.len();
+    fs::rename(io_path(&partial), io_path(&final_path)).with_context(|| {
         format!("مش قادر أحط الأرشيف في مكانه: {}", final_path.display())
     })?;
 
@@ -568,7 +602,7 @@ pub fn create_backup(opts: &BackupOptions) -> Result<BackupReport> {
         Ok(m) => m,
         Err(err) => {
             // أرشيف مش سليم ما يفضلش في المجلد يبان كأنه نسخة.
-            let _ = fs::remove_file(&final_path);
+            let _ = fs::remove_file(io_path(&final_path));
             return Err(err.context("النسخة اتكتبت بس فحصها فشل — اتمسحت"));
         }
     };
@@ -591,6 +625,7 @@ pub fn create_backup(opts: &BackupOptions) -> Result<BackupReport> {
         verified: true,
         pruned,
         prune_error,
+        store_changed: store_before != store_stamp(opts.data_dir),
         manifest: verified_manifest,
     })
 }
@@ -670,11 +705,11 @@ fn read_archive(
             Some(base) => {
                 let target = safe_join(base, &rel)?;
                 if let Some(parent) = target.parent() {
-                    fs::create_dir_all(parent)
+                    fs::create_dir_all(io_path(parent))
                         .with_context(|| format!("مش قادر أعمل مجلد: {}", parent.display()))?;
                 }
                 Some(
-                    File::create(&target)
+                    File::create(io_path(&target))
                         .with_context(|| format!("مش قادر أكتب الملف: {}", target.display()))?,
                 )
             }
@@ -852,13 +887,13 @@ pub fn restore_swap(archive: &Path, passphrase: &str, data_dir: &Path) -> Result
     // ٢) البيانات الحالية بتتحرك جانبًا، والمرحلة بتاخد مكانها.
     let had_data = data_dir.exists();
     if had_data {
-        fs::rename(&data_dir, &aside).with_context(|| {
+        fs::rename(io_path(&data_dir), io_path(&aside)).with_context(|| {
             format!("مش قادر أحرّك البيانات الحالية جانبًا: {}", data_dir.display())
         })?;
     }
-    if let Err(err) = fs::rename(&staging, &data_dir) {
+    if let Err(err) = fs::rename(io_path(&staging), io_path(&data_dir)) {
         if had_data && !data_dir.exists() {
-            let _ = fs::rename(&aside, &data_dir);
+            let _ = fs::rename(io_path(&aside), io_path(&data_dir));
         }
         let _ = fs::remove_dir_all(&staging);
         return Err(anyhow!("مش قادر أحط البيانات المستعادة في مكانها: {err}"));
@@ -931,6 +966,27 @@ mod tests {
         assert_eq!(iso_utc(0), "1970-01-01T00:00:00Z");
         assert_eq!(date_utc(1_767_225_600), "2026-01-01");
         assert_eq!(iso_utc(1_767_225_600 + 3661), "2026-01-01T01:01:01Z");
+    }
+
+
+    #[test]
+    fn io_path_is_identity_off_windows() {
+        #[cfg(not(windows))]
+        {
+            let path = Path::new("/tmp/x/very/long/path/file.bin");
+            assert_eq!(io_path(path), path);
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn io_path_prefixes_long_windows_paths() {
+        let long = format!("C:\\\\{}", "a".repeat(300));
+        let prefixed = io_path(Path::new(&long));
+        assert!(prefixed.to_string_lossy().starts_with(r"\\?\"));
+        // المسارات القصيرة بتفضل زي ما هي.
+        let short = Path::new("C:\\\\x\\\\y.bin");
+        assert_eq!(io_path(short), short);
     }
 
     #[test]
