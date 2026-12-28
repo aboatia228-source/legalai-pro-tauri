@@ -20,8 +20,9 @@ import { DEADLINE_FAMILIES } from './deadlines';
 import type { DeadlineFamily } from './deadlines';
 import { deadlineTopic } from './deadlineReply';
 import { withinCode } from './corpus';
+import { bookCitationFromId, booksAvailable, getBookById, searchBooks } from './booksCorpus';
 
-export type DocumentKind = 'article' | 'defence' | 'memo' | 'pleading' | 'contract';
+export type DocumentKind = 'article' | 'defence' | 'memo' | 'pleading' | 'contract' | 'book';
 
 export interface CorpusDocument {
   id: string;
@@ -61,6 +62,8 @@ export interface AssistantSearchResult {
   terms: string[];
   articles: CitedHit[];
   library: CitedHit[];
+  /** صفحات الكتب المرجعية اللي رجعت للاستشهاد (كتاب + صفحة). */
+  books: CitedHit[];
   all: CitedHit[];
   tookMs: number;
 }
@@ -176,7 +179,7 @@ function load(): IndexedCorpus {
 
 
 
-const DEFAULT_LIMITS: Record<DocumentKind, number> = { article: 5, defence: 3, memo: 2, pleading: 2, contract: 1 };
+const DEFAULT_LIMITS: Record<DocumentKind, number> = { article: 5, defence: 3, memo: 2, pleading: 2, contract: 1, book: 3 };
 
 /** Distinctive words from the question: no glue words, no duplicates, longest first. */
 export function questionTerms(question: string, limit = 12): string[] {
@@ -215,6 +218,7 @@ export function searchLegalCorpus(
     terms,
     articles: [],
     library: [],
+    books: [],
     all: [],
     tookMs: 0,
   };
@@ -321,12 +325,19 @@ export function searchLegalCorpus(
     citation: /^[0-9\u0660-\u0669]/.test(hit.number) ? hit.citation : hit.lawTitle || hit.citation,
   }));
 
+  // الكتب المرجعية: فهرس على القرص، بيتقرا منه الصفحات اللي طلعت بس. بتتضاف كدليل
+  // إضافي ورا التشريع والمكتبة، مش بدل عنهم، ومحدش بياخد مكان حد.
+  const books = booksAvailable() ? searchBooks(terms, { limit: DEFAULT_LIMITS.book }) : [];
+
+  // من غير كتب: نفس الحد القديم بالحرف. بكتب: الصفحات بتتضاف فوق الحد، ما بتزقّش حاجة موجودة.
   const cap = options.limit ?? 12;
-  const all = [...cleaned, ...library].slice(0, cap);
+  const all = books.length
+    ? [...cleaned, ...library, ...books].slice(0, Math.max(cap, cleaned.length + library.length + books.length))
+    : [...cleaned, ...library].slice(0, cap);
 
   return {
     found: all.length > 0, deadlineQuestion: false, deadlines: [], notes: [],
-    question, terms, articles: cleaned, library, all, tookMs: Date.now() - started,
+    question, terms, articles: cleaned, library, books, all, tookMs: Date.now() - started,
   };
 }
 
@@ -371,7 +382,13 @@ export function evidenceLines(result: AssistantSearchResult, maxChars = 1200): s
   return [...deadlineLines, ...result.all.map((hit, index) => {
     const body = hit.text.length > maxChars ? `${hit.text.slice(0, maxChars)}…` : hit.text;
     const badge =
-      hit.kind === 'article' ? (hit.verified ? ' [مطابقة للجريدة الرسمية]' : ' [غير مطابقة للجريدة الرسمية]') : '';
+      hit.kind === 'article'
+        ? hit.verified
+          ? ' [مطابقة للجريدة الرسمية]'
+          : ' [غير مطابقة للجريدة الرسمية]'
+        : (hit as { ocrWeak?: boolean }).ocrWeak
+          ? ' [نسخة OCR ضعيفة — راجع الأصل قبل الاعتماد]'
+          : '';
     return `${index + 1}) ${hit.citation}${badge}\n${body}`;
   })];
 }
@@ -430,14 +447,16 @@ export function topCitedArticles(limit = 200): CitationRank[] {
   return Array.from(counts.entries())
     .map(([id, times]) => {
       const doc = byId.get(id);
+      // صفحات الكتب مش في الملف المضغوط، فاستشهادها بيتكوّن من معرّفها.
+      const book = doc ? null : bookCitationFromId(id);
       return {
         id,
-        citation: doc?.citation || id,
-        law: doc?.law || '',
+        citation: doc?.citation || book?.citation || id,
+        law: doc?.law || book?.law || '',
         number: doc?.number || '',
         times,
         verified: Boolean(doc?.verified),
-        source: doc?.source || '',
+        source: doc?.source || book?.source || '',
       };
     })
     .sort((a, b) => b.times - a.times)
@@ -509,7 +528,24 @@ export function listLibraryDocuments(options: {
 export function getLibraryDocument(id: string): LibraryDocument | undefined {
   const { documents } = load();
   const doc = documents.find((entry) => entry.id === id);
-  if (!doc) return undefined;
+  if (!doc) {
+    // استشهاد من كتاب: الصفحة بتتقرا من فهرس الكتب على القرص.
+    const book = getBookById(id);
+    if (!book) return undefined;
+    return {
+      id: book.id,
+      kind: 'book',
+      branch: book.branch,
+      title: book.lawTitle,
+      citation: book.citation,
+      law: book.law,
+      lawTitle: book.lawTitle,
+      number: book.number,
+      source: book.source,
+      verified: false,
+      text: book.part ? `${book.part}\n\n${book.text}` : book.text,
+    };
+  }
   return {
     id: doc.id,
     kind: doc.kind,

@@ -21,12 +21,15 @@ const DATA = path.join(ROOT, 'android', 'app', 'src', 'main', 'assets', 'public'
 const removable = [
   path.join(DATA, 'assistant-corpus.json.gz'),
   path.join(DATA, 'assistant-corpus.json'),
+  // فهرس الكتب المرجعية (١٥ ميجا) بيخدم بحث المساعد اللي شغال على جهاز المكتب؛
+  // على التليفون مالوش قارئ، فبيتحذف زي كوربس المساعد بدل ما يكبّر الـAPK.
+  path.join(DATA, 'books'),
 ];
 
 let removed = 0;
 for (const file of removable) {
   if (!fs.existsSync(file)) continue;
-  fs.rmSync(file);
+  fs.rmSync(file, { recursive: true, force: true });
   removed += 1;
   console.log(`[android-assets] removed ${path.relative(ROOT, file)}`);
 }

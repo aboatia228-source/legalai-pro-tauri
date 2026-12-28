@@ -77,6 +77,13 @@ jobs:
           Write-Host ("SETUP_UI_ASSETS: {0} ملف" -f (Get-ChildItem (Join-Path $ui 'fonts') -File).Count)
           New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data' | Out-Null
           if (Test-Path 'office/dist/data/assistant-corpus.json.gz') { Copy-Item 'office/dist/data/assistant-corpus.json.gz' 'tauri/src-tauri/resources/data/' -Force }
+          # فهرس الكتب المرجعية لازم يقعد جنب ملف الموسوعة: المساعد بيلاقيه من مسار
+          # LEGALAI_ASSISTANT_CORPUS + 'books'. من غيره النسخة بتشتغل من غير الكتب.
+          if (Test-Path 'office/dist/data/books') {
+            New-Item -ItemType Directory -Force -Path 'tauri/src-tauri/resources/data/books' | Out-Null
+            Copy-Item 'office/dist/data/books/*' 'tauri/src-tauri/resources/data/books/' -Recurse -Force
+            Write-Host ("BOOKS_INDEX: {0} ملف" -f (Get-ChildItem 'tauri/src-tauri/resources/data/books' -File).Count)
+          }
           Write-Host ("RESOURCES_READY: {0} ملف" -f (Get-ChildItem $res -Recurse -File).Count)
 
       - name: بناء Tauri بالحزمة

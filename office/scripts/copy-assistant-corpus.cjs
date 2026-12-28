@@ -16,3 +16,22 @@ if (!fs.existsSync(source)) {
 fs.mkdirSync(targetDir, { recursive: true });
 fs.copyFileSync(source, target);
 console.log('assistant corpus ->', target, fs.statSync(target).size, 'bytes');
+
+// كتب المرجعية: فهرس على القرص بيتقرا وقت البحث، لازم يمشي مع الموسوعة في dist/data/books.
+const booksSource = path.join(__dirname, '..', 'src', 'lib', 'judicial', 'data', 'books');
+const booksTarget = path.join(targetDir, 'books');
+if (!fs.existsSync(booksSource)) {
+  // تحذير مش خطأ: النسخة تشتغل من غير الكتب، والبحث في الموسوعة زي ما هو.
+  console.warn(
+    '[books] فهرس الكتب مش موجود:',
+    booksSource,
+    '— شغّل node scripts/build-books-index.cjs <مجلد الحزمة> لو عايز الكتب في البحث.'
+  );
+} else {
+  fs.rmSync(booksTarget, { recursive: true, force: true });
+  fs.cpSync(booksSource, booksTarget, { recursive: true });
+  const booksBytes = fs
+    .readdirSync(booksTarget)
+    .reduce((total, name) => total + fs.statSync(path.join(booksTarget, name)).size, 0);
+  console.log('books index ->', booksTarget, booksBytes, 'bytes');
+}

@@ -20,7 +20,8 @@
     "verify:all": "npm run lint && npm run verify:rules && npm run verify:tests",
     "verify:first-run": "node scripts/tests/first-run-readiness.mjs",
     "verify:tests": "tsx scripts/test-device-role.ts && tsx scripts/test-local-agenda-plan.ts && tsx scripts/test-mobile-sync-status.ts && tsx scripts/test-notice-feed.ts && tsx scripts/test-deadline-routes.ts && tsx scripts/uitest/notices-licenses.ts",
-    "verify:acceptance": "node scripts/uitest/eight-device-acceptance.mjs"
+    "verify:acceptance": "node scripts/uitest/eight-device-acceptance.mjs",
+    "verify:books": "tsx scripts/test-books-index.ts"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.15.4",

@@ -43,7 +43,19 @@ const MODE_RULES: Record<DraftRequest['mode'], string> = {
     'ردّ على دفوع الخصم المذكورة مادةً بمادة، مستخدماً المواد المتاحة فقط، ثم اطلب رفض هذه الدفوع.',
 };
 
-export function buildPrompt(request: DraftRequest, plan: ReasoningPlan, intake: Intake): { system: string; prompt: string } {
+export interface ReferenceExcerpt {
+  citation: string;
+  text: string;
+  part?: string;
+  ocrWeak?: boolean;
+}
+
+export function buildPrompt(
+  request: DraftRequest,
+  plan: ReasoningPlan,
+  intake: Intake,
+  references: ReferenceExcerpt[] = []
+): { system: string; prompt: string } {
   const gender = intake.gender === 'female' ? 'مؤنث (الطالبة/المدعية)' : 'مذكر (الطالب/المدعي)';
 
   const system = [
@@ -87,6 +99,15 @@ export function buildPrompt(request: DraftRequest, plan: ReasoningPlan, intake: 
     'المواد المتاحة — لا تستشهد بغيرها:',
     articleLines.join('\n') || '(لا مواد مسترجعة)',
     '',
+    references.length
+      ? `مقتطفات من كتب المكتبة المرجعية (استشهد بالكتاب والصفحة كما هي مكتوبة هنا):\n${references
+          .map(
+            (reference, index) =>
+              `${index + 1}) ${reference.citation}${reference.ocrWeak ? ' [نسخة OCR ضعيفة]' : ''}\n` +
+              reference.text.slice(0, 900)
+          )
+          .join('\n\n')}`
+      : '',
     plan.unknowns.length
       ? `مواضع ناقصة يجب أن تظهر نقاطاً في المتن: ${plan.unknowns.map((item) => `${item.issue} / ${item.element}`).join(' — ')}`
       : '',

@@ -16,6 +16,8 @@ import { buildPrompt, composeDraft } from './draft';
 import type { DraftRequest } from './draft';
 import { repairInstruction, verifyDraft } from './verify';
 import type { DraftShape, Violation } from './verify';
+import { booksAvailable, searchBooks } from './booksCorpus';
+import { questionTerms } from './assistantCorpus';
 
 export type ModelFn = (call: { system?: string; prompt: string }) => Promise<string>;
 
@@ -27,6 +29,8 @@ export interface PipelineDeps {
 
 export interface PipelineTrace {
   branch: string | null;
+  /** صفحات الكتب المرجعية اللي دخلت الخطة كدليل إضافي. */
+  bookPages: number;
   issues: Array<{ id: string; ar: string; elements: number; satisfied: number }>;
   citations: Array<{ citation: string; verified: boolean }>;
   unknowns: number;
@@ -111,8 +115,27 @@ export async function runJudicialPipeline(input: PipelineInput, deps: PipelineDe
     branch: undefined,
   });
   const plan: ReasoningPlan = buildPlan(intake.facts, retrieval);
+  // كتب المكتبة المرجعية: بتتضاف للخطة كأدلة إضافية، فالصياغة تقدر تستند لنص الكتاب
+  // وتستشهد بالصفحة، والتحقق (verifyDraft) يعرف إن الصفحة دي مسترجعة فعلًا.
+  const bookHits = booksAvailable() ? searchBooks(questionTerms(intake.facts), { limit: 3 }) : [];
+  if (bookHits.length) {
+    plan.citations = [
+      ...plan.citations,
+      ...bookHits.map((hit) => ({
+        code: hit.law,
+        number: hit.number,
+        citationAr: hit.citation,
+        gazetteVerified: false,
+        score: hit.score,
+      })),
+    ];
+  }
   const retrieveMs = Date.now() - t0;
-  step('retrieve', `${retrieval.branch || 'بلا قسم'} — ${plan.issues.length} مسألة — ${plan.citations.length} مادة`);
+  step(
+    'retrieve',
+    `${retrieval.branch || 'بلا قسم'} — ${plan.issues.length} مسألة — ${plan.citations.length} مادة` +
+      (bookHits.length ? ` — ${bookHits.length} صفحة كتاب` : '')
+  );
 
   const request: DraftRequest = { ...input, facts: intake.facts };
   const verifyInput = {
@@ -125,6 +148,7 @@ export async function runJudicialPipeline(input: PipelineInput, deps: PipelineDe
 
   const trace: PipelineTrace = {
     branch: retrieval.branch,
+    bookPages: bookHits.length,
     issues: plan.issues.map((issue) => ({
       id: issue.id,
       ar: issue.ar,
@@ -145,7 +169,7 @@ export async function runJudicialPipeline(input: PipelineInput, deps: PipelineDe
   let modelError: string | undefined;
 
   if (deps.model) {
-    const { system, prompt } = buildPrompt(request, plan, intake);
+    const { system, prompt } = buildPrompt(request, plan, intake, bookHits);
     let currentPrompt = prompt;
     for (let attempt = 0; attempt <= maxRepairs; attempt += 1) {
       trace.attempts = attempt + 1;

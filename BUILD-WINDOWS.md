@@ -27,6 +27,9 @@
      (سكربتات النسخة الاحتياطية والاستعادة، بيشغّلها الـsidecar).
    - انسخ `office/dist/data/assistant-corpus.json.gz` إلى
      `tauri/src-tauri/resources/data`.
+   - انسخ مجلد `office/dist/data/books` كله إلى
+     `tauri/src-tauri/resources/data/books` (فهرس الكتب المرجعية — بيتقرا
+     صفحة صفحة وقت البحث، فمن غيره المساعد بيشتغل من غيرها بس).
 
 3. في مجلد `tauri/src-tauri`:
    ```

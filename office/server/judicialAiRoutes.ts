@@ -12,6 +12,7 @@ import {
   libraryInventory,
   topCitedArticles,
 } from '../src/lib/judicial/assistantCorpus';
+import { bookCatalogue, booksStats } from '../src/lib/judicial/booksCorpus';
 import { deadlineTopic, formatDeadlineReply } from '../src/lib/judicial/deadlineReply';
 import { isProgramQuestion, findProgramFacts } from '../src/lib/program/programKnowledge';
 import { checkCitationCoverage, coverageWarning } from '../src/lib/judicial/citationCheck';
@@ -730,6 +731,33 @@ export function registerJudicialAiRoutes(
         snippet: doc.text.slice(0, 220),
       })),
       inventory: offset === 0 ? libraryInventory() : undefined,
+    });
+  });
+
+  /**
+   * كتب المرجعية اللي دخلت الموسوعة (٦ كتب OCR): عناوينها وصفحاتها وحالة نسختها.
+   * البحث نفسه بيرجع صفحاتها كأدلة مع الاستشهاد، والمسار ده للعرض في شاشة الموسوعة.
+   */
+  app.post('/api/assistant/books', (req: Request, res: Response) => {
+    if (!requireIdentity(req, res, 'فهرس الكتب متاح للجهاز الموثق أو واجهة المكتب.')) return;
+    const books = bookCatalogue();
+    return res.json({
+      success: true,
+      count: books.length,
+      totals: booksStats(),
+      books: books.map((book) => ({
+        key: book.key,
+        title: book.title,
+        branch: book.branch,
+        pages: book.pages,
+        bodyPages: book.bodyPages,
+        indexedPages: book.indexedPages,
+        articles: book.articles,
+        parts: book.parts.length,
+        weakPages: book.weakPages,
+        weakPercent: book.weakPercent,
+        weakOcr: book.weakOcr,
+      })),
     });
   });
 
