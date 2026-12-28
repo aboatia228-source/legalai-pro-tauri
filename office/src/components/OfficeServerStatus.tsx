@@ -28,7 +28,7 @@ export const OfficeServerStatus: React.FC = () => {
   const [reason, setReason] = React.useState('');
   const [lastAttempt, setLastAttempt] = React.useState('');
   const [copied, setCopied] = React.useState(false);
-  const [diagnostics, setDiagnostics] = React.useState<{ port?: number; version?: string; stderrTail?: string; identity?: string | null; identityNote?: string } | null>(null);
+  const [diagnostics, setDiagnostics] = React.useState<{ port?: number; version?: string; stderrTail?: string; identity?: string | null; identityNote?: string; crashTail?: string } | null>(null);
   // تفاصيل الفحص بالشكل التقني (مهلة، عنوان) — سطر منفصل في التقرير، مش
   // مكان «السبب» اللي لازم يفضل عربي ومفهوم.
   const [probeDetail, setProbeDetail] = React.useState('');
@@ -52,6 +52,9 @@ export const OfficeServerStatus: React.FC = () => {
     diagnostics?.identity !== undefined ? `هوية الخدمة: ${diagnostics.identity ?? (diagnostics.identityNote || '(مفيش رد)')}` : '',
     probeDetail ? `تفاصيل الفحص: ${probeDetail}` : '',
     diagnostics?.stderrTail ? `آخر رسائل السيرفر:\n${diagnostics.stderrTail.slice(-2000)}` : '',
+    // سجل الأعطال: استثناءات غير ملتقطة، انهيارات الغلاف، كود خروج الهب،
+    // وآخر شاشة/زرار كانوا مفتوحين. ده اللي بيتقرا لما البرنامج يقع.
+    diagnostics?.crashTail ? `سجل الأعطال (آخر ١٢٠ سطر):\n${diagnostics.crashTail.slice(-6000)}` : '',
   ].filter(Boolean).map(redact).join('\n');
   const copyReport = async () => {
     try {
@@ -124,6 +127,12 @@ export const OfficeServerStatus: React.FC = () => {
           if (tauri?.core?.invoke) {
             const d = await tauri.core.invoke('hub_diagnostics');
             if (!cancelled && d) setDiagnostics(d);
+          } else {
+            // من غير الغلاف: سجل الأعطال من الهب نفسه.
+            const crash = await fetch(`${base.replace(/\/+$/, '')}/api/crash-log?lines=120`, { cache: 'no-store' })
+              .then((r) => r.json())
+              .catch(() => null);
+            if (!cancelled && crash?.text) setDiagnostics({ crashTail: String(crash.text) });
           }
         } catch {
           /* التقرير بيكمل من غير التشخيص */

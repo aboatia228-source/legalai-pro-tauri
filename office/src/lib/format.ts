@@ -1,3 +1,4 @@
+import { toEpochMs } from '../utils/syncNormalizer';
 /**
  * التنسيق الوحيد في البرنامج: أرقام غربية (1234)، فاصلة آلاف (1,234,567.5)،
  * ونقطة عشرية. النص العربي يفضل عربي — الأرقام بس هي اللي غربية.
@@ -107,9 +108,12 @@ export function formatBytes(n?: number | null): string {
   return `${formatNumber(bytes / 1048576, 1)} م.ب`;
 }
 
-export function formatWhen(iso?: string): string {
-  const time = Date.parse(iso || '');
-  return Number.isFinite(time) ? formatDateTime(new Date(time)) : 'لسه مفيش';
+export function formatWhen(iso?: string | number | null): string {
+  // مصدر واحد للوقت: بعض السجلات بتحفظ الطابع كرقم (ثواني أو مللي) وبعضها ISO.
+  // Date.parse كان بيرفض الأرقام، فسطرين لنفس التعديل كانوا بيطلعوا بتاريخين
+  // مختلفين (وساعات «لسه مفيش»).
+  const time = toEpochMs(iso as unknown, 0);
+  return time > 0 ? formatDateTime(new Date(time)) : 'لسه مفيش';
 }
 
 /** وقت آخر مزامنة: التاريخ الكامل، أو النص الخام لو القيمة مش تاريخ. */

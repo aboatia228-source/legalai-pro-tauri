@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { formatWhen } from '../lib/format';
+import { actorLabel, loadActorDirectory } from '../lib/actorNames';
 import { History, ChevronDown, ChevronUp, User, Smartphone, Clock } from 'lucide-react';
 
 export interface RecordHistoryEntry {
@@ -38,6 +39,13 @@ const ACTION_LABELS: Record<RecordHistoryEntry['action'], string> = {
  */
 export const RecordHistory: React.FC<Props> = ({ record, compact = false }) => {
   const [open, setOpen] = useState(!compact);
+  // الأسماء بتيجي من سجل المستخدمين على المكتب؛ لحد ما توصل بنعرض المعرّف.
+  const [, setNamesReady] = useState(0);
+  React.useEffect(() => {
+    let alive = true;
+    void loadActorDirectory().then(() => { if (alive) setNamesReady((v) => v + 1); });
+    return () => { alive = false; };
+  }, []);
   const entries = Array.isArray(record?.history) ? [...record!.history!].reverse() : [];
 
   if (!record) return null;
@@ -65,13 +73,13 @@ export const RecordHistory: React.FC<Props> = ({ record, compact = false }) => {
         <div className="mt-2 space-y-1.5">
           <div className="grid grid-cols-2 gap-2 text-[10px] text-slate-400">
             <span className="flex items-center gap-1">
-              <User className="w-3 h-3" /> أنشأه: {record.created_by_uid || '—'}
+              <User className="w-3 h-3" /> أنشأه: {actorLabel(record.created_by_uid, record.created_by_device)}
             </span>
             <span className="flex items-center gap-1">
               <Clock className="w-3 h-3" /> {formatWhen(record.created_at)}
             </span>
             <span className="flex items-center gap-1">
-              <User className="w-3 h-3" /> آخر تعديل: {record.updated_by_uid || '—'}
+              <User className="w-3 h-3" /> آخر تعديل: {actorLabel(record.updated_by_uid, record.updated_by_device)}
             </span>
             <span className="flex items-center gap-1">
               <Clock className="w-3 h-3" /> {formatWhen(record.updated_at)}
@@ -91,7 +99,7 @@ export const RecordHistory: React.FC<Props> = ({ record, compact = false }) => {
                 >
                   <span className="truncate">
                     {ACTION_LABELS[entry.action] || entry.action}
-                    <span className="text-slate-500"> — {entry.uid || 'غير معروف'}</span>
+                    <span className="text-slate-500"> — {actorLabel(entry.uid, entry.deviceId)}</span>
                   </span>
                   <span className="flex items-center gap-1 text-slate-500 shrink-0">
                     <Smartphone className="w-3 h-3" />

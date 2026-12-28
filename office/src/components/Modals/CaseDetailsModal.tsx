@@ -72,6 +72,8 @@ interface Props {
   onEditCase: (caseItem: CaseItem) => void;
   onUpdateCase?: (caseId: string, updates: Partial<CaseItem>) => void;
   onOpenFolder: (path: string, title: string) => void;
+  /** فتح مجلد القضية من السجل مع إعادة الإنشاء لو مش موجود — مش المسار الخام. */
+  onOpenCaseFolder?: (caseItem: CaseItem) => void;
   onOpenClientDossier: (client: Client) => void;
   onAddSessionForCase: (caseItem: CaseItem, preferredDegree?: LitigationDegree) => void;
   onEditSession?: (session: Session) => void;
@@ -96,6 +98,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
   onEditCase,
   onUpdateCase,
   onOpenFolder,
+  onOpenCaseFolder,
   onOpenClientDossier,
   onAddSessionForCase,
   onEditSession,
@@ -638,7 +641,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
                 <span className="text-slate-500 dark:text-slate-400 block mb-0.5 font-medium">مسار المجلد على الجهاز:</span>
                 <div className="flex items-center gap-1.5 font-mono text-[11px]">
                   <button
-                    onClick={() => onOpenFolder(caseItem.dir, caseItem.no)}
+                    onClick={() => (onOpenCaseFolder ? onOpenCaseFolder(caseItem) : onOpenFolder(caseItem.dir, caseItem.no))}
                     className="truncate text-amber-600 dark:text-amber-300 hover:underline flex items-center gap-1 font-semibold cursor-pointer max-w-[200px]"
                     title={`فتح المجلد: ${caseItem.dir}`}
                   >
@@ -1550,7 +1553,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
             </button>
 
             <button
-              onClick={() => onOpenFolder(caseItem.dir, caseItem.no)}
+              onClick={() => (onOpenCaseFolder ? onOpenCaseFolder(caseItem) : onOpenFolder(caseItem.dir, caseItem.no))}
               className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 transition border border-amber-500/30 cursor-pointer flex items-center gap-1"
             >
               <FolderOpen className="w-3.5 h-3.5" />

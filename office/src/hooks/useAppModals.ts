@@ -192,7 +192,13 @@ export function useAppModals({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ folderPath: cleanDir }),
-        }).catch(() => {});
+        })
+          .then(async (res) => {
+            if (res.ok) return;
+            const body = await res.json().catch(() => ({}));
+            showToast(String(body?.message || 'المجلد مش موجود على الجهاز.'));
+          })
+          .catch(() => {});
       } catch {}
     }
   }, []);

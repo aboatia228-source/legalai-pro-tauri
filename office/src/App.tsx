@@ -1750,6 +1750,7 @@ export default function App() {
       {modals.selectedCaseForDetails && (
         <CaseDetailsModal
           caseItem={modals.selectedCaseForDetails}
+          onOpenCaseFolder={(cs) => void modals.openCaseFolder({ id: cs.id, no: cs.no, client: cs.client })}
           onClose={closeCaseDetails}
           sessions={visibleSessions}
           clients={visibleClients}

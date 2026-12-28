@@ -11,6 +11,8 @@ import crypto from 'crypto';
 import dgram from 'dgram';
 import dotenv from 'dotenv';
 import { exec, spawn } from 'child_process';
+// سجل الأعطال المشترك (نفس الملف اللي محرك الذكاء والغلاف بيكتبوا فيه).
+const crashLog = require('./node-services/crashLog.cjs');
 import { createClient } from '@supabase/supabase-js';
 import QRCode from 'qrcode';
 import {
@@ -265,6 +267,9 @@ function detectServerNetworkInterfaces() {
 }
 
 async function startServer() {
+  // قبل أي شغل: أي استثناء غير ملتقط أو وعد مرفوض بيتكتب في سجل الأعطال
+  // والخدمة بتفضل شغالة. وقوع الهب = وقوع البرنامج كله في عين المستخدم.
+  crashLog.installCrashHandlers(String(process.env.LEGALAI_DATA_DIR || process.cwd()), 'hub');
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
   // آخر نتيجة حفظ: مكانها هنا (مش جنب دوال الحفظ) لأن إقلاع هوية المكتب
@@ -918,6 +923,51 @@ async function startServer() {
     const config = currentAiConfig();
     const health = await checkAiHealth(config);
     return res.json({ success: true, config: aiConfigSummary(config), health, runtime: readAiRuntimeState() });
+  });
+
+  // ---------- سجل الأعطال: شاشة الواجهة بتبعت الخطأ هنا ----------
+  // الهدف: أي وقوع في البرنامج يبقى له أثر مكتوب — الشاشة اللي كان عليها،
+  // والخطأ نفسه، في نفس ملف الأعطال اللي الهب والغلاف بيكتبوا فيه.
+  app.post('/api/client-error', (req, res) => {
+    const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
+    const body = (req.body || {}) as any;
+    const screen = String(body.screen || '').slice(0, 120);
+    const action = String(body.action || '').slice(0, 160);
+    const message = String(body.message || '').slice(0, 2000);
+    const stack = String(body.stack || '').slice(0, 4000);
+    const source = String(body.source || 'ui').slice(0, 40);
+    crashLog.appendCrash(
+      dir,
+      `ui:${source}`,
+      `screen=${screen || '-'} action=${action || '-'}\n${message}${stack ? '\n' + stack.split('\n').slice(0, 8).join('\n') : ''}`
+    );
+    return res.json({ success: true });
+  });
+
+  // أسماء أصحاب التعديلات: سجل التعديلات كان بيطبع معرّف الجهاز (office_main)
+  // مكان اسم المستخدم. الأسماء بتيجي من سجل المستخدمين هنا، والواجهة بتحلّ
+  // المعرّف لاسم وقت العرض — عشان السجلات القديمة تتحل هي كمان.
+  app.get('/api/actor-names', (req, res) => {
+    if (!hubActorOf(req).profile) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED' });
+    }
+    const actors: Array<{ uid: string; name: string; deviceIds: string[] }> = [];
+    try {
+      for (const row of hubUsersStore()) {
+        const uid = String(row?.uid || '').trim();
+        if (!uid) continue;
+        const name = String(row?.displayName || row?.username || row?.email || '').trim() || uid;
+        actors.push({ uid, name, deviceIds: Array.isArray(row?.deviceIds) ? row.deviceIds.map(String) : [] });
+      }
+    } catch { /* السجل مش متاح — الواجهة بتعرض المعرّف زي ما هو */ }
+    return res.json({ success: true, actors });
+  });
+
+  // آخر سطور سجل الأعطال — للعرض في شاشة حالة المكتب وللإرسال.
+  app.get('/api/crash-log', (req, res) => {
+    const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
+    const lines = Math.min(500, Math.max(20, Number(req.query.lines) || 120));
+    return res.json({ success: true, path: crashLog.crashLogPath(dir), text: crashLog.readCrash(dir, lines) });
   });
 
   // زرار «حاول تاني» في شريط الذكاء: بيسيب طلب في مجلد البيانات، ومحرك النسخة
@@ -4971,6 +5021,15 @@ async function startServer() {
     if (!folderPath || typeof folderPath !== 'string') {
       return res.status(400).json({ error: 'مسار غير محدد' });
     }
+    // explorer على مسار مش موجود بيفتح «المستندات» بدل ما يقول إن المجلد مش
+    // موجود — وده اللي المستخدم شافه. بنتحقق الأول وبنقول السبب.
+    if (!fs.existsSync(folderPath)) {
+      return res.status(404).json({
+        success: false,
+        error: 'FOLDER_NOT_FOUND',
+        message: 'المجلد مش موجود على الجهاز — اعمله من جديد الأول.',
+      });
+    }
 
     try {
       const isWin = process.platform === 'win32';
@@ -5287,16 +5346,27 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       const folderName = opponentNames.length > 1
         ? SHARED_CASES_FOLDER
         : sanitizeName(opponentNames[0]) || 'خصم_غير_محدد';
+      // جذر مجلدات الموكلين من إعدادات المكتب نفسه. الافتراضي القديم
+      // (process.cwd()/workspace_storage) كان بيفتح مسار مش موجود على جهاز
+      // المكتب، و«افتح المجلد» بعدها كان بيوقع على مجلد المستندات.
+      const configuredRoot = String(
+        (officeDbStore as any)?.settings?.clientsBasePath ||
+        (officeDbStore as any)?.clientsBasePath ||
+        ''
+      ).trim();
       const root = String(body.baseRoot || '').trim()
         ? path.resolve(String(body.baseRoot).trim())
-        : path.join(process.cwd(), 'workspace_storage', 'الموكلين');
+        : (configuredRoot ? path.resolve(configuredRoot) : path.join(process.cwd(), 'workspace_storage', 'الموكلين'));
       const derived = path.join(
         root,
         sanitizeName(clientName) || 'موكل_بدون_اسم',
         folderName,
         `دعوى_${sanitizeName(String(row.no || caseNo)) || 'رقم_دعوى_غير_مسجل'}`
       );
-      const stored = String(row.folder_path || '').trim();
+      // السجل بيكتب المسار في `dir` (وده اللي شاشة القضية بتحفظه)، وبعض
+      // السجلات القديمة عندها folder_path/folderPath. قراءة folder_path لوحده
+      // كانت بتتجاهل المسار المحفوظ وترجع لمسار محسوب مش موجود.
+      const stored = String(row.dir || row.folderPath || row.folder_path || '').trim();
       const candidate = stored || derived;
       const exists = fs.existsSync(candidate);
 
@@ -5320,8 +5390,9 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           'utf-8'
         );
       }
-      if (row.folder_path !== candidate) {
+      if (row.folder_path !== candidate || !row.dir) {
         row.folder_path = candidate;
+        if (!row.dir) row.dir = candidate;
         row.folder_kind = folderName === SHARED_CASES_FOLDER ? 'shared' : 'opponent';
         row.folder_opponent = folderName === SHARED_CASES_FOLDER ? '' : folderName;
         try { persistOfficeDbStoreSync(); } catch { /* الحفظ بيقول فشله لوحده */ }

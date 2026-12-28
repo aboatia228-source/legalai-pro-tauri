@@ -18,6 +18,18 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { messa
     try {
       const text = `${String((error as Error)?.message || error)} | ${info?.componentStack || ''}`.slice(0, 380);
       void fetch('/__bridge_ping?boundary=' + encodeURIComponent(text), { cache: 'no-store' });
+      // ونفس الخطأ في سجل الأعطال: الرسالة والمكدس والشاشة.
+      void fetch('/api/client-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: 'react-boundary',
+          screen: String(window.location.hash || document.title || ''),
+          action: String((window as any).__legalaiLastAction || ''),
+          message: String((error as Error)?.message || error),
+          stack: String((error as Error)?.stack || '') + '\n' + String(info?.componentStack || ''),
+        }),
+      }).catch(() => {});
     } catch {
       /* التشخيص مش شرط لظهور الرسالة */
     }

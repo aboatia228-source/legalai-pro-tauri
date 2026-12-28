@@ -14,8 +14,9 @@ const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
 const { MODEL, SETTINGS, MIB, OBSOLETE_MODEL_FILES } = require('./aiModel.cjs');
-const { downloadFile, partialBytes } = require('./aiDownload.cjs');
+const { downloadFile, partialBytes, partPath } = require('./aiDownload.cjs');
 const { sha256File } = require('./fileDigest.cjs');
+const { appendCrash, installCrashHandlers } = require('./crashLog.cjs');
 
 const SERVER_HOST = '127.0.0.1';
 const SERVER_PORT = 11435;
@@ -37,8 +38,8 @@ function runtimeRoot() {
   return path.join(dataDir(), 'ai');
 }
 
-function modelPath() {
-  return path.join(runtimeRoot(), 'models', MODEL.fileName);
+function modelPath(model = MODEL) {
+  return path.join(runtimeRoot(), 'models', model.fileName);
 }
 
 function statePath() {
@@ -66,18 +67,18 @@ function hubLog(line) {
 }
 
 /** حقائق الملف على القرص: الحجم الفعلي والبصمة المحفوظة — بتظهر في الشاشة. */
-function modelFacts() {
-  const file = modelPath();
+function modelFacts(model = MODEL) {
+  const file = modelPath(model);
   let bytes = 0;
   let actual = '';
   let verifiedAt = '';
   try { bytes = fs.statSync(file).size; } catch {}
   try { actual = String(fs.readFileSync(`${file}.sha256`, 'utf-8')).trim(); } catch {}
   // وقت التحقق = وقت كتابة ملف البصمة (بس لما البصمة موجودة ومطابقة).
-  if (actual && actual === MODEL.sha256) {
+  if (actual && actual === model.sha256) {
     try { verifiedAt = new Date(fs.statSync(`${file}.sha256`).mtimeMs).toISOString(); } catch {}
   }
-  return { modelBytes: bytes, expectedSha256: MODEL.sha256, actualSha256: actual, verifiedAt };
+  return { modelBytes: bytes, expectedSha256: model.sha256, actualSha256: actual, verifiedAt };
 }
 
 function readState() {
@@ -173,13 +174,13 @@ function takeRuntimeLock() {
 }
 
 /** بصمة مش مطابقة اتسجلت — ما نعيدش حساب 3 جيجا كل دورة، وما نمسحش الملف. */
-function mismatchMarkerPath() {
-  return `${modelPath()}.mismatch`;
+function mismatchMarkerPath(model = MODEL) {
+  return `${modelPath(model)}.mismatch`;
 }
 
-function knownMismatch(target) {
+function knownMismatch(target, model = MODEL) {
   try {
-    const marker = JSON.parse(fs.readFileSync(mismatchMarkerPath(), 'utf-8'));
+    const marker = JSON.parse(fs.readFileSync(mismatchMarkerPath(model), 'utf-8'));
     const stat = fs.statSync(target);
     return marker && marker.size === stat.size && marker.mtimeMs === stat.mtimeMs ? marker : null;
   } catch {
@@ -187,70 +188,124 @@ function knownMismatch(target) {
   }
 }
 
-function rememberMismatch(target, actual) {
+function rememberMismatch(target, actual, model = MODEL) {
   try {
     const stat = fs.statSync(target);
-    fs.writeFileSync(mismatchMarkerPath(), JSON.stringify({ size: stat.size, mtimeMs: stat.mtimeMs, actual, expected: MODEL.sha256, at: new Date().toISOString() }), 'utf-8');
+    writeFileAtomic(mismatchMarkerPath(model), JSON.stringify({ size: stat.size, mtimeMs: stat.mtimeMs, actual, expected: model.sha256, at: new Date().toISOString() }));
   } catch { /* ignore */ }
 }
 
-function hashMismatchState(actual) {
+function hashMismatchState(actual, model = MODEL) {
   // قرار المستخدم: إعادة تنزيل 3 جيجا ما بتحصلش لوحدها. الملف بيفضل مكانه،
   // والشاشة بتقول الحقيقة، والتنزيل التاني بيبدأ بضغطة «إعادة التنزيل» بس.
   const detail = 'ملف الموديل اللي على الجهاز بصمته مش مطابقة. الملف ما اتشالش — دوس «إعادة التنزيل» عشان ينزّل نسخة سليمة.';
   writeState({ state: 'error', code: 'HASH_MISMATCH', progress: 100, detail, actualSha256: actual });
-  hubLog(`ai model hash mismatch: ${actual} != ${MODEL.sha256} (file kept, waiting for an explicit retry)`);
+  hubLog(`ai model hash mismatch: ${actual} != ${model.sha256} (file kept, waiting for an explicit retry)`);
 }
 
-async function ensureModel() {
-  const target = modelPath();
+/**
+ * كتابة ملف صغير (بصمة/علامة) بشكل ذرّي: ملف مؤقت + fsync + rename. الكتابة
+ * المباشرة كانت بتسيب ملف بصمة فاضي أو نصّه لو العملية وقعت في نصها، والفحص
+ * بعدها كان بيعدّه «موثّق» لأنه بيسأل «الملف موجود؟» بس.
+ */
+function writeFileAtomic(file, content) {
+  const tmp = `${file}.tmp-${process.pid}`;
+  let fd = null;
+  try {
+    fd = fs.openSync(tmp, 'w');
+    fs.writeSync(fd, content);
+    fs.fsyncSync(fd);
+  } finally {
+    try { if (fd !== null) fs.closeSync(fd); } catch {}
+  }
+  fs.renameSync(tmp, file);
+  try {
+    const dirFd = fs.openSync(path.dirname(file), 'r');
+    try { fs.fsyncSync(dirFd); } finally { fs.closeSync(dirFd); }
+  } catch { /* ويندوز بيرفض فتح مجلد */ }
+}
+
+/** البصمة المحفوظة بترجع بس لو محتواها هو بصمة الموديل المطلوب فعلًا. */
+function readMarker(marker, model = MODEL) {
+  try {
+    return String(fs.readFileSync(marker, 'utf-8')).trim() === model.sha256;
+  } catch {
+    return false;
+  }
+}
+
+function statSize(file) {
+  try { return fs.statSync(file).size; } catch { return 0; }
+}
+
+async function ensureModel(model = MODEL) {
+  const target = modelPath(model);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const marker = `${target}.sha256`;
 
-  // 1) الملف كامل وموثّق؟ خلصنا.
-  let size = 0;
-  try { size = fs.statSync(target).size; } catch {}
-  if (size === MODEL.sizeBytes && fs.existsSync(marker)) {
-    hubLog(`ai model ready: ${MODEL.id} (${size} بايت)`);
+  // 0) الموديلات القديمة بتتشال قبل أي تنزيل: بتفضّي ٣ جيجا على القرص، وبتمنع
+  // إنها تدخل في النسخة الاحتياطية الكاملة (اللي كانت بتفشل فوق ٢ جيجا).
+  removeObsoleteModels(model);
+
+  // 1) الملف كامل وبصمته محفوظة ومطابقة؟ خلصنا.
+  let size = statSize(target);
+  if (size === model.sizeBytes && readMarker(marker, model)) {
+    hubLog(`ai model ready: ${model.id} (${size} بايت)`);
     return target;
   }
 
   // 2) الملف موجود بحجمه الصح بس من غير بصمة: بنتحقق منه (بتقدّم).
-  if (size === MODEL.sizeBytes && fs.existsSync(mismatchMarkerPath())) {
-    const known = knownMismatch(target);
+  if (size === model.sizeBytes && fs.existsSync(mismatchMarkerPath(model))) {
+    const known = knownMismatch(target, model);
     if (known) {
-      hashMismatchState(String(known.actual || ''));
+      hashMismatchState(String(known.actual || ''), model);
       throw new Error('HASH_MISMATCH');
     }
   }
-  if (size === MODEL.sizeBytes) {
-    hubLog(`ai model verifying: ${MODEL.id} (${size} بايت)`);
+  if (size === model.sizeBytes) {
+    hubLog(`ai model verifying: ${model.id} (${size} بايت)`);
     const hash = await sha256File(target, ({ progress }) => {
       writeState({ state: 'verifying', progress, detail: `التحقق من ملف الموديل: ${progress}%` });
     });
-    if (hash === MODEL.sha256) {
-      try { fs.writeFileSync(marker, hash); } catch {}
-      try { fs.unlinkSync(mismatchMarkerPath()); } catch {}
+    if (hash === model.sha256) {
+      try { writeFileAtomic(marker, hash); } catch {}
+      try { fs.unlinkSync(mismatchMarkerPath(model)); } catch {}
       writeState({ state: 'verifying', progress: 100, detail: 'الملف اتحقق منه', verifiedAt: new Date().toISOString() });
       hubLog('ai model verified: بصمة الملف مطابقة');
       return target;
     }
-    rememberMismatch(target, hash);
-    hashMismatchState(hash);
+    rememberMismatch(target, hash, model);
+    hashMismatchState(hash, model);
     throw new Error('HASH_MISMATCH');
   }
 
-  // 3) مساحة كافية قبل ما نبدأ.
+  // 3) ملف ناقص على القرص: بنضمّه للـ.part بدل ما نرميه وننزّل من الأول.
+  // ده اللي بيحصل بعد وقوع النظام في نص الكتابة: الاسم النهائي موجود بحجم
+  // أقل من المطلوب، والـ.part مفقود أو أصغر — فالتنزيل كان بيبدأ من صفر.
+  if (size > 0) {
+    const part = partPath(target);
+    const partSize = statSize(part);
+    if (size > partSize) {
+      try {
+        fs.renameSync(target, part);
+        hubLog(`ai model partial target adopted: ${size} بايت بقت في ملف الجزء (بدل ما تتنزّل من الأول)`);
+      } catch { /* ignore */ }
+    } else {
+      try { fs.unlinkSync(target); } catch {}
+    }
+  }
+
+  // 4) مساحة كافية قبل ما نبدأ.
   const free = freeBytes(runtimeRoot());
   if (free >= 0 && free < MIN_FREE_BYTES) {
-    const need = (MODEL.sizeBytes / 1073741824).toFixed(2);
+    const need = (model.sizeBytes / 1073741824).toFixed(2);
     const detail = `مساحة القرص مش كافية: محتاج ${need} جيجا فاضية عشان ينزّل الموديل. فضّي مساحة وحاول تاني.`;
     writeState({ state: 'error', progress: 0, detail });
     hubLog(`ai model download blocked: ${detail}`);
     throw new Error('NOT_ENOUGH_DISK_SPACE');
   }
 
-  // 4) التنزيل: محاولات متتالية بتكمل من نفس المكان (Range) بدل ما تقف.
+  // 5) التنزيل: محاولات متتالية بتكمل من نفس المكان (Range) بدل ما تقف.
   const delaysMs = [0, 5000, 15000, 45000, 120000, 300000];
   let lastError = '';
   let speedProbe = { at: 0, bytes: 0 };
@@ -269,10 +324,10 @@ async function ensureModel() {
       await new Promise((r) => setTimeout(r, delaysMs[attempt]));
     }
     const already = partialBytesOf(target);
-    hubLog(`ai model download attempt ${attempt + 1}: starting at ${already} من ${MODEL.sizeBytes} بايت`);
+    hubLog(`ai model download attempt ${attempt + 1}: starting at ${already} من ${model.sizeBytes} بايت`);
     try {
-      await downloadFile(MODEL.url, target, {
-        totalBytes: MODEL.sizeBytes,
+      await downloadFile(model.url, target, {
+        totalBytes: model.sizeBytes,
         timeoutMs: 180000,
         onEvent: (e) => {
           if (e.kind === 'response') hubLog(`ai model response: status=${e.status} startAt=${e.startAt} content-range=${e.contentRange || '-'} accept-ranges=${e.acceptRanges || '-'}`);
@@ -291,7 +346,7 @@ async function ensureModel() {
             bytesPerSec,
             attempt: attempt + 1,
             maxAttempts: delaysMs.length,
-            detail: `تنزيل موديل ${MODEL.id}: ${progress}% (محاولة ${attempt + 1} من ${delaysMs.length})`,
+            detail: `تنزيل موديل ${model.id}: ${progress}% (محاولة ${attempt + 1} من ${delaysMs.length})`,
           });
         },
       });
@@ -310,19 +365,19 @@ async function ensureModel() {
     throw new Error(detail);
   }
 
-  // 5) البصمة بعد التنزيل — بتقدّم، ولو مختلفة الملف يتشال ويتنزّل تاني.
+  // 6) البصمة بعد التنزيل — بتقدّم، ولو مختلفة الملف بيفضل مكانه بقرار المستخدم.
   const hash = await sha256File(target, ({ progress }) => {
     writeState({ state: 'verifying', progress, detail: `التحقق من ملف الموديل: ${progress}%` });
   });
-  if (hash !== MODEL.sha256) {
-    rememberMismatch(target, hash);
-    hashMismatchState(hash);
+  if (hash !== model.sha256) {
+    rememberMismatch(target, hash, model);
+    hashMismatchState(hash, model);
     throw new Error('HASH_MISMATCH');
   }
-  try { fs.unlinkSync(mismatchMarkerPath()); } catch {}
-  try { fs.writeFileSync(marker, hash); } catch {}
+  try { fs.unlinkSync(mismatchMarkerPath(model)); } catch {}
+  writeFileAtomic(marker, hash);
   writeState({ state: 'verifying', progress: 100, detail: 'الملف اتحقق منه', verifiedAt: new Date().toISOString() });
-  hubLog(`ai model downloaded and verified: ${MODEL.id} (${MODEL.sizeBytes} بايت)`);
+  hubLog(`ai model downloaded and verified: ${model.id} (${model.sizeBytes} بايت)`);
   return target;
 }
 
@@ -348,7 +403,12 @@ function spawnServer(exe, args, cwd, ctxLabel) {
   };
   child.stdout.on('data', onData);
   child.stderr.on('data', onData);
-  child.on('exit', (code) => { record.exitCode = code; markExited(code); });
+  child.on('exit', (code, signal) => {
+    record.exitCode = code;
+    // كود خروج المحرك سبب رئيسي لوقوع البرنامج: لازم يبقى مكتوب بالكود.
+    appendCrash(dataDir(), 'ai-engine', `llama-server exit code=${code} signal=${signal || '-'} ctx=${ctxLabel}`);
+    markExited(code);
+  });
   return { child, record };
 }
 
@@ -433,9 +493,24 @@ function kvBytes(geometry, contextSize) {
   return blockCount * kvHeads * (keyLength + valueLength) * contextSize * 2;
 }
 
-/** المطلوب فعليًا في الرام: KV + تجهيز المحرك + هامش العملية (الموديل نفسه على mmap). */
-function requiredBytes(geometry, contextSize) {
-  return kvBytes(geometry, contextSize) + SETTINGS.computeReserveBytes + SETTINGS.engineOverheadBytes;
+/**
+ * المطلوب فعليًا في الرام: صفحات الموديل المحمّلة + KV + تجهيز المحرك + هامش
+ * العملية + هامش النظام. الموديل كان مستثنى بحجة mmap، وده اللي كان بيسمح
+ * للمحرك يبدأ على ٧٣٦ ميجا فاضية ويرمي الجهاز كله في الـpagefile أول توليد.
+ */
+function residentModelBytes(model = MODEL) {
+  const ratio = Number(SETTINGS.modelResidentRatio);
+  return Math.round(model.sizeBytes * (Number.isFinite(ratio) && ratio > 0 ? ratio : 1));
+}
+
+function requiredBytes(geometry, contextSize, model = MODEL) {
+  return (
+    residentModelBytes(model) +
+    kvBytes(geometry, contextSize) +
+    Number(SETTINGS.computeReserveBytes || 0) +
+    Number(SETTINGS.engineOverheadBytes || 0) +
+    Number(SETTINGS.osReserveBytes || 0)
+  );
 }
 
 function mb(bytes) {
@@ -479,6 +554,8 @@ function serverArgs(modelFile, contextSize = SETTINGS.contextSize) {
     '--threads', String(Math.min(4, Math.max(2, (os.cpus() || []).length || 4))),
     '--threads-batch', String(Math.min(4, Math.max(2, (os.cpus() || []).length || 4))),
     '--parallel', String(SETTINGS.parallel),
+    ...(SETTINGS.batchSize ? ['--batch-size', String(SETTINGS.batchSize)] : []),
+    ...(SETTINGS.ubatchSize ? ['--ubatch-size', String(SETTINGS.ubatchSize)] : []),
     '--jinja',
     '--reasoning', 'off',
     '--reasoning-budget', '0',
@@ -531,10 +608,10 @@ async function tryStart(modelFile, dir, contextSize) {
  * بعد ما الموديل الجديد يتحقق، بنشيل الملفات القديمة من القرص (Q4_K_M 3.16 جيجا)
  * عشان مساحة الجهاز ما تتاكلش مرتين.
  */
-function removeObsoleteModels() {
+function removeObsoleteModels(model = MODEL) {
   let freed = 0;
   for (const name of OBSOLETE_MODEL_FILES || []) {
-    if (!name || name === MODEL.fileName) continue;
+    if (!name || name === model.fileName) continue;
     const file = path.join(runtimeRoot(), 'models', name);
     for (const target of [file, `${file}.sha256`, `${file}.part`]) {
       try {
@@ -579,7 +656,6 @@ async function runOnce() {
     return false;
   }
   const modelFile = await ensureModel();
-  removeObsoleteModels();
   // حارس ذاكرة مبني على أرقام الموديل نفسه: الـKV بيتحسب من هندسة GGUF
   // للسياق اللي هنشتغل عليه، والموديل بيتقرا بـmmap فمش داخل في الحساب كله.
   const geometry = readModelGeometry(modelFile);
@@ -635,6 +711,7 @@ async function runOnce() {
 }
 
 async function main() {
+  installCrashHandlers(dataDir(), 'ai-runtime');
   if (!takeRuntimeLock()) return;
   for (;;) {
     try {
@@ -672,7 +749,22 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  writeState({ state: 'error', progress: 0, detail: String((err && err.message) || err).slice(0, 200) });
-  process.exitCode = 1;
-});
+module.exports = {
+  ensureModel,
+  requiredBytes,
+  kvBytes,
+  residentModelBytes,
+  serverArgs,
+  modelPath,
+  modelFacts,
+  statePath,
+  dataDir,
+};
+
+// بيتشغّل كسكربت من الغلاف. الاختبارات بتستورد الدوال من غير ما تشغّل الدورة.
+if (require.main === module) {
+  main().catch((err) => {
+    writeState({ state: 'error', progress: 0, detail: String((err && err.message) || err).slice(0, 200) });
+    process.exitCode = 1;
+  });
+}

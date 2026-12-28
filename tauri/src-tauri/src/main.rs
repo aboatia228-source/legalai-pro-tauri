@@ -424,8 +424,13 @@ fn hub_diagnostics_inner() -> serde_json::Value {
     } else {
         ""
     };
+    let crash_tail = office
+        .as_ref()
+        .map(|o| read_crash_tail(&o.dir, 120))
+        .unwrap_or_default();
     serde_json::json!({
         "port": port,
+        "crashTail": crash_tail,
         "portSource": if live_port > 0 { "window" } else if record_port > 0 { "setup-record" } else { "unknown" },
         "version": DISPLAY_VERSION,
         "numericVersion": NUMERIC_VERSION,
@@ -1238,6 +1243,36 @@ fn now_iso() -> String {
     }
 }
 
+/// سجل الأعطال: نفس الملف اللي الهب ومحرك الذكاء بيكتبوا فيه (crash.log)،
+/// عشان الغلاف والانهيارات والاستثناءات تبقى في مكان واحد المستخدم يقدر يبعته.
+/// بيدوّر: آخر ٥٠٠ سطر بس.
+fn crash_log_path(dir: &Path) -> std::path::PathBuf {
+    dir.join("crash.log")
+}
+
+fn append_crash(dir: &Path, source: &str, text: &str) {
+    let file = crash_log_path(dir);
+    if let Ok(meta) = std::fs::metadata(&file) {
+        if meta.len() > 512 * 1024 {
+            if let Ok(content) = std::fs::read_to_string(&file) {
+                let lines: Vec<&str> = content.lines().collect();
+                let start = lines.len().saturating_sub(500);
+                let _ = std::fs::write(&file, lines[start..].join("\n") + "\n");
+            }
+        }
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&file) {
+        let _ = writeln!(f, "[{}] [{}] {}", now_iso(), source, text);
+    }
+}
+
+fn read_crash_tail(dir: &Path, lines: usize) -> String {
+    let content = std::fs::read_to_string(crash_log_path(dir)).unwrap_or_default();
+    let all: Vec<&str> = content.lines().collect();
+    let start = all.len().saturating_sub(lines);
+    all[start..].join("\n")
+}
+
 fn append_hub_log(dir: &Path, line: &str) {
     let file = dir.join("hub.log");
     if let Ok(meta) = std::fs::metadata(&file) {
@@ -1878,6 +1913,9 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
                 }
                 append_hub_log(&log_dir, &line);
             }
+            // مخرج الهب اتقفل = العملية خلصت. السطر ده بيفرّق بين «البرنامج
+            // قفل» و«خدمة المكتب وقعت لوحدها» في سجل الأعطال.
+            append_crash(&log_dir, "hub", "hub stdout closed (process ended or died)");
         });
     }
     if let Some(stderr) = child.stderr.take() {
@@ -2168,6 +2206,14 @@ fn main() {
             let boot = Instant::now();
             let handle = app.handle().clone();
             let root = offices_root();
+            // خطاف الانهيار: أي panic في الغلاف بيتكتب في سجل الأعطال قبل ما
+            // العملية تموت. من غيره كان البرنامج بيقفل من غير أي أثر.
+            {
+                let crash_dir = load_office().map(|o| o.dir).unwrap_or_else(|| root.clone());
+                std::panic::set_hook(Box::new(move |info| {
+                    append_crash(&crash_dir, "tauri-panic", &format!("{}", info));
+                }));
+            }
             let Some(office) = load_office() else {
                 // أول تشغيل على الجهاز ده: مفيش مكتب مسجّل. لو لقينا مخزن موجود
                 // بالفعل — هنا أو في المسار القديم — يبقى مش بتاعنا، وما نفتحوش.

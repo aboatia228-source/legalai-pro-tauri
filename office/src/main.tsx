@@ -11,6 +11,49 @@ import './index.css';
 
 installHubFetchRewrite();
 
+// ---------- سجل الأعطال من ناحية الواجهة ----------
+// أي خطأ غير ملتقط في الواجهة، أو وعد مرفوض، بيتبعت للهب اللي بيكتبه في
+// crash.log مع الشاشة وآخر زرار اتضغط. من غير كده الوقوع كان بيختفي مع
+// النافذة، ومحمد كان بيقفل البرنامج ويفتحه من غير أي أثر نقراه.
+function reportClientError(source: string, message: string, stack?: string) {
+  try {
+    const screen = String(
+      (window as any).__legalaiScreen || window.location.hash || document.title || ''
+    ).slice(0, 120);
+    const action = String((window as any).__legalaiLastAction || '').slice(0, 160);
+    void fetch('/api/client-error', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source, screen, action, message: String(message || ''), stack: String(stack || '') }),
+    }).catch(() => {});
+  } catch {
+    /* الإبلاغ نفسه ما يعطّلش الشاشة */
+  }
+}
+
+try {
+  document.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target as HTMLElement | null;
+      const labelled = target?.closest('button, a, [role="button"]');
+      const label = (labelled?.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      if (label) (window as any).__legalaiLastAction = label;
+    },
+    true
+  );
+} catch {
+  /* ignore */
+}
+
+window.addEventListener('error', (event) => {
+  reportClientError('window-error', String(event.message || 'error'), (event.error as any)?.stack);
+});
+window.addEventListener('unhandledrejection', (event) => {
+  const reason: any = (event as PromiseRejectionEvent).reason;
+  reportClientError('unhandledrejection', String(reason?.message || reason || 'rejection'), reason?.stack);
+});
+
 // زرار الرجوع في أندرويد بيسأل الدالة دي قبل ما يعمل أي حاجة (شوف lib/backNav).
 // بتركيبها هنا الشل يلاقيها من أول لحظة، حتى قبل أول رسم.
 installBackBridge();

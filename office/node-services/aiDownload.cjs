@@ -10,8 +10,40 @@
  * مفيش أي اعتماد على Electron هنا، عشان الاختبار يشغّله لوحده على سيرفر محلي.
  */
 const fs = require('fs');
+const path = require('path');
 const http = require('http');
 const https = require('https');
+
+/**
+ * تصريف البايتات على القرص قبل أي خطوة مصيرية (الاسم النهائي، ملف البصمة).
+ * فشل التصريف ما بيمنعش الشغل — بيسجّل وبنكمّل — لكنه بيمنع الملف الناقص
+ * اللي بيتقرا كأنه كامل.
+ */
+function flushFile(file) {
+  let fd = null;
+  try {
+    fd = fs.openSync(file, 'r+');
+    fs.fsyncSync(fd);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    try { if (fd !== null) fs.closeSync(fd); } catch {}
+  }
+}
+
+/** تصريف مجلد بعد الـrename (ويندوز بيرفض فتح مجلد — بنتجاهل الفشل). */
+function flushDir(dir) {
+  let fd = null;
+  try {
+    fd = fs.openSync(dir, 'r');
+    fs.fsyncSync(fd);
+  } catch {
+    /* مش مدعوم على ويندوز */
+  } finally {
+    try { if (fd !== null) fs.closeSync(fd); } catch {}
+  }
+}
 
 function partPath(target) {
   return `${target}.part`;
@@ -42,8 +74,14 @@ function downloadFile(url, target, options) {
       // ناقص: مايتسمّاش موديل. الملف الـ.part بيفضل عشان المحاولة الجاية تكمل.
       return reject(new Error(`التنزيل وقف عند ${size} من ${totalBytes} بايت — هيكمل من هنا المرة الجاية`));
     }
+    // قبل الاسم النهائي: البايتات لازم تبقى على القرص فعلًا. من غير الـfsync
+    // انهيار أو قفل مفاجئ بعد الـrename بيسيب ملف بحجم كامل ومحتوى ناقص،
+    // والتحقق بعدها بيفشل والتنزيل يبدأ من الأول — وده اللي كان بيحصل على
+    // جهاز المكتب بعد وقوع النظام.
+    flushFile(partPath(target));
     try {
       fs.renameSync(partPath(target), target);
+      flushDir(path.dirname(target));
       return resolve({ bytes: size });
     } catch (err) {
       return reject(err);
@@ -130,4 +168,4 @@ function downloadFile(url, target, options) {
   });
 }
 
-module.exports = { downloadFile, partialBytes, partPath };
+module.exports = { downloadFile, partialBytes, partPath, flushFile, flushDir };
