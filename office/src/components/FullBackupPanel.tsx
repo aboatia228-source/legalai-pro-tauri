@@ -33,6 +33,9 @@ const card = 'rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3 dark:
 const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-white/20 dark:bg-slate-950';
 const detail = 'text-xs text-slate-600 dark:text-slate-300';
 const HOURS_48 = 48 * 3600000;
+// نفس حد node-services/tauriBackup.cjs (checkPassword): أقل من كده النسخة مش بتتعمل،
+// فالزرار ما يتفعّلش قبل ما الشاشة تقول السبب مكتوب.
+const MIN_PASSPHRASE = 12;
 
 
 function stale(iso?: string) {
@@ -125,6 +128,22 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
   const folder = state.destination?.folder ?? config?.localFolder ?? '';
   const folderChosen = state.destination?.chosen ?? Boolean(folder);
   const folderGone = Boolean(folder) && (state.destination?.unavailable ?? state.localUnavailable);
+  // شرط التفعيل مكتوب جنب الزرار، مش مخفي جوّاه: كل شرط ناقص ليه سطر بالعربي.
+  const folderReady = Boolean(folder) && folderChosen && !folderGone;
+  const passTooShort = archivePass.length < MIN_PASSPHRASE;
+  const passMismatch = !passTooShort && archivePass !== archiveAgain;
+  const blockers = [
+    folderGone
+      ? 'المجلد المختار مش متاح (اتحذف أو القرص مش موصول) — اختار مجلد تاني.'
+      : !folderReady ? 'اختار مجلد النسخة الأول.' : '',
+    passTooShort
+      ? (archivePass
+        ? `عبارة المرور ناقصة ${MIN_PASSPHRASE - archivePass.length} حرف (الحد الأدنى ${MIN_PASSPHRASE}).`
+        : `اكتب عبارة المرور (${MIN_PASSPHRASE} حرف على الأقل).`)
+      : '',
+    passMismatch ? 'العبارة والتكرار مش زي بعض.' : '',
+    !archiveAck ? 'علّم على إنك فاهم إن العبارة مش هتتحفظ ولا هتترجع.' : '',
+  ].filter(Boolean);
   return <div id="full-backup-settings" className="space-y-3 text-slate-900 dark:text-slate-100" dir="rtl">
     {feedback && <p role="status" className="rounded-lg bg-amber-100 p-2 text-xs text-amber-950">{feedback}</p>}
 
@@ -142,8 +161,9 @@ export function FullBackupPanel({ api, initialState }: { api: FullBackupAPI; ini
       <label className="block text-xs">عبارة المرور<input className={field} type="password" autoComplete="new-password" value={archivePass} onChange={(e) => setArchivePass(e.target.value)} /></label>
       <label className="block text-xs">كرر عبارة المرور<input className={field} type="password" autoComplete="new-password" value={archiveAgain} onChange={(e) => setArchiveAgain(e.target.value)} /></label>
       <label className="flex gap-2 text-xs"><input type="checkbox" checked={archiveAck} onChange={(e) => setArchiveAck(e.target.checked)} /> فاهم إن النسخة دي لو ضاعت عبارتها مش هتفتح، لا عندي ولا عند أي حد، والبرنامج ما بيحتفظش بيها.</label>
-      <button type="button" className={cta} disabled={!enabled || !folderChosen || archivePass.length < 12 || archivePass !== archiveAgain || !archiveAck}
+      <button type="button" className={cta} disabled={!enabled || blockers.length > 0}
         onClick={async () => { if (await run(() => api.runPortable({ passphrase: archivePass }))) { setArchivePass(''); setArchiveAgain(''); setArchiveAck(false); } }}>اعمل النسخة الكاملة دلوقتي</button>
+      {blockers.length > 0 && <p role="status" className="text-xs text-amber-800 dark:text-amber-300">الزرار بيتفعّل لما تخلص: {blockers.join(' · ')}</p>}
       <p className={detail}>آخر نسخة كاملة: {when(archive?.lastOkAt)}{archive?.sizeBytes ? ` · ${size(archive.sizeBytes)} بعد الضغط والتشفير` : ''}{archive?.documents ? ` · ${formatNumber(archive.documents)} ملف مستندات` : ''}</p>
       {archive?.counts && <Counts counts={archive.counts} />}
       {archive?.lastOkAt && stale(archive.lastOkAt) && <p className="text-xs text-amber-800 dark:text-amber-300">آخر نسخة كاملة بقالها أكتر من 48 ساعة. لو المجلد اتغير أو Drive وقف، ده بيبان من التاريخ ده.</p>}

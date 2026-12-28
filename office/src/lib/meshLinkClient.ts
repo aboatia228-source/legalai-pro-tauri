@@ -350,8 +350,74 @@ export async function restoreLocalBackup(fileNameOrId: string): Promise<{ succes
   return readJsonSafe(resp);
 }
 
+/**
+ * اختيار مجلد النسخ الاحتياطي.
+ *
+ * العيب اللي كان هنا: في غلاف Tauri الحوار في `hostApi.backup.chooseFolder`،
+ * واللي بيرجع منه **حالة نسخة كاملة** (كائن فيه config/status/destination)،
+ * مش مسار نص. الكود القديم كان بياخد الرد زي ما هو ويحطه في حالة الشاشة
+ * اللي بتترسم كنص، فـReact بيرمي «Objects are not valid as a React child»
+ * ويشيل الشجرة كلها → شاشة فاضية. هنا المسار بيتقرا من الحالة كنص بس،
+ * وأي شكل تاني بيرجع فاضي مع سبب، فمفيش كائن بيوصل للرسم.
+ */
+export interface BackupFolderPick {
+  folder: string | null;
+  error?: string;
+}
+
+type BackupBridgeLike = {
+  chooseFolder?: (payload: { kind: 'local' | 'offsite'; suggested?: boolean }) => Promise<unknown>;
+};
+
+function getBackupBridge(): BackupBridgeLike | null {
+  if (typeof window === 'undefined') return null;
+  const backup = (window as any).hostApi?.backup;
+  return backup && typeof backup.chooseFolder === 'function' ? (backup as BackupBridgeLike) : null;
+}
+
+/** المسار من حالة النسخة الكاملة: نص بس، وأي شكل تاني بيرجع فاضي. */
+export function folderFromBackupState(state: unknown): string {
+  if (!state || typeof state !== 'object') return '';
+  const value = state as any;
+  const candidate = value.destination?.folder ?? value.config?.localFolder ?? '';
+  return typeof candidate === 'string' ? candidate.trim() : '';
+}
+
+function errorText(error: unknown, fallback: string): string {
+  const message = String((error as Error)?.message || error || '').trim();
+  return message || fallback;
+}
+
+export async function pickBackupFolder(current?: string): Promise<BackupFolderPick> {
+  const bridge = getBackupBridge();
+  if (bridge?.chooseFolder) {
+    try {
+      const state = await bridge.chooseFolder({
+        kind: 'local',
+        suggested: Boolean(String(current || '').trim()),
+      });
+      const folder = folderFromBackupState(state);
+      // المستخدم قفل نافذة الاختيار: مفيش اختيار، وده مش خطأ.
+      return folder ? { folder } : { folder: null };
+    } catch (error) {
+      return { folder: null, error: `مش قادر أفتح نافذة اختيار المجلد. السبب: ${errorText(error, 'الغلاف ما ردّش.')}` };
+    }
+  }
+  const electronMesh = getElectronMesh();
+  if (electronMesh?.chooseBackupDirectory) {
+    try {
+      const chosen = await electronMesh.chooseBackupDirectory();
+      const folder = typeof chosen === 'string' ? chosen.trim() : '';
+      return folder ? { folder } : { folder: null };
+    } catch (error) {
+      return { folder: null, error: `مش قادر أفتح نافذة اختيار المجلد. السبب: ${errorText(error, 'الغلاف ما ردّش.')}` };
+    }
+  }
+  return { folder: null, error: 'اختيار المجلد مش متاح في النسخة دي.' };
+}
+
 export async function chooseBackupDirectory(): Promise<string | null> {
-  return getElectronMesh()?.chooseBackupDirectory?.() || null;
+  return (await pickBackupFolder()).folder;
 }
 
 export async function chooseBackupFile(initialPath?: string): Promise<string | null> {
@@ -362,8 +428,27 @@ export async function inspectBackupFile(backupPath: string): Promise<BackupFileI
   return getElectronMesh()?.inspectBackupFile?.(backupPath) || { success: false, error: 'فحص النسخ الاحتياطية متاح في تطبيق سطح المكتب فقط' };
 }
 
-export async function openBackupDirectory() {
-  return getElectronMesh()?.openBackupDirectory?.() || { success: false, error: 'فتح مجلد النسخ الاحتياطية متاح في تطبيق سطح المكتب فقط' };
+/**
+ * فتح مجلد النسخ في مستكشف ويندوز. في Tauri مفيش `openBackupDirectory` في
+ * الجسر، فالمسار بيروح على الهب اللي شغّال على نفس الجهاز (/api/open-folder)
+ * — نفس الطريق اللي مجلدات القضايا بتستخدمه. قبل كده الزرار كان بيبلع
+ * الخطأ في صمت ومفيش حاجة بتفتح.
+ */
+export async function openBackupDirectory(folder?: string): Promise<{ success: boolean; error?: string }> {
+  const electronMesh = getElectronMesh();
+  if (electronMesh?.openBackupDirectory) return electronMesh.openBackupDirectory();
+  const target = String(folder || '').trim();
+  if (!target) return { success: false, error: 'مفيش مجلد نسخ مختار لحد الآن.' };
+  try {
+    const resp = await meshFetch('/api/open-folder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folderPath: target }),
+    });
+    return await readJsonSafe(resp);
+  } catch (error) {
+    return { success: false, error: errorText(error, 'مش قادر أفتح المجلد.') };
+  }
 }
 
 export async function restoreLocalBackupFromPath(backupPath: string): Promise<{ success: boolean; restoredFrom?: string; error?: string; details?: string; rollbackPersisted?: boolean; recoveredFromLocked?: boolean; lockedFilePreservedAs?: string }> {

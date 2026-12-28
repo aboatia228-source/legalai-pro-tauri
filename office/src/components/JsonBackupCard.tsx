@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { Download, HardDriveDownload, FolderOpen, Upload } from 'lucide-react';
 import { formatFileSize as size, formatWhen as when, formatNumber } from '../lib/format';
-import { chooseBackupDirectory, createLocalBackup, fetchMeshConfig, listLocalBackups, openBackupDirectory, saveMeshConfig } from '../lib/meshLinkClient';
+import { createLocalBackup, fetchMeshConfig, listLocalBackups, openBackupDirectory, pickBackupFolder, saveMeshConfig } from '../lib/meshLinkClient';
 import type { LocalBackupInfo } from '../types';
 
 /**
@@ -24,6 +24,13 @@ function clean(message: string) {
   return message.replace(/^[A-Z][A-Z_]+:\s*/, '').replace(/^Error invoking remote method [^:]*: (Error: )?/, '');
 }
 
+// الحالة في الشاشة نص دايمًا. الغلاف بيرجّع حالة نسخة كاملة من اختيار المجلد،
+// ولو دخلت زي ما هي في الحالة بتترسم كنص، React بيشيل الشاشة كلها.
+const asText = (value: unknown) => (typeof value === 'string' ? value : '');
+
+// سطح النسخة الكاملة تحت بيقرا نفس الحدث ده، فأي اختيار مجلد يوصله فورًا.
+const notifyBackupChange = () => window.dispatchEvent(new Event('legalai-backup-state-changed'));
+
 
 export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNotify, initialBackups, initialFolder }: {
   onBeforeCreateBackup?: () => Promise<unknown> | unknown;
@@ -34,13 +41,13 @@ export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNot
   initialFolder?: string;
 }) {
   const [backups, setBackups] = useState<LocalBackupInfo[]>(initialBackups || []);
-  const [folder, setFolder] = useState(initialFolder || '');
+  const [folder, setFolder] = useState<string>(() => asText(initialFolder));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const refresh = () => {
     void listLocalBackups().then((rows) => setBackups(rows)).catch(() => setBackups([]));
-    void fetchMeshConfig().then((result) => setFolder(result.config?.backupDirectory || '')).catch(() => {});
+    void fetchMeshConfig().then((result) => setFolder(asText(result.config?.backupDirectory))).catch(() => {});
   };
   useEffect(refresh, []);
   const latest = backups[0];
@@ -59,30 +66,36 @@ export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNot
   const pickFolder = async () => {
     setBusy(true); setError('');
     try {
-      // في غلاف Tauri الأمر في hostApi.backup.chooseFolder. قبل كده الزر كان
-      // بينادي electronAPI.mesh.chooseBackupDirectory اللي مش موجود في الجسر،
-      // فالكليك ما كانش بيعمل حاجة ولا بيقول للمستخدم أي سبب.
-      const host = (window as any).hostApi;
-      try { fetch('/__bridge_ping?backup=pick_call&has=' + (host?.backup?.chooseFolder ? '1' : '0')); } catch (e) {}
-      const chosen: string | null = host?.backup?.chooseFolder
-        ? await host.backup.chooseFolder(folder || '')
-        : await chooseBackupDirectory();
-      try { fetch('/__bridge_ping?backup=pick_ret&chosen=' + encodeURIComponent(String(chosen || ''))); } catch (e) {}
-      if (!chosen) {
-        if (!host?.backup?.chooseFolder) setError('اختيار المجلد من الغلاف مش متاح في النسخة دي.');
-        return;
-      }
+      // نداء واحد للشكلين: في Tauri الحوار في hostApi.backup.chooseFolder
+      // وبيرجّع حالة نسخة كاملة، وفي إلكترون بيرجّع مسار. pickBackupFolder
+      // بتوحّد الاتنين لمسار نص أو سبب مكتوب — مش كائن بيروح للرسم.
+      const picked = await pickBackupFolder(folder);
+      if (picked.error) { setError(clean(picked.error)); return; }
+      if (!picked.folder) return; // المستخدم قفل نافذة الاختيار
+      const chosen = picked.folder;
       setFolder(chosen);
-      // المجلد بيتحفظ في إعداد الهب، وإلا الاختيار بيضيع مع أول تحديث للشاشة.
-      await saveMeshConfig({ backupDirectory: chosen } as any);
+      // المجلد بيتحفظ في إعداد الهب كمان، وإلا النسخة السريعة تفضل بلا مجلد.
+      try {
+        const saved = await saveMeshConfig({ backupDirectory: chosen } as any);
+        if (saved && saved.success === false) {
+          setError(clean(String(saved.error || '')) || 'المجلد اتختار بس مش قادر أحفظه في إعداد المكتب.');
+        }
+      } catch (e) {
+        setError(clean(String((e as Error)?.message || e || '')) || 'المجلد اتختار بس مش قادر أحفظه في إعداد المكتب.');
+      }
+      notifyBackupChange();
+      onNotify?.(`تم اختيار مجلد النسخ: ${chosen}`);
       refresh();
-      onNotify?.('تم اختيار مجلد النسخ السريعة.');
+    } finally { setBusy(false); }
+  };
+  const open = async () => {
+    setError('');
+    try {
+      const result = await openBackupDirectory(folder);
+      if (!result?.success) setError(clean(String(result?.error || '')) || 'مش قادر أفتح المجلد.');
     } catch (e) {
-      const raw = String((e as Error)?.message || e || '').replace(/^Error invoking remote method [^:]*: (Error: )?/, '');
-      try { fetch('/__bridge_ping?backup=pick_fail&msg=' + encodeURIComponent(raw)); } catch (e2) {}
-      setError(raw || 'مش قادر أفتح نافذة اختيار المجلد.');
+      setError(clean(String((e as Error)?.message || e || '')) || 'مش قادر أفتح المجلد.');
     }
-    finally { setBusy(false); }
   };
   return <section className={`${box} text-slate-900 dark:text-slate-100`} dir="rtl">
     <header className="space-y-1">
@@ -98,7 +111,7 @@ export function JsonBackupCard({ onBeforeCreateBackup, onExport, onImport, onNot
     <div className="flex flex-wrap gap-2">
       <button type="button" className={cta} disabled={busy || !folder} onClick={() => void create()}>اعمل نسخة سريعة دلوقتي</button>
       <button type="button" className={folder ? quiet : cta} disabled={busy} onClick={() => void pickFolder()}><FolderOpen className="ms-1 inline size-4" /> {folder ? 'تغيير المجلد' : 'اختار مجلد النسخة السريعة'}</button>
-      <button type="button" className={quiet} disabled={busy} onClick={() => void openBackupDirectory()}>فتح المجلد</button>
+      <button type="button" className={quiet} disabled={busy || !folder} onClick={() => void open()}>فتح المجلد</button>
       {onExport && <button type="button" className={quiet} disabled={busy} onClick={onExport}><Download className="ms-1 inline size-4" /> تصدير JSON</button>}
       {onImport && <label className={`${quiet} cursor-pointer`}><Upload className="ms-1 inline size-4" /> استيراد JSON<input type="file" accept=".json,application/json" className="hidden" onChange={onImport} /></label>}
     </div>
