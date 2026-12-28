@@ -85,17 +85,13 @@ export function AiRuntimeBanner() {
   return (
     <aside
       aria-label="حالة الذكاء المحلي"
-      className={`mx-2 mt-2 flex flex-wrap items-center gap-2 rounded-lg border p-2.5 text-xs ${
-        failed
-          ? 'border-rose-400/60 bg-rose-50 text-rose-950 dark:bg-rose-950/40 dark:text-rose-100'
-          : 'border-sky-400/60 bg-sky-50 text-sky-950 dark:bg-sky-950/40 dark:text-sky-100'
-      }`}
+      className={`app-status-banner mx-2 mt-2 flex flex-wrap items-center gap-2 p-2.5 text-xs ${failed ? 'app-status-banner--critical' : ''}`}
     >
-      <Cpu className="size-4" aria-hidden="true" />
+      <Cpu className="app-status-banner__icon size-4" aria-hidden="true" />
       <span className="flex-1">{label}</span>
       {state === 'downloading' && (
-        <span className="h-1.5 w-40 overflow-hidden rounded-full bg-slate-300/60 dark:bg-slate-700">
-          <span className="block h-full rounded-full bg-sky-500" style={{ width: `${percent}%` }} />
+        <span className="h-1.5 w-40 overflow-hidden rounded-full bg-[var(--app-border)]">
+          <span className="block h-full rounded-full bg-[var(--accent-primary)]" style={{ width: `${percent}%` }} />
         </span>
       )}
       <button

@@ -10,7 +10,6 @@ import { TopNavbar } from './components/TopNavbar';
 import { StorageHealthBanner } from './components/StorageHealthBanner';
 import { OfficeIdentityBanner } from './components/OfficeIdentityBanner';
 import { PushNotificationSystem } from './components/PushNotificationSystem';
-import { useSpherePrint } from './hooks/useSpherePrint';
 import { DashboardTab } from './components/DashboardTab';
 import { ClientsTab } from './components/ClientsTab';
 import { CalendarSessionsTab } from './components/CalendarSessionsTab';
@@ -85,8 +84,6 @@ import { JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
 import { AIAssistantTab, AiRuntimeBanner, FloatingLegalRobot } from 'virtual:legalai-judicial-ai-ui';
 
 export default function App() {
-  // الكورة مطبوعة جوه الكروت (التصميم المعتمد) — صورة واحدة مقسّمة على الكروت.
-  useSpherePrint();
   // Role & permission session: nothing renders until a role is known.
   const session = useSession();
   const roleProfile: RoleProfile | null = session.state.profile;
@@ -547,6 +544,10 @@ export default function App() {
       try {
         if (saved) document.body.style.setProperty('background-color', saved, 'important');
         else document.body.style.removeProperty('background-color');
+        // صورة الأرضية بقت على body نفسها (طبقة واحدة للشاشة كلها). القاعدة دي
+        // بتحط background-image:none وقت الطباعة، فلازم تتشال بعده — قبل كده
+        // كانت بتفضل inline وتمنع الأرضية إنها ترجع بعد أول طباعة.
+        document.body.style.removeProperty('background-image');
       } catch { /* ignore */ }
     };
     window.addEventListener('beforeprint', toPaper);

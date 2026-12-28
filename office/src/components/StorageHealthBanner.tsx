@@ -35,8 +35,8 @@ export const StorageHealthBanner: React.FC = () => {
 
   if (!failure) return null;
   return (
-    <div className="fixed top-0 inset-x-0 z-[70] bg-rose-600 text-white px-3 py-2 text-[12px] font-bold flex items-start gap-2 shadow-lg" dir="rtl">
-      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+    <div className="app-status-banner app-status-banner--critical fixed top-0 inset-x-0 z-[70] px-3 py-2 text-[12px] font-bold flex items-start gap-2 shadow-lg" dir="rtl">
+      <AlertTriangle className="app-status-banner__icon w-4 h-4 shrink-0 mt-0.5" />
       <span className="leading-5">
         البيانات مااتحفظتش على القرص: {failure.error}
         {failure.path ? (

@@ -105,6 +105,9 @@ export function AiModelPanel() {
     : runtime?.detail || 'التنزيل فشل';
   const retryAt = runtime?.nextRetryAt ? Date.parse(runtime.nextRetryAt) : 0;
   const secondsLeft = retryAt ? Math.max(0, Math.ceil((retryAt - now) / 1000)) : 0;
+  // «جاهز» بالمعنى الحقيقي: الملف متحقق منه على القرص + المحرك بيرد فعلاً على
+  // /v1/models. مش مجرد إن التنزيل وصل ١٠٠٪ — الشكل ما بيتغيّرش قبل كده.
+  const ready = state === 'ready' && engineOk === true;
 
   const post = async (kind: 'retry' | 'verify') => {
     setBusy(kind);
@@ -125,6 +128,62 @@ export function AiModelPanel() {
       setBusy('');
     }
   };
+
+  if (ready) {
+    return (
+      <section
+        id="ai-model-panel"
+        data-ai-model-panel="1"
+        data-ai-model-welcome="1"
+        className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3 text-right"
+        dir="rtl"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-100 flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-[var(--accent-text)]" />
+            مرحبًا بك في الذكاء القضائي
+          </h3>
+          <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-emerald-500/15 border-emerald-500/30 text-emerald-300">
+            جاهز
+          </span>
+        </div>
+
+        <p className="text-[11.5px] leading-relaxed text-slate-300">
+          الموديل ({runtime?.model || 'Jais-3-3.7B'}) متحقق منه على القرص ومحمّل في المحرك — الذكاء القضائي شغال أوفلاين من غير إنترنت.
+        </p>
+        <p className="text-[11px] text-[var(--app-muted)]">
+          آخر فحص: {verifiedText}{actualHash ? ` · البصمة ${hashText}` : ''}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void post('verify')}
+            disabled={busy !== ''}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-slate-200/70 dark:border-white/10 text-slate-200 text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+          >
+            <ShieldCheck className={`w-3.5 h-3.5 ${busy === 'verify' ? 'animate-pulse' : ''}`} />
+            تحقق من الملف
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const ok = window.confirm('الموديل جاهز ومتحقق منه. إعادة التنزيل هتمسح الملف الحالي وتنزّله من الأول. تكمل؟');
+              if (!ok) return;
+              void post('retry');
+            }}
+            disabled={busy !== ''}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.10] border border-slate-200/70 dark:border-white/10 text-slate-300 text-[11px] font-semibold cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${busy === 'retry' ? 'animate-spin' : ''}`} />
+            إعادة التنزيل
+          </button>
+        </div>
+
+        {notice && <p className="text-[11px] text-slate-300">{notice}</p>}
+      </section>
+    );
+  }
 
   return (
     <section

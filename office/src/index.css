@@ -13,33 +13,41 @@
 
   * {
     font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    /* مفيش تخليق وزن: الأوزان المنزّلة (400/500/600/700/800/900) هي اللي تترسم.
+       التخليق كان بيلزّق حروف العربي على 10-12px. */
+    font-synthesis-weight: none;
   }
 }
 
 /* خلفية الصفحة نفسها (body) لازم تكون معتمة بلون الثيم: كانت شبه شفافة
    (rgba(15,23,42,0.34)) فمنطقة البادينج أسفل المحتوى فوق شريط التنقل كانت
    تبان رمادية/بيضا على كل شاشات التليفون. */
+/* ── أرضية الوضع الداكن: صورة واحدة على هيكل التطبيق (body) — طبقة واحدة
+   متصلة ورا الشريط العلوي والأشرطة والمحتوى، عرضية على الكمبيوتر وطولية على
+   التليفون. كانت على #app-main لوحده، فمنطقة الأشرطة فوق المحتوى كانت سطح
+   تاني بلون الثيم وطالعة شريط غامق مختلف عن باقي الشاشة.
+   الصورة نفسها هي الأرضية: مفيش overlay تغميق ولا filter ولا تعديل سطوع/تشبع —
+   الظبط كله على ألوان المقدمة والسطحات. ── */
 html.theme-dark body {
-  background-color: var(--app-bg, #030712) !important;
-}
-
-/* ── أرضية الوضع الداكن: صورة واحدة على الكمبيوتر (عرضية) وصورة على التليفون
-   (طولية). الصورة نفسها هي الأرضية: مفيش overlay تغميق ولا filter ولا تعديل
-   سطوع/تشبع — الظبط كله على ألوان المقدمة والسطحات. `cover` مع موضع بيخلي
-   الميزان داخل الشاشة على أي نسبة. ── */
-html.theme-dark #app-main {
-  background-color: transparent;
+  background-color: var(--app-bg, #080D16) !important;
   background-image: url('/assets/floor-dark-wide.jpg');
   background-size: cover;
   background-position: center 58%;
   background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 @media (max-width: 640px) {
-  html.theme-dark #app-main {
+  html.theme-dark body {
     background-image: url('/assets/floor-dark-tall.jpg');
     background-position: center 52%;
   }
+}
+
+/* #app-main شفاف: الأرضية بقت على الهيكل، فمافيش صورة تانية تتحسب جواه. */
+html.theme-dark #app-main {
+  background-color: transparent;
+  background-image: none;
 }
 
 /* ============================================================================
@@ -1988,22 +1996,11 @@ nav.mobile-bottomnav .nav-item svg {
    ========================================================================== */
 /* أرضية الصفحة: نفس صورة الكورة بنفس التحويل، فبتكمّل النقش في الفراغات
    والهوامش. شفافية أهدى عشان تتحس أرضية مش رسمة تانية. */
-#sphere-floor {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-repeat: no-repeat;
-  opacity: 0.30;
-  mix-blend-mode: multiply;
-}
-html.theme-dark #sphere-floor {
-  opacity: 0.29;
-  mix-blend-mode: screen;
-}
-/* أي حاوية جوه التطبيق بترسم لون خلفية مصمت بتخفي طبقة الكورة. اللون
-   الأساسي بيتحسب من .app-zoom-root، والمحتوى فوقه شفاف. */
-.app-zoom-root { background: var(--app-bg, #030712); }
+/* طبقة #sphere-floor (صورة الكورة المقطوعة) اتشالت: كانت بتترسم فوق خلفية
+   الهيكل وورا المحتوى، فالمنطقة اللي فوق #app-main (الأشرطة والشريط العلوي)
+   كانت بتعرض صورة تانية غير صورة الأرضية. الأرضية بقت صورة واحدة على الهيكل
+   بس، ومفيش طبعة كورة منفصلة في أي مكان. */
+.app-zoom-root { background: transparent; }
 .app-zoom-root #app-main { background-color: transparent !important; }
 /* #sphere-floor عليها z-index:0، والمحتوى الساكن بيترسم قبل أي عنصر
    positioned — فالنتيجة إن صورة الميزان كانت بتطلع *فوق* الكروت والنص،
@@ -2386,17 +2383,14 @@ body::after {
    طلب صبغة خفيفة من نفس لون البلِت فوق الحياد. بنستخدم --accent-bg-subtle
    (نفس لون الأكسنت بشفافية ١٢٪) عشان تفضل خفيفة على العين في الوضعين.
    ============================================================================ */
+/* الهيكل نفسه شفاف: صورة الأرضية على body، وأي تعبئة أو تدرّج على الهيكل
+   بيغطيها ويخلق سطح تاني بلون مختلف في منطقة الأشرطة. */
 .app-zoom-root {
-  background-color: var(--floor-bg, var(--app-bg)) !important;
-  background-image:
-    radial-gradient(1100px 520px at 85% -8%, var(--accent-bg-subtle, transparent), transparent 62%),
-    radial-gradient(900px 460px at 8% 106%, var(--accent-bg-subtle, transparent), transparent 60%) !important;
+  background-color: transparent !important;
+  background-image: none !important;
 }
-/* درجة أخف (نص الصبغة) — للمقارنة مع المستخدم */
 html.floor-tint-soft .app-zoom-root {
-  background-image:
-    radial-gradient(1100px 520px at 85% -8%, color-mix(in srgb, var(--accent-bg-subtle, transparent) 50%, transparent), transparent 62%),
-    radial-gradient(900px 460px at 8% 106%, color-mix(in srgb, var(--accent-bg-subtle, transparent) 50%, transparent), transparent 60%) !important;
+  background-image: none !important;
 }
 
 
@@ -2500,17 +2494,24 @@ html.floor-tint-soft .app-zoom-root {
   border: 1px solid var(--app-border, rgba(148, 163, 184, 0.35)) !important;
 }
 
-/* قرار المستخدم ٢٦ ديسمبر: كروت الشاشات كلها شبه شفافة (٠٫١٠) + ضباب خفيف
-   (4px) + ظل على النص عشان الكتابة تفضل مقروءة فوق الصورة.
+/* كروت الشاشات: سطح شفاف من توكنز الثيم + بلور + حد، ومفيش background-image
+   عليها خالص. الصورة بقت طبقة واحدة على الهيكل (body)، فالكارت بيعرض جزء منها
+   كنقش متصل مش طبعة مقصوصة جوه كل كارت.
+   البلور مش أقل من 12px حتى لو سلايدر الشفافية على صفر: بدرجة أقل من كده
+   الشكل الدائري في الصورة بيتقري جوه الكارت كأنه مطبوع فيه ومقطوع على حدوده.
    النوافذ المنبثقة والقوايم المنسدلة والشريط السفلي بترندر بره #app-main،
    فمابتتأثرش — تفضل معتمة زي ما هي (قرار المستخدم). */
 #app-main .app-card,
-#app-main .liquid-glass-card {
-  background: rgba(15, 23, 42, var(--card-alpha, 0.1)) !important;
+#app-main .liquid-glass-card,
+#app-main .dash-kpi,
+#app-main .dash-card,
+#app-main .dash-panel {
+  background: color-mix(in srgb, var(--app-surface, #111A27) 72%, transparent) !important;
   background-image: none !important;
-  -webkit-backdrop-filter: blur(var(--card-blur, 4px));
-  backdrop-filter: blur(var(--card-blur, 4px));
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10) !important;
+  -webkit-backdrop-filter: blur(max(var(--card-blur, 4px), 12px)) !important;
+  backdrop-filter: blur(max(var(--card-blur, 4px), 12px)) !important;
+  border: 1px solid var(--app-border, #22303F) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
 /* القوايم المنسدلة جوه #app-main: معتمة دايمًا.
@@ -2524,10 +2525,12 @@ html.floor-tint-soft .app-zoom-root {
   background-image: none !important;
 }
 
-/* الظل على نص الكروت وعناوينها. الأيقونات SVG مش بتاخده، والشريط السفلي بره. */
+/* الظل على نص الكروت وعناوينها. الأيقونات SVG مش بتاخده، والشريط السفلي بره.
+   كان ظلّين فوق بعض (2px بـ0.7 + هالة 1px): على عربي 10-12px بيسدّ فراغات
+   الحروف ويخليها تبان ملزوقة. ظل واحد أخف بيكفي بعد ما الكارت بقى سطح أغمق. */
 #app-main .app-card *,
 #app-main .liquid-glass-card * {
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 1px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55);
 }
 
 /* ── صفحة الطلبات: المقروئية من غير ما تتغيّر مادة الكارت ──
@@ -2560,4 +2563,29 @@ html.floor-tint-soft .app-zoom-root {
   text-shadow: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
+}
+
+
+/* ============================================================================
+   أشرطة الحالة (النسخ / التخزين / هوية المكتب / الذكاء المحلي): كلها من توكنز
+   الثيم — مفيش ألوان ثابتة (amber / sky / rose / slate / white). كانت خلفيتها
+   amber-50 أو sky-50 أو rose-600، فالشريط كان بيطلع لوح مختلف عن باقي الشاشة
+   وبيفصل منطقة عن التانية. السطح والحد والنص من --app-*، وأيقونة التحذير من
+   توكن دلالي موجود في الوضعين.
+   ============================================================================ */
+.app-status-banner {
+  background: color-mix(in srgb, var(--app-surface, #111A27) 88%, transparent);
+  border: 1px solid var(--app-border, #22303F);
+  color: var(--app-text, #F5F7FA);
+  border-radius: 0.5rem;
+  -webkit-backdrop-filter: blur(var(--card-blur, 4px));
+  backdrop-filter: blur(var(--card-blur, 4px));
+}
+.app-status-banner__icon { color: var(--chip-late-ink, #F2A9B6); }
+.app-status-banner__action { color: var(--app-text, #F5F7FA); font-weight: 700; text-decoration: underline; }
+.app-status-banner__muted { color: var(--app-muted, #94A3B8); }
+/* الشريط اللي بيقفل الكتابة (التخزين/الهوية): نفس السطح بحد أوضح، مش لون صارخ. */
+.app-status-banner--critical {
+  background: color-mix(in srgb, var(--app-surface, #111A27) 96%, transparent);
+  border-color: var(--chip-late-ink, #F2A9B6);
 }
