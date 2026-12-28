@@ -799,6 +799,95 @@ fn list_archives(folder: &Path) -> Result<Vec<ArchiveInfo>> {
     Ok(out)
 }
 
+/// نسخة من الحالة الحالية محفوظة جانبًا، وأرشيف فيه البيانات اللي رجعت.
+#[derive(Debug)]
+pub struct RestoreReport {
+    pub files: u64,
+    pub bytes: u64,
+    /// الأرشيف اللي فيه البيانات اللي كانت قبل الاستعادة (لو كانت فيه بيانات).
+    pub previous_kept_at: Option<PathBuf>,
+    /// وقت إنشاء النسخة اللي اترجعنا منها.
+    pub restored_from: String,
+    pub manifest: Manifest,
+}
+
+/// استعادة كاملة: تحقق ← تجهيز جانبًا ← استبدال ذري ← قفل الحالة القديمة.
+///
+/// الشرط اللي مش هنا: **الهب لازم يكون واقف** قبل النداء ده. المحرك ما يعرفش
+/// حاجة عن السيرفر، والمستدعي هو المسؤول عن إيقافه والتأكد إنه قفل قبل ما نلمس
+/// الملفات (السيرفر بيكتب المخزن في الذاكرة، فاستبداله وهو شغّال بيمحي الاستعادة).
+pub fn restore_swap(archive: &Path, passphrase: &str, data_dir: &Path) -> Result<RestoreReport> {
+    check_passphrase(passphrase)?;
+    if !archive.is_file() {
+        bail!("ملف النسخة مش موجود: {}", archive.display());
+    }
+    let data_dir = data_dir.to_path_buf();
+    let parent = data_dir
+        .parent()
+        .ok_or_else(|| anyhow!("مسار بيانات المكتب غير صالح"))?
+        .to_path_buf();
+    fs::create_dir_all(&parent)
+        .with_context(|| format!("مش قادر أجهّز المجلد: {}", parent.display()))?;
+
+    let stamp = now_unix();
+    let staging = parent.join(format!("restore-stage-{stamp}"));
+    let aside = parent.join(format!("store-before-restore-{stamp}"));
+    if staging.exists() {
+        fs::remove_dir_all(&staging).ok();
+    }
+
+    // ١) فك وتحقّق في مجلد مرحلة جنب البيانات (نفس القرص، فالرينيم ذرّي).
+    let manifest = extract_to(archive, passphrase, &staging)?;
+    let files = manifest.counts.files;
+
+    // ٢) البيانات الحالية بتتحرك جانبًا، والمرحلة بتاخد مكانها.
+    let had_data = data_dir.exists();
+    if had_data {
+        fs::rename(&data_dir, &aside).with_context(|| {
+            format!("مش قادر أحرّك البيانات الحالية جانبًا: {}", data_dir.display())
+        })?;
+    }
+    if let Err(err) = fs::rename(&staging, &data_dir) {
+        if had_data && !data_dir.exists() {
+            let _ = fs::rename(&aside, &data_dir);
+        }
+        let _ = fs::remove_dir_all(&staging);
+        return Err(anyhow!("مش قادر أحط البيانات المستعادة في مكانها: {err}"));
+    }
+
+    // ٣) الحالة القديمة بتتقفل في أرشيف بنفس عبارة المرور، وبعد التحقق
+    // بنشيل المجلد المكشوف — مفيش بيانات مكتب مكشوفة تفضل على القرص.
+    let mut previous_kept_at = None;
+    if had_data {
+        let mut opts = BackupOptions::new(&aside, &parent, passphrase);
+        let label = format!("before-restore-{stamp}");
+        opts.label = Some(label.as_str());
+        opts.keep = 1;
+        match create_backup(&opts) {
+            Ok(report) => {
+                fs::remove_dir_all(&aside).ok();
+                previous_kept_at = Some(report.file);
+            }
+            Err(err) => {
+                // البيانات المستعادة في مكانها بالفعل؛ الحالة القديمة تفضل
+                // مجلدًا جانبًا ومفيش مسح — والسبب بيطلع للمستخدم.
+                return Err(err.context(format!(
+                    "الاستعادة تمت، بس قفل الحالة القديمة فشل — مجلدها لسه موجود: {}",
+                    aside.display()
+                )));
+            }
+        }
+    }
+
+    Ok(RestoreReport {
+        files,
+        bytes: manifest.counts.bytes,
+        previous_kept_at,
+        restored_from: manifest.created_at.clone(),
+        manifest,
+    })
+}
+
 /// حالة المجلد للشاشة: النسخ الموجودة وأحدثها.
 pub fn folder_state(folder: &Path) -> Result<FolderState> {
     let archives = list_archives(folder)?;
