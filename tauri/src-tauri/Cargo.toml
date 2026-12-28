@@ -12,5 +12,7 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# محرك النسخ الاحتياطي الجديد (tauri/backup-engine): age + zstd + tar
+legalai-backup = { path = "../backup-engine" }
 
 getrandom = "0.2"

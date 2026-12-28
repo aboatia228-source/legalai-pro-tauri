@@ -301,6 +301,246 @@ fn restart_app(app: tauri::AppHandle) {
     app.restart();
 }
 
+// ---------- النسخة الاحتياطية v2: المحرك الجديد (tauri/backup-engine) ----------
+//
+// ده مسار جديد **جنب** القديم (`backup_job` + `backup-bridge.js`). القديم بيفضل
+// شغال زي ما هو، والواجهة بتستعمل الجديد بس لو الغلاف ركّبه (`hostApi.backupV2`).
+// المنطق كله في crate `legalai-backup` (بيتجرّب لوحده)، واللي هنا قشرة رقيقة:
+// قراءة إعداد، نداء المحرك، وحفظ نتيجة.
+
+const BACKUP_V2_PASS_FILE: &str = "backup-v2-passphrase.dpapi";
+const BACKUP_V2_LAST_FILE: &str = "backup-v2-last.json";
+const BACKUP_V2_KEEP: usize = 2;
+
+fn backup_v2_dir() -> Result<PathBuf, String> {
+    load_office()
+        .map(|office| office.dir)
+        .ok_or_else(|| "مفيش مكتب مسجّل على الجهاز ده.".to_string())
+}
+
+fn backup_v2_folder(dir: &Path) -> Option<PathBuf> {
+    let raw = std::fs::read_to_string(dir.join("backup-folder.txt")).unwrap_or_default();
+    let trimmed = raw.trim().to_string();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(trimmed))
+    }
+}
+
+/// عبارة المرور المحفوظة للنسخة التلقائية بس: مقفولة بـDPAPI لحساب ويندوز ده.
+/// الاستعادة على جهاز تاني بتتعمل بعبارة المرور اللي المستخدم بيكتبها، ومفيش
+/// حاجة هنا بتخلي الأرشيف نفسه محتاج الجهاز ده.
+#[cfg(target_os = "windows")]
+fn backup_v2_saved_passphrase(dir: &Path) -> Option<String> {
+    let sealed = std::fs::read(dir.join(BACKUP_V2_PASS_FILE)).ok()?;
+    let plain = dpapi::unprotect(&sealed).ok()?;
+    String::from_utf8(plain).ok()
+}
+
+#[cfg(not(target_os = "windows"))]
+fn backup_v2_saved_passphrase(_dir: &Path) -> Option<String> {
+    None
+}
+
+#[cfg(target_os = "windows")]
+fn backup_v2_store_passphrase(dir: &Path, passphrase: &str) -> Result<(), String> {
+    let sealed = dpapi::protect(passphrase.as_bytes())?;
+    std::fs::write(dir.join(BACKUP_V2_PASS_FILE), sealed)
+        .map_err(|err| format!("حفظ عبارة المرور للنسخة التلقائية: {err}"))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn backup_v2_store_passphrase(_dir: &Path, _passphrase: &str) -> Result<(), String> {
+    Err("حفظ عبارة المرور للنسخة التلقائية مبني على ويندوز.".to_string())
+}
+
+fn backup_v2_write_last(dir: &Path, value: &serde_json::Value) {
+    let _ = std::fs::write(dir.join(BACKUP_V2_LAST_FILE), value.to_string());
+}
+
+fn backup_v2_read_last(dir: &Path) -> serde_json::Value {
+    std::fs::read_to_string(dir.join(BACKUP_V2_LAST_FILE))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or(serde_json::Value::Null)
+}
+
+/// حالة النسخ للشاشة: المجلد، النسخ الموجودة، آخر نتيجة، وهل فيه عبارة محفوظة.
+#[tauri::command]
+async fn backup_v2_state() -> Result<String, String> {
+    let dir = backup_v2_dir()?;
+    let folder = backup_v2_folder(&dir);
+    let state = match folder.as_deref() {
+        Some(path) => legalai_backup::folder_state(path).map_err(|err| format!("{err:#}"))?,
+        None => legalai_backup::FolderState {
+            folder: String::new(),
+            folder_available: false,
+            archives: Vec::new(),
+            newest: None,
+            total_bytes: 0,
+        },
+    };
+    Ok(serde_json::json!({
+        "folder": folder.map(|path| path.display().to_string()).unwrap_or_default(),
+        "folderAvailable": state.folder_available,
+        "archives": state.archives,
+        "newest": state.newest,
+        "totalBytes": state.total_bytes,
+        "passphraseSaved": backup_v2_saved_passphrase(&dir).is_some(),
+        "last": backup_v2_read_last(&dir),
+    })
+    .to_string())
+}
+
+/// اختيار مجلد النسخ: نفس مربّع حوار الغلاف، والحفظ في نفس الملف اللي النسخة
+/// القديمة بتقراه، فالمجلد واحد للاتنين.
+#[tauri::command]
+fn backup_v2_choose_folder(app: tauri::AppHandle, suggested: Option<String>) -> Result<Option<String>, String> {
+    let dir = backup_v2_dir()?;
+    let picked = pick_backup_folder(app, suggested)?;
+    if let Some(folder) = picked.as_deref() {
+        std::fs::write(dir.join("backup-folder.txt"), folder)
+            .map_err(|err| format!("حفظ مجلد النسخ: {err}"))?;
+    }
+    Ok(picked)
+}
+
+#[tauri::command]
+fn backup_v2_save_passphrase(passphrase: String) -> Result<(), String> {
+    let dir = backup_v2_dir()?;
+    backup_v2_store_passphrase(&dir, passphrase.trim())
+}
+
+#[tauri::command]
+fn backup_v2_forget_passphrase() -> Result<(), String> {
+    let dir = backup_v2_dir()?;
+    std::fs::remove_file(dir.join(BACKUP_V2_PASS_FILE)).map_err(|err| format!("مسح عبارة المرور: {err}"))
+}
+
+/// نسخة كاملة. `passphrase` فاضي = استخدم المحفوظة للنسخة التلقائية.
+#[tauri::command]
+async fn backup_v2_run(
+    passphrase: Option<String>,
+    label: Option<String>,
+    save_passphrase: Option<bool>,
+) -> Result<String, String> {
+    let dir = backup_v2_dir()?;
+    let folder = backup_v2_folder(&dir).ok_or_else(|| "اختار مجلد النسخ الأول.".to_string())?;
+    let typed = passphrase.map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
+    let pass = match typed {
+        Some(value) => value,
+        None => backup_v2_saved_passphrase(&dir).ok_or_else(|| {
+            "مفيش عبارة مرور محفوظة للنسخة التلقائية — اكتبها مرة وعلّم على الحفظ.".to_string()
+        })?,
+    };
+    if save_passphrase == Some(true) {
+        backup_v2_store_passphrase(&dir, &pass)?;
+    }
+    // مفتاح المخزن بيتقرا هنا (DPAPI) ويروح للمحرك في الذاكرة بس، عشان المخزن
+    // المقفول يدخل الأرشيف مكشوفًا ويبقى محمول.
+    let store_key = store_seal_key(&dir).ok();
+    let data_dir = dir.clone();
+    let label = label.unwrap_or_default();
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        let mut opts = legalai_backup::BackupOptions::new(&data_dir, &folder, &pass);
+        opts.store_key_hex = store_key;
+        opts.keep = BACKUP_V2_KEEP;
+        if !label.is_empty() {
+            opts.label = Some(label.as_str());
+        }
+        legalai_backup::create_backup(&opts)
+    })
+    .await
+    .map_err(|err| format!("خيط النسخة فشل: {err}"))?;
+
+    let at = now_iso();
+    match outcome {
+        Ok(report) => {
+            backup_v2_write_last(
+                &dir,
+                &serde_json::json!({
+                    "ok": true,
+                    "at": at,
+                    "name": report.name,
+                    "file": report.file.display().to_string(),
+                    "bytes": report.bytes,
+                    "files": report.files,
+                    "durationMs": report.duration_ms,
+                    "pruned": report.pruned.iter().map(|path| path.display().to_string()).collect::<Vec<_>>(),
+                    "pruneError": report.prune_error,
+                }),
+            );
+            Ok(serde_json::json!({
+                "ok": true,
+                "name": report.name,
+                "path": report.file.display().to_string(),
+                "bytes": report.bytes,
+                "files": report.files,
+                "sourceBytes": report.source_bytes,
+                "durationMs": report.duration_ms,
+                "verified": report.verified,
+                "createdAt": report.manifest.created_at,
+            })
+            .to_string())
+        }
+        Err(err) => {
+            let message = format!("{err:#}");
+            backup_v2_write_last(&dir, &serde_json::json!({ "ok": false, "at": at, "error": message }));
+            Err(message)
+        }
+    }
+}
+
+/// فحص نسخة: فك تشفير + فك ضغط + بصمة كل ملف. مفيش أي لمس لبيانات المكتب.
+#[tauri::command]
+async fn backup_v2_verify(path: String, passphrase: String) -> Result<String, String> {
+    let archive = PathBuf::from(path);
+    let manifest = tauri::async_runtime::spawn_blocking(move || {
+        legalai_backup::verify_archive(&archive, &passphrase)
+    })
+    .await
+    .map_err(|err| format!("خيط الفحص فشل: {err}"))?
+    .map_err(|err| format!("{err:#}"))?;
+    serde_json::to_string(&manifest).map_err(|err| format!("مش قادر أرجّع نتيجة الفحص: {err}"))
+}
+
+/// استعادة: الهب بيتوقف الأول (بيكتب المخزن في الذاكرة، فالاستبدال وهو شغّال
+/// بيمحي الاستعادة)، وبعدها المحرك بيستبدل وبيحفظ الحالة القديمة كأرشيف.
+#[tauri::command]
+async fn backup_v2_restore(app: tauri::AppHandle, path: String, passphrase: String) -> Result<String, String> {
+    let office = load_office().ok_or_else(|| "مفيش مكتب مسجّل على الجهاز ده.".to_string())?;
+    stop_hub_for_restore(&app, office.port)?;
+    append_hub_log(&office.dir, "backup v2: hub stopped for restore");
+    let data_dir = office.dir.clone();
+    let archive = PathBuf::from(path);
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
+        legalai_backup::restore_swap(&archive, &passphrase, &data_dir)
+    })
+    .await
+    .map_err(|err| format!("خيط الاستعادة فشل: {err}"))?;
+    match outcome {
+        Ok(report) => {
+            append_hub_log(&office.dir, "backup v2: restore swapped, restarting");
+            Ok(serde_json::json!({
+                "ok": true,
+                "files": report.files,
+                "bytes": report.bytes,
+                "restoredFrom": report.restored_from,
+                "previousKeptAt": report.previous_kept_at.map(|path| path.display().to_string()),
+            })
+            .to_string())
+        }
+        Err(err) => {
+            let message = format!("{err:#}");
+            append_hub_log(&office.dir, &format!("backup v2: restore failed: {message}"));
+            Err(format!(
+                "{message} — سيرفر المكتب واقف دلوقتي ومفيش حاجة اتلمست في البيانات الحالية. اقفل البرنامج وافتحه تاني."
+            ))
+        }
+    }
+}
+
 /// ذيل stderr بتاع سيرفر المكتب: آخر 4 كيلو بايت بس، بقصّ آمن على حدود
 /// UTF-8 (from_utf8_lossy). الـring ده اللي بيتعرض في تقرير المشكلة اللي
 /// المستخدم بينسخه — من غير أي سر.
@@ -1493,7 +1733,10 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
   // الاسم الحقيقي للجسر: hostApi. الاسم القديم electronAPI بيفضل موجود كاسم
   // تاني لنفس الكائن لحد ما كل الواجهة تتحوّل، عشان مفيش حاجة تتكسر.
 {backup_bridge}
+{backup_v2_bridge}
   const backupApi = window.__installLegalaiBackupBridge ? window.__installLegalaiBackupBridge(invoke) : undefined;
+  // المحرك الجديد جنب القديم: الشاشة بتستعمل v2 لو موجود.
+  const backupV2 = window.__installLegalaiBackupBridgeV2 ? window.__installLegalaiBackupBridgeV2(invoke) : undefined;
   window.hostApi = window.electronAPI = {{
     isElectron: true,
     platform: 'win32',
@@ -1508,6 +1751,7 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
     // ملف JS واحد (bridge/backup-bridge.js) بيتحقن هنا وبيتحاكى في اختبار
     // الشاشة — منطق واحد، مش نسختين.
     backup: backupApi,
+    backupV2: backupV2,
     // لون شريط عنوان النافذة نفسه حسب الثيم.
     setTitlebarTheme: async (args) => {{
       if (!invoke) throw new Error('الغلاف مش جاهز');
@@ -1558,7 +1802,8 @@ fn bridge_script(secret: &str, version: &str, port: u16) -> String {
         secret = secret,
         version = version,
         port = port,
-        backup_bridge = include_str!("../bridge/backup-bridge.js")
+        backup_bridge = include_str!("../bridge/backup-bridge.js"),
+        backup_v2_bridge = include_str!("../bridge/backup-v2-bridge.js")
     )
 }
 
@@ -2111,7 +2356,7 @@ fn main() {
             });
         })
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, backup_snapshot, open_external, backup_job, restart_app, pick_backup_file])
+        .invoke_handler(tauri::generate_handler![set_titlebar_theme, pick_backup_folder, ui_ready, hub_diagnostics, finish_distribution_setup, abandon_distribution_setup, backup_snapshot, open_external, backup_job, restart_app, pick_backup_file, backup_v2_state, backup_v2_choose_folder, backup_v2_save_passphrase, backup_v2_forget_passphrase, backup_v2_run, backup_v2_verify, backup_v2_restore])
         .setup(|app| {
             let boot = Instant::now();
             let handle = app.handle().clone();
