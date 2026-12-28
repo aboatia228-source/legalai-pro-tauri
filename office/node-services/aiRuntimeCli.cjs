@@ -13,7 +13,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
-const { MODEL, SETTINGS } = require('./aiModel.cjs');
+const { MODEL, SETTINGS, MIB, OBSOLETE_MODEL_FILES } = require('./aiModel.cjs');
 const { downloadFile, partialBytes } = require('./aiDownload.cjs');
 const { sha256File } = require('./fileDigest.cjs');
 
@@ -326,23 +326,156 @@ async function ensureModel() {
   return target;
 }
 
-function spawnServer(exe, args, cwd) {
+const MEMORY_ERROR = /failed to allocate|out of memory|cannot allocate|not enough memory|bad_alloc|ggml_backend_alloc|insufficient memory/i;
+
+/** تشغيل المحرك مع تجميع اللي بيتكتب في اللوج، عشان نعرف سبب الفشل بالظبط. */
+function spawnServer(exe, args, cwd, ctxLabel) {
   const child = spawn(exe, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  child.stdout.on('data', () => {});
-  child.stderr.on('data', () => {});
-  child.on('exit', (code) => {
-    writeState({ state: 'error', detail: `محرك الذكاء وقف (كود ${code})` });
-    process.exitCode = 1;
-  });
-  return child;
+  const record = { memoryError: false, lastLines: [], exitCode: undefined };
+  let markExited = () => {};
+  record.exited = new Promise((resolve) => { markExited = resolve; });
+  const onData = (chunk) => {
+    for (const raw of String(chunk).split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (MEMORY_ERROR.test(line)) record.memoryError = true;
+      if (/kv self size|model size|n_ctx|error|failed|abort/i.test(line)) {
+        record.lastLines.push(line.slice(0, 200));
+        if (record.lastLines.length > 12) record.lastLines.shift();
+        hubLog(`engine[ctx=${ctxLabel}] ${line.slice(0, 200)}`);
+      }
+    }
+  };
+  child.stdout.on('data', onData);
+  child.stderr.on('data', onData);
+  child.on('exit', (code) => { record.exitCode = code; markExited(code); });
+  return { child, record };
 }
 
-function serverArgs(modelFile) {
-  return [
+/**
+ * هندسة الموديل من رأس ملف GGUF: عدد الطبقات ورؤوس الـKV وأطوال المفاتيح.
+ * بنقرا أول ميجا بس وبنقف أول ما نلاقي المفاتيح المطلوبة، قبل مصفوفات
+ * التوكنيزر الكبيرة. لو فشلنا، بنرجع صفر — والحساب بيقع على الحد الأدنى.
+ */
+function readModelGeometry(file) {
+  const empty = { blockCount: 0, kvHeads: 0, keyLength: 0, valueLength: 0, source: 'none' };
+  let fd = null;
+  try {
+    fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(1 << 20);
+    const read = fs.readSync(fd, buf, 0, buf.length, 0);
+    const data = buf.subarray(0, read);
+    if (data.length < 24 || data.toString('utf-8', 0, 4) !== 'GGUF') return empty;
+    let off = 24;
+    let blockCount = 0;
+    let kvHeads = 0;
+    let headCount = 0;
+    let keyLength = 0;
+    let valueLength = 0;
+    let embed = 0;
+    const readString = () => {
+      const len = Number(data.readBigUInt64LE(off));
+      off += 8;
+      if (off + len > data.length) throw new Error('short');
+      const text = data.toString('utf-8', off, off + len);
+      off += len;
+      return text;
+    };
+    const sizes = { 0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8 };
+    const kvCount = Number(data.readBigUInt64LE(16));
+    for (let i = 0; i < kvCount; i++) {
+      const key = readString();
+      const type = data.readUInt32LE(off);
+      off += 4;
+      if (type === 8) { readString(); continue; }
+      if (type === 9) {
+        const itemType = data.readUInt32LE(off);
+        off += 4;
+        const count = Number(data.readBigUInt64LE(off));
+        off += 8;
+        if (itemType === 8) {
+          for (let j = 0; j < count; j++) readString();
+        } else {
+          off += (sizes[itemType] || 1) * count;
+        }
+        continue;
+      }
+      const size = sizes[type] || 1;
+      if (key.endsWith('block_count')) blockCount = data.readUInt32LE(off);
+      else if (key.endsWith('attention.head_count_kv')) kvHeads = data.readUInt32LE(off);
+      else if (key.endsWith('attention.head_count')) headCount = data.readUInt32LE(off);
+      else if (key.endsWith('attention.key_length')) keyLength = data.readUInt32LE(off);
+      else if (key.endsWith('attention.value_length')) valueLength = data.readUInt32LE(off);
+      else if (key.endsWith('embedding_length')) embed = data.readUInt32LE(off);
+      off += size;
+      if (blockCount && kvHeads && keyLength && valueLength) break;
+    }
+    if (!keyLength) keyLength = headCount && embed ? Math.round(embed / headCount) : 128;
+    if (!valueLength) valueLength = keyLength;
+    return {
+      blockCount,
+      kvHeads,
+      keyLength,
+      valueLength,
+      source: blockCount && kvHeads ? 'gguf' : 'none',
+    };
+  } catch {
+    return empty;
+  } finally {
+    try { if (fd !== null) fs.closeSync(fd); } catch {}
+  }
+}
+
+/** حجم الـKV بالبايت لسياق معين — f16 افتراضي، والقياس من هندسة الموديل. */
+function kvBytes(geometry, contextSize) {
+  const { blockCount, kvHeads, keyLength, valueLength } = geometry;
+  if (!blockCount || !kvHeads) return 0;
+  return blockCount * kvHeads * (keyLength + valueLength) * contextSize * 2;
+}
+
+/** المطلوب فعليًا في الرام: KV + تجهيز المحرك + هامش العملية (الموديل نفسه على mmap). */
+function requiredBytes(geometry, contextSize) {
+  return kvBytes(geometry, contextSize) + SETTINGS.computeReserveBytes + SETTINGS.engineOverheadBytes;
+}
+
+function mb(bytes) {
+  return Math.round(Number(bytes) / MIB);
+}
+
+/** قمة الاستهلاك الحقيقية للمحرك: VmHWM على لينكس، PeakWorkingSet64 على ويندوز. */
+function peakRssMb(pid) {
+  if (!pid) return Promise.resolve(0);
+  if (process.platform === 'linux') {
+    try {
+      const status = fs.readFileSync(`/proc/${pid}/status`, 'utf-8');
+      const match = status.match(/VmHWM:\s+(\d+) kB/);
+      if (match) return Promise.resolve(Math.round(Number(match[1]) / 1024));
+    } catch {}
+    return Promise.resolve(0);
+  }
+  if (process.platform !== 'win32') return Promise.resolve(0);
+  return new Promise((resolve) => {
+    const ps = spawn(
+      'powershell',
+      ['-NoProfile', '-NonInteractive', '-Command', `try { (Get-Process -Id ${pid} -ErrorAction Stop).PeakWorkingSet64 } catch { 0 }`],
+      { windowsHide: true }
+    );
+    let out = '';
+    ps.stdout.on('data', (chunk) => { out += String(chunk); });
+    ps.on('error', () => resolve(0));
+    ps.on('close', () => {
+      const value = Number(String(out).trim());
+      resolve(Number.isFinite(value) && value > 0 ? Math.round(value / MIB) : 0);
+    });
+  });
+}
+
+function serverArgs(modelFile, contextSize = SETTINGS.contextSize) {
+  const args = [
     '--model', modelFile,
     '--host', SERVER_HOST,
     '--port', String(SERVER_PORT),
-    '--ctx-size', String(SETTINGS.contextSize),
+    '--ctx-size', String(contextSize),
     '--threads', String(Math.min(4, Math.max(2, (os.cpus() || []).length || 4))),
     '--threads-batch', String(Math.min(4, Math.max(2, (os.cpus() || []).length || 4))),
     '--parallel', String(SETTINGS.parallel),
@@ -352,9 +485,68 @@ function serverArgs(modelFile) {
     '--alias', MODEL.id,
     '--no-ui',
   ];
+  if (SETTINGS.loadMode) args.push('--load-mode', SETTINGS.loadMode);
+  if (SETTINGS.kvCacheType) args.push('--cache-type-k', SETTINGS.kvCacheType, '--cache-type-v', SETTINGS.kvCacheType);
+  return args;
+}
+
+/** محاولة تشغيل واحدة بسياق محدد، وبترجع قمة الاستهلاك وسبب الفشل لو فشلت. */
+async function tryStart(modelFile, dir, contextSize) {
+  const { child, record } = spawnServer(path.join(dir, 'llama-server.exe'), serverArgs(modelFile, contextSize), dir, contextSize);
+  hubLog(`ai engine starting: ctx=${contextSize} load-mode=${SETTINGS.loadMode || 'auto'} pid=${child.pid || '?'}`);
+  const loadStart = Date.now();
+  let peak = 0;
+  const sampler = setInterval(async () => {
+    const sample = await peakRssMb(child.pid);
+    if (sample > peak) peak = sample;
+  }, 3000);
+  const ticker = setInterval(() => {
+    const mins = Math.floor((Date.now() - loadStart) / 60000);
+    writeState({
+      state: 'loading',
+      progress: 100,
+      contextSize,
+      peakRssMb: peak,
+      detail: `بيجهّز الموديل في الذاكرة… (${mins} دقيقة)`,
+    });
+  }, 30000);
+  // لو المحرك مات (ذاكرة مش كفاية مثلًا) منستناش 15 دقيقة: بنفشل فورًا
+  // ونجرب السياق الأصغر.
+  const ok = await Promise.race([
+    waitHealth(900000),
+    record.exited.then(() => false),
+  ]);
+  clearInterval(sampler);
+  clearInterval(ticker);
+  const finalPeak = Math.max(peak, await peakRssMb(child.pid));
+  if (!ok) {
+    try { child.kill(); } catch {}
+  }
+  hubLog(`ai engine attempt ctx=${contextSize} ${ok ? 'ready' : 'failed'} peakRss=${finalPeak} MB exit=${record.exitCode === undefined ? 'running' : record.exitCode}`);
+  return { ok, peakRssMb: finalPeak, memoryError: record.memoryError, exitCode: record.exitCode };
 }
 
 /** طلب إعادة محاولة من الواجهة: ملف في مجلد البيانات — القناة الوحيدة المتاحة. */
+/**
+ * بعد ما الموديل الجديد يتحقق، بنشيل الملفات القديمة من القرص (Q4_K_M 3.16 جيجا)
+ * عشان مساحة الجهاز ما تتاكلش مرتين.
+ */
+function removeObsoleteModels() {
+  let freed = 0;
+  for (const name of OBSOLETE_MODEL_FILES || []) {
+    if (!name || name === MODEL.fileName) continue;
+    const file = path.join(runtimeRoot(), 'models', name);
+    for (const target of [file, `${file}.sha256`, `${file}.part`]) {
+      try {
+        freed += fs.statSync(target).size;
+        fs.unlinkSync(target);
+      } catch {}
+    }
+  }
+  if (freed > 0) hubLog(`ai obsolete model files removed: ${mb(freed)} MB freed`);
+  return freed;
+}
+
 function retryRequestPath() {
   return path.join(dataDir(), 'ai-retry-request');
 }
@@ -387,36 +579,59 @@ async function runOnce() {
     return false;
   }
   const modelFile = await ensureModel();
-  // حارس ذاكرة: 8 جيجا على جهاز المكتب، والموديل لوحده ~3.2 جيجا + KV/حساب
-  // ~1 جيجا. لو المتاح مش كفاية بنقولها بوضوح بدل ما الجهاز يهنج وياخد
-  // البرنامج معاه.
-  const freeRam = os.freemem();
-  const needRam = MODEL.sizeBytes + 1200 * 1024 * 1024;
-  if (freeRam > 0 && freeRam < needRam) {
-    const freeGb = (freeRam / 1073741824).toFixed(1);
-    const needGb = (needRam / 1073741824).toFixed(1);
-    const detail = `الذاكرة المتاحة ${freeGb} جيجا والمحرك محتاج ${needGb} جيجا. اقفل البرامج التانية (والمتصفح) وجرّب «إعادة المحاولة».`;
-    writeState({ state: 'error', code: 'LOW_MEMORY', progress: 100, detail });
-    hubLog(`ai engine not started: low memory (${freeGb} GB free, needs ${needGb} GB)`);
-    return false;
+  removeObsoleteModels();
+  // حارس ذاكرة مبني على أرقام الموديل نفسه: الـKV بيتحسب من هندسة GGUF
+  // للسياق اللي هنشتغل عليه، والموديل بيتقرا بـmmap فمش داخل في الحساب كله.
+  const geometry = readModelGeometry(modelFile);
+  const ladder = Array.isArray(SETTINGS.contextLadder) && SETTINGS.contextLadder.length
+    ? SETTINGS.contextLadder
+    : [SETTINGS.contextSize];
+  let lastFailure = null;
+
+  for (const contextSize of ladder) {
+    const need = requiredBytes(geometry, contextSize);
+    const free = os.freemem();
+    hubLog(
+      `ai memory check: ctx=${contextSize} kv=${mb(kvBytes(geometry, contextSize))} MB need=${mb(need)} MB free=${mb(free)} MB ` +
+        `geometry=${geometry.source} layers=${geometry.blockCount} kvHeads=${geometry.kvHeads}`
+    );
+    if (free > 0 && free < need) {
+      lastFailure = {
+        code: 'LOW_MEMORY',
+        detail: `الذاكرة المتاحة ${mb(free)} ميجا، والمحرك محتاج ${mb(need)} ميجا على سياق ${contextSize}.`,
+      };
+      continue; // جرّب سياق أصغر بدل ما تفشل
+    }
+    writeState({ state: 'loading', progress: 100, contextSize, detail: `تحميل الموديل في الذاكرة (سياق ${contextSize})` });
+    const attempt = await tryStart(modelFile, dir, contextSize);
+    if (attempt.ok) {
+      writeState({
+        state: 'ready',
+        progress: 100,
+        contextSize,
+        peakRssMb: attempt.peakRssMb,
+        kvCacheMb: mb(kvBytes(geometry, contextSize)),
+        detail: `${MODEL.id} جاهز على ${SERVER_BASE} (سياق ${contextSize}، قمة الاستهلاك ${attempt.peakRssMb} ميجا)`,
+      });
+      return true;
+    }
+    lastFailure = {
+      code: attempt.memoryError ? 'LOW_MEMORY' : 'ENGINE_NOT_READY',
+      detail: attempt.memoryError
+        ? `المحرك ما قدرش يحجز ذاكرة على سياق ${contextSize} (المتاح ${mb(os.freemem())} ميجا، والمطلوب ${mb(need)} ميجا).`
+        : `المحرك ما اشتغلش على سياق ${contextSize} خلال 15 دقيقة.`,
+    };
+    if (!attempt.memoryError) break; // مش مشكلة ذاكرة: تصغير السياق مش هيساعد
   }
-  writeState({ state: 'loading', progress: 100, detail: 'تحميل الموديل في الذاكرة' });
-  spawnServer(path.join(dir, 'llama-server.exe'), serverArgs(modelFile), dir);
-  hubLog('ai engine loading model into memory');
-  const loadStart = Date.now();
-  const ticker = setInterval(() => {
-    const mins = Math.floor((Date.now() - loadStart) / 60000);
-    writeState({ state: 'loading', progress: 100, detail: `بيجهّز الموديل في الذاكرة… (${mins} دقيقة)` });
-  }, 30000);
-  const ok = await waitHealth(900000);
-  clearInterval(ticker);
-  hubLog(ok ? 'ai engine ready' : 'ai engine failed to become ready within 15 minutes');
-  writeState(
-    ok
-      ? { state: 'ready', progress: 100, detail: `${MODEL.id} جاهز على ${SERVER_BASE}` }
-      : { state: 'error', code: 'ENGINE_NOT_READY', progress: 100, detail: 'المحرك ما اشتغلش في 15 دقيقة — جرّب «إعادة المحاولة».' }
-  );
-  return ok;
+
+  writeState({
+    state: 'error',
+    code: (lastFailure && lastFailure.code) || 'ENGINE_NOT_READY',
+    progress: 100,
+    detail: `${(lastFailure && lastFailure.detail) || 'المحرك ما اشتغلش.'} التفاصيل في hub.log.`,
+  });
+  hubLog(`ai engine failed: ${(lastFailure && lastFailure.detail) || 'unknown'}`);
+  return false;
 }
 
 async function main() {
