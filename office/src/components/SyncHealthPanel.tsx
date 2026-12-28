@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Activity, AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { readSyncDiagnostic } from '../lib/syncDiagnostics';
-import { isOfficeHostEdition } from '../lib/hubEndpoint';
+import { isOfficeHostEdition, fetchWithDeadline } from '../lib/hubEndpoint';
 import { readHubReachability, probeHubReachability } from '../lib/hubReachability';
 import { formatDateTime } from '../lib/format';
 
@@ -55,7 +55,7 @@ export const SyncHealthPanel: React.FC<Props> = ({ onNotify }) => {
 
   const loadDevices = useCallback(async () => {
     try {
-      const res = await fetch('/api/office/devices', { headers: { Accept: 'application/json' } });
+      const res = await fetchWithDeadline('/api/office/devices', { headers: { Accept: 'application/json' } });
       if (res.status === 403) {
         setDevices(null);
         setDevicesError('قائمة الأجهزة بتتقرأ من جهاز المكتب بس');

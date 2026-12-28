@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Network, RefreshCw } from 'lucide-react';
+import { fetchWithDeadline } from '../lib/hubEndpoint';
 
 /**
  * أجهزة Tailscale: قايمة الأجهزة اللي على نفس الشبكة الخاصة بالمكتب.
@@ -48,7 +49,7 @@ export const TailscalePeersCard: React.FC<{ officeBase?: string }> = ({ officeBa
   const load = React.useCallback(async () => {
     setBusy(true);
     try {
-      const res = await fetch(`${officeBase}/api/mesh/tailscale`, { headers: { Accept: 'application/json' } });
+      const res = await fetchWithDeadline(`${officeBase}/api/mesh/tailscale`, { headers: { Accept: 'application/json' } });
       const body = (await res.json().catch(() => ({}))) as Payload;
       setData(body);
       setFailed(body.success ? '' : String(body.message || 'تعذّر قراءة حالة Tailscale.'));

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Cpu, RefreshCw, X } from 'lucide-react';
+import { fetchWithDeadline } from '../lib/hubEndpoint';
 
 /**
  * حالة الذكاء المحلي على أول تشغيل: التنزيل، التحقق، التحميل، والفشل.
@@ -32,7 +33,7 @@ export function AiRuntimeBanner() {
     let alive = true;
     const poll = async () => {
       try {
-        const res = await fetch('/api/ai/status', { headers: { Accept: 'application/json' } });
+        const res = await fetchWithDeadline('/api/ai/status', { headers: { Accept: 'application/json' } });
         if (!res.ok) return;
         const body = await res.json();
         if (!alive) return;

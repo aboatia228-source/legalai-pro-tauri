@@ -1,5 +1,6 @@
 import React from 'react';
 import { Network, RefreshCw, AlertTriangle } from 'lucide-react';
+import { fetchWithDeadline } from '../lib/hubEndpoint';
 
 /**
  * عنوان ومنفذ الاستماع: إعدادات صريحة بيكتبها المستخدم — مش استنتاج.
@@ -25,7 +26,7 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void;
     setStatus('reading');
     setFailure('');
     try {
-      const res = await fetch('/api/mesh/listen-options', { headers: { 'Cache-Control': 'no-store' } });
+      const res = await fetchWithDeadline('/api/mesh/listen-options', { headers: { 'Cache-Control': 'no-store' } });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(String(body?.message || `المكتب رد ${res.status}`));
       setData(body);
@@ -44,7 +45,7 @@ export const HubConnectionCard: React.FC<{ onNotify?: (message: string) => void;
     setBusy(true);
     setSaved('');
     try {
-      const res = await fetch('/api/mesh/hub-port', {
+      const res = await fetchWithDeadline('/api/mesh/hub-port', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ address, port: value, ...(confirm ? { confirm: true } : {}) }),

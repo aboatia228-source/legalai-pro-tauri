@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Cpu, RefreshCw, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { fetchWithDeadline } from '../lib/hubEndpoint';
 
 /**
  * بانل تنزيل موديل الذكاء المحلي: الحالة بالعربي، النسبة، الميجا/الإجمالي،
@@ -59,7 +60,7 @@ export function AiModelPanel() {
     mounted.current = true;
     const poll = async () => {
       try {
-        const res = await fetch('/api/ai/status', { headers: { Accept: 'application/json' } });
+        const res = await fetchWithDeadline('/api/ai/status', { headers: { Accept: 'application/json' } });
         if (!res.ok) return;
         const body = await res.json();
         if (!mounted.current) return;

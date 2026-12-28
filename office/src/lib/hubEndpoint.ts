@@ -240,3 +240,48 @@ export function installHubFetchRewrite(): void {
   (wrapped as any)[WRAPPED] = true;
   window.fetch = wrapped;
 }
+
+/**
+ * مهلة نداءات القراءة. على التليفون النداء المعلّق بيسيب الشاشة مستنية
+ * للأبد: الصفحة متخدمة من التطبيق نفسه، وأي عنوان مكتب مش واصل (Tailscale
+ * مقفول، المكتب نايم) بيرجّع تعليق مش خطأ.
+ */
+export const READ_FETCH_TIMEOUT_MS = 5000;
+
+/**
+ * نفس fetch، بس بمهلة صلبة: لو الرد ما جاش في الوقت المحدد، النداء بيترفض
+ * بخطأ `fetch-timeout` بدل ما يفضل معلّق، وبيحاول يلغي الطلب بالـAbortController.
+ * للقراءات بس (حالة/قوايم). مسارات الكتابة ليها قرار مختلف.
+ */
+export function fetchWithDeadline(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  ms: number = READ_FETCH_TIMEOUT_MS
+): Promise<Response> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const callerSignal = init?.signal;
+  const signal = callerSignal || controller?.signal;
+  const abortTimer = controller ? setTimeout(() => { try { controller.abort(); } catch { /* ignore */ } }, ms) : null;
+  let work: Promise<Response>;
+  try {
+    work = fetch(input as any, { ...(init || {}), ...(signal ? { signal } : {}) });
+  } catch (err) {
+    if (abortTimer) clearTimeout(abortTimer);
+    return Promise.reject(err);
+  }
+  return new Promise<Response>((resolve, reject) => {
+    let done = false;
+    const finish = (fn: () => void) => {
+      if (done) return;
+      done = true;
+      if (abortTimer) clearTimeout(abortTimer);
+      clearTimeout(deadline);
+      fn();
+    };
+    const deadline = setTimeout(() => finish(() => reject(new Error('fetch-timeout'))), ms + 250);
+    work.then(
+      (res) => finish(() => resolve(res)),
+      (err) => finish(() => reject(err))
+    );
+  });
+}
