@@ -80,7 +80,9 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
             <Scale className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-base font-black text-slate-100">LegalAI Pro — دخول الأجهزة</h1>
+            <h1 className="text-base font-black text-slate-100">
+              {isOfficePc ? 'LegalAI Pro — جهاز المكتب' : 'LegalAI Pro — دخول الأجهزة'}
+            </h1>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {isOfficePc ? 'جهاز المكتب — سلطة الصلاحيات' : 'الدخول بمسح رمز الربط من جهاز المكتب'}
               <span className="text-slate-600 dark:text-slate-400" dir="ltr"> · {APP_VERSION}</span>
@@ -102,7 +104,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
     return card(
       <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-300">
         <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
-        <span>جارٍ التحقق من صلاحيات هذا الجهاز…</span>
+        <span>{isOfficePc ? 'بيجهّز جهاز المكتب…' : 'جارٍ التحقق من صلاحيات هذا الجهاز…'}</span>
       </div>
     );
   }
@@ -173,16 +175,38 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   }
 
   // Office PC: no scanning needed, the machine itself is the authority.
+  //
+  // قاعدة صلبة: جهاز المكتب ما يشوفش بوابة أجهزة ولا «مكتب غير متاح».
+  // حالته إما «بيفتح» (مع السبب والفحص بيعيد لوحده) أو عيب حقيقي بكوده
+  // المسمّى. قبل كده أي whoami بطيء أو مرفوض كان بيرسم هنا بوابة «دخول
+  // الأجهزة» بخانات ربط — على السيرفر نفسه.
   if (isOfficePc) {
-    const isExplicitOfficeAuthError =
-      state.detail === 'OFFICE_UI_AUTH_REQUIRED' || state.detail === 'OFFICE_WHOAMI_UNAVAILABLE';
+    const starting = state.status === 'starting';
     return card(
       <div className="space-y-4">
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-100 leading-relaxed">
-          {isExplicitOfficeAuthError && state.error
-            ? state.error
-            : 'جهاز المكتب هو الأساس، وبيشتغل من غير أي حساب. الشاشة دي معناها إن البرنامج مش قادر يقرا نفسه من المكتب — جرّب «إعادة المحاولة»، ولو فضلت، شغّل نسخة المكتب من جديد.'}
+        <div
+          className={`flex items-start gap-2 rounded-xl border p-3 text-[11px] leading-relaxed ${
+            starting
+              ? 'border-amber-500/30 bg-amber-500/10 text-amber-100'
+              : 'border-rose-500/30 bg-rose-500/10 text-rose-100'
+          }`}
+        >
+          {starting ? (
+            <Loader2 className="w-4 h-4 shrink-0 mt-0.5 animate-spin" />
+          ) : (
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          )}
+          <span>
+            {state.error || (starting
+              ? 'جهاز المكتب بيفتح. البرنامج بيعيد لوحده.'
+              : 'جهاز المكتب مش قادر يثبت هويته. جرّب «إعادة المحاولة»، ولو فضلت الحالة دي ابعت التقرير.')}
+          </span>
         </div>
+        {state.detail && (
+          <p className="text-[10px] text-slate-600 dark:text-slate-400" dir="ltr">
+            {state.detail}
+          </p>
+        )}
         <button
           onClick={() => run(session.refresh)}
           disabled={busy}
@@ -198,13 +222,13 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
           <span className="truncate">{deviceId}</span>
           {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
         </button>
-        {!state.hubAvailable && (
+        {!starting && (
           <button
             onClick={() => void repairAndReload()}
-            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-rose-500/30 text-rose-200 text-[11px] font-bold hover:bg-rose-500/10"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200/70 dark:border-white/10 text-slate-500 dark:text-slate-400 text-[11px] font-bold hover:bg-white/5"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>المكتب غير متاح — مسح الكاش وإعادة المحاولة</span>
+            <span>مسح كاش الواجهة وإعادة التحميل</span>
           </button>
         )}
       </div>

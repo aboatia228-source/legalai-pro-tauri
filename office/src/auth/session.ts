@@ -6,10 +6,10 @@
  * and re-checks on the next sync. The cache only decides what the UI shows;
  * every read and write is still checked by the hub.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
-import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubWhoami } from './hubClient';
-import { isExplicitDeviceRuntime, isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
+import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubHealthContract, hubWhoami } from './hubClient';
+import { getHubBaseUrl, isExplicitDeviceRuntime, isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
 // موديول افتراضي: في نسخة الإصدار بيرجع null، فالمسار بيتشال من الحزمة.
 import { roleEntry } from 'virtual:legalai-test-role-entry';
@@ -24,6 +24,12 @@ export type SessionStatus =
   | 'hub_outdated'
   /** جهاز غير مربوط: يعمل بقاعدة بياناته المحلية كجهاز مستقل. */
   | 'local'
+  /**
+   * جهاز المكتب لسه بيفتح (مخزن بيتحمّل، هوية بتتسجل، سيرفر لسه بيقوم).
+   * مش فشل ومش بوابة أجهزة: المكتب هو السلطة، فحالته الوحيدة غير «جاهز»
+   * هي «بيفتح» — والفحص بيعيد لوحده لحد ما يفتح.
+   */
+  | 'starting'
   | 'error';
 
 export interface AuthUserSummary {
@@ -202,11 +208,113 @@ export function useSession(): SessionController {
   });
   const [busy, setBusy] = useState(false);
 
+  /**
+   * مسار جهاز المكتب. المكتب هو السلطة، فحالته إما «جاهز» أو «بيفتح»: مفيش
+   * «دخول أجهزة» ولا «مكتب غير متاح» على المكتب نفسه.
+   *
+   * العيب اللي اتصلح هنا: قبل كده أي whoami بطيء أو مرفوض على المكتب كان
+   * بيرجع حالة غير «جاهزة»، وApp بيرسم SessionGate — بوابة «دخول الأجهزة»
+   * بخانات الربط — على جهاز المكتب نفسه، مع إنه هو السيرفر. والفحص كان
+   * مسقوف بـ5 ثواني + 20 ثانية، بينما whoami لوحده ممكن ياخد 26 ثانية
+   * (3 محاولات × 8 ثواني + فواصل) على جهاز مشغول — فالفشل كان كاذب.
+   *
+   * دلوقتي: عقد البداية من الهب (ready/phase/reason) هو اللي بيقول «لسه
+   * بيجهّز» ولا «جاهز» ولا «فشل»، والسبب المسمّى بيتعرض، والفحص بيعيد
+   * لوحده. مفيش أي طريق يودي المكتب على بوابة الأجهزة.
+   */
+  const refreshOffice = useCallback(async () => {
+    const contract = await hubHealthContract();
+    if (!contract.ok) {
+      // الهب ما ردّش لسه. ده مش «المكتب غير متاح»: المكتب نفسه هو اللي بيفتح.
+      setState({
+        ...EMPTY_STATE,
+        status: 'starting',
+        hubAvailable: false,
+        offline: true,
+        detail: 'OFFICE_HUB_STARTING',
+        error: 'جهاز المكتب لسه بيفتح — سيرفر المكتب ما ردّش لسه، والبرنامج بيعيد لوحده.',
+      });
+      return;
+    }
+    const readiness = contract.readiness;
+    if (readiness && readiness.phase === 'failed') {
+      // فشل حقيقي أعلنه الهب نفسه (مش مهلة من عندنا).
+      setState({
+        ...EMPTY_STATE,
+        status: 'error',
+        hubAvailable: true,
+        offline: false,
+        detail: 'OFFICE_READY_FAILED',
+        error: `المكتب ما قدرش يجهّز نفسه: ${readiness.reason || 'سبب غير مسمّى'}.`,
+      });
+      return;
+    }
+    if (!readiness || !readiness.ready) {
+      // المكتب بيرد وبجهّز. الحالة «بيفتح» + السبب، مش «فشل» ومش بوابة.
+      setState({
+        ...EMPTY_STATE,
+        status: 'starting',
+        hubAvailable: true,
+        offline: false,
+        detail: readiness ? 'OFFICE_PREPARING' : 'OFFICE_CONTRACT_MISSING',
+        error: readiness
+          ? `جهاز المكتب بيفتح: ${readiness.reason || 'بيجهّز'}.`
+          : 'سيرفر المكتب بيرد، بس عقد الجاهزية لسه ما وصلش. البرنامج بيعيد لوحده.',
+      });
+      return;
+    }
+    const who = await hubWhoami();
+    if (who.available && who.profile && !who.profile.disabled) {
+      writeCachedProfile(who.profile);
+      setState({
+        status: 'ready',
+        profile: who.profile,
+        officeIdentity: who.officeIdentity || null,
+        authUser: {
+          uid: who.profile.uid,
+          email: who.profile.email || null,
+          displayName: who.profile.displayName || null,
+          photoURL: null,
+        },
+        hubAvailable: true,
+        hubClaimed: who.claimed,
+        bootstrapAvailable: !who.claimed,
+        pendingInvite: null,
+        error: null,
+        offline: false,
+        revoked: false,
+        hubCapabilities: [],
+        detail: null,
+      });
+      return;
+    }
+    // الهوية لسه ما اتسجلتش (503 وقت الإقلاع) = «بيفتح». أي كود تاني = عيب
+    // حقيقي بكوده المسمّى، والفحص بيعيد لوحده في الحالتين.
+    const refusal = who.refusal || null;
+    const pending = !refusal || String(refusal.error || '') === 'office_not_initialized';
+    setState({
+      ...EMPTY_STATE,
+      status: pending ? 'starting' : 'error',
+      hubAvailable: true,
+      offline: false,
+      detail: refusal ? `OFFICE_WHOAMI:${String(refusal.error || '')}` : 'OFFICE_WHOAMI_UNAVAILABLE',
+      error: pending
+        ? 'هوية جهاز المكتب لسه بتتسجل. البرنامج بيعيد لوحده.'
+        : `هوية جهاز المكتب مرفوضة (${String(refusal?.error || '')}): ${String(refusal?.message || '')}`.trim(),
+    });
+  }, []);
+
   const refresh = useCallback(async () => {
     // مسار الاختبار: الدور متثبت من البناء، ومفيش whoami يعمل عليه Refresh.
     if (roleEntry) return;
     // وضع العرض: مفيش مكتب ومفيش ربط، الحالة التجريبية بتفضل زي ما هي.
     if (isDemoMode()) return;
+    // جهاز المكتب: مسار واحد مختلف — هو السلطة، فمفيش بوابة أجهزة ولا
+    // «مكتب غير متاح» عليه. باقي الأجهزة زي ما هي تحت بالحرف.
+    if (isOfficeHostEdition()) {
+      await refreshOffice();
+      return;
+    }
     const cachedBefore = readCachedProfile();
     // سقف زمني للفحص كله: الفحص بيرجع بعد 5 ثواني مهما حصل (و20 ثانية في
     // نسخة المكتب لو السقف الأول ما جابش نتيجة). من غير السقف ده الجهاز بيقعد
@@ -461,11 +569,41 @@ export function useSession(): SessionController {
       hubCapabilities: [],
       detail: null,
     });
-  }, []);
+  }, [refreshOffice]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // جهاز المكتب ما بيستناش المستخدم يدوس «إعادة المحاولة» عشان يفتح: طول ما
+  // الحالة «بيفتح» أو «فيه مشكلة» بنعيد الفحص لوحدنا بفواصل بتطول تدريجياً
+  // (1.5s → 15s). الإقلاع على جهاز بطيء مش عطل، والمستخدم مش مسؤول عنه.
+  const [officeRetryTick, setOfficeRetryTick] = useState(0);
+  const officeAttempts = useRef(0);
+  // «جهاز المكتب» هنا بنفس تعريف البوابة: نسخة المكتب صريحة، أو سطح مكتب
+  // عادي مش متعرّف كجهاز ومفيش عليه عنوان مكتب متخزّن. الاتنين مفروض ما
+  // يقفوش على بوابة أجهزة، فالاتنين بيعيدوا الفحص لوحدهم.
+  const onOfficeMachine = () =>
+    isOfficeHostEdition() || (!isExplicitDeviceRuntime() && !isNativeShell() && !getHubBaseUrl());
+  useEffect(() => {
+    if (!onOfficeMachine()) return;
+    if (state.status !== 'starting' && state.status !== 'error') {
+      officeAttempts.current = 0;
+      return;
+    }
+    const delays = [1500, 3000, 6000, 10000, 15000];
+    const delay = delays[Math.min(officeAttempts.current, delays.length - 1)];
+    const timer = setTimeout(() => {
+      officeAttempts.current += 1;
+      setOfficeRetryTick((tick) => tick + 1);
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [state.status, officeRetryTick]);
+
+  useEffect(() => {
+    if (officeRetryTick === 0) return;
+    void refresh();
+  }, [officeRetryTick, refresh]);
 
   // تغيير الصلاحيات أو الدور من المكتب يبان على الجهاز من غير إغلاق التطبيق:
   // إعادة قراءة الهوية كل 25 ثانية في كل الحالات (متصلاً أو لا).

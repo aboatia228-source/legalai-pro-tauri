@@ -326,6 +326,51 @@ export async function hubHealth(): Promise<HubHealth> {
   };
 }
 
+/**
+ * عقد البداية كما يعلنه المكتب: ready/phase/reason (+ حالة المخزن والهوية
+ * وعنوان الاستماع). جهاز المكتب هو اللي بيقراه عشان يفرّق بين «لسه بيفتح»
+ * و«فيه مشكلة» — قبل كده كان أي تعذّر مؤقت بيتقال عليه «مكتب غير متاح».
+ */
+export interface HubReadiness {
+  ready: boolean;
+  phase: string;
+  reason: string;
+  store: string;
+  identity: string;
+  address: string;
+  listenAddress: string;
+}
+
+export interface HubContract {
+  /** الهب رد بجسم صالح (حتى لو لسه بيجهّز). */
+  ok: boolean;
+  status: number;
+  /** null لما الرد يكون الرد العام المختصر (نسخة قديمة أو سر مش متحمّل). */
+  readiness: HubReadiness | null;
+}
+
+export async function hubHealthContract(): Promise<HubContract> {
+  const { status, body } = await rawRequest('/api/health', { method: 'GET' }, 8000);
+  if (status !== 200 || !body || body.success === false || body.__html) {
+    return { ok: false, status, readiness: null };
+  }
+  const raw = body.ready;
+  if (!raw || typeof raw !== 'object') return { ok: true, status, readiness: null };
+  return {
+    ok: true,
+    status,
+    readiness: {
+      ready: Boolean((raw as any).ready),
+      phase: String((raw as any).phase || ''),
+      reason: String((raw as any).reason || ''),
+      store: String((raw as any).store || ''),
+      identity: String((raw as any).identity || ''),
+      address: String((raw as any).address || ''),
+      listenAddress: String((raw as any).listenAddress || ''),
+    },
+  };
+}
+
 export async function hubWhoami(): Promise<HubWhoami> {
   const identity = readHubIdentity();
   let body = await request('/api/access/whoami', undefined, 8000);

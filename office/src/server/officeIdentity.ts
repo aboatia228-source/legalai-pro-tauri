@@ -42,6 +42,8 @@ export const officeKeyFingerprint = (keyHex: string) => {
 const secretFile = (dataDir: string) => path.join(dataDir, '.office_ui_secret');
 const lockFile = (dataDir: string) => path.join(dataDir, '.office_identity.lock');
 const readyFile = (dataDir: string) => path.join(dataDir, '.office_identity.ready');
+/** عمر القفل اللي بعده بنعتبره متروك من عملية ماتت. */
+const OFFICE_LOCK_STALE_MS = 60_000;
 
 const isRecord = (value: any): value is OfficeDeviceRecord =>
   Boolean(value && typeof value === 'object'
@@ -82,16 +84,46 @@ export function ensureOfficeDevice(options: {
     if (officeSecretHash(secret) !== existingRecord.secretHash) {
       return { record: existingRecord, secret, adoptedSecret: false, created: false, error: 'office_identity_mismatch' };
     }
+    // السجل سليم والسر مطابق. علامة الاكتمال بتتكتب مع السجل، ولو ضاعت (كتابة
+    // فشلت مرة أو نسخة قديمة) الهوية كانت بتترفض للأبد بكود
+    // office_not_initialized رغم إن السجل والسر سليمين — فتظهر بوابة
+    // «دخول الأجهزة» على جهاز المكتب. بنكتبها تاني، هي علامة مش سر.
+    try {
+      if (!fs.existsSync(readyFile(dataDir))) {
+        fs.mkdirSync(dataDir, { recursive: true });
+        fs.writeFileSync(
+          readyFile(dataDir),
+          JSON.stringify({ id: existingRecord.id, at: existingRecord.createdAt, schemaVersion: OFFICE_DEVICE_SCHEMA }),
+          { mode: 0o600 }
+        );
+      }
+    } catch { /* القرص مش قابل للكتابة */ }
     return { record: existingRecord, secret, adoptedSecret: false, created: false, error: '' };
   }
 
   // مفيش سجل: بنبنيه. القفل بيمنع عمليتين يكتبوا سجلين مختلفين.
   let lockFd: number | null = null;
-  try {
-    fs.mkdirSync(dataDir, { recursive: true });
-    lockFd = fs.openSync(lockFile(dataDir), 'wx', 0o600);
-  } catch {
-    return { record: null, secret: '', adoptedSecret: false, created: false, error: 'office_identity_locked' };
+  const takeLock = (): boolean => {
+    try {
+      fs.mkdirSync(dataDir, { recursive: true });
+      lockFd = fs.openSync(lockFile(dataDir), 'wx', 0o600);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (!takeLock()) {
+    // قفل من عملية اتقتلت في نص التهيئة (إغلاق قسري / انقطاع كهرباء) كان
+    // بيفضل على القرص للأبد، فالهوية عمرها ما بتتعمل تاني على الجهاز ده.
+    // بعد دقيقة بنعتبره ميت ونشيله مرة واحدة — القفل بيحمي كتابة سجلين،
+    // مش بيمنع المكتب من إنه يشتغل.
+    try {
+      const age = Date.now() - fs.statSync(lockFile(dataDir)).mtimeMs;
+      if (age > OFFICE_LOCK_STALE_MS) fs.rmSync(lockFile(dataDir), { force: true });
+    } catch { /* القفل مش موجود أو مش مقروء */ }
+    if (!takeLock()) {
+      return { record: null, secret: '', adoptedSecret: false, created: false, error: 'office_identity_locked' };
+    }
   }
   try {
     let secret = '';
