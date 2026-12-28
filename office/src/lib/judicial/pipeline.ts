@@ -17,6 +17,7 @@ import type { DraftRequest } from './draft';
 import { repairInstruction, verifyDraft } from './verify';
 import type { DraftShape, Violation } from './verify';
 import { booksAvailable, searchBooks } from './booksCorpus';
+import type { BookHit } from './booksCorpus';
 import { questionTerms } from './assistantCorpus';
 
 export type ModelFn = (call: { system?: string; prompt: string }) => Promise<string>;
@@ -115,26 +116,79 @@ export async function runJudicialPipeline(input: PipelineInput, deps: PipelineDe
     branch: undefined,
   });
   const plan: ReasoningPlan = buildPlan(intake.facts, retrieval);
-  // كتب المكتبة المرجعية: بتتضاف للخطة كأدلة إضافية، فالصياغة تقدر تستند لنص الكتاب
-  // وتستشهد بالصفحة، والتحقق (verifyDraft) يعرف إن الصفحة دي مسترجعة فعلًا.
-  const bookHits = booksAvailable() ? searchBooks(questionTerms(intake.facts), { limit: 3 }) : [];
-  if (bookHits.length) {
-    plan.citations = [
-      ...plan.citations,
-      ...bookHits.map((hit) => ({
-        code: hit.law,
-        number: hit.number,
-        citationAr: hit.citation,
-        gazetteVerified: false,
-        score: hit.score,
-      })),
-    ];
+
+  // مسار الدمج (فلاج): الاسترجاع الموحّد بيجيب المواد + صفحات الكتب + مستندات
+  // المكتبة اللي القاموس ما وصلهاش، وكلها بأدلة حقيقية من الفهرس — فالموديل
+  // بيستشهد بمصدر موجود، والتحقق (verifyDraft) بيقبل اللي اتسترجع فعلًا بس.
+  const mergeEnabled = process.env.LEGALAI_RETRIEVAL_MERGE === '1';
+  let bookCount = 0;
+  let bookHits: BookHit[] = [];
+  if (mergeEnabled) {
+    const { searchAsync } = await import('./retrieval/search');
+    const merged = await searchAsync(intake.facts, { limit: 12 });
+    bookCount = merged.bySource.book.length;
+    // صفحات الكتب بتتحوّل لشكل `BookHit` القديم عشان برومبت الصياغة يفضل زي ما هو.
+    bookHits = merged.bySource.book.map((hit) => ({
+      id: hit.citation.docId ?? hit.citation.id,
+      kind: 'book' as const,
+      law: hit.citation.code ?? '',
+      lawTitle: hit.citation.sourceTitle ?? '',
+      number: hit.citation.number ?? '',
+      branch: hit.citation.branch ?? '',
+      citation: hit.citation.citationAr,
+      verified: hit.citation.verified,
+      source: hit.citation.source ?? '',
+      text: hit.text,
+      score: hit.score,
+      termsMatched: hit.termsMatched,
+      snippet: hit.snippet,
+      page: hit.citation.page ?? 0,
+      part: '',
+      ocrWeak: false,
+      confidence: 100,
+    }));
+    if (merged.hits.length) {
+      // مواد القاموس بتفضل الأول بنفس ترتيبها؛ الاسترجاع الواسع بيتضاف بعدها.
+      const seen = new Set(plan.citations.map((citation) => `${citation.code}/${citation.number}`));
+      const extra = merged.hits
+        .filter((hit) => {
+          const key = `${hit.citation.code ?? ''}/${hit.citation.number ?? hit.citation.id}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .map((hit) => ({
+          code: hit.citation.code ?? '',
+          number: hit.citation.number ?? '',
+          citationAr: hit.citation.citationAr,
+          gazetteVerified: hit.citation.verified,
+          score: hit.score,
+        }));
+      plan.citations = [...plan.citations, ...extra];
+    }
+  } else {
+    // كتب المكتبة المرجعية: بتتضاف للخطة كأدلة إضافية، فالصياغة تقدر تستند لنص الكتاب
+    // وتستشهد بالصفحة، والتحقق (verifyDraft) يعرف إن الصفحة دي مسترجعة فعلًا.
+    bookHits = booksAvailable() ? searchBooks(questionTerms(intake.facts), { limit: 3 }) : [];
+    bookCount = bookHits.length;
+    if (bookHits.length) {
+      plan.citations = [
+        ...plan.citations,
+        ...bookHits.map((hit) => ({
+          code: hit.law,
+          number: hit.number,
+          citationAr: hit.citation,
+          gazetteVerified: false,
+          score: hit.score,
+        })),
+      ];
+    }
   }
   const retrieveMs = Date.now() - t0;
   step(
     'retrieve',
     `${retrieval.branch || 'بلا قسم'} — ${plan.issues.length} مسألة — ${plan.citations.length} مادة` +
-      (bookHits.length ? ` — ${bookHits.length} صفحة كتاب` : '')
+      (bookCount ? ` — ${bookCount} صفحة كتاب` : '')
   );
 
   const request: DraftRequest = { ...input, facts: intake.facts };
