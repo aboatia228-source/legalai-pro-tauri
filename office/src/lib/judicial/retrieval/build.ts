@@ -13,7 +13,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { articleId, bookId } from './citationId';
-import { buildIndexFile, sqliteSupport } from './store';
+import { IndexBuildError, buildIndexFile, describeFsError, sqliteSupport } from './store';
 import type { IndexDoc } from './store';
 
 const DATA_DIR = join(process.cwd(), 'src', 'lib', 'judicial', 'data');
@@ -157,13 +157,56 @@ export async function buildRetrievalIndex(indexPath: string, options: { includeB
 /** يبني الفهرس لو مش موجود (مرة واحدة على جهاز المكتب)، وبيرجّع مساره.
  *  البناء بياخد ثواني، والفهرس مش بيتحزم مع النسخة — فحجم التوزيع ما بيتأثرش. */
 export async function ensureRetrievalIndex(indexPath = defaultIndexPath()): Promise<string | null> {
+  const state = await ensureRetrievalIndexStatus(indexPath);
+  return state.ready ? indexPath : null;
+}
+
+export interface IndexStatus {
+  /** الفهرس جاهز ومقروء. */
+  ready: boolean;
+  /** مسار الملف. */
+  path: string;
+  /** اتبنى في النداء ده (أول تشغيل). */
+  builtNow: boolean;
+  /** سبب الفشل لو مش جاهز — بيتقال للمستخدم بدل ما النظام يفضل نصّه بايظ. */
+  error?: string;
+}
+
+let lastStatus: IndexStatus | null = null;
+
+/** حالة الفهرس + بناء آمن: أي فشل (مساحة/صلاحيات/قرص مقفول) بيترجع بسبب
+ *  مفهوم، والبحث بيفضل على القاموس (طبقة الدقة) بدل ما يقع. */
+export async function ensureRetrievalIndexStatus(indexPath = defaultIndexPath()): Promise<IndexStatus> {
   try {
-    if (existsSync(indexPath) && statSync(indexPath).size > 1024) return indexPath;
-    const summary = await buildRetrievalIndex(indexPath);
-    return summary.available ? indexPath : null;
-  } catch {
-    return null;
+    if (existsSync(indexPath) && statSync(indexPath).size > 1024) {
+      lastStatus = { ready: true, path: indexPath, builtNow: false };
+      return lastStatus;
+    }
+  } catch (error) {
+    lastStatus = { ready: false, path: indexPath, builtNow: false, error: describeFsError(error, 'مش قادر أقرا ملف الفهرس') };
+    return lastStatus;
   }
+
+  try {
+    const summary = await buildRetrievalIndex(indexPath);
+    lastStatus = summary.available
+      ? { ready: true, path: indexPath, builtNow: true }
+      : { ready: false, path: indexPath, builtNow: false, error: 'SQLite/FTS5 مش متاح في النسخة دي' };
+  } catch (error) {
+    lastStatus = {
+      ready: false,
+      path: indexPath,
+      builtNow: false,
+      error: error instanceof IndexBuildError ? error.message : describeFsError(error, 'تعذّر بناء الفهرس'),
+    };
+  }
+  if (lastStatus.error) console.error(`[retrieval] ${lastStatus.error} — البحث شغال على القاموس بس.`);
+  return lastStatus;
+}
+
+/** آخر حالة معروفة للفهرس (للشاشات و`/api/assistant/search`). */
+export function retrievalIndexStatus(): IndexStatus | null {
+  return lastStatus;
 }
 
 /** مكان ملف الفهرس الافتراضي (مع `dist/data` زي الموسوعة والكتب). */

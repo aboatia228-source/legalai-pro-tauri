@@ -24,6 +24,7 @@
     "verify:books": "tsx scripts/test-books-index.ts",
     "verify:retrieval": "tsx scripts/test-retrieval-parity.ts",
     "verify:coverage": "tsx scripts/test-retrieval-coverage.ts",
+    "verify:assistant-merge": "tsx scripts/test-assistant-merge.ts",
     "build:retrieval-index": "tsx scripts/build-retrieval-index.ts"
   },
   "dependencies": {

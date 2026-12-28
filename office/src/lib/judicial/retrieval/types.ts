@@ -34,6 +34,8 @@ export interface CitationRef {
   verified: boolean;
   /** مصدر النص (رابط أو اسم ملف). */
   source?: string;
+  /** عنوان المصدر (اسم القانون/الكتاب) — للعرض في الشاشات. */
+  sourceTitle?: string;
   /** القسم القضائي اللي النتيجة بتخدمه. */
   branch?: string;
 }

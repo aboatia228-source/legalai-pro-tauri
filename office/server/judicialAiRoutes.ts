@@ -12,6 +12,7 @@ import {
   libraryInventory,
   topCitedArticles,
 } from '../src/lib/judicial/assistantCorpus';
+import { assistantResultMerged } from '../src/lib/judicial/retrieval/adapter';
 import { bookCatalogue, bookFirstPage, booksStats } from '../src/lib/judicial/booksCorpus';
 import { deadlineTopic, formatDeadlineReply } from '../src/lib/judicial/deadlineReply';
 import { isProgramQuestion, findProgramFacts } from '../src/lib/program/programKnowledge';
@@ -666,11 +667,16 @@ export function registerJudicialAiRoutes(
   }, 100);
 
   // بحث مباشر في المكتبة: يستخدمه الهاتف عبر جهاز المكتب، ويُعيد النصوص باستشهاداتها.
-  app.post('/api/assistant/search', (req: Request, res: Response) => {
+  app.post('/api/assistant/search', async (req: Request, res: Response) => {
     const question = clampText(req.body?.question || req.body?.message, 4000);
     if (!question) return res.status(400).json({ error: 'يرجى إرسال السؤال في الحقل question.' });
     const limit = Math.max(1, Math.min(20, Number(req.body?.limit) || 12));
-    const result = searchLegalCorpus(question, { limit });
+    // فلاج الدمج: القاموس (دقة) + فهرس FTS5 (استرجاع واسع). الافتراضي مقفول لحد
+    // ما القياس على كل مسار يخلص — والرجوع للقديم بإنك تشيل المتغيّر بس.
+    const mergeEnabled = process.env.LEGALAI_RETRIEVAL_MERGE === '1';
+    const result = mergeEnabled
+      ? await assistantResultMerged(question, limit)
+      : searchLegalCorpus(question, { limit });
     return res.json({
       success: true,
       found: result.found,

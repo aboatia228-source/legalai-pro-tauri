@@ -75,15 +75,19 @@ export function citationOfArticle(article: {
   gazetteVerified: boolean;
   sourceUrl?: string;
   branch?: string;
+  codeTitle?: string;
+  documentId?: string;
 }): CitationRef {
   return {
     id: articleId(article.code, article.number),
     kind: 'article',
     citationAr: article.citationAr,
+    docId: article.documentId,
     code: article.code,
     number: article.number,
     verified: Boolean(article.gazetteVerified),
     source: article.sourceUrl,
+    sourceTitle: article.codeTitle,
     branch: article.branch,
   };
 }
@@ -96,6 +100,7 @@ export function citationOfLibraryDocument(document: {
   verified: boolean;
   source: string;
   branch?: string;
+  lawTitle?: string;
 }): CitationRef {
   return {
     id: libraryId(document.id),
@@ -104,6 +109,7 @@ export function citationOfLibraryDocument(document: {
     docId: document.id,
     verified: Boolean(document.verified),
     source: document.source,
+    sourceTitle: document.lawTitle,
     branch: document.branch,
   };
 }
@@ -117,6 +123,7 @@ export function citationOfBookPage(hit: {
   page?: number;
   verified?: boolean;
   source?: string;
+  documentId?: string;
 }): CitationRef {
   const parsed = parseCitationId(hit.id);
   const key = hit.bookKey ?? parsed.bookKey ?? hit.id;
@@ -125,6 +132,7 @@ export function citationOfBookPage(hit: {
     id: bookId(key, page),
     kind: 'book',
     citationAr: hit.citation,
+    docId: hit.documentId,
     bookKey: key,
     page,
     verified: Boolean(hit.verified),

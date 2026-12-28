@@ -8,7 +8,7 @@
  * مفيش أي اعتماد أصلي (native) جديد على الحزمة.
  */
 
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { tokenise } from '../normalise';
 import { snippet as buildSnippet } from '../corpus';
@@ -76,13 +76,28 @@ async function loadSqlite(): Promise<SqliteModule | null> {
   return sqliteModule;
 }
 
+/** فشل بناء الفهرس: بيطلع بالسبب، والملف الناقص بيتشال عشان ما يبقاش فهرس بايظ. */
+export class IndexBuildError extends Error {
+  readonly reason: string;
+  constructor(reason: string) {
+    super(`تعذّر بناء فهرس الاسترجاع: ${reason}`);
+    this.name = 'IndexBuildError';
+    this.reason = reason;
+  }
+}
+
 /** بناء ملف الفهرس من المستندات. بيرجّع عدد المستندات وحجم الملف. */
 export async function buildIndexFile(targetPath: string, docs: IndexDoc[]): Promise<{ docs: number; bytes: number } | null> {
   const module = await loadSqlite();
   if (!module) return null;
-  mkdirSync(dirname(targetPath), { recursive: true });
-  const db = new module.DatabaseSync(targetPath);
   try {
+    mkdirSync(dirname(targetPath), { recursive: true });
+  } catch (error) {
+    throw new IndexBuildError(describeFsError(error, 'مش قادر أعمل مجلد الفهرس'));
+  }
+  let db: InstanceType<SqliteModule['DatabaseSync']> | null = null;
+  try {
+    db = new module.DatabaseSync(targetPath);
     db.exec('DROP TABLE IF EXISTS docs_fts');
     db.exec('DROP TABLE IF EXISTS docs');
     // جدول المحتوى: النص الأصلي مرة واحدة، وجنبه النص المطبّع اللي بيتفهرس.
@@ -116,8 +131,26 @@ export async function buildIndexFile(targetPath: string, docs: IndexDoc[]): Prom
     // المحتوى الخارجي لازم يتزامن مع الجدول بعد الإدخال المباشر.
     db.exec("INSERT INTO docs_fts (docs_fts) VALUES ('rebuild')");
     db.exec('CREATE INDEX IF NOT EXISTS docs_source ON docs (source)');
+  } catch (error) {
+    // فهرس ناقص أخطر من مفيش فهرس: بنمسح الملف عشان ما يتقراش بالغلط، وبنطلع بالسبب.
+    try {
+      db?.close();
+    } catch {
+      /* المقفول أصلًا */
+    }
+    db = null;
+    try {
+      rmSync(targetPath, { force: true });
+    } catch {
+      /* الملف مقفول: مش مشكلة، اللي بعده بيفشل برضه */
+    }
+    throw new IndexBuildError(describeFsError(error, 'القرص أو المساحة'));
   } finally {
-    db.close();
+    try {
+      db?.close();
+    } catch {
+      /* اتقفل خلاص */
+    }
   }
   return { docs: docs.length, bytes: existsSync(targetPath) ? statSync(targetPath).size : 0 };
 }
@@ -172,4 +205,15 @@ export function ftsQuery(query: string): string {
     .filter((word) => word.length > 1);
   if (!words.length) return '""';
   return words.map((word) => `"${word}"`).join(' OR ');
+}
+
+/** سبب مفهوم بالعربي لفشل الملفات (مساحة/صلاحيات/قرص مقفول). */
+export function describeFsError(error: unknown, prefix: string): string {
+  const code = (error as { code?: string } | null)?.code ?? '';
+  if (code === 'ENOSPC') return `${prefix}: المساحة على القرص مش كفاية`;
+  if (code === 'EACCES' || code === 'EPERM') return `${prefix}: مفيش صلاحية كتابة في المكان ده`;
+  if (code === 'EROFS') return `${prefix}: القرص للقراءة فقط`;
+  if (code === 'EBUSY') return `${prefix}: الملف مقفول من برنامج تاني`;
+  const message = (error as { message?: string } | null)?.message ?? String(error ?? '');
+  return `${prefix}: ${message.slice(0, 160)}`;
 }

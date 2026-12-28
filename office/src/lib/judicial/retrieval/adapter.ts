@@ -20,7 +20,7 @@ export function toAssistantResult(result: RetrievalResult, base: {
     id: hit.citation.docId ?? hit.citation.id,
     kind: (hit.citation.kind === 'article' ? 'article' : hit.citation.kind) as CitedHit['kind'],
     law: hit.citation.code ?? '',
-    lawTitle: '',
+    lawTitle: hit.citation.sourceTitle ?? '',
     number: hit.citation.number ?? '',
     branch: hit.citation.branch ?? '',
     citation: hit.citation.citationAr,
@@ -36,11 +36,26 @@ export function toAssistantResult(result: RetrievalResult, base: {
   const library = result.bySource.library.map(toCited);
   const books = result.bySource.book.map(toCited);
   const all = [...articles, ...library, ...books];
+  // الآجال بتيجي من طبقة الدقة (القاموس) وبتتحوّل لشكل `DeadlineHit` القديم.
+  const deadlines: AssistantSearchResult['deadlines'] = result.bySource.deadline.map((hit) => ({
+    id: hit.citation.id.replace(/^deadline:/, ''),
+    ar: hit.citation.citationAr,
+    branch: (hit.citation.branch ?? 'civil') as AssistantSearchResult['deadlines'][number]['branch'],
+    triggers: [],
+    start: '',
+    duration: '',
+    interruption: '',
+    article: { code: hit.citation.code ?? '', number: hit.citation.number ?? '' },
+    quote: '',
+    citation: hit.citation.citationAr,
+    verified: hit.citation.verified,
+    articleText: hit.text,
+  }));
 
   return {
-    found: all.length > 0 || Boolean(base.deadlines?.length),
+    found: all.length > 0 || deadlines.length > 0,
     deadlineQuestion: Boolean(base.deadlineQuestion),
-    deadlines: base.deadlines ?? [],
+    deadlines: base.deadlines ?? deadlines,
     notes: base.notes ?? [],
     question: base.question,
     terms: result.terms,
@@ -55,4 +70,12 @@ export function toAssistantResult(result: RetrievalResult, base: {
 /** نتيجة موحّدة → أزواج (معرّف، درجة) — للمقارنة في بوابة المطابقة. */
 export function citationSnapshot(result: RetrievalResult): Array<{ id: string; score: number }> {
   return result.hits.map((hit) => ({ id: hit.citation.id, score: Math.round(hit.score * 1000) / 1000 }));
+}
+
+/** نتيجة المساعد بعد الدمج (قاموس + فهرس) بنفس شكله القديم.
+ *  دي اللي `/api/assistant/search` بينادي عليها لما `LEGALAI_RETRIEVAL_MERGE=1`. */
+export async function assistantResultMerged(question: string, limit = 12): Promise<AssistantSearchResult> {
+  const { searchAsync } = await import('./search');
+  const merged = await searchAsync(question, { limit });
+  return toAssistantResult(merged, { question });
 }
