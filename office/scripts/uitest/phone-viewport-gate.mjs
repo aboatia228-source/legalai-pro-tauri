@@ -98,7 +98,16 @@ try {
           if (el.scrollWidth > el.clientWidth + 1) clippedText.push({ tag: el.tagName, cls: String(el.className || '').slice(0, 40), scroll: el.scrollWidth, client: el.clientWidth });
         }
         const main = document.getElementById('app-main');
-        const mcs = main ? getComputedStyle(main) : null;
+        // الأرضية بقت على هيكل التطبيق (body) مش على #app-main: كانت على
+        // #app-main فمنطقة الأشرطة كانت سطح تاني بلون الثيم. الفحص بيتأكد من
+        // نفس الشرط (طولية بـcover على التليفون) على العنصر اللي شايلها فعلًا،
+        // ولو رجعت على #app-main الفحص هيلقطها لأنه بياخد أول عنصر عنده صورة.
+        const floorEl = (() => {
+          const bodyBg = getComputedStyle(document.body).backgroundImage;
+          if (bodyBg && bodyBg !== 'none') return document.body;
+          return main || document.body;
+        })();
+        const mcs = floorEl ? getComputedStyle(floorEl) : null;
         const bar = document.querySelector('.app-bottombar');
         const barRect = bar ? bar.getBoundingClientRect() : null;
         const topbar = document.querySelector('.app-topbar');
