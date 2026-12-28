@@ -55,7 +55,6 @@ export type ModuleKey =
   | 'borrowing'
   | 'ai-assistant'
   | 'gov-browser'
-  | 'my-requests'
   | 'encyclopedia'
   | 'mesh-sync'
   | 'settings'
@@ -79,7 +78,6 @@ export const ALL_MODULES: ModuleKey[] = [
   'borrowing',
   // قسم الذكاء القضائي بيتضاف من سطح الذكاء (مش موجود في حزمة الأندرويد).
   'gov-browser',
-  'my-requests',
   'encyclopedia',
   'mesh-sync',
   'settings',
@@ -123,8 +121,6 @@ export const PERMISSION_MATRIX = {
   borrowing: ['general_manager', 'assistant_lawyer'],
   ...(JUDICIAL_AI_TAB_ID ? { [JUDICIAL_AI_TAB_ID]: ['general_manager', 'assistant_lawyer'] as UserRole[] } : {}),
   'gov-browser': ['general_manager', 'assistant_lawyer'],
-  // «طلباتي»: مدير عام ومحامي مساعد والمكتب. مفيش branch scope خالص.
-  'my-requests': ['general_manager', 'assistant_lawyer'],
   encyclopedia: ['general_manager', 'assistant_lawyer'],
   // الشاشة تظهر للجميع، لكن عمليات الإدارة داخلها للمدير العام فقط:
   // المدير العام بيربط الأجهزة، والمساعد بيشوف الحالة ويختبر الاتصال.

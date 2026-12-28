@@ -23,7 +23,14 @@ export interface RequestRecord {
   title: string;
   category: string;
   status: RequestStatus;
+  /** المتن نصًّا — للبحث والطباعة. */
   body: string;
+  /** المتن بتنسيقه زي ما اتكتب في محرر الطلبات (لو موجود). */
+  bodyHtml?: string;
+  /** مثبّت ★ فوق سجل «طلباتي». */
+  pinned?: boolean;
+  /** نص خانة الهامش زي ما اتحفظ وقت الكتابة. */
+  margin?: string;
   templateId: string | null;
   caseId: string | null;
   clientId: string | null;
@@ -83,6 +90,8 @@ export interface SaveInput {
   title: string;
   category: string;
   body: string;
+  bodyHtml?: string;
+  margin?: string;
   values: Record<string, string>;
   templateId: string | null;
   status: RequestStatus;
@@ -98,6 +107,8 @@ export function saveRequest(input: SaveInput): RequestRecord {
     existing.title = input.title;
     existing.category = input.category;
     existing.body = input.body;
+    existing.bodyHtml = input.bodyHtml;
+    existing.margin = input.margin;
     existing.values = input.values;
     existing.status = input.status;
     existing.templateId = input.templateId;
@@ -116,6 +127,8 @@ export function saveRequest(input: SaveInput): RequestRecord {
     category: input.category,
     status: input.status,
     body: input.body,
+    bodyHtml: input.bodyHtml,
+    margin: input.margin,
     templateId: input.templateId,
     caseId: null,
     clientId: null,
@@ -132,6 +145,24 @@ export function saveRequest(input: SaveInput): RequestRecord {
 
 export function deleteRequest(id: string) {
   writeRequestRows(readRequestRows().filter((r) => r.id !== id));
+}
+
+/** تثبيت/فك تثبيت ناتج في سجل «طلباتي» — المثبّت بيقعد فوق. */
+export function setPinned(id: string, pinned: boolean): RequestRecord | null {
+  const rows = readRequestRows();
+  const row = rows.find((r) => r.id === id);
+  if (!row) return null;
+  row.pinned = pinned;
+  if (!writeRequestRows(rows)) throw new SaveFailedError();
+  return row;
+}
+
+/** ترتيب السجل: المثبّت الأول، وبعده الأحدث تعديلًا. */
+export function sortForLog(rows: RequestRecord[]): RequestRecord[] {
+  return [...rows].sort((a, b) => {
+    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+    return a.updatedAt < b.updatedAt ? 1 : -1;
+  });
 }
 
 /** استرجاع نسخة: بتتحفظ كنسخة جديدة، فالسجل ما بيرجعش لورا ولا بيضيع. */

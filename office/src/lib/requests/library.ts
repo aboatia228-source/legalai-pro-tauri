@@ -55,7 +55,9 @@ function normalizeOfficeStyle(item: OfficeStyleTemplate, header?: RequestHeader)
   if (item.client_line) parts.push(item.client_line);
   if (item.addressee?.length) parts.push(...item.addressee);
   if (item.subject) parts.push(`الموضوع: ${item.subject}`);
-  const body = [item.body_with_fields ?? '', ...parts].filter(Boolean).join('\n\n').trim();
+  // ترتيب الورقة المطبوعة: الطالب ← الجهة المخاطبة ← الموضوع ← المتن.
+  // كان المتن الأول وبعده الجهة والموضوع، فالطباعة كانت بتطلع مقلوبة.
+  const body = [...parts, item.body_with_fields ?? ''].filter(Boolean).join('\n\n').trim();
   return {
     // بادئة للتمييز: قوالب المكتب بتعيد صياغة نفس صيغ المكتبة بنفس المعرّف،
     // فبلا البادئة بيبقى في القايمة معرّفين متكررين (مفتاح React مكرر ومسودة

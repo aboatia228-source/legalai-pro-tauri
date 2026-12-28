@@ -446,7 +446,6 @@ export type TabId =
   | 'borrowing'
   | 'ai-assistant'
   | 'gov-browser'
-  | 'my-requests'
   | 'encyclopedia'
   | 'mesh-sync'
   | 'settings'

@@ -21,7 +21,6 @@ import { ExecutionNoticesTab } from './components/ExecutionNoticesTab';
 import { BorrowingTab } from './components/BorrowingTab';
 import { NotesTab } from './components/NotesTab';
 import { FinanceTab } from './components/FinanceTab';
-import { MyRequestsTab } from './components/MyRequestsTab';
 import { GovBrowserTab } from './components/GovBrowserTab';
 import { EncyclopediaTab } from './components/EncyclopediaTab';
 import { SettingsTab } from './components/SettingsTab';
@@ -1122,10 +1121,6 @@ export default function App() {
 
             {activeTab === JUDICIAL_AI_TAB_ID && JUDICIAL_AI_TAB_ID !== '' && canAccess(JUDICIAL_AI_TAB_ID) && (
               <AIAssistantTab {...aiAssistantProps} />
-            )}
-
-            {activeTab === 'my-requests' && canAccess('my-requests') && (
-              <MyRequestsTab onNotify={showToast} userName={settings.profile?.name || SHARED.t01} />
             )}
 
             {activeTab === 'gov-browser' && canAccess('gov-browser') && (

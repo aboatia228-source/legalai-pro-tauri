@@ -16,6 +16,9 @@ const NAMED = /\{\{([^}]+)\}\}/g;
 
 const cleanLabel = (raw: string) => raw.replace(/[«»"'.:،؛]/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** اسم الحقل بعد التنضيف — نفسه اللي بيتحوّل لمفتاح الخانة في الشاشة. */
+export const fieldKeyOf = (raw: string): string => cleanLabel(raw);
+
 /** بياخد 40 حرف قبل الفراغ كتلميح، وبيقص عند أول علامة ترقيم طويلة. */
 function hintBefore(body: string, index: number): string {
   const from = Math.max(0, index - 48);
