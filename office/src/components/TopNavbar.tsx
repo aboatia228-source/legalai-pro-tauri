@@ -8,6 +8,8 @@ import { Search, Zap, ChevronDown, UserPlus, FolderPlus, CalendarPlus, Stamp, Ha
 import { Client, CaseItem, Session, ExecutionItem, LawyerProfile, ThemeMode, PendingApprovalItem, DocumentItem } from '../types';
 import { ApproachingSessionInfo } from './PushNotificationSystem';
 import { announceSheetOpen, onOtherSheetOpen } from '../lib/sheetBus';
+import { useBackLayer } from '../hooks/useBackNav';
+import { BACK_ORDER } from '../lib/backNav';
 import { canAccessModule, type RoleProfile } from '../auth/roles';
 import { doesCaseBelongToClient, getCaseClientsList, getCaseOpponentsList } from '../lib/folderUtils';
 import { isOfficeHostEdition, isNativeShell } from '../lib/hubEndpoint';
@@ -182,6 +184,14 @@ export const TopNavbar: React.FC<Props> = ({
   }, []);
 
   const trimmed = searchQuery.trim().toLowerCase();
+
+  // زرار الرجوع في أندرويد: كل طبقة مفتوحة في الشريط بتتقفل الأول (نتايج البحث،
+  // الإضافة السريعة، لوحة الاتصال، مركز الإشعارات) قبل أي تنقّل أو خروج.
+  useBackLayer(showSearchResults && Boolean(trimmed), BACK_ORDER.searchResults, () => setShowSearchResults(false), 'topbar-search');
+  useBackLayer(isQuickOpen, BACK_ORDER.quickActions, () => setIsQuickOpen(false), 'topbar-quick');
+  useBackLayer(isConnOpen, BACK_ORDER.connectionPanel, () => setIsConnOpen(false), 'topbar-connection');
+  useBackLayer(isNotificationOpen, BACK_ORDER.notices, () => setIsNotificationOpen(false), 'topbar-notices');
+
   const matchedClients = trimmed
     ? clients.filter(
         (c) =>

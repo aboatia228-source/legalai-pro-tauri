@@ -24,6 +24,8 @@ import {
 
 import { deadlineTopic, deadlineUnavailable, formatDeadlineReply } from '../lib/judicial/deadlineReply';
 import { openExternalUrl } from '../lib/openExternal';
+import { useBackLayer } from '../hooks/useBackNav';
+import { BACK_ORDER } from '../lib/backNav';
 
 export interface FloatingLegalRobotProps {
   onNavigateTab: (tab: TabId) => void;
@@ -167,6 +169,9 @@ export const FloatingLegalRobot: React.FC<FloatingLegalRobotProps> = ({
   onNotify,
 }) => {
   const [open, setOpen] = useState(false);
+
+  // زرار الرجوع في أندرويد بيقفل لوحة المساعد الأول.
+  useBackLayer(open, BACK_ORDER.robotPanel, () => setOpen(false), 'robot-panel');
   const [input, setInput] = useState('');
   const [selectedCaseId, setSelectedCaseId] = useState<string>('');
   const [messages, setMessages] = useState<ChatMessage[]>(() => {

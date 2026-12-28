@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useBackLayer } from '../hooks/useBackNav';
+import { BACK_ORDER } from '../lib/backNav';
 import { 
   Scissors, 
   Copy, 
@@ -77,6 +79,9 @@ export const InputContextMenu: React.FC<InputContextMenuProps> = ({
     setShowManualPaste(false);
     setManualPasteValue('');
   }, []);
+
+  // زرار الرجوع في أندرويد: قايمة النسخ/اللصق اللي على الحقل بتتقفل الأول.
+  useBackLayer(isOpen, BACK_ORDER.inputMenu, handleClose, 'input-menu');
 
   // Global listener to sync clipboard fallback on copy/cut anywhere in the page
   useEffect(() => {

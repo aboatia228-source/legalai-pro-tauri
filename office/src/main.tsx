@@ -2,6 +2,7 @@ import { initSecureStore } from './lib/secureStore';
 import { isDemoMode, seedDemoData } from './demo/demoMode';
 import { installHubFetchRewrite, isNativeShell, loadOfficeUiSecret } from './lib/hubEndpoint';
 import { bootLog } from './lib/bootLog';
+import { installBackBridge } from './lib/backNav';
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
@@ -9,6 +10,10 @@ import { AppErrorBoundary } from './components/AppErrorBoundary';
 import './index.css';
 
 installHubFetchRewrite();
+
+// زرار الرجوع في أندرويد بيسأل الدالة دي قبل ما يعمل أي حاجة (شوف lib/backNav).
+// بتركيبها هنا الشل يلاقيها من أول لحظة، حتى قبل أول رسم.
+installBackBridge();
 
 // وضع العرض: بيانات تجريبية من غير ربط (لقطات الموقع والنسخة التجريبية بس).
 if (isDemoMode()) seedDemoData();

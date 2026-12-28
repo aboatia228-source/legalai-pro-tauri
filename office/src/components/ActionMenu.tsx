@@ -1,6 +1,8 @@
 import { UI } from '../lib/uiText';
 import React, { useState, useRef, useEffect } from 'react';
 import { isNativeShell } from '../lib/hubEndpoint';
+import { useBackLayer } from '../hooks/useBackNav';
+import { BACK_ORDER } from '../lib/backNav';
 import {
   MoreVertical,
   Edit3,
@@ -77,6 +79,12 @@ export const ActionMenu: React.FC<Props> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // زرار الرجوع في أندرويد بيقفل القايمة دي الأول بدل ما يخرج من التطبيق.
+  useBackLayer(isOpen, BACK_ORDER.actionMenu, () => {
+    setIsOpen(false);
+    setConfirmDelete(false);
+  }, 'row-actions');
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {

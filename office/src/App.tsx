@@ -53,7 +53,8 @@ import { InputContextMenu } from './components/InputContextMenu';
 import { PhoneFilesModal } from './components/PhoneFilesModal';
 import { CaseDocumentScanner } from './components/CaseDocumentScanner';
 import { PullToRefresh } from './components/ui/PullToRefresh';
-
+import { useBackLayer, useBackRoot } from './hooks/useBackNav';
+import { BACK_ORDER, BACK_EXIT_HINT, BACK_EXIT_WINDOW_MS, decideRootBack } from './lib/backNav';
 import { useThemeAndSettings } from './hooks/useThemeAndSettings';
 import { useOfficeDataStore, SnapshotOverride } from './hooks/useOfficeDataStore';
 import { useOfficeSyncEngine } from './hooks/useOfficeSyncEngine';
@@ -575,6 +576,122 @@ export default function App() {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modals.selectedDossierClient, modals.selectedCaseForDetails, syncOnOpen]);
+
+  // -------------------------------------------------------------------------
+  // زرار الرجوع في أندرويد: طبقة طبقة، وبعدها التبويب ← الرئيسية، وبعدها تنبيه
+  // الخروج. كل طبقة مفتوحة (مودال/شيت/قايمة/لوحة) بتتسجّل هنا، واللي فوق على
+  // الشاشة بيتقفل الأول — فالرجوع بيمشي في نفس تسلسل الشاشات اللي المستخدم دخل
+  // منه بدل ما يطلع من التطبيق.
+  // -------------------------------------------------------------------------
+  // فورم اتفتح من قضية أو موكل بيرجّع صاحبه بعد ما يتقفل بالرجوع، عشان التسلسل
+  // يبقى: تبويب ← قضية ← تعديل قضية، والرجوع بنفس الترتيب.
+  const formReturnRef = React.useRef<(() => void) | null>(null);
+  const [backHint, setBackHint] = React.useState<{ text: string; at: number } | null>(null);
+  const backExitArmedAt = React.useRef(0);
+
+  const closeClientModal = () => {
+    modals.setIsClientModalOpen(false);
+    modals.setEditingClient(null);
+  };
+  const closeSessionModal = () => {
+    modals.setIsSessionModalOpen(false);
+    modals.setEditingSession(null);
+    modals.setSessionInitialDate(undefined);
+    modals.setSessionInitialCaseNo(undefined);
+    modals.setSessionInitialClient(undefined);
+    modals.setSessionInitialCourt(undefined);
+    modals.setSessionInitialChamber(undefined);
+    modals.setSessionInitialDegree(undefined);
+    modals.setSessionInitialCaseId(undefined);
+  };
+  const closeCaseModal = () => {
+    modals.setIsCaseModalOpen(false);
+    modals.setEditingCase(null);
+  };
+  const closeExecutionModal = () => {
+    modals.setIsExecutionModalOpen(false);
+    modals.setEditingExecution(null);
+  };
+  const closeBorrowModal = () => {
+    modals.setIsBorrowModalOpen(false);
+    modals.setEditingBorrow(null);
+  };
+  const closeNoteModal = () => {
+    modals.setIsNoteModalOpen(false);
+    modals.setEditingNote(null);
+    modals.setNoteInitialCaseId(undefined);
+  };
+  const closeTransactionModal = () => {
+    modals.setIsTransactionModalOpen(false);
+    modals.setEditingTransaction(null);
+    modals.setTransactionInitialClientId(undefined);
+  };
+  const closeStatementModal = () => {
+    modals.setIsStatementModalOpen(false);
+    modals.setStatementClient(null);
+    modals.setStatementReceiptTx(null);
+  };
+  const closePhoneFiles = () => modals.setIsPhoneFilesOpen(false);
+  const closeCaseDetails = () => modals.setSelectedCaseForDetails(null);
+  const closeDossier = () => modals.setSelectedDossierClient(null);
+  const closeMoreMenu = () => setIsMoreMenuOpen(false);
+  const closeDesignerSignature = () => modals.setShowDesignerSignature(false);
+
+  /** الفورم بيتقفل بالرجوع، وبيرجّع الشاشة اللي اتفتح منها لو كان جاي من قضية/موكل. */
+  const closeFormByBack = (close: () => void) => () => {
+    const back = formReturnRef.current;
+    formReturnRef.current = null;
+    close();
+    if (back) back();
+  };
+
+  useBackLayer(Boolean(modals.selectedDossierClient), BACK_ORDER.dossier, closeDossier, 'dossier');
+  useBackLayer(Boolean(modals.selectedCaseForDetails), BACK_ORDER.caseDetails, closeCaseDetails, 'case-details');
+  useBackLayer(modals.isPhoneFilesOpen, BACK_ORDER.phoneFiles, closePhoneFiles, 'phone-files');
+  useBackLayer(modals.isClientModalOpen, BACK_ORDER.formModal, closeFormByBack(closeClientModal), 'client-form');
+  useBackLayer(modals.isSessionModalOpen, BACK_ORDER.formModal, closeFormByBack(closeSessionModal), 'session-form');
+  useBackLayer(modals.isCaseModalOpen, BACK_ORDER.formModal, closeFormByBack(closeCaseModal), 'case-form');
+  useBackLayer(modals.isExecutionModalOpen, BACK_ORDER.formModal, closeFormByBack(closeExecutionModal), 'execution-form');
+  useBackLayer(modals.isBorrowModalOpen, BACK_ORDER.formModal, closeFormByBack(closeBorrowModal), 'borrow-form');
+  useBackLayer(modals.isNoteModalOpen, BACK_ORDER.formModal, closeFormByBack(closeNoteModal), 'note-form');
+  useBackLayer(modals.isTransactionModalOpen, BACK_ORDER.formModal, closeFormByBack(closeTransactionModal), 'transaction-form');
+  useBackLayer(modals.isStatementModalOpen, BACK_ORDER.formModal, closeFormByBack(closeStatementModal), 'statement-form');
+  useBackLayer(isMoreMenuOpen, BACK_ORDER.moreMenu, closeMoreMenu, 'more-menu');
+  useBackLayer(modals.showDesignerSignature, BACK_ORDER.designer, closeDesignerSignature, 'designer');
+
+  // الفورمات كلها مقفولة: مفيش شاشة ترجع ليها بعد كده.
+  const anyFormOpen = modals.isClientModalOpen || modals.isSessionModalOpen || modals.isCaseModalOpen
+    || modals.isExecutionModalOpen || modals.isBorrowModalOpen || modals.isNoteModalOpen
+    || modals.isTransactionModalOpen || modals.isStatementModalOpen;
+  React.useEffect(() => {
+    if (!anyFormOpen) formReturnRef.current = null;
+  }, [anyFormOpen]);
+
+  // مفيش طبقة مفتوحة: تبويب ← الرئيسية، وفي الرئيسية أول ضغطة بتنبه والتانية بتنزّل التطبيق.
+  useBackRoot(() => {
+    const now = Date.now();
+    const decision = decideRootBack({ onTab: activeTab !== 'dashboard', now, armedAt: backExitArmedAt.current });
+    backExitArmedAt.current = decision.armedAt;
+    if (decision.action === 'tab') {
+      setActiveTab('dashboard');
+      return 'handled';
+    }
+    if (decision.action === 'exit') {
+      setBackHint(null);
+      return 'exit';
+    }
+    setBackHint({ text: BACK_EXIT_HINT, at: now });
+    return 'handled';
+  });
+
+  React.useEffect(() => {
+    if (!backHint) return;
+    const timer = setTimeout(() => {
+      setBackHint(null);
+      backExitArmedAt.current = 0;
+    }, BACK_EXIT_WINDOW_MS);
+    return () => clearTimeout(timer);
+  }, [backHint]);
 
   if (!isActiveProfile(roleProfile)) {
     return <SessionGate session={session} />;
@@ -1404,7 +1521,7 @@ export default function App() {
       {modals.showDesignerSignature && (
         <div
           className="fixed inset-0 z-[300] flex items-center justify-center bg-black/70 p-4"
-          onClick={() => modals.setShowDesignerSignature(false)}
+          onClick={closeDesignerSignature}
           role="dialog"
           aria-label="توقيع المصمم"
         >
@@ -1421,7 +1538,7 @@ export default function App() {
               <span className="font-bold text-amber-700">تصميم: المحامي محمد عطية</span>
               <button
                 type="button"
-                onClick={() => modals.setShowDesignerSignature(false)}
+                onClick={closeDesignerSignature}
                 className="rounded-lg bg-slate-100 px-3 py-1 text-slate-700 hover:bg-slate-200 cursor-pointer"
               >
                 إغلاق
@@ -1510,7 +1627,7 @@ export default function App() {
       <MoreMenuSheet
         open={isMoreMenuOpen}
         anchor={moreAnchor}
-        onClose={() => setIsMoreMenuOpen(false)}
+        onClose={closeMoreMenu}
         onSelectTab={setActiveTab}
         profile={roleProfile}
         reviewCasesCount={store.reviewCases.length}
@@ -1535,20 +1652,20 @@ export default function App() {
         </div>
       )}
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-24 sm:bottom-10 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2 liquid-glass border border-amber-400/40 text-amber-300 text-xs font-bold rounded-xl shadow-2xl animate-fade-in flex items-center gap-2 leading-relaxed">
-          <span>{toastMessage}</span>
+      {/* Toast Notification — تنبيه الخروج بيستخدم نفس الشكل والمكان */}
+      {(toastMessage || backHint) && (
+        <div
+          data-back-exit-hint={backHint ? '1' : undefined}
+          className="fixed bottom-24 sm:bottom-10 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2 liquid-glass border border-amber-400/40 text-amber-300 text-xs font-bold rounded-xl shadow-2xl animate-fade-in flex items-center gap-2 leading-relaxed"
+        >
+          <span>{backHint?.text || toastMessage}</span>
         </div>
       )}
 
       {/* Modals */}
       <ClientModal
         isOpen={modals.isClientModalOpen}
-        onClose={() => {
-          modals.setIsClientModalOpen(false);
-          modals.setEditingClient(null);
-        }}
+        onClose={closeClientModal}
         clientToEdit={modals.editingClient}
         clientsBasePath={settings.clientsBasePath}
         onSave={store.handleSaveClient}
@@ -1556,17 +1673,7 @@ export default function App() {
 
       <SessionModal
         isOpen={modals.isSessionModalOpen}
-        onClose={() => {
-          modals.setIsSessionModalOpen(false);
-          modals.setEditingSession(null);
-          modals.setSessionInitialDate(undefined);
-          modals.setSessionInitialCaseNo(undefined);
-          modals.setSessionInitialClient(undefined);
-          modals.setSessionInitialCourt(undefined);
-          modals.setSessionInitialChamber(undefined);
-          modals.setSessionInitialDegree(undefined);
-          modals.setSessionInitialCaseId(undefined);
-        }}
+        onClose={closeSessionModal}
         clients={visibleClients}
         cases={visibleCases}
         initialDate={modals.sessionInitialDate}
@@ -1582,10 +1689,7 @@ export default function App() {
 
       <CaseModal
         isOpen={modals.isCaseModalOpen}
-        onClose={() => {
-          modals.setIsCaseModalOpen(false);
-          modals.setEditingCase(null);
-        }}
+        onClose={closeCaseModal}
         clients={visibleClients}
         cases={visibleCases}
         caseToEdit={modals.editingCase}
@@ -1596,10 +1700,7 @@ export default function App() {
 
       <ExecutionModal
         isOpen={modals.isExecutionModalOpen}
-        onClose={() => {
-          modals.setIsExecutionModalOpen(false);
-          modals.setEditingExecution(null);
-        }}
+        onClose={closeExecutionModal}
         clients={visibleClients}
         cases={visibleCases}
         initialDate={modals.executionInitialDate}
@@ -1609,10 +1710,7 @@ export default function App() {
 
       <BorrowModal
         isOpen={modals.isBorrowModalOpen}
-        onClose={() => {
-          modals.setIsBorrowModalOpen(false);
-          modals.setEditingBorrow(null);
-        }}
+        onClose={closeBorrowModal}
         clients={visibleClients}
         cases={visibleCases}
         borrowToEdit={modals.editingBorrow}
@@ -1621,11 +1719,7 @@ export default function App() {
 
       <NoteModal
         isOpen={modals.isNoteModalOpen}
-        onClose={() => {
-          modals.setIsNoteModalOpen(false);
-          modals.setEditingNote(null);
-          modals.setNoteInitialCaseId(undefined);
-        }}
+        onClose={closeNoteModal}
         cases={visibleCases}
         clients={visibleClients}
         initialCaseId={modals.noteInitialCaseId}
@@ -1636,7 +1730,7 @@ export default function App() {
       {modals.selectedDossierClient && (
         <ClientDossierModal
           client={modals.selectedDossierClient}
-          onClose={() => modals.setSelectedDossierClient(null)}
+          onClose={closeDossier}
           cases={visibleCases}
           sessions={visibleSessions}
           executions={visibleExecutions}
@@ -1656,7 +1750,7 @@ export default function App() {
       {modals.selectedCaseForDetails && (
         <CaseDetailsModal
           caseItem={modals.selectedCaseForDetails}
-          onClose={() => modals.setSelectedCaseForDetails(null)}
+          onClose={closeCaseDetails}
           sessions={visibleSessions}
           clients={visibleClients}
           notes={visibleNotes}
@@ -1678,6 +1772,8 @@ export default function App() {
           }}
           onScanDocuments={modals.handleStartCaseDocumentScan}
           onEditCase={(cs) => {
+            // الرجوع من «تعديل القضية» بيرجع لملف القضية مش لقايمة القضايا.
+            formReturnRef.current = () => modals.setSelectedCaseForDetails(cs);
             modals.setSelectedCaseForDetails(null);
             modals.setEditingCase(cs);
             modals.setIsCaseModalOpen(true);
@@ -1689,6 +1785,7 @@ export default function App() {
             store.handleSaveCase({ ...rest, ...updates }, caseId);
           }}
           onAddSessionForCase={(cs, preferredDegree) => {
+            formReturnRef.current = () => modals.setSelectedCaseForDetails(cs);
             modals.setSelectedCaseForDetails(null);
             modals.setEditingSession(null);
             const useAppeal = preferredDegree === 'appeal' && Boolean(cs?.appealNo?.trim());
@@ -1710,6 +1807,8 @@ export default function App() {
             modals.setIsSessionModalOpen(true);
           }}
           onEditSession={(sess) => {
+            const backToCase = modals.selectedCaseForDetails;
+            formReturnRef.current = backToCase ? () => modals.setSelectedCaseForDetails(backToCase) : null;
             modals.setSelectedCaseForDetails(null);
             modals.setEditingSession(sess);
             modals.setSessionInitialDate(undefined);
@@ -1723,6 +1822,7 @@ export default function App() {
           }}
           onDeleteSession={store.handleDeleteSession}
           onOpenAddNote={(cs) => {
+            formReturnRef.current = () => modals.setSelectedCaseForDetails(cs);
             modals.setSelectedCaseForDetails(null);
             modals.handleOpenAddNoteForCase(cs);
           }}
@@ -1732,11 +1832,7 @@ export default function App() {
 
       <TransactionModal
         isOpen={modals.isTransactionModalOpen}
-        onClose={() => {
-          modals.setIsTransactionModalOpen(false);
-          modals.setEditingTransaction(null);
-          modals.setTransactionInitialClientId(undefined);
-        }}
+        onClose={closeTransactionModal}
         onSave={store.handleSaveTransaction}
         clients={visibleClients}
         cases={visibleCases}
@@ -1747,11 +1843,7 @@ export default function App() {
 
       <ClientStatementModal
         isOpen={modals.isStatementModalOpen}
-        onClose={() => {
-          modals.setIsStatementModalOpen(false);
-          modals.setStatementClient(null);
-          modals.setStatementReceiptTx(null);
-        }}
+        onClose={closeStatementModal}
         client={modals.statementClient}
         profile={settings.profile}
         transactions={visibleFinance}
@@ -1763,7 +1855,7 @@ export default function App() {
 
       <PhoneFilesModal
         isOpen={modals.isPhoneFilesOpen}
-        onClose={() => modals.setIsPhoneFilesOpen(false)}
+        onClose={closePhoneFiles}
         documents={[
           ...store.phoneDocuments,
           ...store.scannedCaseDocuments.filter((d) => !store.phoneDocuments.some((p) => p.id === d.id)),
