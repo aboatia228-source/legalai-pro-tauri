@@ -101,7 +101,7 @@ const AUTHORITY_ICONS: Record<AuthorityId, React.ElementType> = {
 };
 
 /** ارتفاع محتوى صفحة A4 (1123px - هوامش 30px فوق وتحت). */
-const PAGE_CONTENT_PX = 1063;
+const PAGE_CONTENT_PX = 1047; // 297mm - 2×10mm هوامش الطباعة = 1123px - 76px
 
 /** ترويسة الورقة + خانة الهامش كـHTML (للطباعة والمعاينة). */
 function paperHeadHtml(header?: RequestHeader, margin?: string): string {
@@ -150,7 +150,7 @@ const PAGED_CSS = `
 .rq-page .rq-rule { border-top: 1.2pt solid #000; margin: 6px 0 10px; }
 /* خانة الهامش: بتبدأ ١٠مم تحت الترويسة وتنتهي ٩٠مم قبل آخر الصفحة —
    بنسب من ارتفاع الصفحة (12% ≈ ارتفاع الترويسة) مش أرقام ثابتة. */
-.rq-page .rq-margin { position: absolute; left: 6px; top: calc(9% + 10mm); bottom: 90mm; width: 34px;
+.rq-page .rq-margin { position: absolute; left: 6px; top: calc(9% + 10mm); bottom: 25%; width: 34px;
   border: 1pt solid #000; border-radius: 6px; padding: 6px 2px; text-align: center; font-size: 8.5px; line-height: 1.9; overflow: hidden; }
 .rq-page .rq-body { padding-left: 46px; }
 .rq-page p { margin: 0 0 10px; text-align: justify; }
@@ -217,7 +217,7 @@ function buildPagedDocument(pagesHtml: string[], title: string): string {
     .page .rq-office { font-size: 11pt; font-weight: 700; }
     .page .rq-cap, .page .rq-addr, .page .rq-tel { font-size: 7.5pt; }
     .page .rq-rule { border-top: 1.2pt solid #000; margin: 6pt 0 10pt; }
-    .page .rq-margin { position: absolute; left: 4mm; top: calc(9% + 10mm); bottom: 90mm; width: 40pt;
+    .page .rq-margin { position: absolute; left: 4mm; top: calc(9% + 10mm); bottom: 25%; width: 40pt;
       border: 1pt solid #000; border-radius: 8pt; padding: 6pt 2pt; text-align: center; font-size: 8.5pt; line-height: 1.9; overflow: hidden; }
     .page .rq-body { padding-left: 50pt; }
     .page p { margin: 0 0 8pt; text-align: justify; }
@@ -360,7 +360,7 @@ function buildPaperDocument(input: {
     .cap, .addr, .tel { font-size: 7.5pt; }
     .rule { border-top: 1.2pt solid black; margin: 6pt 0 12pt; }
     .sheet { position: relative; padding-left: 54pt; }
-    .sheet .margin { position: absolute; left: 0; top: 60pt; width: 46pt; }
+    .sheet .margin { position: absolute; left: 0; top: calc(9% + 10mm); bottom: 25%; width: 46pt; }
     .body p { margin: 0 0 8pt; text-align: justify; }
     .body { min-width: 0; }
     .margin { border: 1pt solid black; border-radius: 8pt; padding: 6pt 2pt; text-align: center; font-size: 8.5pt; line-height: 1.9; }
@@ -428,7 +428,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   /** بانل الخانات الجانبي: بيتطوى عشان الورقة تكبر على ١٣٦٦×٧٦٨. */
   const [showFields, setShowFields] = useState(false);
   /** معاينة قبل الطباعة: الورقة زي ما هتطلع + زرار طباعة وزرار رجوع. */
-  const [preview, setPreview] = useState<{ printHtml: string; previewHtml: string; title: string; height: number; pageCount: number } | null>(null);
+  const [preview, setPreview] = useState<{ printHtml: string; previewHtml: string; sliceHtml: string; title: string; height: number; pageCount: number; slice: number } | null>(null);
 
   const design: PleadingDesign = useMemo(() => loadDesign(), []);
   const deskRef = useRef<HTMLDivElement | null>(null);
@@ -520,6 +520,11 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   const templateFields = editor?.template?.fields ?? [];
   /** القوالب متعددة الصفحات (OFF-023): نفس هيكل الطباعة. */
   const editorPages = editor?.template ? pagesFor(editor.template.id) : null;
+  /** قاعدة محمد: الطلبات المقدمة للنيابة من غير خانة هامش خالص — لا محرر
+   *  ولا معاينة ولا طباعة. مربوطة بالجهة (authorityOf) مش باسم القالب،
+   *  والافتراضي (جهة غير متحددة) فيه هامش. */
+  const marginAllowed = !(editor?.template && authorityOf(editor.template) === 'prosecution');
+  const effectiveMargin = marginAllowed ? marginText : '';
   const missingFields = templateFields.filter((field) => !(values[field.key] ?? '').trim());
   const filledHtml = useMemo(() => fillFields(bodyHtml, values), [bodyHtml, values]);
   const currentRecord = editor?.recordId ? records.find((record) => record.id === editor.recordId) : undefined;
@@ -637,20 +642,16 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
         pagedPages.map((page, index) => pageInnerHtml(page, paged?.values ?? {}, { header, margin: paperMargin, first: index === 0 })),
         paperTitle,
       );
-      setPreview({ printHtml: html, previewHtml: html, title: paperTitle, height: 0, pageCount: pagedPages.length });
+      setPreview({ printHtml: html, previewHtml: html, sliceHtml: html, title: paperTitle, height: 0, pageCount: pagedPages.length, slice: 0 });
       return;
     }
-    // المتن العادي: بنقسّم محتوى المحرر لصفحات بنفس مقاس صفحة الطباعة.
-    if (paged?.fromEditor && richEditor) {
-      const pages = paginateEditorDom(richEditor.view.dom as HTMLElement, PAGE_CONTENT_PX);
-      const head = paperHeadHtml(header, paperMargin);
-      const html = buildPagedDocument(
-        pages.map((inner, index) => `${index === 0 ? head : ''}<div class="rq-body">${inner}</div>`),
-        paperTitle,
-      );
-      setPreview({ printHtml: html, previewHtml: html, title: paperTitle, height: 0, pageCount: pages.length });
-      return;
-    }
+    // عدد صفحات المتن العادي: ارتفاع المحتوى ÷ ارتفاع محتوى الصفحة. الطباعة
+    // نفسها بتسيبه يتدفق (المتصفح بيقسم الفقرة عند السطر)، والمعاينة بتعرض
+    // نفس التقسيم شرائح بنفس المقاس — فالشاشة والمعاينة والطباعة متساويين.
+    const flowSlices =
+      paged?.fromEditor && richEditor
+        ? Math.max(1, Math.ceil((richEditor.view.dom as HTMLElement).scrollHeight / PAGE_CONTENT_PX))
+        : 0;
     const html = buildPaperDocument({
       header,
       margin: paperMargin,
@@ -663,7 +664,10 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
       '</head>',
       '<style>html,body{margin:0;padding:16mm 14mm;box-sizing:border-box;background:white;}</style></head>',
     );
-    setPreview({ printHtml: html, previewHtml, title: paperTitle, height: 0, pageCount: 0 });
+    const sliceHtml = html
+      .replace('@page { size: A4; margin: 10mm 14mm; }', '@page { size: A4; margin: 0; }')
+      .replace('<body>', '<body style="margin:0;padding:0">');
+    setPreview({ printHtml: html, previewHtml, sliceHtml, title: paperTitle, height: 0, pageCount: 0, slice: flowSlices });
   };
 
   const runPreviewPrint = async () => {
@@ -672,7 +676,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   };
 
   const handlePrint = () =>
-    printPaper(filledHtml, marginText, title, officeHeader, { templateId: editor?.template?.id ?? null, values, fromEditor: true });
+    printPaper(filledHtml, effectiveMargin, title, officeHeader, { templateId: editor?.template?.id ?? null, values, fromEditor: true });
 
   const handleWord = () => {
     try {
@@ -763,7 +767,9 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
       <div dir="rtl" data-rq-preview-overlay="1" className="fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-sm flex flex-col">
         <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-slate-900 border-b border-white/10">
           <div className="text-xs font-bold text-slate-100">معاينة قبل الطباعة — {preview.title}</div>
-          <div className="text-[11px] text-slate-400">{pages > 1 ? `${pages} صفحات` : 'صفحة واحدة'}</div>
+          <div className="text-[11px] text-slate-400" data-rq-pagecount="1">
+            {(preview.slice || pages) > 1 ? `${preview.slice || pages} صفحات` : 'صفحة واحدة'}
+          </div>
           <div className="ms-auto flex items-center gap-2">
             <button
               type="button"
@@ -793,7 +799,39 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
             </button>
           </div>
         </div>
-        <div className="flex-1 overflow-auto p-4 flex justify-center">
+        <div className="flex-1 overflow-auto p-4 flex flex-col items-center gap-3">
+          {preview.slice > 0 &&
+            Array.from({ length: preview.slice }, (_, index) => (
+              <div
+                key={index}
+                data-rq-slice={index + 1}
+                className="relative shrink-0 bg-white shadow-2xl"
+                style={{ width: '794px', height: '1123px', padding: '37.8px 52.9px', boxSizing: 'border-box' }}
+              >
+                <div className="relative overflow-hidden" style={{ width: '688px', height: `${PAGE_CONTENT_PX}px` }}>
+                  <iframe
+                    title={`صفحة ${index + 1}`}
+                    srcDoc={preview.sliceHtml}
+                    onLoad={(event) => {
+                      const doc = event.currentTarget.contentDocument;
+                      if (!doc) return;
+                      const measured = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
+                      setPreview((current) => (current && Math.abs(current.height - measured) > 2 ? { ...current, height: measured } : current));
+                    }}
+                    style={{
+                      position: 'absolute',
+                      top: `${-index * PAGE_CONTENT_PX}px`,
+                      left: 0,
+                      width: '688px',
+                      height: `${Math.max(preview.height || 0, PAGE_CONTENT_PX * preview.slice)}px`,
+                      border: '0',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          <div className="flex justify-center" style={{ display: preview.slice > 0 ? 'none' : 'flex' }}>
           <div
             className="relative shadow-2xl"
             style={{
@@ -822,6 +860,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
                 style={{ position: 'absolute', right: 0, left: 0, top: `${(index + 1) * PAGE_PX}px`, borderTop: '1px dashed #94a3b8', pointerEvents: 'none' }}
               />
             ))}
+          </div>
           </div>
         </div>
       </div>,
@@ -1235,7 +1274,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
                     className="rq-page"
                     data-rq-page={index + 1}
                     dangerouslySetInnerHTML={{
-                      __html: pageInnerHtml(page, values, { header: officeHeader, margin: marginText, first: index === 0 }),
+                      __html: pageInnerHtml(page, values, { header: officeHeader, margin: effectiveMargin, first: index === 0 }),
                     }}
                   />
                 ))}
@@ -1255,7 +1294,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
                   // خطوط فواصل الصفحات: نفس ارتفاع صفحة A4 عند 96dpi
                   backgroundImage:
                     'repeating-linear-gradient(to bottom, transparent 0, transparent 1117px, #94a3b8 1117px, #94a3b8 1118px, transparent 1118px, transparent 1123px)',
-                  padding: '30px 42px',
+                  padding: '37.8px 52.9px',
                   boxSizing: 'border-box',
                   background: 'white', // color-gate-allow: ورق الطباعة أبيض مقصود
                   color: 'black', // color-gate-allow: ورق الطباعة أسود مقصود
@@ -1297,7 +1336,7 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
                       <RequestEditorSurface editor={richEditor} />
                     </div>
                   </div>
-                  {design.marginBox.show && (
+                  {design.marginBox.show && marginAllowed && (
                     <div
                       data-rq-margin-box="1"
                       style={{
