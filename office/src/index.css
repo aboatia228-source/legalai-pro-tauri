@@ -2046,13 +2046,6 @@ html.theme-dark #sphere-floor {
   -webkit-backdrop-filter: none !important;
 }
 
-/* صفحة الطلبات: الكروت الزجاج ٧٤٪ كانت بتخلي الميزان الساطع في نص الشاشة
-   يغرق أسماء القوالب والنص. هنا بس (مش كل الشاشات) الكارت بيبقى معتم ٩٤٪
-   عشان النص يتقرا، والميزان يفضل باين من بره الكروت. */
-.app-zoom-root [data-requests-page='1'] .liquid-glass-card {
-  background: color-mix(in srgb, var(--app-surface, #171516) 86%, transparent) !important;
-}
-
 .dash-split { display: grid; gap: 12px; align-items: start; }
 .dash-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .dash-side {
@@ -2535,4 +2528,18 @@ html.floor-tint-soft .app-zoom-root {
 #app-main .app-card *,
 #app-main .liquid-glass-card * {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+/* ── صفحة الطلبات: سطح الكارت صلب، مش شفافية ──
+   قرار ٢٦ ديسمبر (كروت #app-main بشفافية ٠٫١٠ + ضباب + ظل على النص) كان
+   بيخلي صورة الميزان الساطعة في نص الشاشة تغرق أسماء القوالب وخانات المحرر،
+   ومحمد شافها وماقراش النص. الصفحة دي بس بتاخد سطح الثيم الصلب — مش تعتيم
+   فوق الصورة، لأن الشفافية هي اللي كانت بتخلي الصورة جوه الكارت أصلاً. */
+#app-main [data-requests-page='1'] .app-card,
+#app-main [data-requests-page='1'] .liquid-glass-card {
+  background: var(--app-surface, #1B2D47) !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--app-border, rgba(148, 163, 184, 0.35)) !important;
 }
