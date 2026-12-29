@@ -9,7 +9,7 @@ declare const __APP_VERSION__: string | undefined;
 declare const __APP_DISPLAY_VERSION__: string | undefined;
 declare const __APP_BUILD__: string | number | undefined;
 
-const FALLBACK_VERSION = '1.1.22';
+const FALLBACK_VERSION = '1.1.23';
 const FALLBACK_DISPLAY = 'M-1.1.16';
 
 // الرقم الرقمي (1.1.10) للفحص والمقارنة، والمعروض (M-1.1.10) للشاشات.
