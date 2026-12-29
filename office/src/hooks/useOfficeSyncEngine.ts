@@ -5,6 +5,8 @@ import { wipeDeviceStorage } from '../auth/syncScope';
 import { dropLocallyPurged } from '../lib/fieldExpenseRetention';
 import { formatTime } from '../lib/format';
 import { bootLog } from '../lib/bootLog';
+import { createPullScheduler, type PullScheduler } from '../lib/syncPullScheduler';
+import { openSyncSocket, type SyncSocketHandle } from '../lib/syncSocket';
 import { readOfficeCache, writeOfficeCache, removeOfficeCache } from '../renderer/core/officeCache';
 import { resolveFinanceForPush } from '../lib/financePushScope';
 import { decideDirection } from '../core/authority/merge';
@@ -2209,6 +2211,30 @@ export function useOfficeSyncEngine({
       );
     }
 
+    // سوكيت الهب: إشعار «في جديد» فورًا بدل انتظار الدورة الجاية. السحب نفسه
+    // لسه على المسار القديم. المنظّم بيمنع الفيضان: سحب واحد شغال في أي لحظة،
+    // وإشعارات وسط السحب بتتحوّل لسحب إضافي واحد بس.
+    let syncSocketHandle: SyncSocketHandle | null = null;
+    let pullScheduler: PullScheduler | null = null;
+    try {
+      const socketIdentity = readHubIdentity();
+      if (socketIdentity?.token && typeof window !== 'undefined') {
+        const scheduler = createPullScheduler({
+          run: () => runSyncCycle({ isManual: false }).catch(() => undefined),
+          onError: (error) => bootLog(`sync socket pull failed: ${String((error as any)?.message || error)}`),
+        });
+        pullScheduler = scheduler;
+        syncSocketHandle = openSyncSocket({
+          url: window.location.origin,
+          token: String(socketIdentity.token),
+          deviceId: String((socketIdentity as any).deviceId || ''),
+          onChanged: () => scheduler.notify(),
+        });
+      }
+    } catch (error) {
+      bootLog(`sync socket not started: ${String((error as any)?.message || error)}`);
+    }
+
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     const pullFastPeriodic = async (notifyOnNew: boolean) => {
       const isElectronDesktop =
@@ -2265,6 +2291,12 @@ export function useOfficeSyncEngine({
       unsubs.forEach((fn) => {
         try { fn(); } catch {}
       });
+      try {
+        syncSocketHandle?.close();
+      } catch {}
+      try {
+        pullScheduler?.dispose();
+      } catch {}
       if (pollTimer) clearInterval(pollTimer);
       window.removeEventListener('online', handleVisibilityOrOnline);
       window.removeEventListener('focus', handleVisibilityOrOnline);
