@@ -615,17 +615,69 @@ fn random_hex_secret() -> String {
     buf.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// مخزن بيانات الاعتماد في ويندوز (Credential Manager) عن طريق Win32 مباشرة:
+/// windows-sys موجود في القفل أصلاً، فمفيش حزمة جديدة ومفيش تحديث قفل.
 #[cfg(windows)]
-fn credential_secret(account: &str) -> Result<String, String> {
-    let entry = keyring::Entry::new(UI_SECRET_SERVICE, account).map_err(|e| e.to_string())?;
-    match entry.get_password() {
-        Ok(value) if is_secret(&value) => Ok(value),
-        _ => {
-            let fresh = random_hex_secret();
-            entry.set_password(&fresh).map_err(|e| e.to_string())?;
-            Ok(fresh)
+mod credstore {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Security::Credentials::{
+        CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
+    };
+
+    fn wide(text: &str) -> Vec<u16> {
+        std::ffi::OsStr::new(text).encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+    pub fn get(target: &str) -> Option<String> {
+        let target = wide(target);
+        let mut out: *mut CREDENTIALW = std::ptr::null_mut();
+        unsafe {
+            if CredReadW(target.as_ptr(), CRED_TYPE_GENERIC, 0, &mut out) == 0 || out.is_null() {
+                return None;
+            }
+            let cred = &*out;
+            let bytes = std::slice::from_raw_parts(cred.CredentialBlob, cred.CredentialBlobSize as usize);
+            let value = String::from_utf8_lossy(bytes).trim().to_string();
+            CredFree(out as *const core::ffi::c_void);
+            Some(value)
         }
     }
+
+    pub fn set(target: &str, account: &str, secret: &str) -> bool {
+        let mut target_w = wide(target);
+        let mut user_w = wide(account);
+        let mut blob = secret.as_bytes().to_vec();
+        let cred = CREDENTIALW {
+            Flags: 0,
+            Type: CRED_TYPE_GENERIC,
+            TargetName: target_w.as_mut_ptr(),
+            Comment: std::ptr::null_mut(),
+            LastWritten: Default::default(),
+            CredentialBlobSize: blob.len() as u32,
+            CredentialBlob: blob.as_mut_ptr(),
+            Persist: CRED_PERSIST_LOCAL_MACHINE,
+            AttributeCount: 0,
+            Attributes: std::ptr::null_mut(),
+            TargetAlias: std::ptr::null_mut(),
+            UserName: user_w.as_mut_ptr(),
+        };
+        unsafe { CredWriteW(&cred, 0) != 0 }
+    }
+}
+
+#[cfg(windows)]
+fn credential_secret(account: &str) -> Result<String, String> {
+    let target = format!("{UI_SECRET_SERVICE}/{account}");
+    if let Some(value) = credstore::get(&target) {
+        if is_secret(&value) {
+            return Ok(value);
+        }
+    }
+    let fresh = random_hex_secret();
+    if credstore::set(&target, account, &fresh) {
+        return Ok(fresh);
+    }
+    Err("credential store write failed".to_string())
 }
 
 #[cfg(not(windows))]
