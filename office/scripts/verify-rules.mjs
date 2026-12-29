@@ -18,6 +18,7 @@ const rules = [
   ['الكتابة على المخزن ما بتطلعش ملف نصّه مكتوب', 'scripts/uitest/store-atomicity-test.mjs'],
   ['المستندات: ملف القضية والرول وورقة الموكل وقيد الاطلاع', 'scripts/uitest/document-prints-proof.mjs'],
   ['قائمة الاعتماد للتعارض بس: تعديل الجهاز بيوصل على طول، والحقل اللي اتنازع عليه جهازين هو اللي بيستنى القرار', 'scripts/tests/approval-list.test.ts'],
+  ['تعديلين متتاليين من نفس المستخدم على نفس الجهاز مش تعارض، وسجل التعديلات مايتطبعش JSON خام في كارت الاعتماد', 'scripts/tests/same-source-not-conflict.test.ts'],
   ['الصف المحذوف ما بيرجعش لو جهاز بعته تاني', 'scripts/tests/deleted-row-cannot-return.test.ts'],
   ['زرار طباعة واحد بقائمة: أسبوع/شهر/يوم', 'scripts/uitest/print-menu-check.mjs'],
   ['زرار طباعة واحد لكل مخرج + قائمة مخرجاته', 'scripts/verify-print-controls.mjs'],

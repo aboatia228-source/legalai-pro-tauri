@@ -15,7 +15,7 @@ export type Collection = 'clients' | 'cases' | 'sessions' | 'financeTransactions
 export interface Conflict {
   collection: Collection | 'deletions';
   id: string;
-  reason: 'older-version' | 'deleted-elsewhere' | 'two-edits-one-base' | 'office-is-master';
+  reason: 'older-version' | 'deleted-elsewhere' | 'two-edits-one-base' | 'office-is-master' | 'not-permitted';
   kept: Row | null;
   rejected: Row | null;
 }
@@ -32,6 +32,8 @@ export interface ReviewCandidate {
   deviceId: string;
   row: Row;
   channel?: string;
+  /** اسم الجهاز زي ما المكتب مسجّله (موبايل حسام، كمبيوتر المكتب) — بيتعرض في القائمة */
+  deviceName?: string;
   /** مين عمل التعديل: معرّف المستخدم واسمه زي ما الجهاز بعتهم */
   authorUid?: string;
   authorName?: string;
@@ -66,18 +68,43 @@ export interface ReviewItem {
 }
 
 /**
+ * الحقول اللي مش تعديل من المستخدم: الإصدار، ووقت التحديث، ومين عدّل،
+ * وسجل التعديلات نفسه (`history`) والتدقيق. القائمة دي هي الفلتر الوحيد
+ * في البرنامج: أي شاشة أو دالة بتقارن صفين لازم تعدّي منها.
+ *
+ * من غير `history` هنا، سجل التعديلات (كائن JSON) بيتحسب «حقل اتغيّر»
+ * وبيوصل كارت الاعتماد كسطر JSON خام — عيب محمد 2:05 ص.
+ */
+export const FIELD_META = new Set([
+  'version', 'updatedAt', 'updated_at', 'updatedBy', 'updated_by', 'updated_by_uid',
+  'updated_by_device', 'created_at', 'createdAt', 'created_by_uid', 'created_by_device',
+  'syncedAt', 'lastSyncedAt', 'serverTime', 'history', 'fieldAudit', '__base', '_base',
+  // حقول بيكتبها البرنامج نفسه على الصف وقت الدفع/الشكل، مش تعديل من المستخدم.
+  'device_type', 'device_name', 'device_id', 'created_by', 'created_by_name',
+  'approval_status', 'approval_status_at', 'approved_by', 'approved_at',
+  'is_deleted', 'isDeleted', 'deletedAt', 'source', 'is_local', 'local_only', 'syncWithMobile',
+  'submitted_by', 'submitted_by_name', 'submitted_by_lawyer_id', 'submitted_by_lawyer_name', 'submitted_at',
+  'sync_status', 'pending_review', 'review_status', 'office_note', 'server_stamp', 'uuid',
+  // بيحسبها البرنامج من التصنيف وقت الدمج، مش المستخدم.
+  'direction_unclassified',
+]);
+
+/**
  * فرق الحقول بين النسخة المكتبية والنسخة اللي الجهاز بعتها. بيتحسب وقت
  * الوصول، عشان شاشة الاعتماد تعرض «الحقل: القديم ← الجديد» مش الصف كله.
- * الحقول الإدارية (الإصدار ووقت التحديث) مش تعديل بيعرض للمستخدم.
+ * الحقول الإدارية وسجل التعديلات مش تعديل بيعرض للمستخدم.
  */
 export function diffRowFields(baseRow: Row | null, row: Row): Array<{ field: string; oldValue: unknown; newValue: unknown }> {
-  const skip = new Set(['version', 'updatedAt', 'updated_at', 'syncedAt', 'lastSyncedAt', 'serverTime']);
   const keys = new Set([...Object.keys(baseRow || {}), ...Object.keys(row || {})]);
   const out: Array<{ field: string; oldValue: unknown; newValue: unknown }> = [];
+  // فاضي على الجانبين مش فرق: الصف الجاي من الجهاز ناقص حقل والبرنامج بيكتبه
+  // فاضي على المكتب، وده مايتعرضش للمدير كأنه «الحقل: — ← —».
+  const blank = (value: unknown) => value === null || value === undefined || String(value).trim() === '';
   for (const key of keys) {
-    if (skip.has(key)) continue;
+    if (FIELD_META.has(key)) continue;
     const before = (baseRow as Row | null)?.[key];
     const after = (row as Row)?.[key];
+    if (blank(before) && blank(after)) continue;
     if (JSON.stringify(before ?? null) !== JSON.stringify(after ?? null)) {
       out.push({ field: key, oldValue: before ?? null, newValue: after ?? null });
     }
@@ -191,6 +218,48 @@ const versionOf = (row: Row | null | undefined): number => {
 };
 
 /**
+ * مين عمل آخر تعديل على الصف: من سجل التعديلات اللي معاه (أعلى إصدار)،
+ * ولو مفيش سجل من الحقول اللي البرنامج بيختمها وقت الدمج.
+ */
+export function lastAuthorOf(row: Row | null | undefined): { uid: string; deviceId: string; version: number } | null {
+  if (!row || typeof row !== 'object') return null;
+  const history = Array.isArray((row as any).history) ? (row as any).history : [];
+  let best: { uid: string; deviceId: string; version: number } | null = null;
+  for (const entry of history) {
+    if (!entry || typeof entry !== 'object') continue;
+    const uid = String((entry as any).uid || '');
+    const deviceId = String((entry as any).deviceId || '');
+    if (!uid && !deviceId) continue;
+    const version = Number((entry as any).version) || 0;
+    // أعلى إصدار هو آخر تعديل، حتى لو السجل مش مرتب بالوقت.
+    if (!best || version >= best.version) best = { uid, deviceId, version };
+  }
+  if (best) return best;
+  const uid = String((row as any).updated_by_uid || (row as any).created_by_uid || '');
+  const deviceId = String((row as any).updated_by_device || (row as any).created_by_device || '');
+  if (!uid && !deviceId) return null;
+  return { uid, deviceId, version: versionOf(row) };
+}
+
+/**
+ * النسختين من نفس المصدر: نفس المستخدم ونفس الجهاز.
+ *
+ * قاعدة محمد: التعارض بس لما قيمتين لنفس الحقل تيجي من **مصدرين مختلفين**.
+ * مستخدم واحد بيعدّل السجل مرتين على نفس الجهاز = تعديلات متتالية، مش تعارض:
+ * الأحدث هو آخر شغله، والأقدم نسخة قديمة من شغله هو كمان. لو النسب مش معروف
+ * على النسختين (مفيش معرّف مستخدم أو جهاز)، بنرجع للقاعدة القديمة — بنخمّنش.
+ */
+export function sameSourceRows(a: Row | null | undefined, b: Row | null | undefined): boolean {
+  const left = lastAuthorOf(a);
+  const right = lastAuthorOf(b);
+  if (!left || !right) return false;
+  return Boolean(
+    left.uid && right.uid && left.uid === right.uid &&
+    left.deviceId && right.deviceId && left.deviceId === right.deviceId
+  );
+}
+
+/**
  * A repeat of unchanged content is not a change. Two edits from the same base are
  * both kept and reported, because silently dropping one is losing a lawyer's work.
  */
@@ -217,6 +286,14 @@ export function mergeCollection(
     const incomingVersion = versionOf(candidate);
     const currentVersion = versionOf(current);
     if (incomingVersion < currentVersion) {
+      // نسخة أقدم من نفس المستخدم على نفس الجهاز: ده شغل قديم من نفس المصدر،
+      // مش خلاف بين مصدرين. المكتب بيفضل بأحدث نسخة، والقديمة بتتحفظ في سجل
+      // التدقيق — ومفيش بند اعتماد بيتفتح (عيب محمد 2:05 ص: تعديلين متتاليين
+      // من نفس الجهاز طلعوا «تعارض» في قائمة الاعتماد).
+      if (sameSourceRows(candidate, current)) {
+        report.unchanged += 1;
+        continue;
+      }
       report.conflicts.push({ collection, id, reason: 'older-version', kept: current, rejected: candidate });
       continue;
     }
@@ -324,16 +401,6 @@ export function applyDeletions(
   return next;
 }
 
-
-const FIELD_META = new Set(['version', 'updatedAt', 'updated_at', 'updatedBy', 'updated_by', 'updated_by_uid',
-  'updated_by_device', 'created_at', 'created_by_uid', 'created_by_device', 'syncedAt', 'lastSyncedAt',
-  'serverTime', 'history', 'fieldAudit', '__base', '_base',
-  // حقول بيكتبها البرنامج نفسه على الصف وقت الدفع/الشكل، مش تعديل من المستخدم.
-  'device_type', 'device_name', 'device_id', 'created_by', 'created_by_name',
-  'approval_status', 'approval_status_at', 'approved_by', 'approved_at',
-  'is_deleted', 'isDeleted', 'deletedAt', 'source', 'is_local', 'local_only', 'syncWithMobile',
-  'submitted_by', 'submitted_by_name', 'submitted_by_lawyer_id', 'submitted_by_lawyer_name', 'submitted_at',
-  'sync_status', 'pending_review', 'review_status', 'office_note', 'server_stamp']);
 
 /** الحقول اللي اتغيّرت فعلاً بين أساس التعديل والنسخة الجديدة. */
 export function changedFieldsBetween(baseRow: Row | null | undefined, next: Row | null | undefined): string[] {
@@ -482,6 +549,7 @@ export function mergeStore(
       const candidate: ReviewCandidate = {
         deviceId: device,
         channel: deviceName,
+        deviceName,
         authorUid: authorUid || String(raw.created_by_uid || ''),
         authorName: authorName || String(raw.created_by_name || raw.created_by || ''),
         submittedAt: at,
@@ -524,7 +592,9 @@ export function mergeStore(
       }
       if (options.canEdit && !options.canEdit(raw, current)) {
         // مش مسموح له يعدّل الصف ده أصلاً: بيترفض عند الباب، ومابيدخلش القائمة.
-        report.conflicts.push({ collection, id: raw.id, reason: 'older-version', kept: current, rejected: raw });
+        // السبب مختلف عن تعارض النسخ، عشان ما يتحوّلش لبند اعتماد بيسأل المدير
+        // عن حاجة هي أصلاً ممنوعة عليه.
+        report.conflicts.push({ collection, id: raw.id, reason: 'not-permitted', kept: current, rejected: raw });
         continue;
       }
       // تعديل الجهاز بيتطبق على طول (قرار المستخدم): المحامي بيضيف جلسة في

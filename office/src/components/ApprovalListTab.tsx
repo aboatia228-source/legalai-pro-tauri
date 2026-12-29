@@ -2,6 +2,8 @@ import React from 'react';
 import { X, RefreshCw, ClipboardCheck } from 'lucide-react';
 import { SwipeToConfirm } from './ui/SwipeToConfirm';
 import { isDemoMode } from '../demo/demoMode';
+import { formatDateTime } from '../lib/format';
+import { syncChannelLabel } from '../config/syncChannels';
 
 /** وضع العرض وقت البناء: بيتحوّل false في نسخة الإنتاج، فالفرع كله بيتشال. */
 const DEMO_BUILD = String((import.meta as any).env?.VITE_DEMO_MODE || '') === '1';
@@ -14,6 +16,7 @@ const DEMO_BUILD = String((import.meta as any).env?.VITE_DEMO_MODE || '') === '1
  */
 type Candidate = {
   deviceId: string;
+  deviceName?: string;
   authorName?: string;
   authorUid?: string;
   channel?: string;
@@ -62,13 +65,59 @@ const FIELD_LABEL: Record<string, string> = {
   name: 'الاسم',
   phone: 'التليفون',
   notes: 'ملاحظات',
+  subject: 'الموضوع',
+  opponent: 'الخصم',
+  opponentName: 'اسم الخصم',
+  assigned_to: 'المسؤول',
+  sessionDate: 'تاريخ الجلسة',
+  totalAmount: 'إجمالي المبلغ',
+  paidAmount: 'المدفوع',
+  category: 'التصنيف',
+  type: 'النوع',
+  branchId: 'الفرع',
 };
 
 const fieldLabel = (key: string) => FIELD_LABEL[key] || key;
-const showValue = (value: unknown) => {
+
+/**
+ * القيمة كما يشوفها المدير العام: كلام عربي، مش JSON.
+ * سجل التعديلات وباقي الكوائن الداخلية عمرها ما تتطبع خام في كارت اعتماد.
+ */
+const describeValue = (value: unknown): string => {
   if (value === null || value === undefined || value === '') return '—';
-  if (typeof value === 'object') return JSON.stringify(value);
-  return String(value);
+  if (typeof value === 'boolean') return value ? 'أيوه' : 'لأ';
+  if (typeof value === 'number') return String(value);
+  if (Array.isArray(value)) {
+    const simple = value.every((item) => item === null || ['string', 'number', 'boolean'].includes(typeof item));
+    if (simple && value.length <= 4) return value.map(describeValue).join('، ');
+    return `${value.length} عنصر`;
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item === null || ['string', 'number', 'boolean'].includes(typeof item));
+    if (entries.length === 0) return 'بيانات محفوظة';
+    return entries.slice(0, 3).map(([key, item]) => `${fieldLabel(key)}: ${describeValue(item)}`).join(' — ');
+  }
+  const text = String(value);
+  return text.length > 140 ? `${text.slice(0, 137)}…` : text;
+};
+
+/** اسم الجهاز كما يعرفه المكتب — معرّف فنيش ما يتعرضش لوحده. */
+const DEVICE_LABEL: Record<string, string> = {
+  office_main: 'جهاز المكتب',
+  office_v2: 'جهاز المكتب (النسخة التانية)',
+  pc_local: 'كمبيوتر المكتب',
+};
+const deviceLabel = (deviceId?: string, nameOrChannel?: string) => {
+  const id = String(deviceId || '');
+  const raw = String(nameOrChannel || '');
+  const known = DEVICE_LABEL[id];
+  if (known) return known;
+  // القناة بتتخزن مفتاح ('assistant')، والجهاز بيتخزن باسمه ('موبايل حسام').
+  const mapped = syncChannelLabel(raw);
+  if (mapped) return mapped;
+  if (raw) return raw;
+  return id ? `جهاز ${id}` : 'جهاز غير معروف';
 };
 
 
@@ -174,23 +223,48 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
       {items.map((item) => {
         const candidates = Array.isArray(item.candidates) ? item.candidates : [];
         const officeRow = item.baseRow || {};
+        const title = describeValue(officeRow.caseNo || officeRow.no || officeRow.name || officeRow.clientName || officeRow.title || item.id);
+        // الخلاصة بكلام عربي: مين عدّل، إيه الحقل، القيمة على الجانبين،
+        // امتى، ومن أنهي جهاز — بدل ما المدير يقرا كود أو معرّفات.
+        const sentences = candidates.map((candidate) => {
+          const who = candidate.authorName || candidate.authorUid || 'مستخدم';
+          const when = candidate.submittedAt ? ` يوم ${formatDateTime(candidate.submittedAt)}` : '';
+          const device = deviceLabel(candidate.deviceId, candidate.deviceName || candidate.channel);
+          // اسم الجهاز بيتكرر مع اسم صاحب التعديل كتير (موبايل حسام / حسام):
+          // بنقوله مرة واحدة بدل «حسام ... من موبايل حسام» مرتين.
+          const where = device && device !== who ? ` من ${device}` : '';
+          const fields = (candidate.fields || []).filter((f) => f && f.field);
+          if (fields.length === 0) return `${who} عدّل السجل${when}${where}.`;
+          const parts = fields.slice(0, 3).map((f) =>
+            `«${fieldLabel(f.field)}» من «${describeValue((officeRow as any)[f.field])}» لـ«${describeValue(f.newValue)}»`
+          );
+          return `${who} عدّل ${parts.join('، و')}${when}${where}.`;
+        });
         return (
           <div
             key={`${item.collection}:${item.id}`}
             data-approval-item={`${item.collection}:${item.id}`}
-            className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/[0.03] p-3 space-y-2"
+            className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/60 backdrop-blur-md p-3 space-y-2"
           >
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-200 border border-sky-400/30 font-bold">
                 {COLLECTION_LABEL[item.collection] || item.collection}
               </span>
               <span className="font-bold text-slate-100">
-                {showValue(officeRow.caseNo || officeRow.no || officeRow.name || officeRow.clientName || officeRow.title || item.id)}
+                {title}
               </span>
               {officeRow.clientName && officeRow.clientName !== officeRow.name && (
                 <span className="text-slate-400">— {officeRow.clientName}</span>
               )}
             </div>
+
+            {sentences.length > 0 && (
+              <div data-approval-summary="1" className="space-y-0.5">
+                {sentences.map((line, index) => (
+                  <p key={`sum-${index}`} className="text-[11px] leading-5 text-slate-300">{line}</p>
+                ))}
+              </div>
+            )}
 
             {/* الحقل المتعارض: قيمتين جنب بعض — مش سجلين كاملين */}
             {Array.isArray((item as any).conflictFields) && (item as any).conflictFields.length > 0 && (
@@ -203,7 +277,7 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
                       <th className="text-right font-normal py-0.5">قيمة المكتب</th>
                       {candidates.map((candidate) => (
                         <th key={`h-${candidate.deviceId}`} className="text-right font-normal py-0.5">
-                          {candidate.authorName || candidate.deviceId}
+                          {candidate.authorName || deviceLabel(candidate.deviceId, candidate.deviceName || candidate.channel)}
                         </th>
                       ))}
                     </tr>
@@ -212,12 +286,12 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
                     {((item as any).conflictFields as string[]).map((field) => (
                       <tr key={`cf-${field}`} className="border-t border-white/10">
                         <td className="py-1 font-bold">{fieldLabel(field)}</td>
-                        <td className="py-1 text-slate-300">{showValue((officeRow as any)[field])}</td>
+                        <td className="py-1 text-slate-300">{describeValue((officeRow as any)[field])}</td>
                         {candidates.map((candidate) => {
                           const found = (candidate.fields || []).find((f) => f.field === field);
                           return (
                             <td key={`cf-${field}-${candidate.deviceId}`} className="py-1 font-bold text-emerald-300">
-                              {showValue(found ? found.newValue : (candidate.row as any)?.[field])}
+                              {describeValue(found ? found.newValue : (candidate.row as any)?.[field])}
                             </td>
                           );
                         })}
@@ -232,19 +306,27 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
               {candidates.map((candidate) => (
                 <div
                   key={candidate.deviceId}
-                  className="rounded-lg border border-slate-200/60 dark:border-white/10 p-2 space-y-1"
+                  className="rounded-lg border border-slate-200/60 dark:border-white/10 bg-slate-950/40 p-2 space-y-1"
                 >
                   <div className="text-[11px] font-bold text-amber-300">
-                    {candidate.authorName || candidate.authorUid || candidate.deviceId}
-                    {candidate.channel ? <span className="text-slate-500 font-normal"> — {candidate.channel}</span> : null}
+                    {candidate.authorName || candidate.authorUid || 'مستخدم غير معروف'}
+                  </div>
+                  {/* مين عدّل، وامتى، ومن أنهي جهاز — بكلام عربي بدل معرّفات فنية */}
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    {[
+                      candidate.submittedAt ? formatDateTime(candidate.submittedAt) : '',
+                      deviceLabel(candidate.deviceId, candidate.deviceName || candidate.channel),
+                    ].filter(Boolean).join(' — ')}
                   </div>
                   <ul className="space-y-1">
                     {(candidate.fields && candidate.fields.length ? candidate.fields : []).map((f) => (
                       <li key={f.field} className="text-[11px] leading-5 text-slate-300">
                         <span className="text-slate-400">{fieldLabel(f.field)}: </span>
-                        <span className="text-slate-500 line-through">{showValue(officeRow[f.field])}</span>
+                        <span className="text-slate-500">المكتب عنده </span>
+                        <span className="text-slate-500 line-through">{describeValue(officeRow[f.field])}</span>
                         <span className="mx-1 text-slate-500">←</span>
-                        <span className="font-bold text-emerald-300">{showValue(f.newValue)}</span>
+                        <span className="text-slate-500">الجهاز بعت </span>
+                        <span className="font-bold text-emerald-300">{describeValue(f.newValue)}</span>
                       </li>
                     ))}
                     {(!candidate.fields || candidate.fields.length === 0) && (
@@ -290,7 +372,7 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
             {decided.map((item) => {
               const candidate = (item.candidates || [])[0];
               const officeRow = item.baseRow || candidate?.row || {};
-              const name = showValue(officeRow.caseNo || officeRow.no || officeRow.name || officeRow.clientName || officeRow.title || item.id);
+              const name = describeValue(officeRow.caseNo || officeRow.no || officeRow.name || officeRow.clientName || officeRow.title || item.id);
               const when = candidate?.submittedAt || (item as any).decidedAt || '';
               return (
                 <li key={`decided-${item.collection}:${item.id}`} className="rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-2 py-1.5 text-[11px] text-slate-300">

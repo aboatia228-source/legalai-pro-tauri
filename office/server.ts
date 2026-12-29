@@ -59,7 +59,7 @@ import {
 } from './src/server/aiService';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { scanClientRoot, scanClientDir, buildDriftReport } from './server/folderTree';
-import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview } from './src/core/authority/merge';
+import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview, diffRowFields, sameSourceRows } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
 import {
   isActiveProfile,
@@ -4674,6 +4674,9 @@ async function startServer() {
             const recordId = String((conflict as any)?.id || '');
             const entityType = entityTypeByCollection[collection] || '';
             if (!entityType || !recordId || !deviceId) continue;
+            // الرفض بالصلاحية مش تعارض نسخ: بيتسجل في رد الدفع للجهاز،
+            // ومابيدخلش طابور الاعتماد أصلًا.
+            if (String((conflict as any)?.reason || '') === 'not-permitted') continue;
             const already = nextStore.pendingApprovals.some(
               (p: any) => p && p.status === 'pending_review' && p.entityType === entityType &&
                 String(p.recordId) === recordId && String(p.deviceId) === String(deviceId)
@@ -4684,6 +4687,11 @@ async function startServer() {
               recordId,
               deviceId: String(deviceId),
               channel: String(SYNC_CHANNEL_BY_ROLE[deviceRole] || ''),
+              // مين عدّل ومن أنهي جهاز — كارت الاعتماد لازم يقوله بكلام
+              // عربي، مش يعرض معرّف فني أو «مستخدم غير معروف».
+              deviceName: String((callerAuth as any)?.device?.deviceName || ''),
+              authorUid: String((callerAuth as any)?.device?.uid || (req as any).legalaiActor?.profile?.uid || ''),
+              authorName: String((callerAuth as any)?.device?.lawyerName || (callerAuth as any)?.device?.deviceName || (req as any).legalaiActor?.profile?.displayName || ''),
               operation: 'upsert',
               record: (conflict as any)?.rejected,
               status: 'pending_review',
@@ -4856,13 +4864,17 @@ async function startServer() {
       // وهنا بيتفتح له بند مراجعة أول ما المكتب يفتح القائمة — قبل كده كان
       // بيفضل معلّق ومحدش يشوفه ومحدش يقدر يقرر فيه (العيب الموثّق).
       try {
-        if (promoteSingleDeviceVersionConflicts(store)) persistOfficeDbStoreSync();
+        const promoted = promoteSingleDeviceVersionConflicts(store);
+        const closed = closeSameSourceReviews(store);
+        if (promoted || closed) persistOfficeDbStoreSync();
       } catch { /* القراءة ما تفشلش عشان الترقية */ }
       const open = visibleSyncReviews(req, store.reviews || []);
       // المحسوم كمان: تعديل المكتب بيتطبق فورًا وبيتعرض في القائمة كبند معتمد
       // باسم صاحبه ووقته، وآخر القرارات بتفضل ظاهرة لحد ما تدخل الجديدة.
       const all = Array.isArray(store.reviews) ? store.reviews : [];
-      const decided = all.filter((row: any) => row && row.status !== 'open').slice(-100).reverse();
+      // البنود المحسومة بقرار المدير بس: البند اللي بيتقفل تلقائيًا (نفس المصدر،
+      // أو تجاوزه المكتب) مكانش قرار، ومايتعرضش كأنه اعتماد أو رفض.
+      const decided = all.filter((row: any) => row && (row.status === 'approved' || row.status === 'rejected')).slice(-100).reverse();
       return res.json({ success: true, reviews: open, decided });
     } catch (err) {
       return res.status(500).json({ success: false, error: String(err) });
@@ -8642,17 +8654,17 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
    */
   /// فروق الصف: القيمة القديمة والجديدة لكل حقل — اللي المكتب بيشوفه قبل ما يقرر،
   /// واللي بيتحفظ في التدقيق بعد القرار.
-  const reviewFieldDiffs = (base: any, next: any) => {
-    const skip = new Set(['version', 'updatedAt', 'updated_at', 'createdAt', 'created_at', 'server_stamp', 'sync_status', 'pending_review', 'review_status', 'office_note', 'approval_status', 'uuid']);
-    const out: any[] = [];
-    const keys = new Set([...Object.keys(base || {}), ...Object.keys(next || {})]);
-    for (const field of keys) {
-      if (skip.has(field)) continue;
-      const before = base ? base[field] : null;
-      const after = next ? next[field] : null;
-      if (JSON.stringify(before) !== JSON.stringify(after)) out.push({ field, oldValue: before ?? null, newValue: after ?? null });
-    }
-    return out;
+  /// نفس فلتر محرّك الدمج بالحرف (FIELD_META): الحقول الإدارية وسجل التعديلات
+  /// (`history`) مش «حقل اتغيّر». قبل كده كانت القائمة محلية هنا وناقصة `history`،
+  /// فسجل التعديلات كان بيتطبع خام في كارت الاعتماد.
+  const reviewFieldDiffs = (base: any, next: any) => diffRowFields(base || null, next || {});
+
+  /// اسم الجهاز من سجلات المكتب: الاقتراحات القديمة اتحفظت من غير اسم صاحب
+  /// التعديل، والقائمة لازم تقول مين عدّل بدل معرّف فني.
+  const deviceNameIn = (store: any) => (id: unknown): string => {
+    const devices = Array.isArray(store?.lawyerDevices) ? store.lawyerDevices : [];
+    const found = devices.find((d: any) => d && String(d.deviceId || '') === String(id || ''));
+    return String(found?.deviceName || found?.lawyerName || '');
   };
 
   /// تعارض جهاز واحد (نسخته أقدم من نسخة المكتب): بند مراجعة بيتفتح وقت
@@ -8661,6 +8673,7 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
   const promoteSingleDeviceVersionConflicts = (store: any): number => {
     if (!store || !Array.isArray(store.pendingApprovals)) return 0;
     if (!Array.isArray(store.reviews)) store.reviews = [];
+    const deviceNameOf = deviceNameIn(store);
     const collectionOf: Record<string, string> = { client: 'clients', case: 'cases', session: 'sessions', document: 'documents', note: 'notes', execution: 'executions', borrow: 'borrowings', expense: 'financeTransactions', archive: 'archive', review_case: 'reviewCases', audio_note: 'audio_notes' };
     let opened = 0;
     for (const item of store.pendingApprovals) {
@@ -8677,11 +8690,19 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
         && (r.candidates || []).some((c: any) => String(c?.deviceId || '') === String(item.deviceId || '') && JSON.stringify(c?.row || null) === fingerprint));
       if (decidedSameEdit) continue;
       const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r && String(r.id) === String(recordId)) || null;
+      // تعديلين من نفس المستخدم على نفس الجهاز: دي تعديلات متتالية، مش تعارض.
+      // البند المعلّق بيتقفل من غير ما يفتح مراجعة، والقائمة تفضل للتعارض
+      // الحقيقي بين مصدرين (عيب محمد ٢:٠٥ ص على قضية 7738).
+      if (currentRow && sameSourceRows(currentRow, item.record)) {
+        item.status = 'superseded-same-source';
+        continue;
+      }
       const candidate = {
         deviceId: String(item.deviceId || ''),
         channel: String(item.channel || ''),
+        deviceName: String(item.deviceName || deviceNameOf(item.deviceId) || ''),
         row: item.record,
-        authorName: String(item.authorName || item.deviceName || ''),
+        authorName: String(item.authorName || item.deviceName || deviceNameOf(item.deviceId) || ''),
         authorUid: String(item.authorUid || ''),
         submittedAt: String(item.at || ''),
         fields: reviewFieldDiffs(currentRow, item.record),
@@ -8704,6 +8725,26 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
       item.status = 'in_review';
     }
     return opened;
+  };
+
+  /// بنود اتفتحت غلط لتعديلين من نفس المستخدم على نفس الجهاز (قبل إصلاح
+  /// نفس-المصدر): بتتقفل مرة واحدة عند قراءة القائمة، مش تفضل مستنية قرار
+  /// المدير للأبد.
+  const closeSameSourceReviews = (store: any): number => {
+    if (!store || !Array.isArray(store.reviews)) return 0;
+    let closed = 0;
+    for (const item of store.reviews) {
+      if (!item || item.status !== 'open' || !item.baseRow) continue;
+      const candidates = Array.isArray(item.candidates) ? item.candidates : [];
+      if (candidates.length === 0) continue;
+      const allSameSource = candidates.every((c: any) => c?.row && sameSourceRows(item.baseRow, c.row));
+      if (!allSameSource) continue;
+      item.status = 'superseded-same-source';
+      item.decidedAt = new Date().toISOString();
+      item.reason = 'same-source';
+      closed += 1;
+    }
+    return closed;
   };
 
   const promoteCompetingProposalsToReview = (store: any): number => {
@@ -8732,11 +8773,13 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
       if (!collection) continue;
       const existing = store.reviews.find((r: any) => r && r.status === 'open' && r.id === recordId && r.collection === collection);
       const currentRow = (Array.isArray(store[collection]) ? store[collection] : []).find((r: any) => r && String(r.id) === String(recordId)) || null;
+      const deviceNameOf = deviceNameIn(store);
       const candidates = items.slice(0, 2).map((i) => ({
         deviceId: String(i.deviceId || ''),
         channel: String(i.channel || ''),
+        deviceName: String(i.deviceName || deviceNameOf(i.deviceId) || ''),
         row: i.record,
-        authorName: String(i.authorName || i.deviceName || ''),
+        authorName: String(i.authorName || i.deviceName || deviceNameOf(i.deviceId) || ''),
         authorUid: String(i.authorUid || ''),
         submittedAt: String(i.at || ''),
         fields: diffFields(currentRow, i.record),
