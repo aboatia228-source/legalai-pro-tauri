@@ -103,7 +103,8 @@ async function shootAll(page, prefix, startIndex) {
       // إشعار فوق النص، فنقر ماوس عادي بيقع على الشارة مش على الزرار.
       const clicked = await page.evaluate((text) => {
         const nodes = Array.from(document.querySelectorAll('.app-bottombar button, .app-bottombar a'));
-        const target = nodes.find((el) => (el.textContent || '').trim() === text);
+        // النص ممكن يكون ملزوق فيه رقم الإشعار، فبنقارن بالبداية.
+        const target = nodes.find((el) => (el.textContent || '').replace(/\s+/g, '').startsWith(text.replace(/\s+/g, '')));
         if (!target) return false;
         target.click();
         return true;
