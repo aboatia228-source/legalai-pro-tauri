@@ -133,6 +133,8 @@ export interface SessionController {
   claimGeneralManager: () => Promise<void>;
   bindLocalOwner: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** عدد مرات إعادة الفحص التلقائي على جهاز المكتب (للعدّاد على الشاشة). */
+  officeAttempts: number;
 }
 
 /** أكواد معناها «لسه»: الهوية بتتسجل أو المكتب بجهّز — بيتعاد لوحده. */
@@ -581,6 +583,9 @@ export function useSession(): SessionController {
   // (1.5s → 15s). الإقلاع على جهاز بطيء مش عطل، والمستخدم مش مسؤول عنه.
   const [officeRetryTick, setOfficeRetryTick] = useState(0);
   const officeAttempts = useRef(0);
+  // عدّاد المحاولات معروض على الشاشة كحالة مش مرجع: المستخدم لازم يشوف إن
+  // البرنامج بيعيد، مش يقعد يتفرج على شاشة ساكنة ويحسبها واقفة.
+  const [officeAttemptCount, setOfficeAttemptCount] = useState(0);
   // «جهاز المكتب» هنا بنفس تعريف البوابة: نسخة المكتب صريحة، أو سطح مكتب
   // عادي مش متعرّف كجهاز ومفيش عليه عنوان مكتب متخزّن. الاتنين مفروض ما
   // يقفوش على بوابة أجهزة، فالاتنين بيعيدوا الفحص لوحدهم.
@@ -596,6 +601,7 @@ export function useSession(): SessionController {
     const delay = delays[Math.min(officeAttempts.current, delays.length - 1)];
     const timer = setTimeout(() => {
       officeAttempts.current += 1;
+      setOfficeAttemptCount(officeAttempts.current);
       setOfficeRetryTick((tick) => tick + 1);
     }, delay);
     return () => clearTimeout(timer);
@@ -661,5 +667,5 @@ export function useSession(): SessionController {
     await refresh();
   }, [refresh]);
 
-  return { state, busy, signIn, signOutNow, claimInvite, claimGeneralManager, bindLocalOwner, refresh };
+  return { state, busy, signIn, signOutNow, claimInvite, claimGeneralManager, bindLocalOwner, refresh, officeAttempts: officeAttemptCount };
 }

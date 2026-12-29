@@ -13,6 +13,36 @@ interface Props {
 }
 
 /**
+ * عدّاد الانتظار على شاشة «جهاز المكتب بيفتح».
+ *
+ * الإقلاع البارد (نافذة + ويب فيو + تحميل الواجهة + فحص الهوية) ممكن ياخد
+ * ثواني طويلة، والشاشة كانت بتفضل ساكنة بنفس النص بالضبط — فالمستخدم
+ * بيصوّرها ويقول «واقفة». العدّاد بيوري إن الوقت بيمر، وإن البرنامج بيعيد
+ * المحاولة لوحده، ومش بيوعد بوقت مش مضمون.
+ */
+const SLOW_AFTER_SECONDS = 20;
+const OfficeStartingNote: React.FC<{ attempts: number }> = ({ attempts }) => {
+  const [seconds, setSeconds] = React.useState(0);
+  React.useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <div className="space-y-1 rounded-xl border border-slate-200/60 p-2 text-[10px] text-slate-600 dark:border-white/10 dark:text-slate-300">
+      <p>
+        مستني من <span className="font-mono tabular-nums" dir="ltr">{seconds}</span> ثانية
+        {attempts > 0 ? ` · إعادة محاولة رقم ${attempts}` : ' · أول محاولة'}
+      </p>
+      {seconds >= SLOW_AFTER_SECONDS && (
+        <p className="font-semibold text-amber-800 dark:text-amber-300">
+          الفتح بياخد وقت أطول من المعتاد — البرنامج لسه بيحاول، مش واقف. سيب الشاشة مفتوحة، ولو عدّى دقيقتين اضغط «إعادة المحاولة» أو ابعت التقرير من الزرار اللي تحت.
+        </p>
+      )}
+    </div>
+  );
+};
+
+/**
  * بوابة الدخول. لا حساب بريد ولا جوجل ولا Firebase:
  * - الهاتف أو جهاز الفرع: يمسح رمز الربط من جهاز المكتب (أو يكتب الكود) فيدخل مباشرة.
  * - جهاز المكتب نفسه: يربط متصفحه المحلي بالمدير العام بضغطة واحدة من نفس الجهاز.
@@ -216,6 +246,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
             {state.detail}
           </p>
         )}
+        {starting && <OfficeStartingNote attempts={session.officeAttempts ?? 0} />}
         <button
           onClick={() => run(session.refresh)}
           disabled={busy}
