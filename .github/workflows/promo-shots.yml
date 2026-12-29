@@ -5,6 +5,8 @@ name: Promo shots (1.1.21)
 
 on:
   workflow_dispatch:
+  push:
+    branches: ['promo/**']
 
 permissions:
   contents: read
