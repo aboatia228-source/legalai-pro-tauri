@@ -46,6 +46,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(OfficeNoticesPlugin.class);
         super.onCreate(savedInstanceState);
 
+        // وصل المكتب في الخلفية: الخدمة الأمامية بتخلي العملية قايمة والشاشة
+        // مقفولة، والشغل الدوري بيرجّعها لو النظام شالها والتطبيق لسه في الذاكرة.
+        HubLinkService.channel(this);
+        HubLinkService.start(this);
+        HubLinkWorker.schedule(this);
+
         // الكولباك بيتضاف بعد super.onCreate، فبيبقى هو الأول في الترتيب لو الكاباسيتور
         // سجّل واحد بنفسه — يعني الضغطة توصلنا إحنا الأول.
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -54,6 +60,13 @@ public class MainActivity extends BridgeActivity {
                 askWebAboutBack();
             }
         });
+    }
+
+    @Override
+    public void onDestroy() {
+        // التطبيق بيتقفل: الخدمة الأمامية ما تفضلش شغالة من غير صاحبها.
+        HubLinkService.stop(this);
+        super.onDestroy();
     }
 
     @Override protected void onNewIntent(Intent intent) {

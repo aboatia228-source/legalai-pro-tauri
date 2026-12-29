@@ -1,0 +1,58 @@
+name: Toxiproxy sync hardening
+
+# شبكة سيئة فعلًا بين التليفون والهب: تأخير، قطع مفاجئ، وقطع كامل.
+# الوركفلو ده بيشغّل toxiproxy حقيقي جنب السيرفر وبيقيس إن العميل بيرجع
+# وإن كل تعديل بيوصل مرة واحدة بالظبط. مش بينشر حاجة.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['test/toxiproxy**']
+
+permissions:
+  contents: read
+
+jobs:
+  toxiproxy:
+    name: تأخير + قطع + رجوع
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: تثبيت الحزم
+        working-directory: office
+        run: npm install --no-audit --no-fund
+
+      - name: بناء الهب والواجهة
+        working-directory: office
+        run: npm run build
+
+      - name: تنزيل toxiproxy
+        run: |
+          set -euo pipefail
+          V=2.9.0
+          curl -sSL "https://github.com/Shopify/toxiproxy/releases/download/v${V}/toxiproxy-server-linux-amd64" -o /usr/local/bin/toxiproxy-server
+          chmod +x /usr/local/bin/toxiproxy-server
+          /usr/local/bin/toxiproxy-server -version
+
+      - name: تشغيل toxiproxy
+        run: |
+          set -euo pipefail
+          nohup toxiproxy-server -host 127.0.0.1 -port 8474 > /tmp/toxiproxy.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:8474/version > /dev/null; then echo "toxiproxy up"; exit 0; fi
+            sleep 0.5
+          done
+          echo "toxiproxy ما قامش"; cat /tmp/toxiproxy.log; exit 1
+
+      - name: تشغيل السويت
+        working-directory: office
+        env:
+          TOXIPROXY_URL: http://127.0.0.1:8474
+        run: npx tsx scripts/tests/toxiproxy-sync.test.ts
