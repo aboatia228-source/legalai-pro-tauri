@@ -117,6 +117,10 @@ function syncPullUrl(forceFull = false): string {
   }
 }
 
+// آخر سحب خلص (دورة مزامنة أو المؤقّت). الاثنين كانوا بيسحبوا نفس اللقطة ورا
+// بعض، والتليفون على التيلنت كان بيدفع تمن السحب مرتين.
+let lastPullFinishedAt = 0;
+
 function advanceSyncCursor(): void {
   try {
     localStorage.setItem(SYNC_CURSOR_KEY, new Date(Date.now() - SYNC_CURSOR_LAG_MS).toISOString());
@@ -1931,6 +1935,7 @@ export function useOfficeSyncEngine({
             console.warn('Sync diagnostic failed:', diagError);
           }
           advanceSyncCursor();
+          lastPullFinishedAt = Date.now();
           // من هنا ورايح: السحب والدمج خلصوا، واللي جاي رفع بس.
           pullSucceeded = true;
           // ده البوابة الوحيدة لفتح المكتب: أول قراءة موثّقة رجّعت المخزن.
@@ -2270,13 +2275,19 @@ export function useOfficeSyncEngine({
     }
 
     let pollTimer: ReturnType<typeof setInterval> | null = null;
+    // سحبين في نفس اللحظة: دورة المزامنة بتسحب، والمؤقّت ده بيسحب كمان، فالتليفون
+    // كان بيسحب نفس اللقطة مرتين متتاليتين (شوفناها ١٤ مللي ثانية بينهم) —
+    // على التيلنت ده ضعف الزمن على الفاضي. اللي يسحب الأول يعلّم، والتاني
+    // يستنى الدورة الجاية بدل ما يكرر نفس الطلب.
     const pullFastPeriodic = async (notifyOnNew: boolean) => {
+      if (Date.now() - lastPullFinishedAt < 5000) return;
       const isElectronDesktop =
         typeof window !== 'undefined' &&
         Boolean((window as any).hostApi?.isElectron || (window as any).hostApi?.getAllData);
       if (!isElectronDesktop && typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
         if (isUnpairedNativeDevice()) return;
         try {
+          lastPullFinishedAt = Date.now();
           const resp = await fetch(syncPullUrl(), { headers: syncAuthHeaders() });
           const contentType = resp.headers.get('content-type') || '';
           if (resp.ok && contentType.toLowerCase().includes('application/json')) {
