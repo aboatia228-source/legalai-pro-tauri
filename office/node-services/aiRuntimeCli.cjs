@@ -36,8 +36,23 @@ function partialBytesOf(target) {
   return partialBytes(target);
 }
 
+/**
+ * مكان الموديل: على مستوى الجهاز، بره مجلدات المكاتب.
+ *
+ * قبل كده الموديل كان بيتنزّل جوه مجلد المكتب نفسه (`<office>/ai/models`)،
+ * ولما البرنامج يفتح مكتب جديد (مجلد تاني) الموديل ما بيكونش جواه — فينزّل
+ * 2.36 جيجا من الأول تاني. الموديل واحد للجهاز كله، فأي مكتب بيفتحه بيلاقيه.
+ * `LEGALAI_AI_HOME` للاختبارات أو لمكان مخصص.
+ */
+function aiHome() {
+  const fromEnv = String(process.env.LEGALAI_AI_HOME || '').trim();
+  if (fromEnv) return fromEnv;
+  const base = String(process.env.LOCALAPPDATA || '').trim() || path.join(os.homedir(), 'AppData', 'Local');
+  return path.join(base, 'LegalAIPro-AI');
+}
+
 function runtimeRoot() {
-  return path.join(dataDir(), 'ai');
+  return aiHome();
 }
 
 function modelPath(model = MODEL) {
@@ -335,6 +350,94 @@ function verifyModelOnce(target, model = MODEL) {
   return task;
 }
 
+/**
+ * مجلدات الموديل القديمة على الجهاز: كل مكتب فتح قبل الفصل كان بينزّل الموديل
+ * جوه مجلده، ومجلد النسخة القديمة (Electron)، ومجلدات الأعطال اللي اتنقلت بره
+ * جذر المكاتب. الغرض منها تبنّي الملف الموجود بدل تنزيل 2.36 جيجا تاني.
+ */
+function legacyModelDirs(baseDataDir = dataDir()) {
+  const dirs = [];
+  const push = (dir) => {
+    if (!dir) return;
+    const resolved = path.resolve(dir);
+    if (!dirs.some((d) => path.resolve(d) === resolved)) dirs.push(dir);
+  };
+  // مجلد بيانات المكتب الحالي (قبل الفصل كان الموديل جواه)
+  push(path.join(baseDataDir, 'ai', 'models'));
+  const local = String(process.env.LOCALAPPDATA || '').trim() || path.join(os.homedir(), 'AppData', 'Local');
+  push(path.join(local, 'LegalAIPro-Main', 'ai', 'models'));
+  // كل مجلدات المكاتب على الجهاز (ومجلدات الأعطال اللي اتنقلت بره الجذر)
+  const appData = String(process.env.APPDATA || '').trim();
+  if (appData) {
+    for (const rootName of ['LegalAIPro-Offices', 'LegalAIPro-Orphans']) {
+      const root = path.join(appData, rootName);
+      let entries = [];
+      try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { continue; }
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        push(path.join(root, entry.name, 'ai', 'models'));
+      }
+    }
+  }
+  return dirs;
+}
+
+/** نقل ملف كبير: rename الأول (نفس القرص، فوري)، ولو فشل بننسخ ونشيل. */
+function moveFile(from, to) {
+  try {
+    fs.renameSync(from, to);
+    return true;
+  } catch { /* أقراص مختلفة أو الملف مشغول */ }
+  try {
+    fs.copyFileSync(from, to);
+    fs.unlinkSync(from);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * تبنّي موديل موجود في مجلد قديم بدل ما يتنزّل من الشبكة تاني.
+ *
+ * الترتيب: ملف كامل بحجم الموديل الأول، وبعده أكبر ملف `.part` (عشان التنزيل
+ * يكمّل من مكانه). البصمة المحفوظة جانبه بتتنقل معاه — الملف هو نفسه اللي
+ * اتحسبت له — وبنكتب ماركر جديد على الحجم ووقت التعديل الجديدين، فمفيش بصمة
+ * 2٫25 جيجا تتحسب تاني. لو مفيش بصمة صالحة، التحقق العادي هو اللي بيشتغل.
+ * بيرجع 'full' أو 'partial' أو '' لو مفيش حاجة صالحة.
+ */
+function adoptExistingModel(target = modelPath(), model = MODEL) {
+  const currentDir = path.resolve(path.dirname(target));
+  const currentPart = statSize(`${target}.part`);
+  const candidates = [];
+  for (const dir of legacyModelDirs()) {
+    if (path.resolve(dir) === currentDir) continue;
+    const file = path.join(dir, model.fileName);
+    const size = statSize(file);
+    if (size === model.sizeBytes) {
+      candidates.push({ file, size, marker: `${file}.sha256`, kind: 'full' });
+      continue;
+    }
+    const partSize = statSize(`${file}.part`);
+    if (partSize > currentPart) candidates.push({ file: `${file}.part`, size: partSize, marker: '', kind: 'partial' });
+  }
+  if (!candidates.length) return '';
+  candidates.sort((a, b) => (a.kind === b.kind ? b.size - a.size : a.kind === 'full' ? -1 : 1));
+  const best = candidates[0];
+  const dest = best.kind === 'full' ? target : `${target}.part`;
+  try { fs.mkdirSync(path.dirname(dest), { recursive: true }); } catch {}
+  if (!moveFile(best.file, dest)) return '';
+  if (best.kind === 'full') {
+    let saved = null;
+    try { saved = readMarkerInfo(best.marker); } catch { saved = null; }
+    if (saved && saved.sha256 === model.sha256) writeMarker(target, model);
+    hubLog(`ai model adopted from an old folder: ${best.file} (${Math.round(best.size / MIB)} MB)`);
+    return 'full';
+  }
+  hubLog(`ai model partial adopted from an old folder: ${best.file} (${Math.round(best.size / MIB)} MB) — download resumes from it`);
+  return 'partial';
+}
+
 async function ensureModel(model = MODEL) {
   const target = modelPath(model);
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -342,6 +445,14 @@ async function ensureModel(model = MODEL) {
   // 0) الموديلات القديمة بتتشال قبل أي تنزيل: بتفضّي 3 جيجا على القرص، وبتمنع
   // إنها تدخل في النسخة الاحتياطية الكاملة (اللي كانت بتفشل فوق 2 جيجا).
   removeObsoleteModels(model);
+
+  // 0.5) موديل موجود في مجلد مكتب قديم (قبل ما الموديل يبقى على مستوى الجهاز):
+  // بيتنقل هنا بدل ما يتنزّل من الشبكة تاني.
+  if (!(statSize(target) === model.sizeBytes && trustFromMarker(target, model).trusted)) {
+    if (adoptExistingModel(target, model)) {
+      writeState({ state: 'starting', progress: 0, detail: 'الموديل الموجود على الجهاز بيتنقل لمكانه الجديد' });
+    }
+  }
 
   // 1) الماركر بيغطي الملف ده؟ (بصمة + حجم + وقت تعديل) — صفر قراية للملف.
   // ده المسار العادي: كل تشغيل كان بيقرا 2٫25 جيجا ويحسب البصمة من الأول.
@@ -875,6 +986,9 @@ async function main() {
 
 module.exports = {
   ensureModel,
+  adoptExistingModel,
+  legacyModelDirs,
+  aiHome,
   requiredBytes,
   kvBytes,
   residentModelBytes,

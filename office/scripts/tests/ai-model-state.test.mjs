@@ -28,6 +28,13 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-model-state-'));
 process.env.LEGALAI_DATA_DIR = dataDir;
+// الموديل بقى على مستوى الجهاز (بره مجلد المكتب): الاختبار بيمشي على مجلد
+// مؤقت خاص بيه، عشان ما يلمسش موديل حقيقي ولا LOCALAPPDATA بتاع المستخدم.
+const aiHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-home-'));
+process.env.LEGALAI_AI_HOME = aiHome;
+// مجلد مكاتب وهمي: بيتحط فيه موديل قديم عشان اختبار التبنّي.
+const appData = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-appdata-'));
+process.env.APPDATA = appData;
 
 // عدّاد للبصمات: بيقيس إن المسار السريع ما بيقراش الملف خالص.
 const fileDigest = require('../../node-services/fileDigest.cjs');
@@ -173,7 +180,38 @@ const modelPart = residentModelBytes();
 ok('١٠ الميزانية فيها الموديل نفسه', modelPart >= MODEL.sizeBytes * 0.99, `model=${Math.round(modelPart / 1048576)}MB`);
 ok('١٠ب الميزانية فيها هامش النظام', need >= modelPart + SETTINGS.osReserveBytes, `need=${Math.round(need / 1048576)}MB reserve=${Math.round(SETTINGS.osReserveBytes / 1048576)}MB`);
 
+// ١١) الموديل في مكان واحد للجهاز، مش جوه مجلد المكتب
+ok('١١ الموديل بره مجلد بيانات المكتب', path.resolve(path.dirname(target)) === path.resolve(path.join(aiHome, 'models')), target);
+ok('١١ب مجلد المكتب مالوش علاقة بمسار الموديل', !target.startsWith(dataDir));
+
+// ١٢) موديل كامل موجود في مجلد مكتب قديم: بيتنقل، مفيش تنزيل ومفيش بصمة
+reset();
+const oldOffice = path.join(appData, 'LegalAIPro-Offices', 'office-1798306048451', 'ai', 'models');
+fs.mkdirSync(oldOffice, { recursive: true });
+fs.writeFileSync(path.join(oldOffice, model.fileName), payload);
+const oldStat = fs.statSync(path.join(oldOffice, model.fileName));
+fs.writeFileSync(path.join(oldOffice, `${model.fileName}.sha256`), JSON.stringify({
+  version: 2, sha256: expected, size: oldStat.size, mtimeMs: oldStat.mtimeMs, verifiedAt: new Date().toISOString(),
+}));
+const before12 = requests;
+hashCalls = 0;
+await ensureModel(model);
+ok('١٢ موديل مكتب قديم اتنقل بدون طلب شبكة', requests === before12 && fs.statSync(target).size === TOTAL, `requests=${requests - before12}`);
+ok('١٢ب الماركر اتنقل مع الملف فمفيش بصمة تانية', hashCalls === 0 && markerSha() === expected, `hashCalls=${hashCalls}`);
+ok('١٢ج الملف القديم اتشال من مجلد المكتب القديم', !fs.existsSync(path.join(oldOffice, model.fileName)));
+
+// ١٣) ملف جزء كبير في مجلد قديم: التنزيل بيكمّل منه بدل ما يبدأ من صفر
+reset();
+const oldPartialOffice = path.join(appData, 'LegalAIPro-Offices', 'office-1798306093076', 'ai', 'models');
+fs.mkdirSync(oldPartialOffice, { recursive: true });
+fs.writeFileSync(path.join(oldPartialOffice, `${model.fileName}.part`), payload.subarray(0, Math.floor(TOTAL / 4)));
+const rangesBefore13 = rangeRequests;
+await ensureModel(model);
+ok('١٣ تنزيل مكمّل من ملف الجزء القديم', rangeRequests > rangesBefore13 && fs.statSync(target).size === TOTAL, `ranges=${rangeRequests - rangesBefore13}`);
+
 reset();
 server.close();
 fs.rmSync(dataDir, { recursive: true, force: true });
+fs.rmSync(aiHome, { recursive: true, force: true });
+fs.rmSync(appData, { recursive: true, force: true });
 console.log(`AI_MODEL_STATE_OK ${checks} checks`);

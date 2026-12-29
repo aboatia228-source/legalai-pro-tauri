@@ -437,6 +437,21 @@ fn hub_diagnostics_inner() -> serde_json::Value {
         "stderrTail": tail,
         "officeDir": office.as_ref().map(|o| o.dir.display().to_string()).unwrap_or_default(),
         "officeName": office.as_ref().map(|o| o.name.clone()).unwrap_or_default(),
+        // كل مجلدات المكاتب على الجهاز: أنهي واحد فيه البيانات، وأنهي واحد فاضي.
+        // ده اللي بيخلي صاحب المكتب يعرف يمسك أنهي مجلد ويسيب الباقي.
+        "officeFolders": scan_office_folders(&offices_root())
+            .into_iter()
+            .map(|folder| serde_json::json!({
+                "name": folder.name.clone(),
+                "hasSetup": folder.has_setup,
+                "setupName": folder.setup_name,
+                "hasStore": folder.has_store,
+                "storeBytes": folder.store_bytes,
+                "lastWrite": format_epoch_ms(folder.last_write_ms),
+                "active": office.as_ref().map(|o| o.key == folder.name).unwrap_or(false),
+            }))
+            .collect::<Vec<_>>(),
+        "officeReportPath": offices_root().join("offices-report.txt").display().to_string(),
         "identity": identity,
         "identityNote": identity_note,
     })
@@ -893,34 +908,86 @@ fn office_from_dir(dir: PathBuf) -> Option<Office> {
 }
 
 /// المكتب اللي البرنامج بيفتحه: اللي سجل الإعداد بيقول إنه الأخير المستخدم.
+///
+/// ٢٩ ديسمبر: الجهاز كان فيه ستة مجلدات مكاتب، وسجل الإعداد مالوش وجود في
+/// ولا واحد فيهم (التراجع عن إعداد فاشل بيشيل السجل، والمجلد بيفضل لو الحذف
+/// فشل). الدالة دي كانت بترجع None في الحالة دي، فالبرنامج يفتح شاشة إعداد
+/// ويكتب مكتب سابع، والموديل يتنزّل من الأول جوه المكتب الجديد. القاعدة بقت:
+/// مكتب موجود على الجهاز بيتفتح، وما يتعملش مكتب جديد إلا لو مفيش ولا مخزن.
 fn load_office() -> Option<Office> {
     let root = offices_root();
     let key = std::fs::read_to_string(root.join("active-office"))
         .map(|value| value.trim().to_string())
         .unwrap_or_default();
     if !key.is_empty() {
-        if let Some(office) = office_from_dir(root.join(&key)) {
+        let pointed = root.join(&key);
+        if let Some(office) = office_from_dir(pointed.clone()) {
             return Some(office);
         }
+        // المؤشر بيشاور على مجلد سجل إعداده مش سليم: لو المجلد ده نفسه فيه
+        // مخزن، فهو مكتب صاحبه — بنستعيد سجله بدل ما نفتح إعداد من الأول.
+        if pointed.is_dir() && store_present(&pointed) {
+            if let Some(office) = recover_office(&pointed, &root) {
+                return Some(office);
+            }
+        }
     }
-    // مؤشر المكتب الأخير ضاع (قفل مفاجئ مثلًا): لو فيه مكتب واحد مسجّل على
-    // الجهاز، هو المكتب. أكتر من واحد من غير مؤشر = مش هنختار بالنيابة عن حد.
-    let mut found = Vec::new();
-    if let Ok(entries) = std::fs::read_dir(&root) {
+    let dir = office_dir_by_rule(&root)?;
+    if let Some(office) = office_from_dir(dir.clone()) {
+        // المؤشر كان ضايع (قفل مفاجئ مثلًا) — بنرجّعه بدل ما يتكرر البحث.
+        let _ = std::fs::write(root.join("active-office"), &office.key);
+        append_hub_log(&root, "active office pointer was missing — restored from the folder that holds the office data");
+        return Some(office);
+    }
+    recover_office(&dir, &root)
+}
+
+/// قاعدة اختيار مجلد المكتب لما المؤشر (active-office) ما ينفعش — من غير أي
+/// كتابة على الديسك، عشان الاختبار يتحقق من القاعدة نفسها:
+///   ١) مكتب واحد سجل إعداده سليم → هو المكتب. سجل الإعداد المكتمل أقوى من
+///      مجرد ملف مخزن أحدث، لأن المجلدات اليتيمة (محاولة إعداد فشلت) بتكتب
+///      مخزن فاضي، فالأحدث لوحده يضلّل.
+///   ٢) أكتر من مكتب مسجّل → الأحدث كتابة في المخزن بينهم.
+///   ٣) ولا مكتب مسجّل، لكن فيه مجلدات فيها مخزن → الأحدث كتابة في المخزن.
+///   ٤) ولا مخزن، لكن فيه سجل إعداد تالف (منفذ صفر مثلًا) → بيتستعاد سجله.
+///   ٥) ولا حاجة من دول → None (أول تشغيل فعلًا، وساعتها بس شاشة الإعداد).
+fn office_dir_by_rule(root: &Path) -> Option<PathBuf> {
+    let mut recorded: Vec<(u64, PathBuf)> = Vec::new();
+    let mut unrecorded_store: Vec<(u64, PathBuf)> = Vec::new();
+    let mut broken_record: Vec<(u64, PathBuf)> = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(root) {
         for entry in entries.flatten() {
             let dir = entry.path();
             if !dir.is_dir() {
                 continue;
             }
-            if let Some(office) = office_from_dir(dir) {
-                found.push(office);
+            let written = millis_since_epoch(store_last_write(&dir));
+            if office_from_dir(dir.clone()).is_some() {
+                recorded.push((written, dir));
+            } else if store_present(&dir) {
+                unrecorded_store.push((written, dir));
+            } else if setup_record(&dir).is_some() {
+                broken_record.push((written, dir));
             }
         }
     }
-    if found.len() == 1 {
-        return found.pop();
+    if recorded.len() == 1 {
+        return recorded.into_iter().next().map(|(_, dir)| dir);
     }
-    None
+    if recorded.len() > 1 {
+        if recorded.iter().all(|(written, _)| *written == 0) {
+            // مفيش مخزن يميّزهم — البرنامج ما بيختارش بالنيابة عن صاحبه.
+            return None;
+        }
+        recorded.sort_by(|a, b| b.0.cmp(&a.0));
+        return recorded.into_iter().next().map(|(_, dir)| dir);
+    }
+    if !unrecorded_store.is_empty() {
+        unrecorded_store.sort_by(|a, b| b.0.cmp(&a.0));
+        return unrecorded_store.into_iter().next().map(|(_, dir)| dir);
+    }
+    broken_record.sort_by(|a, b| b.0.cmp(&a.0));
+    broken_record.into_iter().next().map(|(_, dir)| dir)
 }
 
 /// أقل منفذ فاضي من 3000 وطالع. المنفذ جزء من إعداد المكتب، مش ثابت في البناء:
@@ -992,6 +1059,392 @@ fn foreign_store_present(dir: &Path) -> bool {
         dir.join("LegalAIPro_MasterStorage").join("legal_office_database.json"),
     ];
     candidates.iter().any(|p| p.exists())
+}
+
+// ---------- مجلدات المكاتب على الجهاز: استعادة، تقرير، وتنضيف آمن ----------
+
+/// ملفات المخزن جوه مجلد المكتب: أي واحد منها معناه إن المجلد ده فيه شغل
+/// حقيقي لصاحب المكتب، وممنوع يتشال أو يتنقل أو يتلمس.
+fn store_files(dir: &Path) -> [PathBuf; 3] {
+    [
+        dir.join(".office_sync_db.json"),
+        dir.join(".office_sync_db.json.bak"),
+        dir.join("LegalAIPro_MasterStorage").join("legal_office_database.json"),
+    ]
+}
+
+/// مخزن حقيقي على الديسك: قاعدة بيانات المكتب. ده الفرق بين مكتب و مجلد يتيم.
+fn store_present(dir: &Path) -> bool {
+    store_files(dir).iter().any(|path| path.exists())
+}
+
+fn store_bytes(dir: &Path) -> u64 {
+    store_files(dir)
+        .iter()
+        .filter_map(|path| std::fs::metadata(path).ok())
+        .map(|meta| meta.len())
+        .sum()
+}
+
+/// أحدث وقت كتابة في ملفات المخزن — ده «آخر استخدام» للمكتب، واللي بيتقارن
+/// بيه المجلدات عشان نعرف أنهي واحد فيه الشغل الأخير.
+fn store_last_write(dir: &Path) -> Option<std::time::SystemTime> {
+    let mut newest: Option<std::time::SystemTime> = None;
+    for path in store_files(dir) {
+        let Ok(meta) = std::fs::metadata(&path) else {
+            continue;
+        };
+        let Ok(time) = meta.modified() else {
+            continue;
+        };
+        newest = Some(match newest {
+            Some(current) if current > time => current,
+            _ => time,
+        });
+    }
+    newest
+}
+
+/// مجلد فيه أي أثر لمكتب اشتغل (مفتاح قفل، مستندات، منافذ) — مش مجرد مجلد
+/// فاضي سابه إعداد فاشل. اللي فيه أثر بيتساب مكانه ويتقال عليه في التقرير.
+fn office_artifacts_present(dir: &Path) -> bool {
+    if store_present(dir) {
+        return true;
+    }
+    let marks = [
+        dir.join("store.key.dpapi"),
+        dir.join(".office_ui_secret"),
+        dir.join("ports.json"),
+        dir.join("workspace_storage"),
+    ];
+    marks.iter().any(|path| path.exists())
+}
+
+fn folder_name(dir: &Path) -> String {
+    dir.file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_default()
+}
+
+fn millis_since_epoch(time: Option<std::time::SystemTime>) -> u64 {
+    time.and_then(|value| value.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// تاريخ مقروء من مللي ثانية (UTC) من غير أي مكتبة: تحويل الأيام لتقويم
+/// جريجوري بخوارزمية civil_from_days.
+fn format_epoch_ms(ms: u64) -> String {
+    if ms == 0 {
+        return "—".to_string();
+    }
+    let secs = (ms / 1000) as i64;
+    let days = secs.div_euclid(86400);
+    let rem = secs.rem_euclid(86400);
+    let (hour, minute) = (rem / 3600, (rem % 3600) / 60);
+    let z = days + 719468;
+    let era = (if z >= 0 { z } else { z - 146096 }) / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if month <= 2 { y + 1 } else { y };
+    format!("{:04}-{:02}-{:02} {:02}:{:02} UTC", year, month, day, hour, minute)
+}
+
+/// عدد المجلدات اللي فيها مخزن حقيقي (سجل الإعداد موجود أو ضايع).
+fn store_folders(root: &Path) -> usize {
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return 0;
+    };
+    entries
+        .flatten()
+        .filter(|entry| entry.path().is_dir())
+        .filter(|entry| store_present(&entry.path()))
+        .count()
+}
+
+/// منفذ المكتب من ports.json اللي الهب بيكتبه (لو موجود وصالح).
+fn port_from_ports_file(dir: &Path) -> Option<u16> {
+    let raw = std::fs::read_to_string(dir.join("ports.json")).ok()?;
+    let value = serde_json::from_str::<serde_json::Value>(&raw).ok()?;
+    let port = value.get("hub").and_then(|v| v.as_u64()).unwrap_or(0);
+    if port > 1023 && port <= u16::MAX as u64 {
+        Some(port as u16)
+    } else {
+        None
+    }
+}
+
+/// اسم المكتب من سجل الهب جوه المجلد. التراجع عن إعداد فاشل بيشيل سجل
+/// الإعداد ويسيب المجلد، لكن سطر «setup saved for office: <الاسم> on port N»
+/// بيفضل في hub.log — فاسم المكتب ما يبقى اسم المجلد على المطبوعات.
+fn office_name_from_log(dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(dir.join("hub.log")).ok()?;
+    let marker = "setup saved for office: ";
+    let mut found: Option<String> = None;
+    for line in text.lines() {
+        let Some(position) = line.find(marker) else {
+            continue;
+        };
+        let rest = &line[position + marker.len()..];
+        let name = match rest.rfind(" on port ") {
+            Some(end) => &rest[..end],
+            None => rest,
+        };
+        let name = name.trim();
+        if !name.is_empty() {
+            found = Some(name.to_string());
+        }
+    }
+    found
+}
+
+/// المنفذ اللي الهب طلبه آخر مرة (سطر «requested port N» في السجل).
+fn port_from_log(dir: &Path) -> Option<u16> {
+    let text = std::fs::read_to_string(dir.join("hub.log")).ok()?;
+    let marker = "requested port ";
+    let mut found: Option<u16> = None;
+    for line in text.lines() {
+        let Some(position) = line.find(marker) else {
+            continue;
+        };
+        let digits: String = line[position + marker.len()..]
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        if let Ok(port) = digits.parse::<u16>() {
+            if port > 1023 {
+                found = Some(port);
+            }
+        }
+    }
+    found
+}
+
+/// منفذ المكتب عند الاستعادة: المحفوظ في ports.json، وإلا اللي في السجل، وإلا
+/// أول منفذ فاضي. لو المنفذ المحفوظ بقى مشغول بنختار غيره بدل ما نفتح مكتب
+/// واقف على «المنفذ مشغول».
+fn pick_port(dir: &Path) -> Option<u16> {
+    if let Some(port) = port_from_ports_file(dir).or_else(|| port_from_log(dir)) {
+        if std::net::TcpListener::bind(("127.0.0.1", port)).is_ok() {
+            return Some(port);
+        }
+    }
+    free_port()
+}
+
+/// استعادة مكتب موجود بدل فتح شاشة إعداد تاني.
+///
+/// المجلد اللي فيه مخزن هو مكتب صاحبه، حتى لو سجل الإعداد ضاع. بنكتب سجل
+/// مستعاد (بنفس اسم الملف اللي `office_from_dir` بيقراه)، وبنشاور عليه في
+/// active-office، فالتشغيل الجاي بيفتحه مباشرة. الاسم من السجل القديم لو فيه
+/// اسم، وإلا من اسم المجلد — والمنفذ من ports.json اللي الهب كتبه، وإلا أول
+/// منفذ فاضي.
+fn recover_office(dir: &Path, root: &Path) -> Option<Office> {
+    let record = setup_record(dir);
+    let mut key = record
+        .as_ref()
+        .map(|value| record_text(value, "officeKey"))
+        .unwrap_or_default();
+    if key.is_empty() {
+        key = folder_name(dir);
+    }
+    if key.is_empty() {
+        return None;
+    }
+    let mut name = record
+        .as_ref()
+        .map(|value| record_text(value, "officeName"))
+        .unwrap_or_default();
+    if name.is_empty() {
+        // الاسم من سجل الهب (سطر الإعداد) قبل ما نرجع لاسم المجلد: الاسم ده
+        // هو اللي بيظهر في العنوان وعلى المطبوعات.
+        name = office_name_from_log(dir).unwrap_or_else(|| key.clone());
+    }
+    let port = pick_port(dir)?;
+    let profile = record
+        .as_ref()
+        .map(profile_from_record)
+        .unwrap_or_else(|| serde_json::json!({}));
+    let mut created = record
+        .as_ref()
+        .map(|value| record_text(value, "createdAt"))
+        .unwrap_or_default();
+    if created.is_empty() {
+        created = now_iso();
+    }
+    let mut repaired = serde_json::json!({
+        "officeKey": key.clone(),
+        "officeName": name.clone(),
+        "hubPort": port,
+        "createdAt": created,
+        "formatVersion": 2,
+        "recoveredAt": now_iso(),
+        "recoveredFromStore": true,
+    });
+    if let (Some(map), serde_json::Value::Object(profile_map)) = (repaired.as_object_mut(), profile.clone()) {
+        for (k, v) in profile_map {
+            if !map.contains_key(&k) {
+                map.insert(k, v);
+            }
+        }
+    }
+    let marker = dir.join(SETUP_FILE);
+    let tmp = dir.join(format!("{}.tmp", SETUP_FILE));
+    let bytes = serde_json::to_vec_pretty(&repaired).ok()?;
+    std::fs::write(&tmp, bytes).ok()?;
+    std::fs::rename(&tmp, &marker).ok()?;
+    let _ = std::fs::write(root.join("active-office"), &key);
+    append_hub_log(
+        root,
+        &format!(
+            "office recovered from an existing store: folder {} ({} bytes of store) on port {} — no new office created",
+            key,
+            store_bytes(dir),
+            port
+        ),
+    );
+    Some(Office { key, dir: dir.to_path_buf(), name, port, profile })
+}
+
+#[derive(Clone)]
+struct OfficeFolderInfo {
+    name: String,
+    path: String,
+    has_setup: bool,
+    setup_name: String,
+    has_store: bool,
+    store_bytes: u64,
+    last_write_ms: u64,
+}
+
+/// كل مجلدات المكاتب على الجهاز مع حالتها، الأحدث استخدامًا الأول.
+fn scan_office_folders(root: &Path) -> Vec<OfficeFolderInfo> {
+    let mut found = Vec::new();
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return found;
+    };
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        if !dir.is_dir() {
+            continue;
+        }
+        let record = setup_record(&dir);
+        found.push(OfficeFolderInfo {
+            name: folder_name(&dir),
+            path: dir.display().to_string(),
+            has_setup: record.is_some(),
+            setup_name: record
+                .as_ref()
+                .map(|value| record_text(value, "officeName"))
+                .unwrap_or_default(),
+            has_store: store_present(&dir),
+            store_bytes: store_bytes(&dir),
+            last_write_ms: millis_since_epoch(store_last_write(&dir)),
+        });
+    }
+    found.sort_by(|a, b| b.last_write_ms.cmp(&a.last_write_ms));
+    found
+}
+
+/// نقل مجلد يتيم بره جذر المكاتب. مفيش حذف: سجلاته بتفضل موجودة للتشخيص،
+/// والمجلد بيخرج من الجذر عشان ما يتعدّش ولا يتوهّم إنه مكتب.
+fn quarantine_folder(root: &Path, dir: &Path) -> Option<PathBuf> {
+    let parent = root.parent()?;
+    let bin = parent.join("LegalAIPro-Orphans");
+    let _ = std::fs::create_dir_all(&bin);
+    let name = folder_name(dir);
+    let mut target = bin.join(&name);
+    let mut suffix = 2;
+    while target.exists() {
+        if suffix > 50 {
+            return None;
+        }
+        target = bin.join(format!("{}-{}", name, suffix));
+        suffix += 1;
+    }
+    match std::fs::rename(dir, &target) {
+        Ok(()) => {
+            append_hub_log(
+                root,
+                &format!("orphan office folder moved out of the offices root: {} -> {}", name, target.display()),
+            );
+            Some(target)
+        }
+        Err(err) => {
+            append_hub_log(
+                root,
+                &format!("orphan office folder left in place (could not move it): {} — {}", name, err),
+            );
+            None
+        }
+    }
+}
+
+/// تقرير مجلدات المكاتب + تنضيف اليتيم منها.
+///
+/// اليتيم = مجلد من غير سجل إعداد ومن غير مخزن ومن غير أي أثر لمكتب شغّل
+/// نفسه (محاولة إعداد فشلت وسابت مجلدها). أي مجلد فيه مخزن أو سجل إعداد
+/// بيتساب زي ما هو، ويتكتب في التقرير إنه فيه بيانات.
+fn tidy_office_folders(root: &Path, active_key: &str) -> PathBuf {
+    let folders = scan_office_folders(root);
+    let mut lines: Vec<String> = Vec::new();
+    lines.push(format!("مجلدات المكاتب على الجهاز: {}", root.display()));
+    lines.push(format!("المكتب المفتوح: {}", if active_key.is_empty() { "(مفيش)" } else { active_key }));
+    lines.push(String::new());
+    let mut orphans = 0;
+    for folder in &folders {
+        let dir = PathBuf::from(folder.path.as_str());
+        let is_active = !active_key.is_empty() && folder.name == active_key;
+        if !is_active && !folder.has_setup && !office_artifacts_present(&dir) {
+            if let Some(target) = quarantine_folder(root, &dir) {
+                orphans += 1;
+                lines.push(format!(
+                    "- {} — مجلد فاضي (من غير سجل إعداد ومن غير مخزن) → اتنقل لـ {}",
+                    folder.name,
+                    target.display()
+                ));
+                continue;
+            }
+        }
+        let data = if folder.has_store {
+            format!(
+                "فيه بيانات: {} بايت، آخر تعديل {}",
+                folder.store_bytes,
+                format_epoch_ms(folder.last_write_ms)
+            )
+        } else {
+            "من غير بيانات".to_string()
+        };
+        let setup = if folder.has_setup {
+            format!("سجل إعداد ({})", folder.setup_name)
+        } else {
+            "من غير سجل إعداد".to_string()
+        };
+        let state = if is_active { "المكتب المفتوح" } else { "متساب زي ما هو" };
+        lines.push(format!("- {} — {} | {} | {}", folder.name, setup, data, state));
+    }
+    if orphans > 0 {
+        lines.push(String::new());
+        lines.push(format!("اتنقل {} مجلد فاضي (من غير بيانات) لـ LegalAIPro-Orphans جنب جذر المكاتب.", orphans));
+        append_hub_log(root, &format!("orphan office folders moved: {}", orphans));
+    }
+    let report = root.join("offices-report.txt");
+    let _ = std::fs::write(&report, lines.join("\n") + "\n");
+    append_hub_log(
+        root,
+        &format!(
+            "[offices] report written: {} folder(s), {} empty orphan(s) moved, active {}",
+            folders.len(),
+            orphans,
+            if active_key.is_empty() { "-" } else { active_key }
+        ),
+    );
+    report
 }
 
 /// مفيش نافذة «جاري تشغيل سيرفر المكتب» تاني: المستخدم شافها كل مرة بيفتح
@@ -1177,7 +1630,14 @@ fn finish_distribution_setup(
     let root = offices_root();
     let key = format!("office-{}", now_iso());
     let dir = root.join(&key);
-    if dir.exists() || setup_record(&dir).is_some() || office_count(&root) > 0 {
+    // مكتب تاني على الجهاز يمنع الإعداد ده — مش بس «سجل إعداد»: أي مجلد فيه
+    // مخزن حقيقي (حتى لو سجل إعداده ضاع) معناه إن الجهاز فيه مكتب، والإعداد
+    // ما يتكررش. من غير الشرط ده كان كل فتح بيعمل مكتب سابع بمخزن جديد.
+    if dir.exists() || setup_record(&dir).is_some() || office_count(&root) > 0 || store_folders(&root) > 0 {
+        append_hub_log(
+            &root,
+            "setup refused: this machine already has an office folder (setup record or store) — open it instead of creating a new one",
+        );
         return Err("SETUP_ALREADY_DONE".into());
     }
     // مخزن قديم في مسار مش بتاعنا: ما نفتحوش وما نكتبش فيه.
@@ -2163,6 +2623,7 @@ fn open_startup_problem(app: &tauri::AppHandle, reason: &str) -> Result<(), Box<
         "legacy" => "LEGACY_STORE_FOUND",
         "foreign-store" => "FOREIGN_STORE_FOUND",
         "many-offices" => "MULTIPLE_OFFICES",
+        "office-store-unrecovered" => "OFFICE_STORE_UNRECOVERED",
         "store" => "STORE_NOT_READY",
         _ => "HUB_START_FAILED",
     };
@@ -2237,10 +2698,21 @@ fn main() {
                     append_hub_log(&root, "startup blocked: more than one office on this account");
                     return open_startup_problem(&handle, "many-offices");
                 }
+                // فيه مجلد فيه مخزن لكن ما قدرناش نستعيده (منفذ/سجل): شاشة إعداد
+                // جديدة مش حل — بتعمل مكتب سابع بمخزن فاضي وموديل من الأول.
+                if store_folders(&root) > 0 {
+                    append_hub_log(&root, "startup blocked: office folders hold a store but none could be recovered");
+                    let _ = tidy_office_folders(&root, "");
+                    return open_startup_problem(&handle, "office-store-unrecovered");
+                }
                 append_hub_log(&root, "first run: no office setup record, opening office setup");
                 open_setup(&handle)?;
                 return Ok(());
             };
+            // تقرير مجلدات المكاتب على الجهاز + تنضيف اليتيم (اللي مافيهوش مخزن
+            // ولا سجل إعداد) قبل فتح المكتب. المجلد اللي فيه بيانات ما يتلمسش.
+            let report = tidy_office_folders(&root, &office.key);
+            append_hub_log(&office.dir, &format!("offices report: {}", report.display()));
             append_hub_log(&office.dir, &format!("office setup found: {} port {}", office.name, office.port));
             if let Err(reason) = launch_office(&handle, &office, false) {
                 return open_startup_problem(&handle, &reason);
@@ -2308,6 +2780,172 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod office_folder_tests {
+    use super::*;
+
+    /// جذر مؤقت لكل اختبار — كل اختبار في مجلد باسمه، ومفيش أي لمس لبيانات
+    /// الجهاز الحقيقية.
+    fn temp_root(tag: &str) -> PathBuf {
+        let mut dir = std::env::temp_dir();
+        dir.push(format!("legalai-offices-{}-{}", tag, std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp root");
+        dir
+    }
+
+    /// مكتب على الديسك: مخزن بحجم معيّن، وسجل إعداد لو مطلوب.
+    fn make_office(dir: &Path, with_setup: bool, store_bytes: usize) {
+        std::fs::create_dir_all(dir).expect("office dir");
+        if store_bytes > 0 {
+            std::fs::write(dir.join(".office_sync_db.json"), vec![b'{'; store_bytes]).expect("store");
+        }
+        if with_setup {
+            let record = serde_json::json!({
+                "officeKey": folder_name(dir),
+                "officeName": "مكتب تجريبي",
+                "hubPort": 3010,
+                "createdAt": "1",
+                "formatVersion": 2,
+            });
+            std::fs::write(dir.join(SETUP_FILE), serde_json::to_vec(&record).expect("record")).expect("setup file");
+        }
+    }
+
+    /// الحالة اللي على جهاز المكتب: ستة مجلدات مكاتب، مفيش سجل إعداد في ولا
+    /// واحد، وواحد بس فيهم المخزن الحقيقي. لازم يتختار هو — مش شاشة إعداد
+    /// ومكتب سابع.
+    #[test]
+    fn six_folders_without_setup_records_choose_the_one_with_the_store() {
+        let root = temp_root("six");
+        let keys = [
+            "office-1798306048451",
+            "office-1798306093076",
+            "office-1798387007809",
+            "office-1798387125941",
+            "office-1798307258626",
+            "office-1798410652164",
+        ];
+        for (index, key) in keys.iter().enumerate() {
+            make_office(&root.join(key), false, if index == 4 { 8192 } else { 0 });
+        }
+        assert_eq!(store_folders(&root), 1);
+        let chosen = office_dir_by_rule(&root).expect("مكتب فيه مخزن لازم يتختار");
+        assert_eq!(folder_name(&chosen), "office-1798307258626");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// مجلدين فيهم مخزن ومفيش سجل إعداد: الأحدث كتابة هو المكتب.
+    #[test]
+    fn newest_store_wins_between_two_unrecorded_folders() {
+        let root = temp_root("newest");
+        make_office(&root.join("office-1000"), false, 2048);
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        make_office(&root.join("office-2000"), false, 2048);
+        let chosen = office_dir_by_rule(&root).expect("لازم يتختار واحد");
+        assert_eq!(folder_name(&chosen), "office-2000");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// مكتب واحد سجل إعداده سليم: هو المكتب، حتى لو فيه مجلد يتيم أحدث منه
+    /// كتب مخزن فاضي (ده اللي بيحصل لما محاولة إعداد تفشل وتسيب مجلدها).
+    #[test]
+    fn single_recorded_office_wins_over_a_newer_unrecorded_folder() {
+        let root = temp_root("recorded");
+        make_office(&root.join("office-1000"), true, 2048);
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        make_office(&root.join("office-2000"), false, 4096);
+        let chosen = office_dir_by_rule(&root).expect("لازم يتختار المسجّل");
+        assert_eq!(folder_name(&chosen), "office-1000");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// أكتر من مكتب مسجّل وفيهم مخزن: الأحدث كتابة هو اللي بيتفتح — ده اللي
+    /// صاحبه اشتغل عليه آخر مرة، مش أول واحد في الترتيب.
+    #[test]
+    fn newest_store_wins_between_two_recorded_offices() {
+        let root = temp_root("two");
+        make_office(&root.join("office-1000"), true, 2048);
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        make_office(&root.join("office-2000"), true, 2048);
+        let chosen = office_dir_by_rule(&root).expect("لازم يتختار واحد");
+        assert_eq!(folder_name(&chosen), "office-2000");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// سجل إعداد تالف (منفذ صفر) ومفيش مخزن: بيتستعاد بدل ما تفتح شاشة إعداد
+    /// — شاشة الإعداد هنا بتبقى طريق مسدود لأن الإعداد بيرفض يبقى فيه مكتب.
+    #[test]
+    fn broken_setup_record_is_recovered_instead_of_the_setup_screen() {
+        let root = temp_root("broken");
+        let dir = root.join("office-1798306048451");
+        std::fs::create_dir_all(&dir).expect("dir");
+        let record = serde_json::json!({ "officeKey": "office-1798306048451", "officeName": "مكتب", "hubPort": 0, "formatVersion": 2 });
+        std::fs::write(dir.join(SETUP_FILE), serde_json::to_vec(&record).expect("record")).expect("setup");
+        let chosen = office_dir_by_rule(&root).expect("المجلد التالف لازم يتختار");
+        assert_eq!(folder_name(&chosen), "office-1798306048451");
+        let recovered = recover_office(&chosen, &root).expect("الاستعادة لازم تنجح");
+        assert!(recovered.port >= HUB_PORT_FIRST && recovered.port <= HUB_PORT_LAST);
+        assert!(office_from_dir(chosen).is_some(), "السجل بعد الاستعادة لازم يتقرا");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// أكتر من سجل إعداد ومفيش ولا مخزن: مفيش حاجة تميّزهم، فالبرنامج ما
+    /// بيختارش بالنيابة عن صاحبه (وبيبان مشكلة، مش شاشة إعداد).
+    #[test]
+    fn several_records_without_any_store_are_not_chosen() {
+        let root = temp_root("two-empty");
+        make_office(&root.join("office-1000"), true, 0);
+        make_office(&root.join("office-2000"), true, 0);
+        assert!(office_dir_by_rule(&root).is_none());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// اليتيم اللي بيتنقل: من غير سجل إعداد ومن غير مخزن ومن غير أي أثر.
+    /// والمجلد اللي فيه مخزن أو أثر مكتب شغّل نفسه ما يتنقلش أبدًا.
+    #[test]
+    fn only_empty_folders_count_as_orphans() {
+        let root = temp_root("orphans");
+        let empty = root.join("office-empty");
+        std::fs::create_dir_all(&empty).expect("empty");
+        assert!(!office_artifacts_present(&empty));
+
+        let with_store = root.join("office-store");
+        make_office(&with_store, false, 16);
+        assert!(office_artifacts_present(&with_store));
+
+        let with_key = root.join("office-key");
+        std::fs::create_dir_all(&with_key).expect("key dir");
+        std::fs::write(with_key.join("store.key.dpapi"), b"sealed").expect("key");
+        assert!(office_artifacts_present(&with_key));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// استعادة مكتب من مخزنه: السجل اللي بيتكتب لازم `office_from_dir` يقدر
+    /// يقراه (يعني التشغيل الجاي بيفتح المكتب مباشرة)، والمخزن ما يتلمسش.
+    #[test]
+    fn recovered_office_is_readable_next_start() {
+        let root = temp_root("recover");
+        let dir = root.join("office-1798306048451");
+        make_office(&dir, false, 4096);
+        let recovered = recover_office(&dir, &root).expect("الاستعادة لازم تنجح");
+        assert_eq!(recovered.key, "office-1798306048451");
+        assert!(office_from_dir(dir.clone()).is_some(), "سجل الإعداد المستعاد لازم يتقرا");
+        assert!(dir.join(".office_sync_db.json").exists(), "المخزن ما يتلمسش");
+        let pointer = std::fs::read_to_string(root.join("active-office")).unwrap_or_default();
+        assert_eq!(pointer.trim(), "office-1798306048451");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// التاريخ في تقرير المجلدات: يوم حقيقي، مش رقم خام.
+    #[test]
+    fn epoch_ms_becomes_a_real_date() {
+        assert_eq!(format_epoch_ms(1798306048451), "2026-12-26 17:27 UTC");
+        assert_eq!(format_epoch_ms(951782400000), "2000-02-29 00:00 UTC");
+        assert_eq!(format_epoch_ms(0), "—");
+    }
 }
 
 #[cfg(test)]
