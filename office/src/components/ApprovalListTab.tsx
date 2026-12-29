@@ -1,9 +1,13 @@
 import React from 'react';
-import { X, RefreshCw, ClipboardCheck } from 'lucide-react';
+import { X, RefreshCw, ClipboardCheck, WifiOff, ShieldAlert, Link2Off, Inbox } from 'lucide-react';
 import { SwipeToConfirm } from './ui/SwipeToConfirm';
 import { isDemoMode } from '../demo/demoMode';
 import { formatDateTime } from '../lib/format';
 import { syncChannelLabel } from '../config/syncChannels';
+import { canAccessModule, type RoleProfile } from '../auth/roles';
+import { deviceChannelHeaders, hubHeaders, readHubIdentity } from '../auth/hubClient';
+import { fetchWithDeadline } from '../lib/hubEndpoint';
+import { notifyApprovalsChanged } from '../lib/approvalInbox';
 
 /** وضع العرض وقت البناء: بيتحوّل false في نسخة الإنتاج، فالفرع كله بيتشال. */
 const DEMO_BUILD = String((import.meta as any).env?.VITE_DEMO_MODE || '') === '1';
@@ -121,14 +125,79 @@ const deviceLabel = (deviceId?: string, nameOrChannel?: string) => {
 };
 
 
-export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }> = ({ onNotify }) => {
+/** سبب تعذّر قراءة القائمة كما يشوفه المستخدم: عنوان + شرح + سطر تفاصيل للدعم. */
+type LoadFailure = {
+  kind: 'unreachable' | 'not-paired' | 'not-manager' | 'old-office' | 'unknown';
+  title: string;
+  body: string;
+  detail: string;
+};
+
+const FAILURE_TEXT: Record<LoadFailure['kind'], { title: string; body: string }> = {
+  unreachable: {
+    title: 'المكتب مش واصل من الجهاز ده',
+    body: 'القائمة بتتقرأ من المكتب مباشرةً، فمحتاجة الاتصال شغال. جرّب تاني لما الاتصال يرجع.',
+  },
+  'not-paired': {
+    title: 'الجهاز مش مربوط بالمكتب',
+    body: 'امسح QR جديد من شاشة الربط على جهاز المكتب، وبعدها القائمة هتفتح.',
+  },
+  'not-manager': {
+    title: 'الحساب اللي على الجهاز ده مش من حقه يفتح القائمة',
+    body: 'قائمة الاعتماد للمدير العام بس، والدور بيتحدد من المكتب مش من الجهاز. لو المفروض إنك مدير عام، راجع حسابك من شاشة المستخدمين على المكتب.',
+  },
+  'old-office': {
+    title: 'نسخة المكتب على الكمبيوتر أقدم من التطبيق',
+    body: 'المكتب مش عارف يفتح القائمة للنسخة دي. حدّث نسخة المكتب ثم جرّب تاني.',
+  },
+  unknown: {
+    title: 'المكتب رد برد غير متوقع',
+    body: 'جرّب تاني. لو المشكلة فضلت، ابعت سطر التفاصيل اللي تحت للمكتب.',
+  },
+};
+
+/** كود الرد ← سبب مفهوم. من غير الخريطة دي الشاشة كانت بتقول «المكتب رد 403» وخلاص. */
+function explainFailure(status: number, code: string, message: string): LoadFailure {
+  const detail = [status ? String(status) : '', code || message].filter(Boolean).join(' · ');
+  if (!status) return { kind: 'unreachable', ...FAILURE_TEXT.unreachable, detail };
+  if (status === 401) return { kind: 'not-paired', ...FAILURE_TEXT['not-paired'], detail };
+  if (status === 403) return { kind: 'not-manager', ...FAILURE_TEXT['not-manager'], detail };
+  if (status === 404) return { kind: 'old-office', ...FAILURE_TEXT['old-office'], detail };
+  return { kind: 'unknown', ...FAILURE_TEXT.unknown, detail };
+}
+
+const FAILURE_ICON: Record<LoadFailure['kind'], typeof WifiOff> = {
+  unreachable: WifiOff,
+  'not-paired': Link2Off,
+  'not-manager': ShieldAlert,
+  'old-office': ShieldAlert,
+  unknown: ShieldAlert,
+};
+
+/** هوية الجهاز على كل نداء: المكتب بيقرر من التوكن، مش من الشاشة. */
+function approvalHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return { ...hubHeaders(readHubIdentity()), ...deviceChannelHeaders(), ...extra };
+}
+
+export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void; profile?: RoleProfile | null }> = ({ onNotify, profile = null }) => {
+  // الشاشة للمدير العام وللمكتب بس. الدور اللي مش من حقه مايشوفش الشاشة أصلًا
+  // ومايبعتش طلب يترفض: القاعدة المتفق عليها إن الصلاحية المقفولة = الشاشة مش
+  // موجودة، مش رسالة خطأ. (المحامي المساعد مش طرف في الخلاف اللي بيتحسم.)
+  const maySee = canAccessModule(profile, 'approvals');
   const [items, setItems] = React.useState<ReviewItem[]>([]);
   const [decided, setDecided] = React.useState<ReviewItem[]>([]);
   const [status, setStatus] = React.useState<'reading' | 'ok' | 'failed'>('reading');
-  const [failure, setFailure] = React.useState('');
+  const [failure, setFailure] = React.useState<LoadFailure | null>(null);
   const [busy, setBusy] = React.useState('');
 
   const load = React.useCallback(() => {
+    if (!maySee) {
+      setItems([]);
+      setDecided([]);
+      setStatus('ok');
+      setFailure(null);
+      return;
+    }
     // وضع العرض: قائمة محلية جاهزة بدل النداء على المكتب.
     // الملف بيتحمّل ديناميكيًا ووقت البناء بس لما VITE_DEMO_MODE=1،
     // فنسخة الإنتاج مابتشيلش أي بيانات عرض.
@@ -139,16 +208,27 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
           setItems(mod.DEMO_REVIEWS as unknown as ReviewItem[]);
           setDecided(mod.DEMO_DECIDED as unknown as ReviewItem[]);
           setStatus('ok');
-          setFailure('');
+          setFailure(null);
         })
         .catch(() => setStatus('ok'));
       return;
     }
     setStatus('reading');
-    fetch('/api/sync/reviews', { headers: { 'Cache-Control': 'no-store' } })
-      .then((r) => {
-        if (!r.ok) throw new Error(`المكتب رد ${r.status}`);
-        return r.json();
+    setFailure(null);
+    // الهوية مع الطلب: من غيرها المكتب بيرد 403 لأي جهاز مش واجهة المكتب —
+    // وده اللي كان بيخلّي تليفون المدير العام يقول «مش قادر أقرأ القائمة».
+    fetchWithDeadline('/api/sync/reviews', {
+      headers: approvalHeaders({ 'Cache-Control': 'no-store' }),
+    })
+      .then(async (r) => {
+        const body = await r.json().catch(() => null);
+        if (!r.ok) {
+          const err: any = new Error(String(body?.message || body?.error || `HTTP ${r.status}`));
+          err.status = r.status;
+          err.body = body;
+          throw err;
+        }
+        return body;
       })
       .then((body) => {
         setItems(Array.isArray(body?.reviews) ? body.reviews : []);
@@ -159,9 +239,15 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
         setItems([]);
         setDecided([]);
         setStatus('failed');
-        setFailure(String((err as Error)?.message || err));
+        setFailure(
+          explainFailure(
+            Number((err as any)?.status || 0),
+            String((err as any)?.body?.error || ''),
+            String((err as any)?.message || err)
+          )
+        );
       });
-  }, []);
+  }, [maySee]);
   React.useEffect(load, [load]);
 
   const decide = async (item: ReviewItem, body: Record<string, unknown>) => {
@@ -177,7 +263,7 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
     try {
       const res = await fetch('/api/sync/reviews/decide', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: approvalHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ collection: item.collection, id: item.id, ...body }),
       });
       const json = await res.json().catch(() => null);
@@ -186,11 +272,17 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
         return;
       }
       onNotify?.(body.rejectBoth ? 'اترفض التعديل، والمكتب فضل بنسخته' : 'اتعتمد التعديل وبقى هو المعتمد');
+      // النقطة في الشريط العلوي بتقرا رقم المكتب: بعد القرار بنقولها تتحدّث فورًا.
+      notifyApprovalsChanged();
       load();
     } finally {
       setBusy('');
     }
   };
+
+  // دور مالوش صلاحية الاعتماد: مفيش شاشة ومفيش نداء. التطبيق نفسه بيحوّل
+  // التبويب للرئيسية، والسطر ده بيمنع أي وميض أو طلب قبل التحويل.
+  if (!maySee) return null;
 
   return (
     <div className="space-y-3 p-1 mx-auto w-full max-w-5xl">
@@ -212,12 +304,64 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
         </button>
       </div>
 
-      {status === 'reading' && <p className="text-xs text-slate-400">بقرأ التعديلات المستنية من المكتب…</p>}
-      {status === 'failed' && (
-        <p className="text-xs text-rose-300">مش قادر أقرأ القائمة: {failure || 'سبب غير معروف'}.</p>
+      {/* إيه القائمة دي: كانت بتفتح على خلفية فاضية وسطر واحد، فالمستخدم
+          ماكانش عارف هي بتعمل إيه ولا ليه فاضية. */}
+      <p data-approval-purpose="1" className="text-[11px] leading-5 text-slate-400">
+        أي تعديل جاي من جهاز وبيتعارض مع القيمة اللي عند المكتب في نفس الحقل بيوقف هنا لحد ما
+        تعتمده أو ترفضه. باقي الحقول بتوصل المكتب فورًا، والبند بيخص الحقل اللي اختلف بس.
+      </p>
+
+      {status === 'reading' && (
+        <p data-approval-reading="1" className="text-xs text-slate-400">
+          بقرأ تعديلات الأجهزة المستنية من المكتب…
+        </p>
       )}
+
+      {status === 'failed' && failure && (() => {
+        const Icon = FAILURE_ICON[failure.kind] || ShieldAlert;
+        return (
+          <div
+            data-approval-error={failure.kind}
+            role="alert"
+            className="rounded-xl border border-rose-400/40 bg-rose-500/10 p-3 space-y-2"
+          >
+            <div className="flex items-center gap-2 text-xs font-bold text-rose-200">
+              <Icon className="w-4 h-4 shrink-0" />
+              <span>{failure.title}</span>
+            </div>
+            <p className="text-[11px] leading-5 text-slate-300">{failure.body}</p>
+            <div className="flex items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={load}
+                className="px-2.5 py-1 rounded-lg border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-100 text-[11px] font-bold flex items-center gap-1"
+              >
+                <RefreshCw className="w-3.5 h-3.5" /> جرّب تاني
+              </button>
+            </div>
+            {failure.detail && (
+              <p data-approval-error-detail="1" dir="ltr" className="text-[10px] text-slate-500 break-words">
+                {failure.detail}
+              </p>
+            )}
+          </div>
+        );
+      })()}
+
       {status === 'ok' && items.length === 0 && (
-        <p className="text-xs text-slate-400">مفيش تعديلات مستنية الاعتماد.</p>
+        <div
+          data-approval-empty="1"
+          className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-slate-950/40 p-3 flex items-start gap-2"
+        >
+          <Inbox className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+          <div className="space-y-1">
+            <p className="text-xs font-bold text-slate-200">مفيش تعديلات مستنية الاعتماد</p>
+            <p className="text-[11px] leading-5 text-slate-400">
+              كل الأجهزة متطابقة مع المكتب دلوقتي. أول ما جهازين يعدّلوا نفس الحقل بقيمتين مختلفتين،
+              البند هيظهر هنا لوحده.
+            </p>
+          </div>
+        </div>
       )}
 
       {items.map((item) => {
@@ -381,7 +525,7 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void }>
                   </span>
                   <b className="text-slate-100">{name}</b>
                   <span className="text-slate-400"> — {candidate?.authorName || 'المكتب'}</span>
-                  {when ? <span className="text-slate-500"> — {String(when).slice(0, 16).replace('T', ' ')}</span> : null}
+                  {when ? <span className="text-slate-500"> — {formatDateTime(when)}</span> : null}
                   <span className="mx-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/30 font-bold">
                     {item.status === 'approved' ? 'معتمد' : 'مرفوض'}
                   </span>

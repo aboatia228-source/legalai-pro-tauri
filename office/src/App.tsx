@@ -60,6 +60,7 @@ import { useOfficeDataStore, SnapshotOverride } from './hooks/useOfficeDataStore
 import { useOfficeSyncEngine } from './hooks/useOfficeSyncEngine';
 import { StartupPrepScreen } from './components/StartupPrepScreen';
 import { useAppModals } from './hooks/useAppModals';
+import { useApprovalInboxCount } from './hooks/useApprovalInbox';
 import type { JudicialDraftSeed } from './lib/judicialAiClient';
 import { useSession } from './auth/session';
 import { filterRowsByOwnership, pruneClosedModuleCaches } from './auth/syncScope';
@@ -88,6 +89,9 @@ export default function App() {
   // Role & permission session: nothing renders until a role is known.
   const session = useSession();
   const roleProfile: RoleProfile | null = session.state.profile;
+  // نقطة قائمة الاعتماد في البار العلوي: رقم المكتب (مش عدّاد محلي)، وبيتوقف
+  // خالص لدور مش من حقه القائمة.
+  const approvalsCount = useApprovalInboxCount(roleProfile);
   // مرجع جاي من رد المستشار القضائي: بنفتح شاشة الموسوعة على نتيجة البحث عنه.
   const [encyclopediaQuery, setEncyclopediaQuery] = React.useState('');
   const [folderTreeContext, setFolderTreeContext] = useState<{ clientName?: string; caseNo?: string }>({});
@@ -915,6 +919,8 @@ export default function App() {
             onOpenAIAssistant={JUDICIAL_AI_TAB_ID ? openJudicialAi : undefined}
             pendingApprovals={sync.pendingApprovals}
             onNavigateToApprovals={sync.handleNavigateToApprovals}
+            approvalsCount={approvalsCount}
+            onOpenApprovalList={() => setActiveTab('approvals')}
             roleProfile={roleProfile}
             connState={connState}
             onRetrySync={() => void sync.handleManualSync()}
@@ -1399,7 +1405,7 @@ export default function App() {
             )}
 
             {activeTab === 'approvals' && canAccess('approvals') && (
-              <ApprovalListTab onNotify={showToast} />
+              <ApprovalListTab onNotify={showToast} profile={roleProfile} />
             )}
 
             {activeTab === 'users-sync' && usersSyncTab === 'users' && canAccess('users-permissions') && (

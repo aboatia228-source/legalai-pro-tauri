@@ -4853,30 +4853,49 @@ async function startServer() {
   });
 
   // قرار المدير العام على تعديلين متعارضين: يعتمد واحد، أو يرفض الاتنين.
+  //
+  // الهوية الأول: جهاز مجهول = 401 (مش مربوط)، مش 403 (مرفوض). الفرق مهم
+  // للجهاز اللي بيقول للمستخدم «امسح QR» بدل «مالكش صلاحية».
+  // وبعد الهوية: المدير العام، أو واجهة المكتب اللي بتحمل سرها (الشاشة نفسها).
+  function approvalsReaderRefusal(req: express.Request, res: express.Response): boolean {
+    const actor = hubActorOf(req);
+    if (!actor.profile) {
+      res.status(401).json({
+        success: false,
+        error: 'UNAUTHENTICATED',
+        message: 'قائمة الاعتماد بتتطلب جهاز مربوط بالمكتب.',
+      });
+      return true;
+    }
+    if (!isApprovalsJudge(callerRoleOf(req)) && !isOfficeUiRequest(req)) {
+      res.status(403).json({
+        success: false,
+        error: 'APPROVALS_OFFICE_ONLY',
+        message: 'قائمة الاعتماد للمدير العام على جهاز المكتب فقط.',
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * البنود المعلّقة اللي بتتحول لقائمة مراجعة وقت القراءة: تعديل جهاز واحد
+   * بنسخة أقدم من نسخة المكتب، والبند اللي نفس مصدره (اتحسم لوحده). بيشتغل
+   * من القائمة ومن العدّاد، فالرقم اللي بيشوفه المدير هو نفس اللي في القائمة.
+   */
+  function refreshReviewQueue(store: any): void {
+    try {
+      const promoted = promoteSingleDeviceVersionConflicts(store);
+      const closed = closeSameSourceReviews(store);
+      if (promoted || closed) persistOfficeDbStoreSync();
+    } catch { /* القراءة ما تفشلش عشان الترقية */ }
+  }
+
   app.get('/api/sync/reviews', (req, res) => {
     try {
-      // القائمة للمكتب وللمدير العام بس. مدير الفرع طرف في الخلاف، مش الحكم.
-      const actor = hubActorOf(req);
-      const readerRole = callerRoleOf(req);
-      // القائمة للمدير العام على جهاز المكتب بس. دور «المكتب» (فرع) طرف في
-      // الخلاف اللي بيتحسم، مش الحكم — حتى لو الجهاز على الفرع الرئيسي.
-      // القراءة: المدير العام، أو واجهة المكتب اللي بتحمل سرها (الشاشة نفسها).
-      if (!actor.profile || (!isApprovalsJudge(readerRole) && !isOfficeUiRequest(req))) {
-        return res.status(403).json({
-          success: false,
-          error: 'APPROVALS_OFFICE_ONLY',
-          message: 'قائمة الاعتماد للمدير العام على جهاز المكتب فقط.',
-        });
-      }
+      if (approvalsReaderRefusal(req, res)) return;
       const store = ensureStoreInitialized();
-      // تعديل جهاز واحد بنسخة أقدم من نسخة المكتب: بيتسجل معلّق وقت الدفع،
-      // وهنا بيتفتح له بند مراجعة أول ما المكتب يفتح القائمة — قبل كده كان
-      // بيفضل معلّق ومحدش يشوفه ومحدش يقدر يقرر فيه (العيب الموثّق).
-      try {
-        const promoted = promoteSingleDeviceVersionConflicts(store);
-        const closed = closeSameSourceReviews(store);
-        if (promoted || closed) persistOfficeDbStoreSync();
-      } catch { /* القراءة ما تفشلش عشان الترقية */ }
+      refreshReviewQueue(store);
       const open = visibleSyncReviews(req, store.reviews || []);
       // المحسوم كمان: تعديل المكتب بيتطبق فورًا وبيتعرض في القائمة كبند معتمد
       // باسم صاحبه ووقته، وآخر القرارات بتفضل ظاهرة لحد ما تدخل الجديدة.
@@ -4885,6 +4904,23 @@ async function startServer() {
       // أو تجاوزه المكتب) مكانش قرار، ومايتعرضش كأنه اعتماد أو رفض.
       const decided = all.filter((row: any) => row && (row.status === 'approved' || row.status === 'rejected')).slice(-100).reverse();
       return res.json({ success: true, reviews: open, decided });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: String(err) });
+    }
+  });
+
+  /**
+   * عدّاد قائمة الاعتماد: رقم واحد بس، بنفس حارس القائمة.
+   * الشريط العلوي بيسأل عنه عشان النقطة تظهر وتختفي — والرقم من المكتب،
+   * مش عدّاد محلي على كل جهاز (كل جهاز كان هيعرض رقم مختلف).
+   */
+  app.get('/api/sync/reviews/count', (req, res) => {
+    try {
+      if (approvalsReaderRefusal(req, res)) return;
+      const store = ensureStoreInitialized();
+      refreshReviewQueue(store);
+      const count = visibleSyncReviews(req, store.reviews || []).length;
+      return res.json({ success: true, count, server_time: new Date().toISOString() });
     } catch (err) {
       return res.status(500).json({ success: false, error: String(err) });
     }
@@ -4920,6 +4956,14 @@ async function startServer() {
       const id = String(body.id || '');
       if (!collection || !id) return res.status(400).json({ success: false, error: 'ناقص' });
       // الاعتماد للمدير العام أو للمكتب نفسه بس. مدير الفرع ما بيعتمدش.
+      // والهوية قبل الصلاحية: جهاز مجهول = 401.
+      if (!hubActorOf(req).profile) {
+        return res.status(401).json({
+          success: false,
+          error: 'UNAUTHENTICATED',
+          message: 'الاعتماد بيتطلب جهاز مربوط بالمكتب.',
+        });
+      }
       const deciderRole = callerRoleOf(req);
       // الاعتماد للمدير العام بس (أو واجهة المكتب اللي بتحمل سرها). الاتصال
       // المحلي لوحده مش هوية.

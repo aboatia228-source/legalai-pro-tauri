@@ -68,6 +68,10 @@ interface Props {
   onOpenMenu?: () => void;
   androidNotices?: OfficeNoticesUI;
   onNavigateToApprovals?: () => void;
+  /** عدد بنود قائمة الاعتماد المستنية — رقم المكتب، مش عدّاد محلي. */
+  approvalsCount?: number;
+  /** فتح قائمة الاعتماد نفسها (مش تبويب الربط). */
+  onOpenApprovalList?: () => void;
 }
 
 export const TopNavbar: React.FC<Props> = ({
@@ -99,6 +103,8 @@ export const TopNavbar: React.FC<Props> = ({
   roleProfile = null,
   pendingApprovals = [],
   onNavigateToApprovals,
+  approvalsCount = 0,
+  onOpenApprovalList,
   androidNotices,
   signedIn,
   connState,
@@ -404,6 +410,42 @@ export const TopNavbar: React.FC<Props> = ({
             className="p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-amber-400 border-slate-200/70 dark:border-white/10"
           >
             <Smartphone className="w-4 h-4" />
+          </button>
+        )}
+
+        {/* قائمة الاعتماد: زر في البار العلوي بنقطة بتظهر لما فيه بنود مستنية.
+            الزر مايتعرضش لدور مش من حقه القائمة (المحامي المساعد)، والنقطة
+            بتختفي لما الرقم يرجع صفر — الرقم من المكتب مش من عدّاد محلي. */}
+        {onOpenApprovalList && canAccessModule(roleProfile, 'approvals') && (
+          <button
+            type="button"
+            onClick={onOpenApprovalList}
+            data-approvals-button="1"
+            data-approvals-count={approvalsCount}
+            title={
+              approvalsCount > 0
+                ? `قائمة الاعتماد — ${approvalsCount} تعديل مستني قرارك`
+                : 'قائمة الاعتماد — مفيش تعديلات مستنية'
+            }
+            aria-label={
+              approvalsCount > 0
+                ? `قائمة الاعتماد، ${approvalsCount} تعديل مستني`
+                : 'قائمة الاعتماد'
+            }
+            className={`relative p-2 liquid-glass-btn rounded-xl text-xs transition-all cursor-pointer ${
+              approvalsCount > 0
+                ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_var(--accent-glow)]'
+                : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-500 dark:text-slate-300 hover:text-amber-400 border-slate-200/70 dark:border-white/10'
+            }`}
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            {approvalsCount > 0 && (
+              <span
+                data-approvals-dot="1"
+                aria-hidden="true"
+                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.9)]"
+              />
+            )}
           </button>
         )}
 
