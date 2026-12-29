@@ -42,6 +42,7 @@ import {
 } from './src/server/accessControl';
 import { ensureOfficeDevice, officeKeyFingerprint, officeSecretHash, OFFICE_DEVICE_ID } from './src/server/officeIdentity';
 import { installRequestSafety, installErrorHandler, requestSafetyStats } from './src/server/requestSafety';
+import { createSyncSocketServer, watchHttpSync, syncSocketStats } from './src/server/syncSocket';
 import { ensureDurableDeviceId, machineLabel } from './src/server/deviceId';
 import { sealStorePayload as sealStorePayloadShared, openStoreText as openStoreTextShared, isSealedStoreText as isSealedStoreTextShared } from './src/server/storeSeal';
 import {
@@ -290,6 +291,9 @@ async function startServer() {
   // كل معالج بيتسجّل بعد السطر ده بيتلفّ تلقائيًا: أي رفض أو استثناء بيوصل
   // لمعالج الأخطاء المركزي، والطلب بياخد ردّه بدل ما يفضل معلّق للأبد.
   installRequestSafety(app, { dataDir: String(process.env.LEGALAI_DATA_DIR || process.cwd()) });
+  // مراقب المزامنة لازم قبل تسجيل المسارات: الميدلوير اللي بيتسجّل بعد مسار
+  // بيرد ما بيشتغلش خالص. هو نفسه مش بيمسك المسار، بيسجّل استماع على نجاحه بس.
+  watchHttpSync(app);
   const PORT = Number(process.env.PORT) || 3000;
   // آخر نتيجة حفظ: مكانها هنا (مش جنب دوال الحفظ) لأن إقلاع هوية المكتب
   // و/api/health بيقروها قبل ما كود الحفظ يتحمّل — و`let` متأخر بيرمي
@@ -1805,6 +1809,8 @@ async function startServer() {
       // حماية الطلبات من آخر إقلاع: كام خطأ اتمسك وكام طلب بطيء اتسجل.
       // للواجهة بس، زي باقي تفاصيل الهوية في الرد ده.
       safety: requestSafetyStats(),
+      // حالة السوكيت: كام جهاز متصل دلوقتي، وكام إشعار اتبعت.
+      socket: syncSocketStats(),
       // حقائق الاتصال اللي الربط بيستخدمها فعلًا — منفصلة عن منفذ خدمة Mesh.
       connection: {
         hubPort: PORT,
@@ -9363,6 +9369,48 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
   installErrorHandler(app, { dataDir: String(process.env.LEGALAI_DATA_DIR || process.cwd()) });
 
   const httpServer = http.createServer(app);
+
+  // طبقة السوكيت: إشعار فوري + تأكيد وصول فوق المزامنة الـHTTP اللي شغالة.
+  // المزامنة نفسها ما اتلمستش: السوكيت بيقول «في جديد» بس، والجهاز بيسحب
+  // بالمسار اللي يعرفه.
+  const syncSocket = createSyncSocketServer({
+    httpServer,
+    dataDir: String(process.env.LEGALAI_DATA_DIR || process.cwd()),
+    appVersion: String(HUB_VERSION_INFO?.version || ''),
+    verifyDevice: ({ headers, auth, address }) => {
+      // نفس قواعد الهوية اللي المزامنة بتستخدمها: واجهة المكتب المحلية بسرها،
+      // أو جهاز بتوكنه. مفيش قاعدة تالتة.
+      const token = String((auth as any)?.token || headers?.authorization || '').replace(/^Bearer\s+/i, '');
+      const deviceId = String(
+        (auth as any)?.deviceId || headers['x-legalai-device-id'] || headers['x-device-id'] || ''
+      ).trim();
+      const pseudoReq: any = {
+        headers: {
+          ...headers,
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+          ...(deviceId ? { 'x-legalai-device-id': deviceId } : {}),
+        },
+        query: {},
+        body: {},
+        socket: { remoteAddress: address },
+      };
+      try {
+        if (isOfficeUiRequest(pseudoReq)) return { ok: true, deviceId: 'office' };
+      } catch {
+        /* مش واجهة مكتب */
+      }
+      const result = authenticateMeshReq(pseudoReq, { requireToken: true });
+      if (!result?.valid) {
+        return {
+          ok: false,
+          error: String(result?.error || 'UNAUTHENTICATED'),
+          message: String(result?.message || 'اتصال السوكيت بيتطلب توكن جهاز ساري.'),
+        };
+      }
+      return { ok: true, deviceId: String(result.device?.deviceId || deviceId) };
+    },
+  });
+  void syncSocket;
   // سيرفر تاني للـloopback: البرنامج نفسه (الواجهة والغلاف) لازم يوصل دايمًا،
   // حتى في وضع «VPN بس».
   const loopbackServer = http.createServer(app);

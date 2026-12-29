@@ -19,7 +19,7 @@
     "verify:rules": "node scripts/verify-rules.mjs",
     "verify:all": "npm run lint && npm run verify:rules && npm run verify:tests",
     "verify:first-run": "node scripts/tests/first-run-readiness.mjs",
-    "verify:tests": "tsx scripts/tests/device-id-durable.test.ts && tsx scripts/test-device-role.ts && tsx scripts/test-local-agenda-plan.ts && tsx scripts/test-mobile-sync-status.ts && tsx scripts/test-notice-feed.ts && tsx scripts/test-deadline-routes.ts && tsx scripts/uitest/notices-licenses.ts && tsx scripts/tests/open-external-native.test.ts && tsx scripts/tests/back-nav-stack.test.ts && tsx scripts/tests/request-safety.test.ts && tsx scripts/tests/child-job.test.ts",
+    "verify:tests": "tsx scripts/tests/device-id-durable.test.ts && tsx scripts/test-device-role.ts && tsx scripts/test-local-agenda-plan.ts && tsx scripts/test-mobile-sync-status.ts && tsx scripts/test-notice-feed.ts && tsx scripts/test-deadline-routes.ts && tsx scripts/uitest/notices-licenses.ts && tsx scripts/tests/open-external-native.test.ts && tsx scripts/tests/back-nav-stack.test.ts && tsx scripts/tests/request-safety.test.ts && tsx scripts/tests/child-job.test.ts && tsx scripts/tests/sync-socket.test.ts",
     "verify:acceptance": "node scripts/uitest/eight-device-acceptance.mjs",
     "verify:books": "tsx scripts/test-books-index.ts"
   },
@@ -37,7 +37,9 @@
     "@tiptap/starter-kit": "^3.35.3",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
     "@capacitor/android": "^6.2.1",
