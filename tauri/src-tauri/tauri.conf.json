@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Legal AI Pro T",
+  "productName": "Mohamoun",
   "version": "../../office/package.json",
   "identifier": "com.legalai.lawyerpro.tauri",
   "build": {

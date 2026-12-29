@@ -937,7 +937,7 @@ export default function App() {
             title="توقيع المصمم"
           >
             <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" />
-            <span>تصميم: <b>المحامي محمد عطية</b></span>
+            <span><b>Mohamed Atia</b> · <span dir="ltr" className="font-mono">01003341936</span></span>
           </button>
 
           {/* مفيش سطر إشعارات تحت الهيدر: التنبيهات بقت قايمة منبثقة (تنبيه رول
@@ -1541,7 +1541,7 @@ export default function App() {
               className="block max-h-[78vh] w-auto"
             />
             <div className="flex items-center justify-between gap-3 px-4 py-3 text-sm" dir="rtl">
-              <span className="font-bold text-amber-700">تصميم: المحامي محمد عطية</span>
+              <span className="font-bold text-amber-700"><b>Mohamed Atia</b> · <span dir="ltr" className="font-mono">01003341936</span></span>
               <button
                 type="button"
                 onClick={closeDesignerSignature}
@@ -1608,7 +1608,7 @@ export default function App() {
             </div>
             <button type="button" onClick={() => modals.setShowDesignerSignature(true)} className="app-status-strip__credit flex items-center gap-1.5 min-w-0" title="توقيع المصمم">
               <img src="/designer-signature.jpg" alt="شعار المصمم محمد عطية المحامي" className="h-4 w-4 rounded-full object-cover shrink-0" />
-              <span className="truncate">تصميم: <b>المحامي محمد عطية</b></span>
+              <span className="truncate"><b>Mohamed Atia</b> · <span dir="ltr" className="font-mono">01003341936</span></span>
             </button>
           </div>
 

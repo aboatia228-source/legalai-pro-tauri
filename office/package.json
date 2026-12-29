@@ -1,9 +1,9 @@
 {
   "name": "legalai-office",
   "private": true,
-  "version": "1.1.20",
-  "displayVersion": "M-1.1.20",
-  "androidVersionCode": 181,
+  "version": "1.1.21",
+  "displayVersion": "M-1.1.21",
+  "androidVersionCode": 182,
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -70,7 +70,7 @@
     "esbuild@0.25.12": true,
     "esbuild@0.28.2": true
   },
-  "description": "المحامي الرقمي - LegalAI Pro: نظام إدارة مكاتب المحاماة",
+  "description": "Mohamoun — نظام إدارة مكاتب المحاماة",
   "author": "Counselor Mohamed Attia",
   "edition": "main",
   "repository": {

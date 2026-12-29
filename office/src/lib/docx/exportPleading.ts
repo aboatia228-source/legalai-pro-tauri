@@ -103,7 +103,7 @@ const APP_XML =
   `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
   `<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" ` +
   `xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">` +
-  `<Application>LegalAI Pro</Application></Properties>`;
+  `<Application>Mohamoun</Application></Properties>`;
 
 export function buildPleadingDocx(input: PleadingDocxInput): Uint8Array {
   const design = input.design || DEFAULT_DESIGN;
@@ -231,7 +231,7 @@ export function buildPleadingDocx(input: PleadingDocxInput): Uint8Array {
     { path: 'word/header1.xml', data: utf8(firstHeader) },
     { path: 'word/header2.xml', data: utf8(defaultHeader) },
     { path: 'word/_rels/document.xml.rels', data: utf8(documentRels) },
-    { path: 'docProps/core.xml', data: utf8(coreXml(input.title || 'صحيفة قضائية', input.author || 'LegalAI Pro')) },
+    { path: 'docProps/core.xml', data: utf8(coreXml(input.title || 'صحيفة قضائية', input.author || 'Mohamoun')) },
     { path: 'docProps/app.xml', data: utf8(APP_XML) },
   ];
 

@@ -178,7 +178,7 @@ jobs:
           $built = Get-ChildItem $dir -Filter '*.exe' | Where-Object { $_.Name -like '*setup*' } | Select-Object -First 1
           if (-not $built) { Write-Error "مفيش مثبّت في $dir"; exit 1 }
           Write-Host ("INSTALLER_BUILT: {0}" -f $built.Name)
-          $final = Join-Path $dir ("Legal AI Pro {0} x64-setup.exe" -f $display)
+          $final = Join-Path $dir ("Mohamoun {0} x64-setup.exe" -f $display)
           Move-Item $built.FullName $final -Force
           $size = (Get-Item $final).Length
           Write-Host ("INSTALLER_FINAL: {0} ({1} بايت)" -f (Split-Path $final -Leaf), $size)
@@ -216,7 +216,7 @@ jobs:
           $pkg = Get-Content 'package.json' -Raw | ConvertFrom-Json
           $numeric = [string]$pkg.version
           $dir = '../tauri/src-tauri/target/release/bundle/nsis'
-          $asset = Get-ChildItem $dir -Filter 'Legal AI Pro M-*.exe' | Select-Object -First 1
+          $asset = Get-ChildItem $dir -Filter 'Mohamoun M-*.exe' | Select-Object -First 1
           if (-not $asset) { Write-Error 'مفيش مثبّت بالاسم المعروض'; exit 1 }
           $tag = "v$numeric"
           Write-Host ("RELEASE_TAG={0} ASSET={1} ({2} بايت)" -f $tag, $asset.Name, $asset.Length)
@@ -233,7 +233,7 @@ jobs:
               Write-Error "التاج $tag موجود بالفعل — مش هنكتب فوقه"; exit 1
             }
           }
-          gh release create $tag $asset.FullName --target $env:GITHUB_SHA --title "Legal AI Pro — Windows M-$numeric" --notes "نسخة ويندوز M-$numeric للمكتب الرئيسي. المثبّت بيثبّت البرنامج، وأول تشغيل بيفتح مكتب جديد. بيانات النسخة القديمة بتفضل مكانها زي ما هي."
+          gh release create $tag $asset.FullName --target $env:GITHUB_SHA --title "Mohamoun — Windows M-$numeric" --notes "نسخة ويندوز M-$numeric للمكتب الرئيسي. المثبّت بيثبّت البرنامج، وأول تشغيل بيفتح مكتب جديد. بيانات النسخة القديمة بتفضل مكانها زي ما هي."
           if ($LASTEXITCODE -ne 0) { Write-Error 'نشر الإصدار فشل'; exit 1 }
           gh release view $tag --json assets --jq '.assets[].name' | Select-String -SimpleMatch $asset.Name | Out-Null
           if ($LASTEXITCODE -ne 0) { Write-Error 'الملف مش منشور على الإصدار'; exit 1 }

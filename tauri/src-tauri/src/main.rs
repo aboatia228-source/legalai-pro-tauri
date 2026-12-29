@@ -1,4 +1,4 @@
-//! Legal AI Pro T — غلاف Tauri 2 حول نفس هب Node ونفس المخزن.
+//! Mohamoun — غلاف Tauri 2 حول نفس هب Node ونفس المخزن.
 //! القاعدة: الواجهة زي ما هي، والهب زي ما هو، واللي بيتغير الغلاف بس.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -795,7 +795,7 @@ fn pick_backup_file(app: tauri::AppHandle, suggested: Option<String>) -> Result<
     let mut dialog = app.dialog().file();
     dialog = dialog
         .set_title("اختار ملف النسخة الاحتياطية")
-        .add_filter("نسخة LegalAI Pro", &["laip", "zip"]);
+        .add_filter("نسخة Mohamoun", &["laip", "zip"]);
     if let Some(dir) = suggested.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
         dialog = dialog.set_directory(dir);
     }
@@ -2546,7 +2546,7 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
         };
         let mut builder =
             WebviewWindowBuilder::new(&handle, "main", window_url)
-                .title(format!("إدارة مكاتب المحاماة الرقمية — {}", DISPLAY_VERSION))
+                .title(format!("Mohamoun — إدارة مكاتب المحاماة الرقمية {}", DISPLAY_VERSION))
                 .visible(false)
                 // النافذة بتفتح مكبّرة على طول: اللاب 1366x768 والشاشة الأكبر
                 // كلها بتاخد عرضها. الحجم اللي تحت هو حجم الرجوع بس.

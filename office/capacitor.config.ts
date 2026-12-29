@@ -7,7 +7,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  */
 const config: CapacitorConfig = {
   appId: 'com.legalai.lawyerpro.main',
-  appName: 'Legal AI Pro',
+  appName: 'Mohamoun',
   // نسخة الأندرويد بتتبني في dist-android (من غير الذكاء القضائي) — البوابة
   // scripts/verify-android-bundle.mjs هي اللي بتثبت إنه مش جواها.
   //

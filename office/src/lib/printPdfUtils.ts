@@ -411,7 +411,7 @@ export async function printHtmlDocument({
     try {
       const res = await window.hostApi.openPdf({
         html,
-        title: title || 'تقرير LegalAI Pro',
+        title: title || 'تقرير Mohamoun',
         fileName: fileName || title || 'تقرير',
       });
       if (res?.success) {

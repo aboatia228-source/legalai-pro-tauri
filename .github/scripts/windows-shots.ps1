@@ -286,7 +286,7 @@ Start-Sleep -Seconds 8
 $storageTitle = [Win]::Title($main)
 Write-Host ("STORAGE_CHECK_TITLE: " + $storageTitle)
 if ($storageTitle -like 'STORAGE_CHECK*' -or $storageTitle -like 'DIAG*') {
-  [Win]::SetWindowTextW($main, 'إدارة مكاتب المحاماة الرقمية — M-1.1.2') | Out-Null
+  [Win]::SetWindowTextW($main, 'Mohamoun — إدارة مكاتب المحاماة M-1.1.21') | Out-Null
   Start-Sleep -Seconds 2
 }
 Start-Sleep -Milliseconds 800
@@ -343,6 +343,11 @@ Start-Sleep -Seconds 2
 ClickIn $main 0.895 0.721
 Start-Sleep -Seconds 3
 Shot $main '13-settings.png'
+# آخر شاشة الإعدادات: كارت «عن البرنامج» (الاسم + النسخة + سطر المصمم) —
+# ده اللي بيتأكد إن الاسم الجديد ظاهر جوه البرنامج مش بس على العنوان.
+ScrollDown $main 24
+Start-Sleep -Seconds 2
+Shot $main '13b-about.png'
 
 # ٦) النسخ الاحتياطي: «المزيد» ثم عنصر «النسخ الاحتياطي» في الشيت.
 ClickIn $main 0.056 0.94

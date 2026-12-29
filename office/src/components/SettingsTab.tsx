@@ -905,11 +905,18 @@ export const SettingsTab: React.FC<Props> = ({
       </div>
       )}
 
-      <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-white/5 px-3 py-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">نسخة التطبيق</span>
-        <span className="text-[11px] font-mono text-amber-600 dark:text-amber-300 tabular-nums" dir="ltr">
-          {APP_VERSION}{APP_VERSION_CODE > 0 ? ` (${APP_VERSION_CODE})` : ''}
-        </span>
+      <div className="rounded-xl border border-slate-200/70 dark:border-white/10 bg-white/60 dark:bg-white/5 px-4 py-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-base font-black tracking-wide text-slate-100" dir="ltr">Mohamoun</span>
+          <span className="text-[11px] font-mono text-amber-600 dark:text-amber-300 tabular-nums" dir="ltr">
+            {APP_VERSION}{APP_VERSION_CODE > 0 ? ` (${APP_VERSION_CODE})` : ''}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+          <img src="/designer-signature.jpg" alt="شعار المصمم" className="h-5 w-5 rounded-full object-cover shrink-0" />
+          <span className="font-bold">Mohamed Atia</span>
+          <span className="font-mono" dir="ltr">01003341936</span>
+        </div>
       </div>
       </div>
     </WorkspaceCardShell>
