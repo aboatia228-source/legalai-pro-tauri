@@ -9310,4 +9310,22 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
   setTimeout(() => scheduleCorpusWarm(1), 15000);
 }
 
-startServer();
+// الإقلاع صريح: أي رفض في الإقلاع قاتل، وبيتقال على stderr وبيخرج بكود غير صفر.
+// قبل كده كان `startServer()` وعدًا مرفوضًا بلا معالج، ومعالج الأعطال في
+// crashLog بيمسك الوعود المرفوضة بـkeepAlive (عن قصد، عشان الهب ما يقعش وهو
+// شغال) فبيسجّل الرفض في crash.log وبس. النتيجة: الهب كان بيقفل من غير أي
+// رسالة على stderr — لا المستخدم ولا الغلاف (اللي بيقرا stderr ويكتبه في
+// hub.log والتقرير) يشوفوا سبب الرفض، وكود الخروج كان 0 كأن كل حاجة تمام.
+const refuseBoot = (err: any) => {
+  const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
+  const message = String((err && err.message) || err);
+  try {
+    crashLog.appendCrash(dir, 'hub', `startup refused: ${crashLog.describeError(err)}`);
+  } catch { /* السجل نفسه مش متاح */ }
+  // writeSync مش console.error: process.exit بيقطع الكتابة غير المتزامنة على
+  // pipe، والرسالة دي بالذات هي اللي الغلاف والتشخيص بيقروا.
+  try { fs.writeSync(2, `[server] startup refused: ${message}\n`); } catch { /* مفيش stderr */ }
+  process.exit(1);
+};
+
+startServer().catch(refuseBoot);
