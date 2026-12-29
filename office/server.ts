@@ -2633,7 +2633,15 @@ async function startServer() {
         : wantedEmail
         ? users.find((u: any) => String(u.email || '').toLowerCase() === wantedEmail)
         : null;
-      if ((wantedUid || wantedEmail) && !account) {
+      // حساب المدير العام مش دايماً صف في قائمة المستخدمين: المكتب نفسه هو
+      // المدير العام، وسجله في هوية المكتب مش في users. قبل كده أي محاولة ربط
+      // بحساب مدير عام على مكتب زيّ ده كانت بترجع USER_NOT_FOUND — والربط
+      // بيفشل للمدير العام تحديدًا، والمحامي المساعد (اللي بيتضاف كصف) بيمشي.
+      // دلوقتي: لو الحساب المطلوب دور كامل الصلاحية ومفيش له صف، بنصدر الرمز
+      // بدور المدير العام، والربط نفسه بيعمل الصف وقتها.
+      const requestedRole = String(body.role || '').trim();
+      const wantsFullAccess = isFullAccessRole(requestedRole);
+      if ((wantedUid || wantedEmail) && !account && !wantsFullAccess) {
         return res.status(404).json({
           success: false,
           error: 'USER_NOT_FOUND',
@@ -2857,6 +2865,21 @@ async function startServer() {
         : users.find((u: any) => Array.isArray(u.deviceIds) && u.deviceIds.includes(deviceId));
       const nowIso = new Date().toISOString();
       let reenabled = false;
+      if (!user) {
+        // ربط بحساب مدير عام على مكتب سجله مش في users: بنستخدم صف المدير
+        // العام الموجود لو فيه واحد، وإلا بنعمل صف واحد بدور المدير العام.
+        // من غير كده كل ربط كان بيعمل مدير عام جديد على نفس المكتب.
+        if (isFullAccessRole(String(entry.role || ''))) {
+          const existingGm = users.find((u: any) => isFullAccessRole(String(u?.role || '')));
+          if (existingGm) {
+            const ids = Array.isArray(existingGm.deviceIds) ? existingGm.deviceIds.filter((id: string) => id !== deviceId) : [];
+            ids.push(deviceId);
+            existingGm.deviceIds = ids;
+            existingGm.updatedAt = nowIso;
+            user = existingGm;
+          }
+        }
+      }
       if (!user) {
         user = {
           uid: `user_${crypto.randomBytes(4).toString('hex')}`,
