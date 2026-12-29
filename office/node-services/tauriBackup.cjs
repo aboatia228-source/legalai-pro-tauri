@@ -207,7 +207,7 @@ async function backup({ dataDir, folder, password, storeKeyHex, onProgress }) {
     fs.rmSync(plainZip, { force: true });
     const sizeBytes = fs.statSync(outPath).size;
     // فحص بعد الكتابة: الملف بيتفتح بنفس العبارة، وكل بصمة جواه مطابقة للبيان —
-    // من غير ما نستخرج ٣ جيجا على القرص عشان نتأكد.
+    // من غير ما نستخرج 3 جيجا على القرص عشان نتأكد.
     const check = await verifySealedArchive({ archivePath: outPath, password, work });
     return { ok: true, file: outPath, name, sizeBytes, records: check.files, createdAt: manifest.createdAt, portable: check.portable };
   } finally {

@@ -17,6 +17,7 @@ const { MODEL, SETTINGS, MIB, OBSOLETE_MODEL_FILES } = require('./aiModel.cjs');
 const { downloadFile, partialBytes, partPath } = require('./aiDownload.cjs');
 const { sha256File } = require('./fileDigest.cjs');
 const { appendCrash, installCrashHandlers } = require('./crashLog.cjs');
+const { writeFileAtomic } = require('./backupSnapshot.cjs');
 
 const SERVER_HOST = '127.0.0.1';
 const SERVER_PORT = 11435;
@@ -203,28 +204,6 @@ function hashMismatchState(actual, model = MODEL) {
   hubLog(`ai model hash mismatch: ${actual} != ${model.sha256} (file kept, waiting for an explicit retry)`);
 }
 
-/**
- * كتابة ملف صغير (بصمة/علامة) بشكل ذرّي: ملف مؤقت + fsync + rename. الكتابة
- * المباشرة كانت بتسيب ملف بصمة فاضي أو نصّه لو العملية وقعت في نصها، والفحص
- * بعدها كان بيعدّه «موثّق» لأنه بيسأل «الملف موجود؟» بس.
- */
-function writeFileAtomic(file, content) {
-  const tmp = `${file}.tmp-${process.pid}`;
-  let fd = null;
-  try {
-    fd = fs.openSync(tmp, 'w');
-    fs.writeSync(fd, content);
-    fs.fsyncSync(fd);
-  } finally {
-    try { if (fd !== null) fs.closeSync(fd); } catch {}
-  }
-  fs.renameSync(tmp, file);
-  try {
-    const dirFd = fs.openSync(path.dirname(file), 'r');
-    try { fs.fsyncSync(dirFd); } finally { fs.closeSync(dirFd); }
-  } catch { /* ويندوز بيرفض فتح مجلد */ }
-}
-
 /** البصمة المحفوظة بترجع بس لو محتواها هو بصمة الموديل المطلوب فعلًا. */
 function readMarker(marker, model = MODEL) {
   try {
@@ -243,8 +222,8 @@ async function ensureModel(model = MODEL) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const marker = `${target}.sha256`;
 
-  // 0) الموديلات القديمة بتتشال قبل أي تنزيل: بتفضّي ٣ جيجا على القرص، وبتمنع
-  // إنها تدخل في النسخة الاحتياطية الكاملة (اللي كانت بتفشل فوق ٢ جيجا).
+  // 0) الموديلات القديمة بتتشال قبل أي تنزيل: بتفضّي 3 جيجا على القرص، وبتمنع
+  // إنها تدخل في النسخة الاحتياطية الكاملة (اللي كانت بتفشل فوق 2 جيجا).
   removeObsoleteModels(model);
 
   // 1) الملف كامل وبصمته محفوظة ومطابقة؟ خلصنا.
@@ -496,7 +475,7 @@ function kvBytes(geometry, contextSize) {
 /**
  * المطلوب فعليًا في الرام: صفحات الموديل المحمّلة + KV + تجهيز المحرك + هامش
  * العملية + هامش النظام. الموديل كان مستثنى بحجة mmap، وده اللي كان بيسمح
- * للمحرك يبدأ على ٧٣٦ ميجا فاضية ويرمي الجهاز كله في الـpagefile أول توليد.
+ * للمحرك يبدأ على 736 ميجا فاضية ويرمي الجهاز كله في الـpagefile أول توليد.
  */
 function residentModelBytes(model = MODEL) {
   const ratio = Number(SETTINGS.modelResidentRatio);

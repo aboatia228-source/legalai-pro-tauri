@@ -8,7 +8,7 @@
  *
  * كل قراءة وكتابة هنا **على دفعات**: مفيش ملف بيتقرا كله في الذاكرة، ولا
  * ضغط/فك ضغط بيتم على مدخل كامل. الذاكرة ثابتة مهما كبر المكتب — والحد القديم
- * (٢ جيجا لملف واحد في Node) مش موجود خلاص. الأرشيف اللي يعدي ٤ جيجا بيتكتب
+ * (2 جيجا لملف واحد في Node) مش موجود خلاص. الأرشيف اللي يعدي 4 جيجا بيتكتب
  * بصيغة ZIP64، فمفيش سقف عملي على حجم البيانات.
  */
 const fs = require('node:fs');
@@ -101,7 +101,7 @@ function localHeader({ nameBuf, method, zip64, crc, compressed, uncompressed }) 
   return header;
 }
 
-/** مدخل الفهرس المركزي: بيحمل ZIP64 بس للحقول اللي عدت ٤ جيجا. */
+/** مدخل الفهرس المركزي: بيحمل ZIP64 بس للحقول اللي عدت 4 جيجا. */
 function centralEntry({ name, method, crc, compressed, uncompressed, offset }) {
   const nameBuf = Buffer.from(name, 'utf8');
   const wide = [];
@@ -136,7 +136,7 @@ function centralEntry({ name, method, crc, compressed, uncompressed, offset }) {
   return header;
 }
 
-/** بيضغط مدخل صغير في الذاكرة (أقل من ٤ ميجا) وبيختار الأصغر: مضغوط أو مخزّن. */
+/** بيضغط مدخل صغير في الذاكرة (أقل من 4 ميجا) وبيختار الأصغر: مضغوط أو مخزّن. */
 function smallEntryBody(data) {
   const deflated = zlib.deflateRawSync(data, { level: 6 });
   return deflated.length < data.length

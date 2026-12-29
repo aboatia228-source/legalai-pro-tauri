@@ -54,7 +54,7 @@ export const OfficeServerStatus: React.FC = () => {
     diagnostics?.stderrTail ? `آخر رسائل السيرفر:\n${diagnostics.stderrTail.slice(-2000)}` : '',
     // سجل الأعطال: استثناءات غير ملتقطة، انهيارات الغلاف، كود خروج الهب،
     // وآخر شاشة/زرار كانوا مفتوحين. ده اللي بيتقرا لما البرنامج يقع.
-    diagnostics?.crashTail ? `سجل الأعطال (آخر ١٢٠ سطر):\n${diagnostics.crashTail.slice(-6000)}` : '',
+    diagnostics?.crashTail ? `سجل الأعطال (آخر 120 سطر):\n${diagnostics.crashTail.slice(-6000)}` : '',
   ].filter(Boolean).map(redact).join('\n');
   const copyReport = async () => {
     try {
