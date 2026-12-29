@@ -79,8 +79,27 @@ export function ensureOfficeDevice(options: {
   if (isRecord(existingRecord)) {
     let secret = '';
     try { secret = String(fs.readFileSync(secretFile(dataDir), 'utf8')).trim(); } catch { /* مش موجود */ }
-    // السجل موجود والسر ضاع: مفيش سر جديد تلقائي — السجل هو المرجع.
-    if (!secret) return { record: existingRecord, secret: '', adoptedSecret: false, created: false, error: 'office_secret_missing' };
+    // السجل موجود والسر ضاع (تثبيت جديد حافظ السجل وحده، أو ملف السر اتمسح):
+    // بنعمل سر جديد ونحدّث بصمته في السجل. قبل كده كان بيرجع
+    // office_secret_missing للأبد: الهب ما بيديش سر، والقشرة ما بتقدرش تثبت
+    // الهوية (403 OFFICE_ONLY)، وفحص الصحة بيفضل فاشل — فالمكتب ما بيفتحش
+    // خالص على تثبيت نضيف. السر هنا بيتجدد مرة واحدة وبيسجّل في السجل.
+    if (!secret) {
+      const rotated = crypto.randomBytes(24).toString('hex');
+      try {
+        fs.mkdirSync(dataDir, { recursive: true });
+        fs.writeFileSync(secretFile(dataDir), rotated, { mode: 0o600 });
+      } catch {
+        return { record: existingRecord, secret: '', adoptedSecret: false, created: false, error: 'office_secret_missing' };
+      }
+      const rotatedRecord: OfficeDeviceRecord = {
+        ...existingRecord,
+        secretHash: officeSecretHash(rotated),
+        secretRotatedAt: now(),
+      };
+      (store as any).officeDevice = rotatedRecord;
+      return { record: rotatedRecord, secret: rotated, adoptedSecret: false, created: false, error: '' };
+    }
     if (officeSecretHash(secret) !== existingRecord.secretHash) {
       return { record: existingRecord, secret, adoptedSecret: false, created: false, error: 'office_identity_mismatch' };
     }
