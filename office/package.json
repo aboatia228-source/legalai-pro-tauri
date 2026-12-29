@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "node scripts/prepare-ai-runtime.cjs && vite build && esbuild server.ts --bundle --alias:virtual:legalai-judicial-ai=./src/judicial-ai/constants.server.ts --alias:virtual:legalai-judicial-ai-ui=./src/judicial-ai/server.ts --alias:virtual:legalai-backup=./src/backup/constants.server.ts --alias:virtual:legalai-backup-ui=./src/backup/server.ts --alias:virtual:legalai-backup-actions=./src/backup/actions.tsx --platform=node --format=cjs --external:vite --external:bufferutil --external:utf-8-validate --external:pnpapi --sourcemap --outfile=dist/server.cjs && esbuild scripts/office-identity-cli.ts --bundle --platform=node --format=cjs --outfile=dist/office-identity.cjs && node scripts/copy-assistant-corpus.cjs",
+    "build": "node scripts/prepare-ai-runtime.cjs && vite build && esbuild server.ts --bundle --alias:virtual:legalai-judicial-ai=./src/judicial-ai/constants.server.ts --alias:virtual:legalai-judicial-ai-ui=./src/judicial-ai/server.ts --alias:virtual:legalai-backup=./src/backup/constants.server.ts --alias:virtual:legalai-backup-ui=./src/backup/server.ts --alias:virtual:legalai-backup-actions=./src/backup/actions.tsx --platform=node --format=cjs --external:vite --external:bufferutil --external:utf-8-validate --external:pnpapi --sourcemap --outfile=dist/server.cjs && esbuild scripts/office-identity-cli.ts --bundle --platform=node --format=cjs --outfile=dist/office-identity.cjs && node scripts/copy-assistant-corpus.cjs && esbuild src/lib/judicial/corpusChild.ts --bundle --platform=node --format=cjs --external:vite --sourcemap --outfile=dist/corpus-child.cjs",
     "start": "node dist/server.cjs",
     "lint": "tsc --noEmit",
     "verify:separation": "node scripts/verify-separation.mjs",
@@ -19,7 +19,7 @@
     "verify:rules": "node scripts/verify-rules.mjs",
     "verify:all": "npm run lint && npm run verify:rules && npm run verify:tests",
     "verify:first-run": "node scripts/tests/first-run-readiness.mjs",
-    "verify:tests": "tsx scripts/tests/device-id-durable.test.ts && tsx scripts/test-device-role.ts && tsx scripts/test-local-agenda-plan.ts && tsx scripts/test-mobile-sync-status.ts && tsx scripts/test-notice-feed.ts && tsx scripts/test-deadline-routes.ts && tsx scripts/uitest/notices-licenses.ts && tsx scripts/tests/open-external-native.test.ts && tsx scripts/tests/back-nav-stack.test.ts && tsx scripts/tests/request-safety.test.ts && tsx scripts/tests/child-job.test.ts && tsx scripts/tests/sync-socket.test.ts && tsx scripts/tests/sync-pull-scheduler.test.ts",
+    "verify:tests": "tsx scripts/tests/device-id-durable.test.ts && tsx scripts/test-device-role.ts && tsx scripts/test-local-agenda-plan.ts && tsx scripts/test-mobile-sync-status.ts && tsx scripts/test-notice-feed.ts && tsx scripts/test-deadline-routes.ts && tsx scripts/uitest/notices-licenses.ts && tsx scripts/tests/open-external-native.test.ts && tsx scripts/tests/back-nav-stack.test.ts && tsx scripts/tests/request-safety.test.ts && tsx scripts/tests/child-job.test.ts && tsx scripts/tests/sync-socket.test.ts && tsx scripts/tests/sync-pull-scheduler.test.ts && tsx scripts/tests/corpus-client.test.ts",
     "verify:acceptance": "node scripts/uitest/eight-device-acceptance.mjs",
     "verify:books": "tsx scripts/test-books-index.ts"
   },

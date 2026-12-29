@@ -74,6 +74,7 @@ import {
 } from './src/server/onlineAi';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { warmCorpus, corpusWarmState } from './src/lib/judicial/assistantCorpus';
+import { corpusChildEnabled, warmCorpusInChild, corpusChildScriptPath, corpusChildStats } from './src/server/corpusService';
 import { scanClientRoot, scanClientDir, buildDriftReport } from './server/folderTree';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview, diffRowFields, sameSourceRows } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
@@ -1811,6 +1812,8 @@ async function startServer() {
       safety: requestSafetyStats(),
       // حالة السوكيت: كام جهاز متصل دلوقتي، وكام إشعار اتبعت.
       socket: syncSocketStats(),
+      // حالة عملية الموسوعة لو مفعّلة: كام مرة ماتت وكام مرة قامت من جديد.
+      corpusChild: corpusChildEnabled() ? corpusChildStats() : null,
       // حقائق الاتصال اللي الربط بيستخدمها فعلًا — منفصلة عن منفذ خدمة Mesh.
       connection: {
         hubPort: PORT,
@@ -9559,8 +9562,28 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
   // ٤٫١ مليون مدخل، شغل متزامن بيوقف الهب ثواني (دقايق على جهاز المكتب)
   // ويحجز نص جيجا وقت ما الموديل شغال. بنبنيه هنا في الخلفية بعد ما الهب يقوم،
   // وبحد أدنى للذاكرة الفاضية، وبإعادة محاولة لو الذاكرة كانت مشغولة.
+  // الفهرس: جوه الهب زي ما كان، أو في عملية منفصلة لما LEGALAI_CORPUS_CHILD=1.
+  // في الحالتين اللي بيتكتب في crash.log واحد، والفرق إن موت العملية المنفصلة
+  // بيسيب الهب واقف على رجله بدل ما يوقّع البرنامج كله.
   const scheduleCorpusWarm = (round = 1) => {
-    if (corpusWarmState().loaded) return;
+    if (!corpusChildEnabled() && corpusWarmState().loaded) return;
+    if (corpusChildEnabled()) {
+      const script = corpusChildScriptPath(String(process.env.LEGALAI_WEB_DIR || ''));
+      void warmCorpusInChild(script, (line) => crashLog.appendCrash(DATA_DIR, 'hub', `corpus child: ${line}`))
+        .then((warm) => {
+          if (warm.ok) {
+            crashLog.appendCrash(DATA_DIR, 'hub', `assistant corpus index ready in child: ${warm.documents} documents in ${warm.ms}ms`);
+            return;
+          }
+          crashLog.appendCrash(DATA_DIR, 'hub', `assistant corpus index deferred in child (round ${round}): ${warm.error}`);
+          if (round < 30) setTimeout(() => scheduleCorpusWarm(round + 1), 60 * 1000);
+        })
+        .catch((err: any) => {
+          crashLog.appendCrash(DATA_DIR, 'hub', `assistant corpus child failed (round ${round}): ${String(err?.message || err)}`);
+          if (round < 30) setTimeout(() => scheduleCorpusWarm(round + 1), 60 * 1000);
+        });
+      return;
+    }
     const warm = warmCorpus();
     if (warm.ok) {
       crashLog.appendCrash(DATA_DIR, 'hub', `assistant corpus index ready: ${warm.documents} documents in ${warm.ms}ms`);
