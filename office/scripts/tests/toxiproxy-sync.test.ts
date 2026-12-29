@@ -73,6 +73,7 @@ const main = async () => {
 
   const notices: string[] = [];
   const states: string[] = [];
+  const recoveredFlags: boolean[] = [];
   const client: Socket = connectClient(`http://127.0.0.1:${listen}`, {
     path: '/socket.io',
     transports: ['websocket'],
@@ -83,7 +84,7 @@ const main = async () => {
     reconnectionAttempts: Infinity,
   });
   client.on('sync:changed', (notice: any) => notices.push(String(notice?.at || '')));
-  client.on('connect', () => states.push('connected'));
+  client.on('connect', () => { states.push('connected'); recoveredFlags.push(Boolean((client as any).recovered)); });
   client.on('disconnect', () => states.push('disconnected'));
 
   /** تعديل بيتكتب على الهب مباشرة (زي جهاز المكتب) — مش من التليفون. */
@@ -120,22 +121,36 @@ const main = async () => {
     check(client.connected, 'الاتصال فضل قايم تحت التأخير');
     await tox('DELETE', `/proxies/${PROXY}/toxics/lag`);
 
-    // ── ٢) قطع مفاجئ في نص الشغل ─────────────────────────────────
+    // ── ٢) قطع مفاجئ قصير في نص الشغل ───────────────────────────
+    // reset_peer في toxiproxy بيأثر على الاتصالات الجديدة، مش على سوكيت شغال،
+    // فالقطع الحقيقي هنا هو إقفال البروكسي لجزء من الثانية — ده اللي بيحصل
+    // لما الشبكة تقع فجأة وترجع.
     states.length = 0;
-    await tox('POST', `/proxies/${PROXY}/toxics`, { name: 'rst', type: 'reset_peer', attributes: { timeout: 0 } });
-    await sleep(800);
-    check(states.includes('disconnected'), 'القطع اتفهم: العميل سجّل انقطاع', states.join(','));
-    await tox('DELETE', `/proxies/${PROXY}/toxics/rst`);
-    let reconnected = false;
+    recoveredFlags.length = 0;
+    await tox('POST', `/proxies/${PROXY}`, { enabled: false });
+    let cutSeen = false;
+    try {
+      await waitFor<void>((resolve) => {
+        const timer = setInterval(() => {
+          if (!client.connected) { clearInterval(timer); resolve(); }
+        }, 50);
+      }, 5000, 'القطع ما اتفهمش');
+      cutSeen = true;
+    } catch { cutSeen = false; }
+    check(cutSeen, 'القطع اتفهم: العميل سجّل انقطاع', states.join(','));
+    await tox('POST', `/proxies/${PROXY}`, { enabled: true });
+    let back = false;
     try {
       await waitFor<void>((resolve) => {
         const timer = setInterval(() => {
           if (client.connected) { clearInterval(timer); resolve(); }
         }, 100);
       }, 15000, 'العميل ما رجعش');
-      reconnected = true;
-    } catch { reconnected = false; }
-    check(reconnected, 'العميل رجع يتصل لوحده بعد القطع');
+      back = true;
+    } catch { back = false; }
+    check(back, 'العميل رجع يتصل لوحده بعد القطع');
+    check(recoveredFlags.includes(true), 'الاسترجاع شغال: الرسايل الفايتة بتتعوّض', recoveredFlags.join(','));
+    await sleep(500);
 
     // ── ٣) قطع كامل + تعديلات بتتكتب في الوقت الضايع ─────────────
     notices.length = 0;
