@@ -604,6 +604,50 @@ fn is_secret(value: &str) -> bool {
     value.len() == 48 && value.chars().all(|c| c.is_ascii_hexdigit())
 }
 
+/// سر واجهة المكتب: Windows Credential Manager هو المصدر الأول، والملف على
+/// القرص بديل بس. السر لازم يكون موجود قبل ما النافذة تتفتح وقبل ما الهب يقوم،
+/// وإلا الهب بيرفض كل طلب مكتب (السر مش متاح) والواجهة تقعد على «بيفتح».
+const UI_SECRET_SERVICE: &str = "Mohamoun";
+
+fn random_hex_secret() -> String {
+    let mut buf = [0u8; 24];
+    let _ = getrandom::getrandom(&mut buf);
+    buf.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[cfg(windows)]
+fn credential_secret(account: &str) -> Result<String, String> {
+    let entry = keyring::Entry::new(UI_SECRET_SERVICE, account).map_err(|e| e.to_string())?;
+    match entry.get_password() {
+        Ok(value) if is_secret(&value) => Ok(value),
+        _ => {
+            let fresh = random_hex_secret();
+            entry.set_password(&fresh).map_err(|e| e.to_string())?;
+            Ok(fresh)
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn credential_secret(_account: &str) -> Result<String, String> {
+    Err("credential store is wired for windows only".to_string())
+}
+
+/// السر + مصدره (بيتكتب في hub.log عشان يبان أي طريق اتاخد).
+fn office_ui_secret(dir: &Path, account: &str) -> (String, &'static str) {
+    if let Ok(value) = credential_secret(account) {
+        let _ = std::fs::write(dir.join(".office_ui_secret"), &value);
+        return (value, "credential-store");
+    }
+    let existing = office_secret_wait(dir, 2);
+    if !existing.is_empty() {
+        return (existing, "file");
+    }
+    let fresh = random_hex_secret();
+    let _ = std::fs::write(dir.join(".office_ui_secret"), &fresh);
+    (fresh, "file-generated")
+}
+
 fn office_secret_wait(dir: &Path, secs: u64) -> String {
     let file = dir.join(".office_ui_secret");
     let started = Instant::now();
@@ -2371,11 +2415,16 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
             append_hub_log(&dir, &format!("stale hub on port {} could not be killed — the hub will move to a free port", office.port));
         }
     }
+    // السر قبل أي عملية: القشرة بتجيبه من مخزن بيانات الاعتماد (أو تعمل واحد)
+    // وتبعته للهب في البيئة، والهب بيحكم بيه على كل طلب مكتب.
+    let (ui_secret, ui_secret_source) = office_ui_secret(&dir, &office.key);
+    append_hub_log(&dir, &format!("office UI secret source: {ui_secret_source}"));
     let mut cmd = Command::new(node);
     cmd.arg(server).current_dir(&dir);
     // اسم المكتب والمنفذ من إعداد صاحب المكتب، مش قيم متحوّلة في البناء.
     cmd.env("LEGALAI_OFFICE_NAME", &office.name);
     cmd.env("LEGALAI_OFFICE_KEY", &office.key);
+    cmd.env("LEGALAI_OFFICE_UI_SECRET", &ui_secret);
     // المخزن مقفول على القرص بمفتاح ويندوز: الهب ما يفتحش مخزن مكشوف.
     // نتيجة مفتاح القفل بتتكتب في سجل المكاتب (المسار الثابت) قبل أي حاجة،
     // عشان لو القفل هو اللي منع الهب يبان السبب في أول ملف بنبص عليه.

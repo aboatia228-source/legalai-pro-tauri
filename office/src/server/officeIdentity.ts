@@ -70,15 +70,24 @@ export function ensureOfficeDevice(options: {
   store: any;
   officeName?: string;
   storeKeyHex?: string;
+  /** سر واجهة المكتب اللي القشرة جابته من مخزن بيانات الاعتماد في ويندوز. */
+  uiSecret?: string;
   now?: () => string;
 }): OfficeIdentityResult {
   const dataDir = String(options.dataDir || '');
   const now = options.now || (() => new Date().toISOString());
   const store = options.store || {};
   const existingRecord = (store as any).officeDevice;
+  // السر اللي القشرة بتبعته (Windows Credential Manager) هو المصدر الأول:
+  // ملف على القرص ممكن يكون ضايع أو مختلف، وساعتها الهب بيحكم على الطلبات بسر
+  // غير اللي القشرة بتبعته فبيرفض كل حاجة — وده اللي كان بيقفل شاشة التشغيل.
+  const shellSecret = String(options.uiSecret || '').trim();
+  const shellSecretOk = /^[a-f0-9]{48}$/.test(shellSecret);
   if (isRecord(existingRecord)) {
-    let secret = '';
-    try { secret = String(fs.readFileSync(secretFile(dataDir), 'utf8')).trim(); } catch { /* مش موجود */ }
+    let secret = shellSecretOk ? shellSecret : '';
+    if (!secret) {
+      try { secret = String(fs.readFileSync(secretFile(dataDir), 'utf8')).trim(); } catch { /* مش موجود */ }
+    }
     // السجل موجود والسر ضاع (تثبيت جديد حافظ السجل وحده، أو ملف السر اتمسح):
     // بنعمل سر جديد ونحدّث بصمته في السجل. قبل كده كان بيرجع
     // office_secret_missing للأبد: الهب ما بيديش سر، والقشرة ما بتقدرش تثبت
@@ -101,6 +110,17 @@ export function ensureOfficeDevice(options: {
       return { record: rotatedRecord, secret: rotated, adoptedSecret: false, created: false, error: '' };
     }
     if (officeSecretHash(secret) !== existingRecord.secretHash) {
+      // سر القشرة مش مطابق للسجل: القشرة هي المرجع (المستخدم هو صاحب المكتب)،
+      // فبنسجّل بصمتها بدل ما نرفض ونقفل البرنامج.
+      if (shellSecretOk) {
+        const adopted: OfficeDeviceRecord = { ...existingRecord, secretHash: officeSecretHash(secret), secretRotatedAt: now() };
+        (store as any).officeDevice = adopted;
+        try {
+          fs.mkdirSync(dataDir, { recursive: true });
+          fs.writeFileSync(secretFile(dataDir), secret, { mode: 0o600 });
+        } catch { /* القرص مش قابل للكتابة: القشرة عندها السر */ }
+        return { record: adopted, secret, adoptedSecret: true, created: false, error: '' };
+      }
       return { record: existingRecord, secret, adoptedSecret: false, created: false, error: 'office_identity_mismatch' };
     }
     // السجل سليم والسر مطابق. علامة الاكتمال بتتكتب مع السجل، ولو ضاعت (كتابة
@@ -145,12 +165,14 @@ export function ensureOfficeDevice(options: {
     }
   }
   try {
-    let secret = '';
-    let adoptedSecret = false;
-    try {
-      const onDisk = String(fs.readFileSync(secretFile(dataDir), 'utf8')).trim();
-      if (/^[a-f0-9]{48}$/.test(onDisk)) { secret = onDisk; adoptedSecret = true; }
-    } catch { /* أول مرة */ }
+    let secret = shellSecretOk ? shellSecret : '';
+    let adoptedSecret = shellSecretOk;
+    if (!secret) {
+      try {
+        const onDisk = String(fs.readFileSync(secretFile(dataDir), 'utf8')).trim();
+        if (/^[a-f0-9]{48}$/.test(onDisk)) { secret = onDisk; adoptedSecret = true; }
+      } catch { /* أول مرة */ }
+    }
     if (!secret) {
       secret = crypto.randomBytes(24).toString('hex');
       fs.writeFileSync(secretFile(dataDir), secret, { mode: 0o600 });

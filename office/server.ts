@@ -731,6 +731,15 @@ async function startServer() {
   const officeUiSecret = (): string | null => {
     // مفعّل دايمًا: هوية المكتب محتاجة سر محلي أو كوكي جلسة محلي.
     if (officeUiSecretCache !== undefined) return officeUiSecretCache;
+    // مصدر واحد للسر: القشرة بتقراه من Windows Credential Manager وتبعته هنا.
+    // الملف بديل بس لما المخزن مش متاح. قبل كده كان في قارئين للسر (ده وواحد في
+    // officeIdentity)، ولو اختلفوا الهب بيرفض كل طلب مكتب بحجة إن السر مش متاح،
+    // والواجهة تقعد على «بيفتح» للأبد وهو شغال.
+    const fromShell = String(process.env.LEGALAI_OFFICE_UI_SECRET || '').trim();
+    if (/^[a-f0-9]{48}$/.test(fromShell)) {
+      officeUiSecretCache = fromShell;
+      return fromShell;
+    }
     try {
       const fs = require('fs');
       const path = require('path');
@@ -3212,6 +3221,7 @@ async function startServer() {
       store: ensureStoreInitialized(),
       officeName: String((ensureStoreInitialized() as any)?.meshConfig?.officeName || ''),
       storeKeyHex: String(process.env.LEGALAI_STORE_KEY || ''),
+      uiSecret: String(process.env.LEGALAI_OFFICE_UI_SECRET || ''),
     });
     if (officeIdentity.created) {
       persistOfficeDbStoreSync();

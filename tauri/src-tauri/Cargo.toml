@@ -14,3 +14,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 getrandom = "0.2"
+
+# سر واجهة المكتب في مخزن بيانات الاعتماد في ويندوز (التوصية الرسمية بدل
+# stronghold المهجور). الملف على القرص بقى بديل بس.
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
