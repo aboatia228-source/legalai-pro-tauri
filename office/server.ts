@@ -930,6 +930,10 @@ async function startServer() {
   // الهدف: أي وقوع في البرنامج يبقى له أثر مكتوب — الشاشة اللي كان عليها،
   // والخطأ نفسه، في نفس ملف الأعطال اللي الهب والغلاف بيكتبوا فيه.
   app.post('/api/client-error', (req, res) => {
+    // سجل الأعطال بيانات تشغيل داخلية للجهاز: مش مفتوح لهوية مجهولة على الشبكة.
+    if (!isOfficeUiRequest(req)) {
+      return res.status(403).json({ success: false, error: 'OFFICE_UI_ONLY', message: 'سجل الأعطال متاح لواجهة المكتب على الجهاز نفسه بس.' });
+    }
     const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
     const body = (req.body || {}) as any;
     const screen = String(body.screen || '').slice(0, 120);
@@ -966,6 +970,11 @@ async function startServer() {
 
   // آخر سطور سجل الأعطال — للعرض في شاشة حالة المكتب وللإرسال.
   app.get('/api/crash-log', (req, res) => {
+    // قراءة السجل مسموحة للجهاز الموثق كمان (عشان يبعته من التليفون)، وممنوعة
+    // على أي طلب مجهول من الشبكة.
+    if (!isOfficeUiRequest(req) && !hubActorOf(req).profile) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'قراءة سجل الأعطال للجهاز الموثق أو واجهة المكتب.' });
+    }
     const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
     const lines = Math.min(500, Math.max(20, Number(req.query.lines) || 120));
     return res.json({ success: true, path: crashLog.crashLogPath(dir), text: crashLog.readCrash(dir, lines) });

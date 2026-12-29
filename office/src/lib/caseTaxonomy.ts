@@ -17,7 +17,7 @@ export interface CaseSection {
 }
 
 export const CASE_SECTIONS: readonly CaseSection[] = [
-  { key: 'criminal', label: 'جنائي', kinds: ['جنايات', 'جنح', 'جنح طفل', 'مخالفات', 'مرور'] },
+  { key: 'criminal', label: 'جنائي', kinds: ['جنح', 'إداري', 'جنح طفل', 'مرور', 'مخالفات', 'جنايات'] },
   { key: 'civil', label: 'مدني', kinds: ['كلي', 'جزئي', 'تعويضات', 'عمالية', 'مستعجل'] },
   { key: 'family', label: 'أسرة', kinds: ['نفس', 'ولاية على المال', 'وراثات', 'أمر على عريضة'] },
   { key: 'state_council', label: 'مجلس الدولة', kinds: ['قضاء إداري', 'الإدارية العليا', 'المحاكم الإدارية', 'المحاكم التأديبية'] },
