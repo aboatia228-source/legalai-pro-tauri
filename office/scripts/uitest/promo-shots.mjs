@@ -10,7 +10,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
-import { makeSeed, startSeededOffice, sleep } from './harness.mjs';
+import { makeSeed, startSeededOffice, pairDevice, sleep } from './harness.mjs';
 
 const OUT = process.env.PROMO_OUT || path.resolve('promo-shots');
 fs.mkdirSync(OUT, { recursive: true });
@@ -110,7 +110,11 @@ try {
   // ── ٢) التليفون: ١٠٨٠×٢٤٠٠ ────────────────────────────────────
   // نفس مسار اختبارات التليفون: التوكن بيتحط في addInitScript قبل أي سكربت،
   // والصفحة بتفتح بـ?phone=1 عشان تاخد واجهة التليفون.
-  const token = mint({ deviceId: 'ph_promo', uid: 'u_promo', role: 'general_manager' });
+  // الربط الحقيقي: المكتب بيولّد رمز، والجهاز بيتحوّل لتوكن مربوط — نفس مسار
+  // التليفون الحقيقي، مش توكن مصنوع بإيدنا.
+  const paired = await pairDevice(office, { uid: 'u_promo', role: 'general_manager', deviceId: 'ph_promo' });
+  console.log('PAIR', paired.pairStatus, paired.pairError || 'ok');
+  const token = paired.token;
   const phoneCtx = await browser.newContext({
     viewport: { width: 360, height: 800 },
     deviceScaleFactor: 3,
