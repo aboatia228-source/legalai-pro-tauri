@@ -83,6 +83,13 @@ export const CalendarSessionsTab: React.FC<Props> = ({
   const initialTodayStr = getTodayDateStr();
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
+  // التاريخ بيتعرض بالعربي بدل ISO: «2026-12-29» في سياق RTL بيتقلب بصريًا
+  // لـ«29 -12-2026» بفراغ غريب (اتشاف في لقطة شاشة الرول على التليفون).
+  const arabicDay = (iso: string) => {
+    const time = Date.parse(`${String(iso || '').slice(0, 10)}T00:00:00`);
+    if (!Number.isFinite(time)) return String(iso || '');
+    return new Date(time).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+  };
   const [selectedDate, setSelectedDate] = useState<string>(initialSelectedDate || initialTodayStr);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(initialSessionId || null);
@@ -560,7 +567,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
             <div>
               <h4 className="text-sm font-bold text-slate-100 flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-amber-400" />
-                <span>رول ومواعيد يوم: {selectedDate}</span>
+                <span>رول ومواعيد يوم: <span dir="rtl">{arabicDay(selectedDate)}</span></span>
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                 إجمالي: {selectedDaySessions.length} جلسات رول، و {selectedDayExecutions.length} إعلانات/خبراء
