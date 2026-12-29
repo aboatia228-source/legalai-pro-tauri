@@ -108,7 +108,9 @@ async function shootAll(page, prefix, startIndex) {
         const wanted = clean(text);
         const inBar = nodes.filter((el) => el.closest('.app-bottombar, nav, [role="navigation"]'));
         const pool = inBar.length ? inBar : nodes;
-        const target = pool.find((el) => clean(el.textContent).startsWith(wanted));
+        // رقم الإشعار بيطلع قبل الاسم في RTL («3الرول»)، فبنقارن بالاحتواء.
+        const matches = pool.filter((el) => clean(el.textContent).includes(wanted));
+        const target = matches.sort((a, b) => clean(a.textContent).length - clean(b.textContent).length)[0];
         if (target) { target.click(); return { ok: true }; }
         return { ok: false, labels: pool.map((el) => (el.textContent || '').trim()).filter(Boolean).slice(0, 20) };
       }, label);
