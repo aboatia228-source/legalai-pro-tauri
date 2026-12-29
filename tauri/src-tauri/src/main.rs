@@ -6,7 +6,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU16, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{mpsc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem};
@@ -205,6 +205,8 @@ fn resolve_electron_script(app: &tauri::AppHandle, name: &str) -> Option<PathBuf
 ///  3. الاستبدال نفسه ذرّي في السكربت (رينيم مجلد كامل)، فمفيش لحظة يكون
 ///     فيها المخزن نصّه من النسخة ونصّه من الحالي.
 fn stop_hub_for_restore(app: &tauri::AppHandle, port: u16) -> Result<(), String> {
+    // قتل مقصود: المشرف ما يصحّيش الهب وهو إحنا بنستبدل المخزن.
+    HUB_SHUTDOWN.store(true, Ordering::SeqCst);
     if let Some(state) = app.try_state::<HubProcess>() {
         if let Ok(mut slot) = state.0.lock() {
             if let Some(mut child) = slot.take() {
@@ -1598,6 +1600,16 @@ fn launch_office(app: &tauri::AppHandle, office: &Office, mint_identity: bool) -
             *slot = Some(child);
         }
     }
+    // من هنا الخدمة بقت مسؤولية المشرف: لو العملية وقعت، ترجع لوحدها.
+    supervise_hub(
+        app.clone(),
+        HubSpec {
+            dir: office.dir.clone(),
+            name: office.name.clone(),
+            key: office.key.clone(),
+            port: office.port,
+        },
+    );
     if mint_identity {
         mint_office_identity(office.port, &office.dir);
     }
@@ -2412,6 +2424,216 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
     Some((child, ready_rx))
 }
 
+// ─── مشرف الهب (docs/specs/hub-supervisor.md) ───────────────────────────────
+// العيب المقاس: الهب بيتشغّل مرة واحدة، ولو وقع والسيرفر شغال، خدمة المكتب
+// تفضل واقعة لحد ما المستخدم يقفل البرنامج ويفتحه. المشرف ده بيراقب العملية
+// كل ثانية، ويقوّمها بسقف محدد، وبيكتب كل محاولة في hub.log بنفس الصيغة اللي
+// شاشة التشخيص بتقراها.
+
+/// مفتاح الإيقاف المقصود: بيتحط قبل أي قتل مقصود للهب (استعادة، خروج)،
+/// فالمشرف ما يصحّيش العملية من تاني.
+static HUB_SHUTDOWN: AtomicBool = AtomicBool::new(false);
+/// المشرف بيتشغّل مرة واحدة بس في عمر العملية.
+static HUB_SUPERVISOR_STARTED: AtomicBool = AtomicBool::new(false);
+const HUB_RESTART_CAP: usize = 5;
+const HUB_RESTART_WINDOW: Duration = Duration::from_secs(300);
+const HUB_STABLE_RESET: Duration = Duration::from_secs(60);
+
+/// اللي start_hub محتاجه عشان يقدر يعيد التشغيل من غير ما يبقى معاه `Office`.
+#[derive(Clone)]
+struct HubSpec {
+    dir: PathBuf,
+    name: String,
+    key: String,
+    port: u16,
+}
+
+/// تأخير المحاولة: 250ms، 1s، وبعد كده 2s لكل محاولة (سقف 5 محاولات).
+fn hub_restart_delay(attempt: usize) -> Duration {
+    match attempt {
+        0 | 1 => Duration::from_millis(250),
+        2 => Duration::from_millis(1000),
+        _ => Duration::from_millis(2000),
+    }
+}
+
+fn supervise_hub(app: tauri::AppHandle, spec: HubSpec) {
+    if HUB_SUPERVISOR_STARTED.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(move || {
+        let mut attempts: Vec<Instant> = Vec::new();
+        let mut health_fails: u32 = 0;
+        let mut up_since = Instant::now();
+        let mut last_probe = Instant::now();
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            if HUB_SHUTDOWN.load(Ordering::SeqCst) {
+                return;
+            }
+            // الحالة: العملية لسه شغالة ولا خلصت؟
+            let exited: Option<String> = {
+                let Some(state) = app.try_state::<HubProcess>() else { return };
+                let Ok(mut slot) = state.0.lock() else { return };
+                match slot.as_mut() {
+                    None => return,
+                    Some(child) => match child.try_wait() {
+                        Ok(Some(status)) => Some(status.to_string()),
+                        Ok(None) => None,
+                        Err(err) => {
+                            append_hub_log(
+                                &spec.dir,
+                                &format!("hub supervisor stopped watching: {err}"),
+                            );
+                            return;
+                        }
+                    },
+                }
+            };
+
+            if let Some(status) = exited {
+                if let Some(state) = app.try_state::<HubProcess>() {
+                    if let Ok(mut slot) = state.0.lock() {
+                        *slot = None;
+                    }
+                }
+                append_crash(&spec.dir, "hub", &format!("hub exited ({status})"));
+                attempts.retain(|t| t.elapsed() < HUB_RESTART_WINDOW);
+                if attempts.len() >= HUB_RESTART_CAP {
+                    append_hub_log(
+                        &spec.dir,
+                        &format!(
+                            "hub restart cap reached ({HUB_RESTART_CAP} in {}s) — not restarting",
+                            HUB_RESTART_WINDOW.as_secs()
+                        ),
+                    );
+                    notify_hub_down(&app, &spec);
+                    return;
+                }
+                attempts.push(Instant::now());
+                let attempt = attempts.len();
+                let delay = hub_restart_delay(attempt);
+                append_hub_log(
+                    &spec.dir,
+                    &format!(
+                        "hub exited ({status}); restart attempt {attempt}/{HUB_RESTART_CAP} in {}ms",
+                        delay.as_millis()
+                    ),
+                );
+                std::thread::sleep(delay);
+                if HUB_SHUTDOWN.load(Ordering::SeqCst) {
+                    return;
+                }
+                let office = Office {
+                    key: spec.key.clone(),
+                    dir: spec.dir.clone(),
+                    name: spec.name.clone(),
+                    port: spec.port,
+                    profile: serde_json::Value::Null,
+                };
+                match start_hub(&app, &office) {
+                    Some((child, _ready)) => {
+                        if let Some(state) = app.try_state::<HubProcess>() {
+                            if let Ok(mut slot) = state.0.lock() {
+                                *slot = Some(child);
+                            }
+                        }
+                        let listening = wait_port_open(spec.port, 10);
+                        append_hub_log(
+                            &spec.dir,
+                            &format!("hub restart attempt {attempt} — listening {listening}"),
+                        );
+                        up_since = Instant::now();
+                        health_fails = 0;
+                        last_probe = Instant::now();
+                    }
+                    None => {
+                        append_hub_log(
+                            &spec.dir,
+                            &format!("hub restart attempt {attempt} failed to spawn"),
+                        );
+                    }
+                }
+                continue;
+            }
+
+            // العملية شغالة: عدّاد الاستقرار، وبعدها فحص الصحة.
+            if !attempts.is_empty() && up_since.elapsed() >= HUB_STABLE_RESET {
+                attempts.clear();
+                up_since = Instant::now();
+                append_hub_log(&spec.dir, "hub stayed up 60s — restart counter reset");
+            }
+            if last_probe.elapsed() >= Duration::from_secs(10) {
+                last_probe = Instant::now();
+                let healthy = hub_health_body(spec.port, 2)
+                    .map(|body| body.contains("\"ok\""))
+                    .unwrap_or(false);
+                if healthy {
+                    health_fails = 0;
+                } else {
+                    health_fails += 1;
+                    append_hub_log(
+                        &spec.dir,
+                        &format!("hub health probe failed ({health_fails}/3)"),
+                    );
+                    if health_fails >= 3 {
+                        append_hub_log(
+                            &spec.dir,
+                            "hub alive but not answering health 3 times — killing it so it can be restarted",
+                        );
+                        if let Some(state) = app.try_state::<HubProcess>() {
+                            if let Ok(mut slot) = state.0.lock() {
+                                if let Some(mut child) = slot.take() {
+                                    let _ = child.kill();
+                                    let _ = child.wait();
+                                }
+                            }
+                        }
+                        health_fails = 0;
+                    }
+                }
+            }
+        }
+    });
+}
+
+/// السقف اتضرب: المستخدم لازم يعرف، مش يتساب قدام شاشة مش واصلة.
+fn notify_hub_down(app: &tauri::AppHandle, spec: &HubSpec) {
+    use tauri_plugin_dialog::DialogExt;
+    let tail = read_crash_tail(&spec.dir, 3);
+    let msg = format!(
+        "خدمة المكتب وقفت {HUB_RESTART_CAP} مرات في 5 دقايق، والبرنامج وقف محاولات إعادة التشغيل.\n\nآخر سطور من سجل الأعطال:\n{tail}\n\nافتح «الربط والمزامنة» وابعت ملف التشخيص."
+    );
+    let _ = std::fs::write(spec.dir.join(".hub_supervisor_alert"), msg.as_bytes());
+    append_crash(&spec.dir, "hub", "hub supervisor gave up after 5 restarts");
+    app.dialog()
+        .message(msg)
+        .title("خدمة المكتب واقفة")
+        .kind(tauri_plugin_dialog::MessageDialogKind::Error)
+        .show(|_| {});
+}
+
+#[cfg(test)]
+mod supervisor_tests {
+    use super::*;
+
+    #[test]
+    fn backoff_grows_and_then_holds() {
+        assert_eq!(hub_restart_delay(1).as_millis(), 250);
+        assert_eq!(hub_restart_delay(2).as_millis(), 1000);
+        assert_eq!(hub_restart_delay(3).as_millis(), 2000);
+        assert_eq!(hub_restart_delay(5).as_millis(), 2000);
+    }
+
+    #[test]
+    fn cap_is_five_attempts_inside_the_window() {
+        assert_eq!(HUB_RESTART_CAP, 5);
+        assert_eq!(HUB_RESTART_WINDOW.as_secs(), 300);
+        assert!(HUB_STABLE_RESET < HUB_RESTART_WINDOW);
+    }
+}
+
+
 /// نفس مقاس نافذة إلكترون (1360x860)، ومقصوص على مساحة الشاشة الفعلية:
 /// نافذة أكبر من الشاشة بتخفي الشريط السفلي (العدادات وسطر المكتب الرئيسي)
 /// واللي بيشوفها المستخدم كأنها «مش موجودة».
@@ -2761,6 +2983,8 @@ fn main() {
         .expect("failed to build the Tauri app")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                // البرنامج بيتقفل: مفيش إعادة تشغيل للهب بعد كده.
+                HUB_SHUTDOWN.store(true, Ordering::SeqCst);
                 if let Some(state) = app.try_state::<HubProcess>() {
                     if let Ok(mut slot) = state.0.lock() {
                         if let Some(mut child) = slot.take() {
