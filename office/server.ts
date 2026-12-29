@@ -75,6 +75,7 @@ import {
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { warmCorpus, corpusWarmState } from './src/lib/judicial/assistantCorpus';
 import { corpusChildEnabled, warmCorpusInChild, corpusChildScriptPath, corpusChildStats } from './src/server/corpusService';
+import { bindWithFallback } from './src/server/bindWithFallback';
 import { scanClientRoot, scanClientDir, buildDriftReport } from './server/folderTree';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview, diffRowFields, sameSourceRows } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
@@ -296,6 +297,8 @@ async function startServer() {
   // بيرد ما بيشتغلش خالص. هو نفسه مش بيمسك المسار، بيسجّل استماع على نجاحه بس.
   watchHttpSync(app);
   const PORT = Number(process.env.PORT) || 3000;
+  // المنفذ اللي الهب سمع عليه فعلًا (ممكن يكون غير المطلوب لو كان محجوز).
+  let hubBoundPort = 0;
   // آخر نتيجة حفظ: مكانها هنا (مش جنب دوال الحفظ) لأن إقلاع هوية المكتب
   // و/api/health بيقروها قبل ما كود الحفظ يتحمّل — و`let` متأخر بيرمي
   // ReferenceError في أول تشغيل على جهاز جديد، فالهوية ما بتتقريش أصلاً.
@@ -329,23 +332,9 @@ async function startServer() {
   // مصدر واحد للمنفذ: ملف الإعداد ports.json في مجلد البيانات. لو مش موجود
   // (زي جهاز المستخدم النهاردة) بنكتبه بالقيمة الفعلية اللي الهب اشتغل عليها،
   // عشان شاشة الإعدادات تعرض رقم حقيقي مش رقم مخترع في مكان تاني.
-  try {
-    const portsFile = path.join(DATA_DIR, 'ports.json');
-    let cfg: any = {};
-    try {
-      if (fs.existsSync(portsFile)) cfg = JSON.parse(fs.readFileSync(portsFile, 'utf-8')) || {};
-    } catch {
-      cfg = {};
-    }
-    if (Number(cfg.hub) !== PORT) {
-      cfg.hub = PORT;
-      if (!Number(cfg.ui)) cfg.ui = PORT + 1;
-      fs.writeFileSync(portsFile, JSON.stringify(cfg, null, 2));
-      console.log('[hub] ports.json written', JSON.stringify({ hub: cfg.hub, ui: cfg.ui }));
-    }
-  } catch (err) {
-    console.warn('[hub] could not persist ports.json:', String(err));
-  }
+  // ports.json بيتكتب بعد الربط الناجح (persistBoundPort تحت)، مش هنا: الملف
+  // لازم يقول المنفذ اللي الهب سمع عليه فعلًا. كتابته بالمنفذ المطلوب قبل الربط
+  // كانت بتخلي القشرة تتبع منفذ محجوز وميت.
 
   // ---------- CORS: التطبيق على الهاتف يعمل من أصل مختلف عن المكتب ----------
   // الواجهة داخل الـ WebView تُحمَّل من http://localhost، والمكتب على
@@ -1775,6 +1764,7 @@ async function startServer() {
       ready,
       phase,
       reason,
+      port: hubBoundPort,
       store: storeState,
       identity: identityState,
       address: addressState,
@@ -9540,15 +9530,59 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
 
   try { loadTransferIndex(); } catch { /* فهرس مش متاح */ }
 
+  // المنفذ المطلوب مش مضمون: ممكن يكون محجوز بهب من نسخة قديمة لسه شغال، أو
+  // بعملية تانية. قبل كده كان الهب يطبع «loopback listen failed: EADDRINUSE»
+  // ويفضل حي من غير ما يسمع، والواجهة تفصل تفضل على «جهاز المكتب بيفتح» للأبد
+  // (وده اللي وقف 1.1.22 عند المستخدم). دلوقتي بندور على أول منفذ فاضي وبنكتب
+  // اللي سمعنا عليه فعلًا في ports.json، والقشرة بتقراه وتتبع البروكسي عليه.
+  const persistBoundPort = (bound: number) => {
+    try {
+      const portsFile = path.join(DATA_DIR, 'ports.json');
+      let cfg: any = {};
+      try { if (fs.existsSync(portsFile)) cfg = JSON.parse(fs.readFileSync(portsFile, 'utf-8')) || {}; } catch { cfg = {}; }
+      if (Number(cfg.hub) !== bound) {
+        cfg.hub = bound;
+        cfg.ui = bound + 1;
+        fs.writeFileSync(portsFile, JSON.stringify(cfg, null, 2));
+        console.log('[hub] ports.json written', JSON.stringify({ hub: cfg.hub, ui: cfg.ui }));
+      }
+    } catch (err) {
+      console.warn('[hub] could not persist ports.json:', String(err));
+    }
+  };
+
+  const startLan = (port: number) => {
+    if (!plan.addrs.length) { console.warn(`[server] ${plan.note}`); return; }
+    const primary = plan.addrs[0];
+    httpServer.listen(port, primary, () => {
+      hubBindState = { ...hubBindState, listening: ['127.0.0.1', primary] };
+      console.log(`Server listening on ${describe()}:${port} (listen=${hubBindState.address || 'all'})`);
+    });
+  };
+
   // loopback دايمًا. لو اخترنا 0.0.0.0 مش بنحتاجه (بيغطيه).
   if (!plan.addrs.includes('0.0.0.0')) {
-    loopbackServer.listen(LISTEN_PORT, '127.0.0.1', () => {
-      console.log(`Server running on http://127.0.0.1:${LISTEN_PORT} (office loopback)`);
+    bindWithFallback({
+      server: loopbackServer,
+      startPort: LISTEN_PORT,
+      host: '127.0.0.1',
+      onBound: (actual) => {
+        hubBoundPort = actual;
+        persistBoundPort(actual);
+        console.log(`Server running on http://127.0.0.1:${actual} (office loopback)`);
+        if (actual !== LISTEN_PORT) console.log(`[bind] listening on ${actual} instead of ${LISTEN_PORT} (port busy)`);
+        startLan(actual);
+      },
+      onFail: (err: any) => {
+        console.error('[server] loopback listen failed:', err?.code || err);
+        hubBindState = {
+          ...hubBindState,
+          note: `BIND_FAILED: ${err?.code || ''} ${String(err?.message || err)} — السيرفر على 127.0.0.1 بس.`,
+          listening: ['127.0.0.1'],
+        };
+      },
     });
-    loopbackServer.on('error', (err: any) => console.error('[server] loopback listen failed:', err?.code || err));
-  }
-
-  if (plan.addrs.length) {
+  } else if (plan.addrs.length) {
     const primary = plan.addrs[0];
     httpServer.listen(LISTEN_PORT, primary, () => {
       hubBindState = { ...hubBindState, listening: ['127.0.0.1', primary] };

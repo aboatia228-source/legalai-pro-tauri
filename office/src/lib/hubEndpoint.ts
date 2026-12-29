@@ -202,6 +202,21 @@ export async function loadOfficeUiSecret(): Promise<void> {
   officeUiSecretCache = '';
 }
 
+/**
+ * سر واجهة المكتب لو موجود، وإلا بيحاول يقراه تاني.
+ *
+ * العيب اللي اتصلح هنا: السر بيتقرا مرة واحدة عند أول رسم بميزانية 5 ثواني.
+ * على تثبيت جديد الملف لسه ما اتكتبش، فالسر يفضل فاضي طول الجلسة، وكل نداء
+ * /api/health من الواجهة بيرجع الرد العام {ok:true} من غير عقد الجاهزية —
+ * فبوابة المكتب تفضل على «بيفتح» للأبد والتطبيق شغال وراها. النداء ده بيخلي
+ * إعادة المحاولة تجيب السر من غير ما تحتاج إعادة تشغيل.
+ */
+export async function ensureOfficeUiSecret(): Promise<string> {
+  if (officeUiSecretCache) return officeUiSecretCache;
+  await loadOfficeUiSecret();
+  return officeUiSecretCache;
+}
+
 export function installHubFetchRewrite(): void {
   if (installed || typeof window === 'undefined' || typeof window.fetch !== 'function') return;
   installed = true;

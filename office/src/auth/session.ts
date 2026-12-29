@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
 import { hubBindLocalOwner, hubClaimOwner, hubHealth, hubHealthContract, hubWhoami } from './hubClient';
-import { getHubBaseUrl, isExplicitDeviceRuntime, isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
+import { getHubBaseUrl, isExplicitDeviceRuntime, isNativeShell, isOfficeHostEdition, ensureOfficeUiSecret } from '../lib/hubEndpoint';
 import { isDemoMode, demoProfile } from '../demo/demoMode';
 // موديول افتراضي: في نسخة الإصدار بيرجع null، فالمسار بيتشال من الحزمة.
 import { roleEntry } from 'virtual:legalai-test-role-entry';
@@ -245,7 +245,14 @@ export function useSession(): SessionController {
    * لوحده. مفيش أي طريق يودي المكتب على بوابة الأجهزة.
    */
   const refreshOffice = useCallback(async () => {
-    const contract = await hubHealthContract();
+    let contract = await hubHealthContract();
+    if (contract.ok && !contract.readiness) {
+      // الهب بيرد بالرد العام بس ({ok:true}) من غير عقد جاهزية: السر لسه ما
+      // اتقراش (تثبيت جديد) أو مش متاح للواجهة. بنحاول نقراه مرة تانية قبل ما
+      // نقول «لسه بيفتح» — وإلا الشاشة تقعد عليها للأبد والتطبيق شغال وراها.
+      await ensureOfficeUiSecret();
+      contract = await hubHealthContract();
+    }
     if (!contract.ok) {
       // الهب ما ردّش لسه. ده مش «المكتب غير متاح»: المكتب نفسه هو اللي بيفتح.
       setState({

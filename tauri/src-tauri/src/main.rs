@@ -1815,7 +1815,33 @@ fn hub_proxy(request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Ve
     }
     let stream = match TcpStream::connect(("127.0.0.1", port)) {
         Ok(s) => s,
-        Err(err) => return plain_response(502, &format!("hub unreachable: {err}")),
+        Err(err) => {
+            // الهب مش سامع على المنفذ. لو الواجهة بتسأل عن الصحة، بنرد بعقد جاهزية
+            // حقيقي فيه السبب بدل 502 نص: الشاشة ساعتها تقول «المنفذ N مفيهوش
+            // سامع — يمكن نسخة تانية ماسكة المنفذ» بدل «سيرفر المكتب ما ردّش لسه»
+            // للأبد من غير سبب (وده اللي خلّى 1.1.22 يبان كأنه معلّق).
+            if path.starts_with("/api/health") {
+                let body = serde_json::json!({
+                    "ok": true,
+                    "ready": {
+                        "ready": false,
+                        "phase": "preparing",
+                        "reason": format!(
+                            "سيرفر المكتب مش سامع على المنفذ {port} — يمكن نسخة تانية من البرنامج ماسكة المنفذ. البرنامج بيعيد المحاولة لوحده."
+                        ),
+                        "port": port
+                    }
+                })
+                .to_string();
+                return tauri::http::Response::builder()
+                    .status(200)
+                    .header("content-type", "application/json; charset=utf-8")
+                    .header("cache-control", "no-store")
+                    .body(body.into_bytes())
+                    .unwrap_or_else(|_| plain_response(503, "hub not ready"));
+            }
+            return plain_response(502, &format!("hub unreachable: {err}"));
+        }
     };
     let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
@@ -2332,6 +2358,19 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
         ),
     );
     append_hub_log(&dir, &format!("web dir {}", web_dir.display()));
+    // هب من نسخة سابقة (أو عملية علقت) ممكن يكون ماسك المنفذ. لو اللي على المنفذ
+    // هو هبنا، بنقفله قبل ما نبدأ: الهب الجديد ما يقدرش ياخد نفس المنفذ، ولو أخده
+    // على عنوان تاني الواجهة بتفضل على «بيفتح» للأبد — ده اللي وقف 1.1.22 عند
+    // المستخدم، وبيحصل مع كل مكتب بيحدّث والنسخة القديمة لسه شغالة في الخلفية.
+    if port_open(office.port) && hub_service_identity(office.port).is_some() {
+        append_hub_log(&dir, &format!("stale hub on port {} — terminating it before start", office.port));
+        if kill_port_holder(office.port) {
+            let closed = wait_port_closed(office.port, 5);
+            append_hub_log(&dir, &format!("stale hub killed on port {} (port closed: {})", office.port, closed));
+        } else {
+            append_hub_log(&dir, &format!("stale hub on port {} could not be killed — the hub will move to a free port", office.port));
+        }
+    }
     let mut cmd = Command::new(node);
     cmd.arg(server).current_dir(&dir);
     // اسم المكتب والمنفذ من إعداد صاحب المكتب، مش قيم متحوّلة في البناء.
@@ -2421,6 +2460,29 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
             }
         });
     }
+    // المنفذ الحقيقي: الهب بيدور على أول منفذ فاضي لو المطلوب كان محجوز، وبيعيد
+    // كتابة ports.json بعد الربط. البروكسي بيتبع الملف، مش نيّة الإقلاع.
+    {
+        let log_dir = dir.clone();
+        let asked = office.port;
+        std::thread::spawn(move || {
+            for _ in 0..60 {
+                if let Some(actual) = port_from_ports_file(&log_dir) {
+                    // بنثق في الملف بس لما المنفذ اللي فيه يكون فعلاً سامع:
+                    // ممكن الملف يكون من إقلاع قديم لسه ما اتكتبش فوقه.
+                    if port_open(actual) {
+                        if actual != asked {
+                            OFFICE_PORT.store(actual, Ordering::Relaxed);
+                            append_hub_log(&log_dir, &format!("hub port read back from ports.json: {actual} (asked {asked})"));
+                        }
+                        return;
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            append_hub_log(&log_dir, "hub port never appeared in ports.json (15s) — the screen will say the server did not answer");
+        });
+    }
     Some((child, ready_rx))
 }
 
@@ -2455,6 +2517,61 @@ fn hub_restart_delay(attempt: usize) -> Duration {
         2 => Duration::from_millis(1000),
         _ => Duration::from_millis(2000),
     }
+}
+
+/// مين ماسك المنفذ؟ بنقتله لما نتأكد إن اللي عليه هو هبنا (هوية الخدمة).
+/// بنستخدم أدوات النظام بدل أي مكتبة: netstat + taskkill على ويندوز، lsof + kill
+/// على غير ويندوز. بيرجع true لو بعت القتل.
+fn kill_port_holder(port: u16) -> bool {
+    #[cfg(windows)]
+    {
+        let out = std::process::Command::new("netstat").args(["-ano", "-p", "tcp"]).output();
+        let text = match out {
+            Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
+            Err(_) => return false,
+        };
+        let needle = format!(":{port} ");
+        let mut pid = String::new();
+        for line in text.lines() {
+            if line.contains(&needle) && line.contains("LISTENING") {
+                if let Some(last) = line.split_whitespace().last() {
+                    if last.chars().all(|c| c.is_ascii_digit()) && last != "0" {
+                        pid = last.to_string();
+                        break;
+                    }
+                }
+            }
+        }
+        if pid.is_empty() {
+            return false;
+        }
+        return std::process::Command::new("taskkill")
+            .args(["/PID", &pid, "/F"])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+    }
+    #[cfg(not(windows))]
+    {
+        let out = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(format!("lsof -ti tcp:{port} -sTCP:LISTEN | head -1"))
+            .output();
+        let pid = match out {
+            Ok(o) => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+            Err(_) => return false,
+        };
+        if pid.is_empty() {
+            return false;
+        }
+        return std::process::Command::new("kill")
+            .args(["-9", &pid])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+    }
+    #[allow(unreachable_code)]
+    false
 }
 
 /// بنستنى لحد ما البورت يتقفل (العملية القديمة سابت المقبض).
