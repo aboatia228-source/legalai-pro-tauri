@@ -187,6 +187,8 @@ html.theme-dark #app-main {
      المقاس وsafe-area على التليفون. الحشو السفلي للأرضية بيتحسب منهم. */
   /* شفافية شريط التنقل مستقلة عن البطاقات — مش مرتبطة بـ--card-alpha. */
   --bar-alpha: 0.72;
+  /* مقبض المفتاح (switch): أبيض على الثيم الغامق، من متغيّر عشان بوابة الألوان */
+  --toggle-knob: #ffffff;
   --card-alpha: 0;
   --glass-alpha: var(--card-alpha);
   --glass-alpha-secondary: 0;

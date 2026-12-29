@@ -234,7 +234,7 @@ function ProviderGroup(props: {
         >
           <span
             className="absolute rounded-full shadow transition-all"
-            style={{ width: 18, height: 18, top: 2, right: enabled ? 2 : 24, backgroundColor: '#ffffff' }}
+            style={{ width: 18, height: 18, top: 2, right: enabled ? 2 : 24, backgroundColor: 'var(--toggle-knob)' }}
           />
         </button>
       </div>
