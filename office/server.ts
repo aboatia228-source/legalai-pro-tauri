@@ -41,6 +41,7 @@ import {
   setOfficeAuthorityIdentity,
 } from './src/server/accessControl';
 import { ensureOfficeDevice, officeKeyFingerprint, officeSecretHash, OFFICE_DEVICE_ID } from './src/server/officeIdentity';
+import { installRequestSafety, installErrorHandler, requestSafetyStats } from './src/server/requestSafety';
 import { ensureDurableDeviceId, machineLabel } from './src/server/deviceId';
 import { sealStorePayload as sealStorePayloadShared, openStoreText as openStoreTextShared, isSealedStoreText as isSealedStoreTextShared } from './src/server/storeSeal';
 import {
@@ -286,6 +287,9 @@ async function startServer() {
   // والخدمة بتفضل شغالة. وقوع الهب = وقوع البرنامج كله في عين المستخدم.
   crashLog.installCrashHandlers(String(process.env.LEGALAI_DATA_DIR || process.cwd()), 'hub');
   const app = express();
+  // كل معالج بيتسجّل بعد السطر ده بيتلفّ تلقائيًا: أي رفض أو استثناء بيوصل
+  // لمعالج الأخطاء المركزي، والطلب بياخد ردّه بدل ما يفضل معلّق للأبد.
+  installRequestSafety(app, { dataDir: String(process.env.LEGALAI_DATA_DIR || process.cwd()) });
   const PORT = Number(process.env.PORT) || 3000;
   // آخر نتيجة حفظ: مكانها هنا (مش جنب دوال الحفظ) لأن إقلاع هوية المكتب
   // و/api/health بيقروها قبل ما كود الحفظ يتحمّل — و`let` متأخر بيرمي
@@ -1798,6 +1802,9 @@ async function startServer() {
       app: 'legalai-hub',
       apiVersion: HUB_API_VERSION,
       hub: HUB_VERSION_INFO,
+      // حماية الطلبات من آخر إقلاع: كام خطأ اتمسك وكام طلب بطيء اتسجل.
+      // للواجهة بس، زي باقي تفاصيل الهوية في الرد ده.
+      safety: requestSafetyStats(),
       // حقائق الاتصال اللي الربط بيستخدمها فعلًا — منفصلة عن منفذ خدمة Mesh.
       connection: {
         hubPort: PORT,
@@ -9350,6 +9357,10 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
       console.error('ROUTE_DUMP_FAILED', err?.message || err);
     }
   }
+
+  // آخر حاجة بتتسجّل: معالج الأخطاء المركزي. لازم بعد كل المسارات عشان يمسك
+  // اللي بيطلع منها.
+  installErrorHandler(app, { dataDir: String(process.env.LEGALAI_DATA_DIR || process.cwd()) });
 
   const httpServer = http.createServer(app);
   // سيرفر تاني للـloopback: البرنامج نفسه (الواجهة والغلاف) لازم يوصل دايمًا،
