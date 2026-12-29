@@ -27,7 +27,9 @@ const SKIP = new Set(['node_modules', 'backup-folder.txt']);
 /** ملفات مفاتيح الجهاز: ممنوعة في الأرشيف. */
 const isMachineKeyFile = (name) => {
   const n = String(name || '');
-  return n === '.office_ui_secret' || n.toLowerCase().endsWith('.dpapi');
+  // مفتاح الوضع الأونلاين مقفول بمفتاح مشتق من مفتاح قفل المخزن، يعني مربوط
+  // بالجهاز زي مفاتيح الجهاز: في الأرشيف مش بينفع، وبعد الاستعادة بيتكتب تاني.
+  return n === '.office_ui_secret' || n === 'ai-online-key.json' || n.toLowerCase().endsWith('.dpapi');
 };
 const isWorkPath = (rel) => /(^|\/)(backup-work|incoming|inspect|portable-work|restore-stage|restore-aside)-/.test(rel);
 

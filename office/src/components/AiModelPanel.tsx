@@ -28,6 +28,21 @@ type RuntimeState = {
 
 type Health = { ok?: boolean; detail?: string; model?: string | null; baseUrl?: string };
 
+/** آخر توليد: مين رد (المدمج / على الجهاز / أونلاين) وإيه اللي فشل قبله. */
+type LastAnswer = {
+  engine?: 'builtin' | 'local-provider' | 'online';
+  ok?: boolean;
+  model?: string;
+  at?: string;
+  fallbackReason?: string;
+};
+
+const ENGINE_TEXT: Record<string, string> = {
+  builtin: 'الموديل المدمج (على الجهاز)',
+  'local-provider': 'مزوّد على الجهاز',
+  online: 'مزوّد أونلاين',
+};
+
 const MB = (b: number) => Math.round(b / 1048576);
 const speedText = (bps?: number) => {
   const v = Number(bps || 0);
@@ -48,6 +63,7 @@ const LABELS: Record<string, string> = {
 
 export function AiModelPanel() {
   const [runtime, setRuntime] = useState<RuntimeState | null>(null);
+  const [lastAnswer, setLastAnswer] = useState<LastAnswer | null>(null);
   // فحص المحرك الحقيقي من نفس الرد. قبل كده الشاشة كانت بتقرا ملف الحالة بس،
   // فبتقول «جاهز» والمحرك ميت (الملف بيفضل «جاهز» لو العملية اللي كتبته ماتت).
   const [health, setHealth] = useState<Health | null>(null);
@@ -66,6 +82,7 @@ export function AiModelPanel() {
         if (!mounted.current) return;
         setRuntime((body?.runtime as RuntimeState) || null);
         setHealth((body?.health as Health) || null);
+        setLastAnswer((body?.lastAnswer as LastAnswer) || null);
       } catch {
         /* الهب لسه بيقوم — المحاولة الجاية */
       }
@@ -109,6 +126,21 @@ export function AiModelPanel() {
   // «جاهز» بالمعنى الحقيقي: الملف متحقق منه على القرص + المحرك بيرد فعلاً على
   // /v1/models. مش مجرد إن التنزيل وصل 100٪ — الشكل ما بيتغيّرش قبل كده.
   const ready = state === 'ready' && engineOk === true;
+
+  // سطر واحد بيقول مين رد فعلاً في آخر توليد. لو المزوّد فشل ورجع للمدمج،
+  // السبب بيظهر جنبه — المستخدم بيعرف على طول مين اللي كتب الرد.
+  const lastAnswerLine = lastAnswer ? (
+    <p
+      data-ai-last-answer={lastAnswer.engine || 'none'}
+      className="text-[11px] text-slate-300 leading-relaxed rounded-lg bg-white/[0.04] border border-slate-200/60 dark:border-white/10 px-2.5 py-1.5"
+    >
+      <span className="font-bold">آخر رد: </span>
+      {lastAnswer.ok === false ? 'مفيش رد — ' : ''}
+      {ENGINE_TEXT[String(lastAnswer.engine || '')] || '—'}
+      {lastAnswer.model ? ` (${lastAnswer.model})` : ''}
+      {lastAnswer.fallbackReason ? ` — اللي قبله فشل: ${lastAnswer.fallbackReason}` : ''}
+    </p>
+  ) : null;
 
   const post = async (kind: 'retry' | 'verify') => {
     setBusy(kind);
@@ -155,6 +187,8 @@ export function AiModelPanel() {
         <p className="text-[11px] text-[var(--app-muted)]">
           آخر فحص: {verifiedText}{actualHash ? ` · البصمة ${hashText}` : ''}
         </p>
+
+        {lastAnswerLine}
 
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -268,6 +302,8 @@ export function AiModelPanel() {
           <dd className="tabular-nums" data-ai-model-bytes={modelBytes}>{diskText}</dd>
         </div>
       </dl>
+
+      {lastAnswerLine}
 
       <div className="flex flex-wrap items-center gap-2">
         <button

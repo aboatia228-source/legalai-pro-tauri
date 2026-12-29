@@ -50,6 +50,7 @@ import {
 import { PALETTE_CONFIGS, THEME_ORDER } from '../config/themePalettes';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
+import { OnlineAiPanel } from './OnlineAiPanel';
 
 // نسخة المكتب الرئيسي ما بتحملش شاشات الربط خالص: القسم بيتشال وقت البناء.
 
@@ -825,6 +826,10 @@ export const SettingsTab: React.FC<Props> = ({
         </div>
       </div>
 
+
+      {/* مزوّدات الذكاء الإضافية (على الجهاز / أونلاين) — مقفولة افتراضيًا،
+          والتحذير جوه القسم نفسه مش تولتيب. */}
+      <OnlineAiPanel />
 
       {/* إشعارات المكتبات مفتوحة المصدر — لازم تتشحن جوه التطبيق */}
       <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10">

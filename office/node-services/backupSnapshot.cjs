@@ -22,6 +22,10 @@ const PROFILE_TRANSIENT = new Set([
   'Cache', 'Code Cache', 'GPUCache', 'DawnWebGPUCache', 'DawnGraphiteCache', 'ShaderCache',
   'GrShaderCache', 'GraphiteDawnCache', 'Crashpad', 'SingletonLock', 'SingletonSocket',
   'SingletonCookie', 'DevToolsActivePort', 'hub.log', 'mesh-init-error.log',
+  // مفتاح الوضع الأونلاين مقفول بمفتاح الجهاز (مشتق من مفتاح قفل المخزن)،
+  // فهو ملف مفتاح جهاز مش بيانات مكتب: مش بينفع على جهاز تاني، ومش بيتحمل
+  // في النسخة. بعد الاستعادة المفتاح بيتكتب تاني من صفحة الإعدادات.
+  'ai-online-key.json',
 ]);
 
 function fileDigest(file) {

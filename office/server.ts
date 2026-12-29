@@ -54,9 +54,22 @@ import {
   aiConfigSummary,
   checkAiHealth,
   generateText as generateAiText,
+  lastAiAnswer,
   resolveAiConfig,
+  setAiProviderResolver,
   type AiConfig,
 } from './src/server/aiService';
+import {
+  applyProviderPatch,
+  clearProviderKey,
+  isLocalEndpoint,
+  maskKey,
+  readOnlineAiConfig,
+  readProviderKey,
+  saveProviderKey,
+  testProvider,
+  ONLINE_KEY_FILE,
+} from './src/server/onlineAi';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { warmCorpus, corpusWarmState } from './src/lib/judicial/assistantCorpus';
 import { scanClientRoot, scanClientDir, buildDriftReport } from './server/folderTree';
@@ -922,7 +935,15 @@ async function startServer() {
         { system, prompt, messages, temperature, maxTokens, model },
         currentAiConfig()
       );
-      return res.json({ success: true, text: result.text, model: result.model, provider: result.provider });
+      return res.json({
+        success: true,
+        text: result.text,
+        model: result.model,
+        provider: result.provider,
+        // مين رد فعلاً: المحلي ولا الأونلاين، ولو رجع للمحلي فليه.
+        engine: result.engine,
+        fallbackReason: result.fallbackReason || '',
+      });
     } catch (err: any) {
       return res.status(502).json({
         success: false,
@@ -939,7 +960,15 @@ async function startServer() {
     }
     const config = currentAiConfig();
     const health = await checkAiHealth(config);
-    return res.json({ success: true, config: aiConfigSummary(config), health, runtime: readAiRuntimeState() });
+    return res.json({
+      success: true,
+      config: aiConfigSummary(config),
+      health,
+      runtime: readAiRuntimeState(),
+      // حالة الوضع الأونلاين وآخر توليد — الشاشة بتقول للمستخدم مين اللي رد.
+      online: onlineAiState(),
+      lastAnswer: lastAiAnswer(),
+    });
   });
 
   // ---------- سجل الأعطال: شاشة الواجهة بتبعت الخطأ هنا ----------
@@ -1050,6 +1079,180 @@ async function startServer() {
     store.aiConfig = next;
     persistOfficeDbStoreSync();
     return res.json({ success: true, config: aiConfigSummary(resolveAiConfig(next)) });
+  });
+
+  // ---------- مزوّدات الذكاء الإضافية (على الجهاز / أونلاين) ----------
+  //
+  // إضافة جنب الموديل المدمج، مش بديل: التوليد بيمشي بالترتيب — مزوّد على
+  // الجهاز، بعده مزوّد أونلاين، وأخيرًا الموديل المدمج (aiService.generateText).
+  // التصنيف محلي/بعيد بيتحسب من العنوان على السيرفر (isLocalEndpoint)، مش من
+  // اختيار المستخدم: عنوان بعيد مايتقبلش في خانة «على الجهاز».
+  // المفاتيح مش في المخزن: ملف مقفول بمفتاح مشتق من مفتاح قفل المخزن، ومفيش
+  // مفتاح مخزن = مفيش حفظ للمفتاح (مفيش مسار نص مكشوف).
+  const PROVIDER_SLOTS = ['local', 'remote'] as const;
+
+  function providerState(slot: (typeof PROVIDER_SLOTS)[number]) {
+    const config = readOnlineAiConfig(ensureStoreInitialized());
+    const provider = config[slot];
+    const saved = readProviderKey(DATA_DIR, STORE_SEAL_KEY_HEX, slot);
+    return {
+      slot,
+      enabled: provider.enabled,
+      baseUrl: provider.baseUrl,
+      model: provider.model,
+      // العنوان اللي على الجهاز نفسه = مفيش بيانات بتخرج منه.
+      localEndpoint: provider.baseUrl ? isLocalEndpoint(provider.baseUrl) : slot === 'local',
+      hasKey: Boolean(saved.key),
+      keyMask: maskKey(saved.key),
+      keyError: saved.error,
+    };
+  }
+
+  function onlineAiState() {
+    const config = readOnlineAiConfig(ensureStoreInitialized());
+    const ready = (slot: (typeof PROVIDER_SLOTS)[number]) => {
+      const provider = config[slot];
+      return provider.enabled && Boolean(provider.baseUrl) && Boolean(provider.model);
+    };
+    return {
+      local: providerState('local'),
+      remote: providerState('remote'),
+      updatedAt: config.updatedAt,
+      // الترتيب الفعلي اللي التوليد بيمشي عليه — الشاشة بتقوله للمستخدم.
+      precedence: [...(ready('local') ? ['local'] : []), ...(ready('remote') ? ['remote'] : []), 'builtin'],
+      sealedAtRest: Boolean(STORE_SEAL_KEY),
+      keyFilePath: ONLINE_KEY_FILE,
+    };
+  }
+
+  // المصدر الوحيد اللي aiService بياخد منه المزوّدات وقت التوليد. بتتقري وقت
+  // الطلب مش وقت الإقلاع، فأي تغيير في الإعدادات بيسري على الطلب اللي بعده.
+  setAiProviderResolver(() => {
+    const config = readOnlineAiConfig(ensureStoreInitialized());
+    const list: Array<{
+      slot: (typeof PROVIDER_SLOTS)[number];
+      engine: 'local-provider' | 'online';
+      baseUrl: string;
+      model: string;
+      apiKey: string;
+    }> = [];
+    // اللي على الجهاز الأول: مفيش بيانات بتخرج منه، فبيتقدم على الأونلاين.
+    for (const slot of PROVIDER_SLOTS) {
+      const provider = config[slot];
+      if (!provider.enabled || !provider.baseUrl || !provider.model) continue;
+      list.push({
+        slot,
+        engine: slot === 'local' ? 'local-provider' : 'online',
+        baseUrl: provider.baseUrl,
+        model: provider.model,
+        apiKey: readProviderKey(DATA_DIR, STORE_SEAL_KEY_HEX, slot).key,
+      });
+    }
+    return list;
+  });
+
+  function parseProviderSlot(value: any): (typeof PROVIDER_SLOTS)[number] | null {
+    const slot = String(value || '').trim();
+    return slot === 'local' || slot === 'remote' ? slot : null;
+  }
+
+  app.get('/api/ai/online', (req, res) => {
+    if (!hubActorOf(req).profile) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'إعداد مزوّدات الذكاء متاح للجهاز الموثق أو واجهة المكتب.' });
+    }
+    return res.json({ success: true, online: onlineAiState() });
+  });
+
+  app.post('/api/ai/online', (req, res) => {
+    const profile = requireFullAccess(req, res, 'مزوّدات الذكاء للمدير العام أو المكتب الرئيسي فقط.');
+    if (!profile) return;
+    // مفتاح المزوّد سر جهاز: بيتظبط من كمبيوتر المكتب نفسه، مش من تليفون.
+    if (!isOfficeUiRequest(req)) {
+      return res.status(403).json({
+        success: false,
+        error: 'OFFICE_UI_ONLY',
+        message: 'مزوّدات الذكاء ومفتاحها بيتظبطوا من كمبيوتر المكتب نفسه.',
+      });
+    }
+    const body = (req.body || {}) as any;
+    const slot = parseProviderSlot(body.slot);
+    if (!slot) {
+      return res.status(400).json({ success: false, error: 'INVALID_PROVIDER_SLOT', message: 'حدد الخانة: مزوّد على الجهاز ولا أونلاين.' });
+    }
+    const store = ensureStoreInitialized();
+    const current = readOnlineAiConfig(store);
+    const next = applyProviderPatch(current[slot], slot, body);
+    if (!next.ok) {
+      return res.status(400).json({ success: false, error: 'INVALID_PROVIDER_SETTINGS', message: next.error });
+    }
+
+    // المفتاح: نص جديد = حفظ، نص فاضي = مسح، مش موجود = سيب اللي محفوظ.
+    // بنحفظه بعد ما الإعداد اتأكد — إعداد مرفوض ما بيسيبش مفتاح محفوظ وراه.
+    if (typeof body.apiKey === 'string') {
+      const apiKey = String(body.apiKey).trim();
+      try {
+        if (apiKey) saveProviderKey(DATA_DIR, STORE_SEAL_KEY_HEX, slot, apiKey);
+        else clearProviderKey(DATA_DIR, slot);
+      } catch (err: any) {
+        return res.status(409).json({
+          success: false,
+          error: 'PROVIDER_KEY_NOT_SAVED',
+          message: String(err?.message || err) || 'مش قادر أحفظ المفتاح بأمان.',
+        });
+      }
+    }
+
+    const updated = { ...current, [slot]: next.provider, updatedAt: new Date().toISOString() };
+    store.aiOnline = updated;
+    persistOfficeDbStoreSync();
+    const state = onlineAiState();
+    const saved = slot === 'local' ? state.local : state.remote;
+    return res.json({
+      success: true,
+      online: state,
+      // تحذير صريح في الرد كمان: المزوّد مبيطلبش مفتاح، بس ممكن يرفض بعدين.
+      keyWarning:
+        saved.enabled && !saved.hasKey && slot === 'remote'
+          ? 'المزوّد الأونلاين متفعّل من غير مفتاح محفوظ — لو المزوّد بيطلب مفتاح، التوليد هيرجع للموديل المدمج.'
+          : '',
+    });
+  });
+
+  app.post('/api/ai/online/test', async (req, res) => {
+    const profile = requireFullAccess(req, res, 'فحص مزوّدات الذكاء للمدير العام أو المكتب الرئيسي فقط.');
+    if (!profile) return;
+    if (!isOfficeUiRequest(req)) {
+      return res.status(403).json({
+        success: false,
+        error: 'OFFICE_UI_ONLY',
+        message: 'فحص المزوّد بيتعمل من كمبيوتر المكتب نفسه.',
+      });
+    }
+    const body = (req.body || {}) as any;
+    const slot = parseProviderSlot(body.slot);
+    if (!slot) {
+      return res.status(400).json({ success: false, error: 'INVALID_PROVIDER_SLOT', message: 'حدد الخانة: مزوّد على الجهاز ولا أونلاين.' });
+    }
+    const config = readOnlineAiConfig(ensureStoreInitialized());
+    // الشاشة بتفحص اللي مكتوب قبل الحفظ؛ اللي في المخزن بديل لو الحقول فاضية.
+    const baseUrl = typeof body.baseUrl === 'string' && body.baseUrl.trim() ? body.baseUrl : config[slot].baseUrl;
+    const model = typeof body.model === 'string' && body.model.trim() ? body.model : config[slot].model;
+    const typedKey = typeof body.apiKey === 'string' ? String(body.apiKey).trim() : '';
+    const apiKey = typedKey || readProviderKey(DATA_DIR, STORE_SEAL_KEY_HEX, slot).key;
+    const result = await testProvider({ baseUrl, apiKey, model });
+    // الخانة لازم تطابق العنوان: عنوان بعيد في خانة «على الجهاز» بيترفض هنا
+    // كمان، عشان التحذير ما يتشالش عن مزوّد خارجي.
+    if (result.localEndpoint !== (slot === 'local')) {
+      return res.status(400).json({
+        success: false,
+        error: 'PROVIDER_SLOT_MISMATCH',
+        message:
+          slot === 'local'
+            ? 'العنوان ده مش على الجهاز ده — حطه في قسم المزوّد الأونلاين عشان تحذير خروج البيانات يظهر معاه.'
+            : 'العنوان ده بيرجع للجهاز نفسه — حطه في قسم المزوّد اللي على الجهاز.',
+      });
+    }
+    return res.json({ success: true, test: result, keySource: typedKey ? 'typed' : apiKey ? 'saved' : 'none' });
   });
 
   // ---------- المستخدمون: يُعرَّفون هنا فقط، وتُدفع أدوارهم للأجهزة ----------
