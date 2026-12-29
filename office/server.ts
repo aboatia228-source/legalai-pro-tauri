@@ -12,7 +12,7 @@ import dgram from 'dgram';
 import dotenv from 'dotenv';
 import { exec, spawn } from 'child_process';
 // سجل الأعطال المشترك (نفس الملف اللي محرك الذكاء والغلاف بيكتبوا فيه).
-const crashLog = require('./node-services/crashLog.cjs');
+import crashLog from './node-services/crashLog.cjs';
 import { createClient } from '@supabase/supabase-js';
 import QRCode from 'qrcode';
 import {

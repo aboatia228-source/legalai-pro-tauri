@@ -169,7 +169,34 @@ export function parseRequestsToBulletItems(requestsBody: string): string[] {
     .filter(Boolean);
 }
 
-export function buildCourtDocumentPlainText(doc: CourtDocumentData): string {
+/**
+ * الهامش اللي المستخدم كتبه بنفسه (في شاشة الإعداد أو جوه الصفحة) بييجي سطور
+ * متتالية، والسطر الفاضي بينهم فاصل بين بلوكات. الدالة دي بترجّع نفس التقسيم
+ * اللي المحرك بيرسمه أصلًا (عنوان العريضة / وتحت مسؤوليته / وكيل الطالب /
+ * المحامي) عشان الطباعة وملف Word يطلعوا بنفس اللي على الشاشة بالحرف.
+ */
+export function marginBlocksFromLines(lines: string[]): string[][] {
+  const blocks: string[][] = [];
+  let current: string[] = [];
+  for (const raw of lines || []) {
+    const line = String(raw ?? '');
+    if (!line.trim()) {
+      if (current.length) {
+        blocks.push(current);
+        current = [];
+      }
+      continue;
+    }
+    current.push(line);
+  }
+  if (current.length) blocks.push(current);
+  return blocks;
+}
+
+export function buildCourtDocumentPlainText(
+  doc: CourtDocumentData,
+  options?: { marginLines?: string[] }
+): string {
   const lines: string[] = [];
   lines.push(`${doc.officeTitle}${doc.lawyerName ? ` / ${doc.lawyerName}` : ''}`);
   if (doc.lawyerTitle) lines.push(doc.lawyerTitle);
@@ -178,7 +205,14 @@ export function buildCourtDocumentPlainText(doc: CourtDocumentData): string {
   if (doc.showEnglishHeader && doc.officeNameEn) {
     lines.push(`${doc.officeNameEn}${doc.officeSubtitleEn ? ` - ${doc.officeSubtitleEn}` : ''}`);
   }
-  lines.push(`[ ${doc.marginDocTitleLines.join(' ')} ]`);
+  // الهامش المعدّل بيسبق الافتراضي: نفس اللي على الورقة هو اللي بيتنسخ.
+  const marginBlocks = options?.marginLines
+    ? marginBlocksFromLines(options.marginLines)
+    : [doc.marginDocTitleLines, doc.marginResponsibilityLines, doc.marginAgentLines, doc.marginLawyerLines].filter(
+        (block) => (block || []).length > 0
+      );
+  const marginHead = marginBlocks[0] || doc.marginDocTitleLines;
+  lines.push(`[ ${marginHead.join(' ')} ]`);
   lines.push('');
   lines.push(doc.openingLine);
   lines.push(doc.requestorLine);
@@ -205,9 +239,10 @@ export function buildCourtDocumentPlainText(doc: CourtDocumentData): string {
   });
   lines.push('');
   lines.push(doc.closingNote);
-  lines.push('');
-  lines.push(doc.marginResponsibilityLines.join(' '));
-  lines.push(`${doc.marginAgentLines.join(' ')} / ${doc.marginLawyerLines.join(' ')}`);
+  for (const block of marginBlocks.slice(1)) {
+    lines.push('');
+    lines.push(block.join(' '));
+  }
   return lines.join('\n');
 }
 
@@ -678,9 +713,17 @@ function renderSubjectParagraphsHtml(text: string): string {
  */
 export function renderEgyptianCourtDocumentHtml(
   doc: CourtDocumentData,
-  options?: { forWord?: boolean }
+  options?: { forWord?: boolean; marginLines?: string[]; hideMarginBox?: boolean }
 ): string {
   const forWord = Boolean(options?.forWord);
+  // الهامش في المخرجات الورقية هو نفس نص الهامش اللي على الشاشة (بعد تعديله)،
+  // وإلا المستخدم بيكتب هامش ويطبع/ينزّل Word بهامش تاني — ده كان العيب.
+  const marginBlocks = options?.marginLines
+    ? marginBlocksFromLines(options.marginLines)
+    : [doc.marginDocTitleLines, doc.marginResponsibilityLines, doc.marginAgentLines, doc.marginLawyerLines].filter(
+        (block) => (block || []).length > 0
+      );
+  const marginBoxHidden = Boolean(options?.hideMarginBox);
   // Local, bundled fonts. Never a CDN: the app must render legal documents offline.
   const localFontsBase = (() => {
     try {
@@ -715,6 +758,10 @@ export function renderEgyptianCourtDocumentHtml(
 
   const renderMarginStack = (lines: string[]) =>
     lines.map((l) => `<div>${escapeHtml(l)}</div>`).join('');
+  const renderMarginBlocks = (separator: string) =>
+    marginBlocks
+      .map((block) => `<div>${renderMarginStack(block)}</div>`)
+      .join(separator);
 
   if (forWord) {
     return `<html xmlns:o="urn:schemas-microsoft-com:office:office"
@@ -887,21 +934,19 @@ xmlns="http://www.w3.org/TR/REC-html40" dir="rtl" lang="ar">
 
       <p class="party-p" style="margin-top: 12pt; font-weight: bold;">${escapeHtml(doc.closingNote)}</p>
     </td>
-    <td class="sidebar-cell">
+    ${
+      marginBoxHidden
+        ? ''
+        : `<td class="sidebar-cell">
       <table class="margin-box">
         <tr>
           <td>
-            <div>${renderMarginStack(doc.marginDocTitleLines)}</div>
-            <br/><br/><br/>
-            <div>${renderMarginStack(doc.marginResponsibilityLines)}</div>
-            <br/><br/><br/>
-            <div>${renderMarginStack(doc.marginAgentLines)}</div>
-            <br/><br/><br/>
-            <div>${renderMarginStack(doc.marginLawyerLines)}</div>
+            ${renderMarginBlocks('<br/><br/><br/>')}
           </td>
         </tr>
       </table>
-    </td>
+    </td>`
+    }
   </tr>
 </table>
 </div>
@@ -1160,14 +1205,15 @@ xmlns="http://www.w3.org/TR/REC-html40" dir="rtl" lang="ar">
           </div>
         </div>
 
-        <div class="sheet-margin">
+        ${
+          marginBoxHidden
+            ? ''
+            : `<div class="sheet-margin">
           <div class="margin-capsule">
-            <div class="margin-block">${renderMarginStack(doc.marginDocTitleLines)}</div>
-            <div class="margin-block">${renderMarginStack(doc.marginResponsibilityLines)}</div>
-            <div class="margin-block">${renderMarginStack(doc.marginAgentLines)}</div>
-            <div class="margin-block">${renderMarginStack(doc.marginLawyerLines)}</div>
+            ${marginBlocks.map((block) => `<div class="margin-block">${renderMarginStack(block)}</div>`).join('')}
           </div>
-        </div>
+        </div>`
+        }
       </div>
     </div>
   </div>

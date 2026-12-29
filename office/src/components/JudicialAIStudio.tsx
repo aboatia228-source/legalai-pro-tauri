@@ -54,6 +54,7 @@ import { APP_LOGO_DATA_URI, APP_LOGO_PRINT_DATA_URI } from '../lib/appLogo';
 import { FORM_LOGO_DATA_URI, FORM_WATERMARK_DATA_URI } from '../lib/docx/formAssets';
 import { PleadingWordEditor, WORD_TOOLBAR_SLOT_ID } from './PleadingWordEditor';
 import { WordCanvas } from './document/WordCanvas';
+import { MarginBox } from './document/MarginBox';
 import { loadDocSettings, saveDocSettings } from '../lib/studio/docSettings';
 import { PleadingDesignPanel } from './PleadingDesignPanel';
 import { PAPER_POINTS, loadDesign, ptToPx, saveDesign } from '../lib/docx/design';
@@ -63,7 +64,6 @@ import {
   buildRichBodySeed,
   letterheadFromCourtDoc,
   makeWatermarkPng,
-  marginLinesFromCourtDoc,
   marginTitleFromCourtDoc,
 } from '../lib/docx/fromCourtDoc';
 
@@ -1213,7 +1213,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
   const handleCopyPrompt = () => {
     if (!generatedDoc) { explainBlocked('مفيش ورقة متولّدة بعد — دوس «توليد/تحديث الورقة» الأول عشان يتنسخ نصها.'); return; }
-    navigator.clipboard.writeText(buildCourtDocumentPlainText(generatedDoc));
+    navigator.clipboard.writeText(buildCourtDocumentPlainText(generatedDoc, { marginLines: printableMarginLines }));
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     onNotify?.('تم نسخ نص الصحيفة / الإعلان بالكامل إلى الحافظة بنجاح');
@@ -1221,7 +1221,13 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
   const handlePrint = () => {
     if (!generatedDoc) { explainBlocked('مفيش ورقة متولّدة بعد — دوس «توليد/تحديث الورقة» الأول عشان تتطبع.'); return; }
-    const html = renderEgyptianCourtDocumentHtml(generatedDoc, { forWord: false });
+    // الطباعة بتاخد نص الهامش اللي على الورقة بعد أي تعديل (شاشة الإعداد أو
+    // جوه الصفحة)، ولو الهامش مخفي بتطبع من غيره — نفس اللي المستخدم شايفه.
+    const html = renderEgyptianCourtDocumentHtml(generatedDoc, {
+      forWord: false,
+      marginLines: printableMarginLines,
+      hideMarginBox: !marginVisible,
+    });
     printHtmlDocument({
       html,
       fileName: generatedDoc.docTitle || lawsuitType || 'صحيفة_قضائية_A4',
@@ -1232,7 +1238,11 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
   const handleDownloadWord = () => {
     if (!generatedDoc) { explainBlocked('مفيش ورقة متولّدة بعد — دوس «توليد/تحديث الورقة» الأول عشان تتنزّل.'); return; }
-    const html = renderEgyptianCourtDocumentHtml(generatedDoc, { forWord: true });
+    const html = renderEgyptianCourtDocumentHtml(generatedDoc, {
+      forWord: true,
+      marginLines: printableMarginLines,
+      hideMarginBox: !marginVisible,
+    });
     const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1263,6 +1273,10 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     : [];
   const marginText = marginOverride ?? marginLines.join('\n');
   const marginVisible = Boolean(marginText.trim()) && !marginHidden;
+  /** نص الهامش التلقائي من بيانات المستند — اللي بيتعدّل بيتكتب فوقه. */
+  const marginBaseText = marginLines.join('\n');
+  /** الهامش اللي بيتطبع وبيتصدّر Word: نفس اللي على الورقة بعد أي تعديل. */
+  const printableMarginLines = marginVisible ? marginText.split('\n') : [];
 
   // فتح مستند: نرجّع إعداداته المحفوظة (الهامش مخفي/نصه/تنسيق المتن).
   useEffect(() => {
@@ -1276,6 +1290,17 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docSignature]);
+
+  // البيانات اللي بيتولّد منها الهامش (العنوان بالهامش، المحامي، صفة الموكل)
+  // لما تتغيّر والنص لسه هو النص التلقائي، الهامش بيتبع الجديد. النص اللي
+  // المستخدم كتبه بنفسه بيفضل زي ما هو — كلامه أهم من التوليد.
+  const marginBaseRef = useRef<string>(marginBaseText);
+  useEffect(() => {
+    const previous = marginBaseRef.current;
+    if (previous === marginBaseText) return;
+    marginBaseRef.current = marginBaseText;
+    setMarginOverride((current) => (current === null || current === previous ? null : current));
+  }, [marginBaseText]);
 
   // أي تغيير في الإعدادات بيتحفظ مع المستند نفسه.
   useEffect(() => {
@@ -1321,7 +1346,8 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
         bodyHtml,
         letterhead: letterheadFromCourtDoc(generatedDoc),
         marginTitle: marginTitleFromCourtDoc(generatedDoc) || generatedDoc.docTitle || '',
-        marginLines: marginLinesFromCourtDoc(generatedDoc),
+        marginLines: printableMarginLines,
+        hideMarginBox: !marginVisible,
         clientGender: generatedDoc.plaintiffGender,
         design,
         logoPng: logoBytes,
@@ -1940,6 +1966,39 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                   className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:border-amber-500"
                 />
               </div>
+            </div>
+
+            {/* نص الهامش: مش محتوى ثابت — بيتولّد من العنوان وبيانات الوكيل،
+                وبيتعدّل هنا أو جوه الصفحة في وضع التحرير الحر. */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  نص الهامش الجانبي (سطر لكل سطر):
+                </label>
+                {marginOverride !== null && (
+                  <button
+                    type="button"
+                    data-studio-margin-reset="1"
+                    onClick={() => setMarginOverride(null)}
+                    className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                  >
+                    إرجاع النص التلقائي
+                  </button>
+                )}
+              </div>
+              <textarea
+                data-studio-margin-setup="1"
+                rows={4}
+                dir="rtl"
+                value={marginText}
+                onChange={(event) => setMarginOverride(event.target.value)}
+                placeholder="بيتولّد تلقائي من العنوان وبيانات الوكيل — عدّله هنا أو جوه الصفحة في وضع التحرير الحر"
+                title="نوع العريضة/الإعلان وبيانات الوكيل — سطر لكل سطر"
+                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-xs leading-6 resize-none focus:outline-none focus:border-amber-500"
+              />
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                اللي بيكتبه هنا أو جوه الصفحة هو اللي بيتطبع وبيتنزّل في Word.
+              </p>
             </div>
 
             <div className="grid grid-cols-3 gap-2">
@@ -2630,27 +2689,16 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
                         className="p-3.5 flex flex-col"
                         style={{ order: design.marginBox.side === 'right' ? -1 : 1 }}
                       >
-                        <div
-                          className={`flex-1 ${
-                            design.marginBox.border ? 'border-[1.5px] border-black' : 'border-0'
-                          } rounded-[16px] px-2 py-8 flex flex-col items-center justify-between text-center font-bold leading-[1.65] text-black`}
-                          style={{
-                            ...COURT_FONT_STYLE,
-                            minHeight: `${ptToPx(design.marginBox.heightPt || 475)}px`,
-                            fontSize: `${Math.max(9, design.body.fontSizePt - 1)}pt`,
-                            display: design.marginBox.show && marginVisible ? undefined : 'none',
-                          }}
-                        >
-                          <>
-                            <div className="mt-6 space-y-0.5">
-                              {marginText
-                                .split('\n')
-                                .map((line, i) => (
-                                  <div key={i}>{line}</div>
-                                ))}
-                            </div>
-                          </>
-                        </div>
+                        <MarginBox
+                          text={marginText}
+                          editable={isWordMode}
+                          onChange={setMarginOverride}
+                          hidden={!(design.marginBox.show && !marginHidden && (isWordMode || marginVisible))}
+                          border={design.marginBox.border}
+                          minHeightPx={ptToPx(design.marginBox.heightPt || 475)}
+                          fontSizePt={Math.max(9, design.body.fontSizePt - 1)}
+                          fontStyle={COURT_FONT_STYLE}
+                        />
                       </div>
                     </div>
                   </div>
