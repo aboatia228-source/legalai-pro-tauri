@@ -2627,3 +2627,29 @@ html.floor-tint-soft .app-zoom-root {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/* شاشة ربط على تليفون قصير (أو خط 115%): الكارت بيتظبط عشان العنوان والكود
+   وزرار الربط وسطر «الربط بيتم على المكتب» يبانوا كلهم من غير تمرير.
+   اللي بيتشال هو الشرح الطويل وحده — مش أي حاجة المستخدم بيعملها. */
+@media (max-height: 620px) {
+  .pairing-gate { padding: 0.5rem !important; }
+  .pairing-gate > form { gap: 0.375rem !important; }
+  .pairing-gate .pairing-intro {
+    font-size: 10px !important;
+    line-height: 1.35 !important;
+    padding: 0.4rem !important;
+  }
+  .pairing-gate input { padding-top: 0.35rem !important; padding-bottom: 0.35rem !important; }
+  .pairing-gate button[type="submit"] { padding-top: 0.4rem !important; padding-bottom: 0.4rem !important; }
+}
+@media (max-height: 620px) {
+  /* الكارت نفسه يتضيّق شوية: البادينج والمسافات بس، عشان كل حاجة تفضل جوه
+     الشاشة من غير تمرير على التليفون القصير. */
+  .liquid-glass-card:has(> .pairing-gate) { padding: 0.75rem !important; }
+  .liquid-glass-card:has(> .pairing-gate) > * + * { margin-top: 0.5rem !important; }
+}
+@media (max-height: 470px) {
+  .pairing-gate .pairing-intro { display: none !important; }
+  .liquid-glass-card:has(> .pairing-gate) h1 { font-size: 0.9rem !important; }
+  .liquid-glass-card:has(> .pairing-gate) .w-11 { width: 2rem !important; height: 2rem !important; }
+}

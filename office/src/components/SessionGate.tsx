@@ -111,7 +111,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
       className="h-[100dvh] w-full overflow-y-auto flex bg-[color:var(--app-bg)] text-slate-100 p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
       dir="rtl"
     >
-      <div className="m-auto w-full max-w-lg liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-2xl p-6 space-y-5">
+      <div className="m-auto shrink-0 w-full max-w-lg liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 shadow-2xl p-5 space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-amber-500/15 border border-amber-400/30 text-amber-400">
             <Scale className="w-6 h-6" />

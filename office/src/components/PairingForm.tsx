@@ -13,9 +13,12 @@ import { scanPairingCode, hasPairingCamera } from '../lib/pairingScan';
 interface Props {
   onPaired: () => void;
   intro?: React.ReactNode;
+  /** سطر بيتعرض فوق زرار الربط مباشرة — مكانه مقصود: أي سطر تحت الزرار
+   *  ممكن يقع تحت آخر الشاشة على تليفون قصير، واللي محتاج يقراه مش هيلاقيه. */
+  beforeSubmit?: React.ReactNode;
 }
 
-export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
+export const PairingForm: React.FC<Props> = ({ onPaired, intro, beforeSubmit }) => {
   const [address, setAddress] = React.useState('');
   const [code, setCode] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -154,6 +157,8 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
           autoCapitalize="characters"
         />
       </label>
+
+      {beforeSubmit}
 
       <button
         type="submit"

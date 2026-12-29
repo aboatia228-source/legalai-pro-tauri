@@ -481,7 +481,7 @@ export const SessionModal: React.FC<Props> = ({
 
             {/* Client Suggestion Dropdown */}
             {isClientDropdownOpen && filteredClients.length > 0 && (
-              <div className="absolute top-full right-0 left-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 rounded-xl shadow-2xl overflow-hidden max-h-52 overflow-y-auto animate-in fade-in duration-150">
+              <div className="absolute top-full right-0 left-0 mt-1 z-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/15 popup-surface rounded-xl shadow-2xl overflow-hidden max-h-52 overflow-y-auto animate-in fade-in duration-150">
                 <div className="p-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between">
                   <span>دليل موكلي المكتب ({filteredClients.length})</span>
                   <span className="text-[10px] text-amber-600 dark:text-amber-400">انقر لاختيار الموكل وعرض قضاياه</span>
@@ -558,7 +558,7 @@ export const SessionModal: React.FC<Props> = ({
 
             {/* Custom Popup Dropdown: Immediately reveals client case numbers upon client selection! */}
             {isCaseDropdownOpen && (
-              <div className="absolute top-full right-0 left-0 mt-1.5 z-40 bg-white dark:bg-slate-900 border-2 border-amber-500/40 rounded-xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto animate-in fade-in duration-150">
+              <div className="absolute top-full right-0 left-0 mt-1.5 z-40 bg-white dark:bg-slate-900 border-2 border-amber-500/40 popup-surface rounded-xl shadow-2xl overflow-hidden max-h-64 overflow-y-auto animate-in fade-in duration-150">
                 {/* Header in Popup */}
                 <div className="p-2.5 bg-slate-100 dark:bg-slate-800/95 border-b border-slate-200 dark:border-white/10 flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-100 font-bold text-xs">

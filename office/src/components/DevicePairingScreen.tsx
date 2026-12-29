@@ -11,18 +11,20 @@ interface Props {
 }
 
 export const DevicePairingScreen: React.FC<Props> = ({ onLinked }) => (
-  <div className="space-y-4 p-4" dir="rtl">
+  <div className="pairing-gate space-y-3 p-4" dir="rtl">
     <PairingForm
       onPaired={onLinked}
+      beforeSubmit={
+        <p className="flex items-center gap-1.5 text-[10px] text-slate-500">
+          <ShieldCheck className="h-3 w-3" /> الربط بيتم على المكتب، والتوكن بيتحفظ مشفّر على التليفون.
+        </p>
+      }
       intro={
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-950 dark:text-amber-100">
+        <div className="pairing-intro rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-950 dark:text-amber-100">
           الجهاز ده تابع للمكتب الرئيسي. اطلب من المكتب كود ربط من شاشة «المستخدمون والمزامنة»،
           وامسحه بالكاميرا أو اكتبه مع عنوان جهاز المكتب. المكتب هو اللي بيحدد دورك وصلاحياتك.
         </div>
       }
     />
-    <p className="flex items-center gap-1.5 text-[10px] text-slate-500">
-      <ShieldCheck className="h-3 w-3" /> الربط بيتم على المكتب، والتوكن بيتحفظ مشفّر على التليفون.
-    </p>
   </div>
 );
