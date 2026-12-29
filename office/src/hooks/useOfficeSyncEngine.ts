@@ -679,7 +679,18 @@ export function useOfficeSyncEngine({
           : Array.isArray(d.expenses)
           ? d.expenses
           : [];
+        const officeIdsInRestore = new Set(
+          (Array.isArray(rawRestoredFinance) ? rawRestoredFinance : [])
+            .map((row: any) => String(row?.id || row?.uuid || '').trim())
+            .filter(Boolean)
+        );
         const restoredFieldExpenses = filterAllowed(rawFieldExpensesArr || [], 'expense')
+          // صف المكتب مش مصروف ميداني حتى لو اتخزن في القائمة الغلط على الجهاز.
+          .filter((raw: any) => {
+            const id = String(raw?.id || raw?.uuid || '').trim();
+            if (id && officeIdsInRestore.has(id)) return false;
+            return raw?.scope === 'field' || raw?.device_type === 'mobile';
+          })
           .map((raw) => normalizeFieldExpenseRecord(raw, 'mobile'))
           .filter((x): x is FinanceTransaction => Boolean(x));
         // نفس حارس الاتجاه اللي بيتطبق على الوارد من المكتب، بيتطبق هنا كمان
@@ -947,8 +958,31 @@ export function useOfficeSyncEngine({
       }
 
       // مصروفات الميدان تفضل اتجاه واحد: من الجهاز للمكتب.
+      //
+      // العيب اللي اتصلح هنا: صفوف مالية المكتب كانت بتوصل التليفون في نفس
+      // القائمة، فبتتحوّل «مصروف ميداني» بالنوع المصروف — القبض كله يبقى صرف
+      // والخزنة تبان عجز (٩٢٦٠٠ صرف وصفر قبض في لقطات 1.1.21) وهو في الحقيقة
+      // ٨١٫٤٠٠ زيادة. القاعدة: صف موجود في لقطة مالية المكتب مش مصروف ميداني،
+      // مهما جاي في أي قائمة تانية — المكتب هو السلطة على اتجاهه.
+      const officeFinanceIds = new Set(
+        (Array.isArray(d.financeTransactions)
+          ? d.financeTransactions
+          : Array.isArray(d.finance_transactions)
+          ? d.finance_transactions
+          : []
+        )
+          .map((row: any) => String(row?.id || '').trim())
+          .filter(Boolean)
+      );
+      const isOfficeFinanceRow = (row: any) => {
+        const id = String(row?.id || row?.uuid || '').trim();
+        if (id && officeFinanceIds.has(id)) return true;
+        // صف المكتب مالوش scope=field ولا device_type=mobile من عند المكتب.
+        return Boolean(row) && row.scope !== 'field' && row.device_type !== 'mobile' && (row.type === 'income' || row.type === 'expense');
+      };
       const incomingFieldExpenses = sourceHint === 'mobile' && rawFieldExpensesArr
         ? filterAllowed(rawFieldExpensesArr, 'expense')
+            .filter((raw: any) => !isOfficeFinanceRow(raw))
             .map((raw) => normalizeFieldExpenseRecord(raw, 'mobile', { forceExpense: true }))
             .filter((x): x is FinanceTransaction => Boolean(x))
         : [];

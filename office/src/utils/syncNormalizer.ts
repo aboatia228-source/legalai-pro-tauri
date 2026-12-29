@@ -883,10 +883,15 @@ export function normalizeFieldExpenseRecord(
     // النوع بنفسه. الفرض بيحصل بس للمصروف الميداني، لأنه مصروف بتعريفه.
     // ولو مفيش نوع أصلاً، بنسيبه فاضي عشان الاتجاه يعلّمه «غير مصنّف» ويتقال
     // في تقرير المزامنة — بدل ما يتحول مصروف في السكوت.
-    type: options.forceExpense ? 'expense' : (raw.type === 'income' || raw.type === 'expense' ? raw.type : ''),
+    // فرض المصروف بيخص صف أنشأه الجهاز نفسه. صف جاي بنوع «قبض» صريح مايتقلبش
+    // مصروف لمجرد إنه وصل في قائمة مصروفات الميدان — ده اللي كان بيخلي خزنة
+    // المكتب تبان عجز على التليفون.
+    type: options.forceExpense && raw.type !== 'income'
+      ? 'expense'
+      : (raw.type === 'income' || raw.type === 'expense' ? raw.type : ''),
     // المصروف الميداني بيتعلّم scope=field، وده اللي بيخلي الاتجاه مصروف دايمًا
     // حتى لو جاله تصنيف أتعاب بالغلط.
-    scope: options.forceExpense ? 'field' : (raw.scope || undefined),
+    scope: options.forceExpense && raw.type !== 'income' ? 'field' : (raw.scope || undefined),
     category,
     amount,
     date,
