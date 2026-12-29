@@ -99,8 +99,17 @@ async function shootAll(page, prefix, startIndex) {
   let index = startIndex;
   for (const [slug, label] of SCREENS) {
     if (slug !== 'home') {
-      await openScreen(page, label);
-      await sleep(2200);
+      // النقر على زرار الشريط السفلي مباشرة في الـDOM: بعض الأزرار عليها شارة
+      // إشعار فوق النص، فنقر ماوس عادي بيقع على الشارة مش على الزرار.
+      const clicked = await page.evaluate((text) => {
+        const nodes = Array.from(document.querySelectorAll('.app-bottombar button, .app-bottombar a'));
+        const target = nodes.find((el) => (el.textContent || '').trim() === text);
+        if (!target) return false;
+        target.click();
+        return true;
+      }, label);
+      if (!clicked) await openScreen(page, label);
+      await sleep(2400);
     }
     const name = `${String(index).padStart(2, '0')}-${prefix}-${slug}.png`;
     const file = path.join(OUT, name);
