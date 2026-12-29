@@ -1,0 +1,46 @@
+name: Promo shots (1.1.21)
+
+# لقطات الدعاية من نفس الشجرة اللي اتبنت منها النسخة: الرئيسية على الكمبيوتر
+# 1600×1000 والرئيسية على التليفون 1080×2400. تشغيل يدوي بس، ومش بينشر حاجة.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    name: لقطات الرئيسية (كمبيوتر + تليفون)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: تجهيز Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: تثبيت الحزم
+        working-directory: office
+        run: npm install --no-audit --no-fund
+
+      - name: بناء الواجهة والهب
+        working-directory: office
+        run: npm run build
+
+      - name: تجهيز المتصفح
+        working-directory: office
+        run: npx playwright install --with-deps chromium
+
+      - name: اللقطات
+        working-directory: office
+        run: node scripts/uitest/promo-shots.mjs
+
+      - name: رفع اللقطات
+        uses: actions/upload-artifact@v4
+        with:
+          name: promo-shots
+          path: office/promo-shots/*.png
+          if-no-files-found: error
