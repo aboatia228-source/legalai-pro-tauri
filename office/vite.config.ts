@@ -118,7 +118,7 @@ export const roleEntry = __role
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg', 'designer-signature.jpg'],
+        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg', 'designer-signature.jpg', 'mohamoun-logo.png'],
         manifest: {
           id: '/',
           name: 'Mohamoun — إدارة مكاتب المحاماة',

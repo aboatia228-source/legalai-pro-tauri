@@ -913,7 +913,7 @@ export const SettingsTab: React.FC<Props> = ({
           </span>
         </div>
         <div className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-          <img src="/designer-signature.jpg" alt="شعار المصمم" className="h-5 w-5 rounded-full object-cover shrink-0" />
+          <img src="/mohamoun-logo.png" alt="شعار Mohamoun" className="h-6 w-6 rounded-[5px] object-contain shrink-0" />
           <span className="font-bold">Mohamed Atia</span>
           <span className="font-mono" dir="ltr">01003341936</span>
         </div>
