@@ -59,7 +59,12 @@ export function loadDurableDeviceId(): Promise<void> {
   if (loading) return loading;
   if (Date.now() < nextAttemptAt) return Promise.resolve();
   loading = (async () => {
-    for (let attempt = 0; attempt < 8; attempt += 1) {
+    // جهاز المكتب بيستنى الهب اللي هو نفسه شغّاله، فبيحاول 8 مرات (ممكن يبقى
+    // لسه بيقوم). أي جهاز تاني عنده عنوان مكتب بعيد: المعرّف الدائم مش بتاعه
+    // أصلًا، فمحاولة واحدة كفاية — 8 محاولات × 4 ثواني كانت بتفضل تضرب على
+    // عنوان مش موجود في الخلفية في كل إقلاع من غير أي فايدة.
+    const maxAttempts = getHubBaseUrl() ? 1 : 8;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       try {
         const headers: Record<string, string> = { Accept: 'application/json' };
         // المعرّف اللي الواجهة شغالة بيه دلوقتي بيتقدم مرة واحدة، عشان أول

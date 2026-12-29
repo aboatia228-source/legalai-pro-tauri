@@ -1,7 +1,7 @@
 import { initSecureStore } from './lib/secureStore';
 import { loadDurableDeviceId } from './lib/deviceIdentity';
 import { isDemoMode, seedDemoData } from './demo/demoMode';
-import { installHubFetchRewrite, isNativeShell, loadOfficeUiSecret } from './lib/hubEndpoint';
+import { installHubFetchRewrite, isNativeShell, isOfficeHostEdition, loadOfficeUiSecret } from './lib/hubEndpoint';
 import { bootLog } from './lib/bootLog';
 import { installBackBridge } from './lib/backNav';
 import {StrictMode} from 'react';
@@ -69,12 +69,25 @@ if (isNativeShell()) document.documentElement.classList.add('native-shell');
 // متزامنة بعد كده تلاقيهم في الذاكرة — ومفيش نسخة منهم في localStorage.
 bootLog('renderer-start');
 // معرّف جهاز المكتب الدائم بيتقرا من المكتب بعد سر الواجهة (السر هو اللي
-// بيخلي الطلب طلب مكتب)، وقبل أول رسم: مسح الكاش أو تصفير بيانات الـwebview
-// ما بيغيّرش المعرّف لأنه مش مخزّن في الـwebview من الأصل.
-void Promise.all([
-  initSecureStore(),
-  loadOfficeUiSecret().then(() => loadDurableDeviceId()),
-]).catch((err) => {
+// بيخلي الطلب طلب مكتب).
+//
+// على جهاز المكتب القراءة دي قبل أول رسم: مسح الكاش أو تصفير بيانات
+// الـwebview ما بيغيّرش المعرّف لأنه مش مخزّن في الـwebview من الأصل، والهب
+// هنا محلي فبيرد في لمح البصر.
+//
+// على أي جهاز تاني (مش نسخة المكتب) القراءة بتمشي في الخلفية، وأول رسم ما
+// بيستنهاش. العيب اللي كان: جهاز كمبيوتر مش تابع للمكتب وعنوان المكتب عنده
+// مش قابل للوصول كان بيقف على شاشة فاضية ~34 ثانية (8 محاولات × 4 ثواني قبل
+// المهلة) قبل ما بوابة الربط ترسم — فماكانش بيبان لا خانات الربط ولا سبب.
+const durableDeviceId = loadOfficeUiSecret().then(() => loadDurableDeviceId());
+const beforeFirstPaint = [initSecureStore()];
+if (isOfficeHostEdition()) {
+  beforeFirstPaint.push(durableDeviceId);
+} else {
+  // شغل في الخلفية: المعرّف بيتحفظ في الذاكرة لما يوصل، وأول رسم ما بيستناهوش.
+  void durableDeviceId.catch(() => undefined);
+}
+void Promise.all(beforeFirstPaint).catch((err) => {
   // فشل تحميل التوكن ما يمنعش الرسم: الشاشة بتفتح وبتقول للمستخدم إن المزامنة واقفة.
   bootLog('secret+store-failed: ' + String((err as Error)?.message || err));
 }).finally(() => {
