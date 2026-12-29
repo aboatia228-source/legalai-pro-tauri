@@ -45,6 +45,52 @@ export function readHubReachability(): HubReachability | null {
   }
 }
 
+/**
+ * إثبات إن العنوان ده مكتبنا: /api/access/whoami بالتوكن المربوط.
+ * بيرجع: confirmed (رد بهوية جهاز)، rejected (رفض التوكن)، no-token (مفيش
+ * توكن على الجهاز لسه)، unknown (مردش أو رد بشكل مش مفهوم).
+ */
+async function proveHubIdentity(base: string): Promise<{ kind: 'confirmed' | 'rejected' | 'no-token' | 'unknown'; status: number; detail: string; version?: string }> {
+  let token = '';
+  let deviceId = '';
+  try {
+    token = String(localStorage.getItem('legalai_device_token') || localStorage.getItem('legalai_auth_token') || '').trim();
+    deviceId = String(localStorage.getItem('legalai_device_id') || '').trim();
+  } catch {
+    /* التخزين مش متاح */
+  }
+  if (!token) return { kind: 'no-token', status: 0, detail: 'no device token on this device' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base}/api/access/whoami`, {
+      method: 'GET',
+      headers: {
+        accept: 'application/json',
+        ...(deviceId ? { 'x-legalai-device-id': deviceId, 'x-device-id': deviceId } : {}),
+        Authorization: `Bearer ${token}`,
+      },
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    const body: any = await res.json().catch(() => null);
+    if (res.status === 401 || res.status === 403) {
+      return { kind: 'rejected', status: res.status, detail: String(body?.error || body?.message || '') };
+    }
+    if (!res.ok || !body) return { kind: 'unknown', status: res.status, detail: `whoami ${res.status}` };
+    const kind = String(body.kind || body.source || '');
+    const authenticated = body.authenticated === true;
+    if (authenticated && (kind === 'device' || kind === 'office')) {
+      return { kind: 'confirmed', status: res.status, detail: `identity ${kind} · ${String(body.uid || body.deviceId || '')}` };
+    }
+    return { kind: 'unknown', status: res.status, detail: `whoami body kind=${kind} authenticated=${authenticated}` };
+  } catch (err) {
+    return { kind: 'unknown', status: 0, detail: String((err as Error)?.message || err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function probeHubReachability(): Promise<HubReachability> {
   // عدّاد للاختبار: نسخة المكتب ممنوع تنده الفحص ده خالص.
   try {
@@ -118,20 +164,50 @@ export async function probeHubReachability(): Promise<HubReachability> {
     } catch {
       body = null;
     }
-    if (!body || body.app !== 'legalai-hub') {
+    // الهب بيرد على أي حد بالرد العام {ok:true} وبس، وعقد الهوية الكامل
+    // (app: 'legalai-hub') بيتقرا بسر واجهة المكتب — والتليفون مش معاه السر.
+    // قبل كده الفحص كان بيطلب app من الرد العام، فكان بيفشل على كل تليفون
+    // ويقول «العنوان بيرد بحاجة مش برنامج المكتب» وهو بيقول للمكتب نفسه.
+    // دلوقتي: ok:true من الرد العام كفاية يثبت إن فيه هب، وبعده إثبات الهوية
+    // بنداء موثّق بالتوكن (whoami) — الهوية الحقيقية من الجهاز اللي معاه توكن.
+    const looksLikeHub = Boolean(body) && (body.app === 'legalai-hub' || body.ok === true || body.success === true);
+    if (!looksLikeHub) {
       return finish({
         status: response.status,
         ms,
-        reason: 'العنوان بيرد بحاجة مش برنامج المكتب — راجع العنوان والمنفذ',
-        detail: `unexpected body from ${base}/api/health`,
+        reason: body
+          ? 'العنوان بيرد ببرنامج تاني — راجع العنوان والمنفذ'
+          : 'العنوان بيرد بصفحة مش برنامج المكتب — راجع العنوان والمنفذ',
+        detail: `unexpected body from ${base}/api/health: ${JSON.stringify(body).slice(0, 120)}`,
       });
     }
+    // إثبات إنه مكتبنا بالذات: whoami بالتوكن المربوط.
+    const identity = await proveHubIdentity(base);
+    if (identity.kind === 'confirmed') {
+      return finish({
+        ok: true,
+        status: response.status,
+        ms,
+        reason: 'المكتب متاح',
+        detail: `hub ${body?.hub?.version || identity.version || '?'} · ${identity.detail}`,
+      });
+    }
+    if (identity.kind === 'rejected') {
+      return finish({
+        status: identity.status,
+        ms,
+        reason: 'المكتب رد على الرد العام لكن رفض توكن الجهاز — أعد الربط',
+        detail: `whoami ${identity.status} ${identity.detail}`,
+      });
+    }
+    // مردش على whoami (أو مفيش توكن لسه): الرد العام نفسه سليم، فالمكتب متاح
+    // والجهاز لسه ما اتربطش — الرسالة تقول كده بدل ما تتهم العنوان.
     return finish({
       ok: true,
       status: response.status,
       ms,
-      reason: 'المكتب متاح',
-      detail: `hub ${body?.hub?.version || '?'} started ${body?.hub?.startedAt || '?'}`,
+      reason: identity.kind === 'no-token' ? 'المكتب متاح — الجهاز لسه ما اتربطش' : 'المكتب متاح',
+      detail: `health ok · ${identity.detail}`,
     });
   } catch (error: any) {
     const ms = Date.now() - startedAt;
