@@ -15,6 +15,24 @@ import { makeSeed, startSeededOffice, sleep } from './harness.mjs';
 const OUT = process.env.PROMO_OUT || path.resolve('promo-shots');
 fs.mkdirSync(OUT, { recursive: true });
 
+const PROFILE = {
+  officeName: 'مكتب المحامي محمد عطية',
+  name: 'محمد عطية',
+  title: 'المحامي',
+  union: '41258',
+  national: '29005081201573',
+  phone: '01003341936',
+  address: 'شارع الجمهورية، المنصورة، الدقهلية',
+  officeSubtitleAr: 'للمحاماة والاستشارات القانونية',
+  officeSubtitleEn: 'Law Office of Mohamed Atia',
+};
+
+const seedLocalPrefs = async (page) => page.evaluate((prof) => {
+  window.localStorage.setItem('app_lawyer_profile', JSON.stringify(prof));
+  window.localStorage.setItem('app_welcome_user', 'محمد');
+  window.localStorage.setItem('app_welcome_role', 'المحامي المسؤول');
+}, PROFILE);
+
 const iso = (d) => d.toISOString().slice(0, 10);
 const tomorrow = iso(new Date(Date.now() + 86400000));
 const inTwoDays = iso(new Date(Date.now() + 2 * 86400000));
@@ -77,6 +95,9 @@ try {
   });
   const desk = await deskCtx.newPage();
   await desk.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
+  await sleep(2500);
+  await seedLocalPrefs(desk);
+  await desk.reload({ waitUntil: 'domcontentloaded' });
   await sleep(7000);
   const deskText = (await desk.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
   check(/Mohamoun/.test(deskText), 'الاسم الجديد ظاهر على شاشة الكمبيوتر');
@@ -96,17 +117,21 @@ try {
     locale: 'ar-EG',
   });
   const phone = await phoneCtx.newPage();
-  await phone.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
-  await phone.evaluate(([id, tok]) => {
+  const phoneUrl = office.base + '/?phone=1';
+  await phone.goto(phoneUrl, { waitUntil: 'domcontentloaded' });
+  await phone.evaluate(([id, tok, base]) => {
     window.localStorage.setItem('legalai_device_id', id);
     window.localStorage.setItem('legalai_device_token', tok);
     window.localStorage.setItem('legalai_auth_token', tok);
-  }, ['ph_promo', token]);
-  await phone.reload({ waitUntil: 'domcontentloaded' });
-  await sleep(8000);
+    window.localStorage.setItem('legalai_hub_url', base);
+  }, ['ph_promo', token, office.base]);
+  await seedLocalPrefs(phone);
+  await phone.goto(phoneUrl, { waitUntil: 'domcontentloaded' });
+  await sleep(9000);
   const phoneText = (await phone.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
   check(/Mohamoun/.test(phoneText), 'الاسم الجديد ظاهر على التليفون');
-  check(!/دخول الأجهزة|امسح رمز الربط/.test(phoneText), 'التليفون دخل على المكتب مش على شاشة الربط', phoneText.slice(0, 80));
+  check(!/دخول الأجهزة|امسح رمز الربط|أقدم من نسخة المكتب|apiVersion=/.test(phoneText), 'التليفون دخل على المكتب مش على شاشة الربط', phoneText.slice(0, 90));
+  check(/رول اليوم|الموكلون|المزيد/.test(phoneText), 'شاشة الرئيسية ظاهرة على التليفون');
   const phonePath = path.join(OUT, 'promo-phone-home.png');
   await phone.screenshot({ path: phonePath });
   console.log('SHOT', phonePath, fs.statSync(phonePath).size);
