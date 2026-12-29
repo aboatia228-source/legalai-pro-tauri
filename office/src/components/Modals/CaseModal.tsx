@@ -574,7 +574,7 @@ export const CaseModal: React.FC<Props> = ({
                     </button>
                   </div>
                   {openAppealClientRoleMenu && (
-                    <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 border border-indigo-500/40 rounded-xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+                    <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 popup-surface border border-indigo-500/40 rounded-xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
                       <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
                         اختر صفة الموكل في الاستئناف:
                       </div>
@@ -652,7 +652,7 @@ export const CaseModal: React.FC<Props> = ({
                     </button>
                   </div>
                   {openAppealOppRoleMenu && (
-                    <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 border border-indigo-500/40 rounded-xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+                    <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 popup-surface border border-indigo-500/40 rounded-xl shadow-2xl max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
                       <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
                         اختر صفة الخصم في الاستئناف:
                       </div>
@@ -766,7 +766,7 @@ export const CaseModal: React.FC<Props> = ({
                       </div>
 
                       {openClientDropdownIdx === idx && filteredClients.length > 0 && (
-                        <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 border border-amber-500/40 rounded-xl shadow-2xl max-h-44 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+                        <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 popup-surface border border-amber-500/40 rounded-xl shadow-2xl max-h-44 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
                           <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 flex items-center justify-between">
                             <span>الموكلون المسجلون ({filteredClients.length})</span>
                             <span className="text-amber-600 dark:text-amber-400">انقر للاختيار</span>
@@ -829,7 +829,7 @@ export const CaseModal: React.FC<Props> = ({
                       </div>
 
                       {openClientRoleIdx === idx && (
-                        <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 border border-amber-500/40 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+                        <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 popup-surface border border-amber-500/40 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
                           <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
                             اختر الصفة القانونية للموكل:
                           </div>
@@ -944,7 +944,7 @@ export const CaseModal: React.FC<Props> = ({
 
                       {/* Registered Opponents Popup */}
                       {openOppDropdownIdx === idx && filteredOpponents.length > 0 && (
-                        <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 border-2 border-amber-500/40 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 animate-in fade-in duration-150">
+                        <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 popup-surface border-2 border-amber-500/40 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5 animate-in fade-in duration-150">
                           <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between">
                             <span className="flex items-center gap-1">
                               <Sparkles className="w-3 h-3 text-amber-500" />
@@ -1021,7 +1021,7 @@ export const CaseModal: React.FC<Props> = ({
                       </div>
 
                       {openOppRoleIdx === idx && (
-                        <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 border border-rose-500/40 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
+                        <div className="absolute top-full right-0 left-0 mt-1 z-50 bg-white dark:bg-slate-900 popup-surface border border-rose-500/40 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-100 dark:divide-white/5">
                           <div className="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">
                             اختر الصفة القانونية للخصم:
                           </div>

@@ -5,7 +5,8 @@
     (function () {
       try {
         var PALETTES = __PALETTES_JSON__;
-        var theme = localStorage.getItem('app_active_theme') === 'dark' ? 'dark' : 'light';
+        // مفيش وضع فاتح: أي قيمة محفوظة غير «dark» بتتعامل كـdark، ومفيش وميض فاتح قبل التحميل.
+        var theme = 'dark';
         var key = localStorage.getItem('app_system_palette') || 'cblue';
         if (!PALETTES[key]) key = 'cblue';
         var p = PALETTES[key];

@@ -2616,3 +2616,14 @@ html.floor-tint-soft .app-zoom-root {
   background: color-mix(in srgb, var(--app-surface, #111A27) 96%, transparent);
   border-color: var(--chip-late-ink, #F2A9B6);
 }
+
+/* القوايم المنبثقة معتمة دايمًا — قاعدة ٢٦ ديسمبر. تحويل bg-white تحت بيخلّي
+   الخلفية شفافة بـ45% (أو 15% من متغيّر البلِت)، فالقايمة كانت توضّح كتابة
+   الشاشة من وراها. الكلاس ده آخر الملف وبيتكرر عشان يغلب التحويل. */
+.theme-dark .popup-surface.popup-surface:not(.print-paper-sheet):not(.print-paper-sheet *),
+.popup-surface.popup-surface:not(.print-paper-sheet):not(.print-paper-sheet *) {
+  background: #0b1220 !important;
+  background-color: #0b1220 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

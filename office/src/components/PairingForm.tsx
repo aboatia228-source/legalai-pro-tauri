@@ -137,7 +137,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
           className={field}
           value={address}
           onChange={(event) => setAddress(event.target.value)}
-          placeholder="192.168.1.10:3000"
+          placeholder="مثال: 192.168.1.10:3000"
           dir="ltr"
           inputMode="url"
         />
@@ -149,7 +149,7 @@ export const PairingForm: React.FC<Props> = ({ onPaired, intro }) => {
           className={field}
           value={code}
           onChange={(event) => setCode(event.target.value)}
-          placeholder="ABC123"
+          placeholder="مثال: ABC-123"
           dir="ltr"
           autoCapitalize="characters"
         />
