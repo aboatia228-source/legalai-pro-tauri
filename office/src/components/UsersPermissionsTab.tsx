@@ -56,6 +56,7 @@ import {
   type PendingConflictRecord,
 } from '../auth/hubClient';
 import { openExternalUrl } from '../lib/openExternal';
+import { durableDeviceIdOf, machineNameOf } from '../lib/deviceIdentity';
 
 interface Props {
   actor: RoleProfile;
@@ -968,6 +969,9 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
                             dir="ltr"
                           >
                             {dev}
+                            {dev === durableDeviceIdOf() && machineNameOf() ? (
+                              <span className="text-slate-500 dark:text-slate-500"> · {machineNameOf()}</span>
+                            ) : null}
                             <button
                               type="button"
                               disabled={busyKey === `dev-${dev}`}

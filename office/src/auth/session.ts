@@ -135,6 +135,26 @@ export interface SessionController {
   refresh: () => Promise<void>;
 }
 
+/** أكواد معناها «لسه»: الهوية بتتسجل أو المكتب بجهّز — بيتعاد لوحده. */
+const OFFICE_TRANSIENT_CODES = ['office_not_initialized', 'office_identity_locked'];
+
+/**
+ * رسالة عيب المكتب بلغة مفهومة. الرفض النهائي (سر الواجهة ناقص، الهوية مش
+ * مطابقة، المكتب مسجل على جهاز تاني) عيب حقيقي، والشاشة لازم تقول السبب
+ * والكود بدل بوابة ربط أو حلقة إعادة محاولة صامتة.
+ */
+function officeRefusalMessage(code: string, serverMessage?: string): string {
+  const known: Record<string, string> = {
+    office_secret_missing:
+      'سر واجهة المكتب (x-legalai-office-ui) مش موجود أو مش مطابق للسر اللي في مجلد بيانات المكتب. البرنامج مش هيفتح بلا مصادقة صالحة.',
+    office_identity_mismatch: 'سجل جهاز المكتب (office-main) مش مطابق للهوية المحفوظة على الجهاز.',
+    office_identity_elsewhere:
+      'هوية المكتب مسجلة على جهاز تاني. النقل بيتم من أداة سطر الأوامر المحلية بتأكيد صريح.',
+  };
+  const body = known[code] || String(serverMessage || 'الخادم رفض هوية جهاز المكتب.');
+  return code ? `${body} (${code})` : body;
+}
+
 export function useSession(): SessionController {
   // Offline-first: a paired device opens from its cached profile right away and
   // only asks the hub in the background. The gate never blocks a paired device.
@@ -250,7 +270,25 @@ export function useSession(): SessionController {
       return;
     }
     if (!readiness || !readiness.ready) {
-      // المكتب بيرد وبجهّز. الحالة «بيفتح» + السبب، مش «فشل» ومش بوابة.
+      // المكتب بيرد. لو رد بلا عقد جاهزية، لازم نفرّق بين «لسه بجهّز» و«مرفوض
+      // نهائيًا» (سر الواجهة ناقص مثلًا): الأول بيتعاد لوحده، والتاني عيب
+      // حقيقي بيقف ويشرح نفسه بدل ما يفضل يدور في حلقة إعادة محاولة صامتة.
+      if (!readiness) {
+        const probe = await hubWhoami();
+        const code = String(probe?.refusal?.error || '');
+        if (code && !OFFICE_TRANSIENT_CODES.includes(code)) {
+          writeCachedProfile(null);
+          setState({
+            ...EMPTY_STATE,
+            status: 'error',
+            hubAvailable: true,
+            offline: false,
+            detail: `OFFICE_WHOAMI:${code}`,
+            error: officeRefusalMessage(code, probe?.refusal?.message),
+          });
+          return;
+        }
+      }
       setState({
         ...EMPTY_STATE,
         status: 'starting',
@@ -291,7 +329,8 @@ export function useSession(): SessionController {
     // الهوية لسه ما اتسجلتش (503 وقت الإقلاع) = «بيفتح». أي كود تاني = عيب
     // حقيقي بكوده المسمّى، والفحص بيعيد لوحده في الحالتين.
     const refusal = who.refusal || null;
-    const pending = !refusal || String(refusal.error || '') === 'office_not_initialized';
+    const pending = !refusal || OFFICE_TRANSIENT_CODES.includes(String(refusal.error || ''));
+    if (!pending) writeCachedProfile(null);
     setState({
       ...EMPTY_STATE,
       status: pending ? 'starting' : 'error',
@@ -300,7 +339,7 @@ export function useSession(): SessionController {
       detail: refusal ? `OFFICE_WHOAMI:${String(refusal.error || '')}` : 'OFFICE_WHOAMI_UNAVAILABLE',
       error: pending
         ? 'هوية جهاز المكتب لسه بتتسجل. البرنامج بيعيد لوحده.'
-        : `هوية جهاز المكتب مرفوضة (${String(refusal?.error || '')}): ${String(refusal?.message || '')}`.trim(),
+        : officeRefusalMessage(String(refusal?.error || ''), refusal?.message),
     });
   }, []);
 

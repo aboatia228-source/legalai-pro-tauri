@@ -41,6 +41,7 @@ import {
   setOfficeAuthorityIdentity,
 } from './src/server/accessControl';
 import { ensureOfficeDevice, officeKeyFingerprint, officeSecretHash, OFFICE_DEVICE_ID } from './src/server/officeIdentity';
+import { ensureDurableDeviceId, machineLabel } from './src/server/deviceId';
 import { sealStorePayload as sealStorePayloadShared, openStoreText as openStoreTextShared, isSealedStoreText as isSealedStoreTextShared } from './src/server/storeSeal';
 import {
   applyVersionGuard,
@@ -1234,6 +1235,65 @@ async function startServer() {
     ).trim();
   }
 
+  // معرّف جهاز المكتب الدائم: ملف في مجلد البيانات، مش localStorage.
+  // الأولوية للملف؛ واللي الواجهة بعتته بيتاخد مرة واحدة وقت أول كتابة بس،
+  // عشان الترقية ما تفصلش ربط قايم. مسح الكاش ما بيعملش معرّف جديد.
+  function durableOfficeDeviceId(presentedId = '') {
+    return ensureDurableDeviceId(DATA_DIR, presentedId);
+  }
+
+  // المعرّف اللي عمليات الربط بتتسجل بيه: على جهاز المكتب هو المعرّف الدائم
+  // من الملف، مش اللي الـwebview بعته في الهيدر. من غير القاعدة دي، مسح كاش
+  // في الواجهة كان بيخلق معرّف جديد وربط جديد بيه، والمكتب يبقى ليه أكتر من
+  // هوية على نفس الجهاز.
+  function boundDeviceIdOf(req: express.Request): string {
+    if (isOfficeUiRequest(req)) return durableOfficeDeviceId(reqDeviceId(req)).deviceId;
+    return reqDeviceId(req);
+  }
+
+  /**
+   * معرّف جهاز المكتب للواجهة: من الملف اللي جنب المخزن، ومعاه اسم الجهاز
+   * كتسمية للعرض. واجهة المكتب بس (محلي + سر الواجهة)؛ جهاز على الشبكة ما
+   * ياخدش معرّف المكتب، وما فيش رد بيبني معرّف جديد من برّه.
+   */
+  app.get('/api/device-id', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    if (!isOfficeUiRequest(req)) {
+      return res.status(403).json({
+        success: false,
+        error: 'OFFICE_UI_ONLY',
+        message: 'معرّف جهاز المكتب متاح لواجهة المكتب على الجهاز نفسه بس.',
+      });
+    }
+    const resolved = durableOfficeDeviceId(reqDeviceId(req));
+    // مطابقة سجل المكتب: حساب المدير العام لازم يكون مسجّل المعرّف الدائم،
+    // وإلا قايمة الأجهزة تفضل تعرض معرّف قديم ميت (ده اللي كان بيحصل بعد كل
+    // مسح كاش). التسجيل مرة واحدة بس، ولو السجل مش قابل للكتابة الشغل بيكمّل.
+    try {
+      const owner = hubUsersStore().find((row: any) => isFullAccessRole(row?.role));
+      if (owner) {
+        const ids = Array.isArray(owner.deviceIds) ? owner.deviceIds.map(String) : [];
+        if (!ids.includes(resolved.deviceId)) {
+          owner.deviceIds = [...ids, resolved.deviceId];
+          owner.updatedAt = new Date().toISOString();
+          persistOfficeDbStoreSync();
+          appendAuditEntry('device_binding', 'bind_office_device_id', resolved.deviceId, 'office_ui');
+        }
+      }
+    } catch {
+      /* السجل مش متاح دلوقتي: المعرّف بيرجع، والقايمة تتظبط أول مرة يبقى متاح */
+    }
+    return res.json({
+      success: true,
+      deviceId: resolved.deviceId,
+      machineName: machineLabel(),
+      created: resolved.created,
+      adopted: resolved.adopted,
+      ...(resolved.persistError ? { persistError: resolved.persistError } : {}),
+    });
+  });
+
   // لينك محلي بيصدره تطبيق المكتب (زرار «افتح في المتصفح»): بيحط كوكي جلسة
   // عشان المتصفح على نفس الجهاز ياخد هوية المكتب من غير ما أي برنامج تاني ياخدها.
   app.get('/office-ui', (req, res) => {
@@ -1597,7 +1657,9 @@ async function startServer() {
   app.post('/api/access/claim-owner', (req, res) => {
     const users = hubUsersStore();
     if (users.length > 0) return res.status(409).json({ success: false, error: 'ALREADY_CLAIMED' });
-    const deviceId = reqDeviceId(req);
+    // جهاز المكتب بيسجّل المعرّف الدائم من الملف، مش اللي الـwebview بعته:
+    // مسح الكاش بعد كده ما يقدرش يخلق معرّف تاني على نفس الجهاز.
+    const deviceId = boundDeviceIdOf(req);
     const user = {
       uid: `user_${crypto.randomBytes(4).toString('hex')}`,
       email: String((req.body && req.body.email) || '').trim(),
@@ -2156,7 +2218,7 @@ async function startServer() {
         message: 'ربط هذا المتصفح بالمدير العام متاح من جهاز المكتب نفسه فقط. امسح رمز ربط من شاشة المكتب.',
       });
     }
-    const deviceId = reqDeviceId(req);
+    const deviceId = boundDeviceIdOf(req);
     if (!deviceId) return res.status(400).json({ success: false, error: 'DEVICE_ID_REQUIRED' });
     const users = hubUsersStore();
     const nowIso = new Date().toISOString();

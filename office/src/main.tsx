@@ -1,4 +1,5 @@
 import { initSecureStore } from './lib/secureStore';
+import { loadDurableDeviceId } from './lib/deviceIdentity';
 import { isDemoMode, seedDemoData } from './demo/demoMode';
 import { installHubFetchRewrite, isNativeShell, loadOfficeUiSecret } from './lib/hubEndpoint';
 import { bootLog } from './lib/bootLog';
@@ -67,7 +68,13 @@ if (isNativeShell()) document.documentElement.classList.add('native-shell');
 // التوكن ومعرّف الجهاز بيتحملوا من التخزين المشفّر قبل أول رسم، عشان أي قراءة
 // متزامنة بعد كده تلاقيهم في الذاكرة — ومفيش نسخة منهم في localStorage.
 bootLog('renderer-start');
-void Promise.all([initSecureStore(), loadOfficeUiSecret()]).catch((err) => {
+// معرّف جهاز المكتب الدائم بيتقرا من المكتب بعد سر الواجهة (السر هو اللي
+// بيخلي الطلب طلب مكتب)، وقبل أول رسم: مسح الكاش أو تصفير بيانات الـwebview
+// ما بيغيّرش المعرّف لأنه مش مخزّن في الـwebview من الأصل.
+void Promise.all([
+  initSecureStore(),
+  loadOfficeUiSecret().then(() => loadDurableDeviceId()),
+]).catch((err) => {
   // فشل تحميل التوكن ما يمنعش الرسم: الشاشة بتفتح وبتقول للمستخدم إن المزامنة واقفة.
   bootLog('secret+store-failed: ' + String((err as Error)?.message || err));
 }).finally(() => {

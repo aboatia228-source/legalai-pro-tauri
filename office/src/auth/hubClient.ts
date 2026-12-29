@@ -11,6 +11,7 @@
 import { DEFAULT_BRANCH_ID, normalizeRole, type RoleProfile, type UserRole } from './roles';
 import { syncChannelOfRole } from '../config/syncChannels';
 import { clearSecure, isSecureStoreAvailable, readSecure, writeSecure } from '../lib/secureStore';
+import { durableDeviceIdOf, loadDurableDeviceId } from '../lib/deviceIdentity';
 import { STORAGE_KEYS } from '../lib/storageKeys';
 import { getHubBaseUrl } from '../lib/hubEndpoint';
 
@@ -90,6 +91,15 @@ function ensureDeviceIdUnsafe(): string {
   }
   const storage = safeStorage();
   if (!storage) return '';
+  // جهاز المكتب: المعرّف من ملف المكتب (بيقراه الهب) — مسح الكاش أو تصفير
+  // بيانات الـwebview ما بيغيّرهوش، لأن الـwebview مش صاحب المعرّف. التخزين
+  // المحلي هنا بقى نسخة للعرض بس (وبيفضل مسار المتصفح بره جهاز المكتب زي
+  // ما هو، عشان الربط من متصفح تاني يفضل شغال).
+  const durable = durableDeviceIdOf();
+  if (durable) return durable;
+  // الهب كان لسه بيقوم وقت الإقلاع: بنحاول تاني في الخلفية، والشاشة بتكمل
+  // بالمعرّف المحلي لحد ما يوصل الدائم.
+  void loadDurableDeviceId();
   let id = storage.getItem(DEVICE_ID_KEY) || '';
   if (!id) {
     const rand =

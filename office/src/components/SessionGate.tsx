@@ -2,6 +2,7 @@ import React from 'react';
 import { Scale, ShieldCheck, AlertTriangle, Loader2, Copy, Check, RefreshCw, RotateCcw } from 'lucide-react';
 import type { SessionController } from '../auth/session';
 import { ensureDeviceId } from '../auth/hubClient';
+import { machineNameOf } from '../lib/deviceIdentity';
 import { getHubBaseUrl, isExplicitDeviceRuntime, isNativeShell, isOfficeHostEdition } from '../lib/hubEndpoint';
 import { APP_VERSION } from '../lib/appVersion';
 import { DevicePairingScreen } from './DevicePairingScreen';
@@ -32,6 +33,9 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
   };
 
   const deviceId = ensureDeviceId();
+  // اسم الجهاز تسمية للعرض جنب المعرّف (زي DESKTOP-58HOGBN) — المعرّف نفسه هو
+  // الثابت، والاسم بيتغيّر لو المستخدم غيّر اسم الجهاز. مش بديل عن المعرّف.
+  const machineName = machineNameOf();
   // الربط بينجح والتوكن بيتحفظ، ولو التحقق بعده فشل المستخدم لازم يعرف ليه —
   // إعادة تحميل واحدة، وبعدها سبب مكتوب بدل حلقة صامتة.
   const [pairStuck, setPairStuck] = React.useState<string>('');
@@ -168,6 +172,11 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
           className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-300 font-mono hover:border-amber-400/40"
         >
           <span className="truncate">{deviceId}</span>
+          {machineName ? (
+            <span className="shrink-0 text-[10px] text-slate-500 dark:text-slate-400" dir="ltr">
+              {machineName}
+            </span>
+          ) : null}
           {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
         </button>
       </div>
@@ -220,6 +229,11 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
           className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950/60 border border-slate-200/70 dark:border-white/10 text-[11px] text-slate-300 font-mono hover:border-amber-400/40"
         >
           <span className="truncate">{deviceId}</span>
+          {machineName ? (
+            <span className="shrink-0 text-[10px] text-slate-500 dark:text-slate-400" dir="ltr">
+              {machineName}
+            </span>
+          ) : null}
           {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
         </button>
         {!starting && (

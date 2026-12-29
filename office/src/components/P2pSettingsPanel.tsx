@@ -66,6 +66,7 @@ import {
 import { hubCreatePairingToken, describePairingTokenFailure, hubOfficeIdentityState, hubMintOfficeIdentity, hubListUsers, hubListBranches, hubUnbindDeviceResult } from '../auth/hubClient';
 import { ROLE_LABELS, type UserRole } from '../auth/roles';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
+import { durableDeviceIdOf, machineNameOf } from '../lib/deviceIdentity';
 import { SyncDiagnosticCard } from './SyncDiagnosticCard';
 import { SyncHealthPanel } from './SyncHealthPanel';
 import { HubConnectionCard } from './HubConnectionCard';
@@ -1420,7 +1421,10 @@ export const P2pSettingsPanel: React.FC<Props> = ({
                       </div>
 
                       <div className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums flex flex-wrap gap-3" dir="ltr">
-                        <span>device: {dev.deviceId}</span>
+                        <span>
+                          device: {dev.deviceId}
+                          {dev.deviceId === durableDeviceIdOf() && machineNameOf() ? ` (${machineNameOf()})` : ''}
+                        </span>
                         {dev.meshIp && <span>ip: {dev.meshIp}</span>}
                         {dev.lastSyncAt && <span>lastSync: {formatDateTime(new Date(dev.lastSyncAt))}</span>}
                       </div>

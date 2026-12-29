@@ -8,10 +8,41 @@
  * شاشة حالة المكتب وينفع يتبعت زي ما هو.
  */
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const MAX_LINES = 500;
 const FILE_NAME = 'crash.log';
+// معرّف الجهاز الدائم (نفس الملف اللي الهب بيكتبه في مجلد البيانات). كل سطر
+// عطل بيحمل المعرّف ده عشان أي وقوع يتنسب لجهاز واحد معروف، مش لمعرّف
+// localStorage بيتغيّر مع كل مسح كاش.
+const DEVICE_ID_FILE = '.device_id';
+const DEVICE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{2,63}$/;
+const deviceTags = new Map();
+
+/** لاحقة `device=... machine=...` للسطر، أو نص فاضي قبل أول كتابة للمعرّف. */
+function deviceTag(dir) {
+  const key = String(dir || '');
+  const cached = deviceTags.get(key);
+  if (cached) return cached;
+  try {
+    const id = String(fs.readFileSync(path.join(key, DEVICE_ID_FILE), 'utf-8')).trim();
+    if (DEVICE_ID_PATTERN.test(id)) {
+      let machine = '';
+      try {
+        machine = String(os.hostname() || '').split('.')[0].trim();
+      } catch {
+        machine = '';
+      }
+      const tag = machine ? `device=${id} machine=${machine}` : `device=${id}`;
+      deviceTags.set(key, tag);
+      return tag;
+    }
+  } catch {
+    /* أول تشغيل: المعرّف لسه ما اتكتبش، والسطر بيتكتب من غيره */
+  }
+  return '';
+}
 
 function crashLogPath(dir) {
   return path.join(String(dir || ''), FILE_NAME);
@@ -21,7 +52,8 @@ function crashLogPath(dir) {
 function appendCrash(dir, source, text) {
   const body = String(text == null ? '' : text);
   const stamp = new Date().toISOString();
-  const block = `${stamp} [${source}] ${body}\n`;
+  const tag = deviceTag(dir);
+  const block = `${stamp} [${source}]${tag ? ` ${tag}` : ''} ${body}\n`;
   const file = crashLogPath(dir);
   try {
     fs.mkdirSync(String(dir || '.'), { recursive: true });
@@ -71,4 +103,4 @@ function installCrashHandlers(dir, source, options = {}) {
   process.on('exit', (code) => appendCrash(dir, source, `process exit code=${code}`));
 }
 
-module.exports = { appendCrash, readCrash, describeError, installCrashHandlers, crashLogPath, MAX_LINES };
+module.exports = { appendCrash, readCrash, describeError, installCrashHandlers, crashLogPath, deviceTag, MAX_LINES };

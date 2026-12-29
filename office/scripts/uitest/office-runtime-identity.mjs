@@ -183,7 +183,13 @@ try {
     JSON.stringify({ ...unauthProbe, network: unauthWhoami ? 'whoami رجع' : 'whoami ما جاش' }),
   );
   check('2.2 الخادم يرفض قراءة /api/sync بلا سر (401/403)', syncNoSecret.status === 401 || syncNoSecret.status === 403, `status=${syncNoSecret.status}`);
-  check('2.3 الواجهة الرئيسية لا تفتح وتظهر بوابة الحجب', unauthText.includes('دخول الأجهزة') && !unauthText.includes('الرول'), unauthText.slice(0, 140));
+  // بوابة المكتب بقت «جهاز المكتب» مش «دخول الأجهزة»: جهاز المكتب ممنوع
+  // يشوف بوابة أجهزة، لكن العيب النهائي (سر الواجهة ناقص) لازم يقف ويشرح نفسه.
+  check(
+    '2.3 الواجهة الرئيسية لا تفتح وتظهر بوابة حجب جهاز المكتب',
+    (unauthText.includes('جهاز المكتب') || unauthText.includes('دخول الأجهزة')) && !unauthText.includes('الرول'),
+    unauthText.slice(0, 140),
+  );
   check('2.4 يظهر تشخيص واضح لمشكلة مصادقة سر واجهة المكتب', unauthText.includes('سر واجهة المكتب') && unauthText.includes('x-legalai-office-ui'), unauthText.slice(0, 220));
   check('2.5 لا تبقى جلسة وهمية أو كاش قديم في localStorage', cachedAfterRefusal === null, `cache=${cachedAfterRefusal}`);
   await unauthCtx.close();
