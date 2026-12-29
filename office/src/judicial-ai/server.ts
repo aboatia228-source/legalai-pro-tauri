@@ -12,5 +12,4 @@ export {
   JUDICIAL_AI_NOTICES,
 } from './constants.server';
 export const AIAssistantTab = null;
-export const AiRuntimeBanner = null;
 export const FloatingLegalRobot = null;

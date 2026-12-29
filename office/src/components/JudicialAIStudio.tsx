@@ -259,7 +259,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
   const marginColumnPx = Math.max(70, ptToPx((design.marginBox.widthPt || 68) + 16));
 
   // الصياغة الذكية عبر النموذج المدمج على الخادم
-  const [aiMode, setAiMode] = useState<AiDraftMode>('full_draft');
+  const [aiMode, setAiMode] = useState<AiDraftMode>('defenses_enrich');
   const [aiPrompt, setAiPrompt] = useState<string>('');
   const [aiOpponentArgs, setAiOpponentArgs] = useState<string>('');
   const [includeCaseDocuments, setIncludeCaseDocuments] = useState<boolean>(true);
@@ -1778,7 +1778,9 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
 
               <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-[11px]">
                 {[
-                  { id: 'full_draft', label: 'صياغة متكاملة' },
+                  // مفيش «صياغة متكاملة» بالذكاء: الدعوى والعرائض والإعلانات نماذج
+                  // جاهزة من غير ذكاء (قرار 29 ديسمبر 2026). الذكاء هنا للدفوع
+                  // والمذكرات بس.
                   { id: 'defenses_enrich', label: 'تدعيم بالدفوع' },
                   { id: 'refine_text', label: 'تنقيح لغوي وقانوني' },
                   { id: 'rebuttal', label: 'الرد على الخصم' },
@@ -2278,7 +2280,7 @@ export const JudicialAIStudio: React.FC<JudicialAIStudioProps> = ({
               className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-amber-500 hover:bg-slate-800 dark:hover:bg-amber-400 text-white dark:text-[var(--accent-contrast)] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
             >
               {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
-              <span>تحديث وإعادة توليد ورقة A4 من الحقول</span>
+              <span>{loading ? 'بيتكتب… (بيستنى رد OpenAI)' : 'تحديث وإعادة توليد ورقة A4 من الحقول'}</span>
             </button>
           </div>
         </div>

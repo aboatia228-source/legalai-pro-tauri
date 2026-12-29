@@ -12,7 +12,7 @@ import {
 import { JudicialDraftSeed } from '../lib/judicialAiClient';
 import { JudicialAIStudio, JudicialCategory } from './JudicialAIStudio';
 import { RequestsWorkspace } from './RequestsWorkspace';
-import { AiModelPanel } from './AiModelPanel';
+import { AiNotConfiguredCard } from './AiNotConfiguredCard';
 import { CaseIntelligenceAnalyzer } from './CaseIntelligenceAnalyzer';
 import { LegalDeadlinesResearcher } from './LegalDeadlinesResearcher';
 
@@ -82,7 +82,9 @@ export const AIAssistantTab: React.FC<Props> = ({
           عند شاشة الذكاء القضائي عشان المستخدم يشوف اللي بيحصل.
           صفحة «طلباتي» مستثناة: البانل بياخد ~150px من شاشة 768 من غير ما
           يفيد المحرر، والمحرر محتاج المساحة دي للورقة. */}
-      {workspaceMode !== 'requests' && <AiModelPanel />}
+      {workspaceMode !== 'requests' && (
+        <AiNotConfiguredCard onOpenSettings={() => onNavigateTab?.('settings' as TabId)} />
+      )}
       {/* Top Bar & Workspace Mode Switcher */}
       <div
         style={{ borderColor: 'var(--app-border)' }}

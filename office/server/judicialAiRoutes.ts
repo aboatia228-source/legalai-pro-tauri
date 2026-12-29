@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from 'express';
-import { generateText as generateLocalAiText, resolveAiConfig, DEFAULT_MODEL } from '../src/server/aiService';
+import type { Request as ExpressRequest } from 'express';
 import { runJudicialPipeline } from '../src/lib/judicial/pipeline';
 import {
   evidenceLines,
@@ -61,8 +61,20 @@ const VALID_TABS = new Set([
   'settings',
 ]);
 
-function createLocalModelClient(): LocalModelClient | null {
-  // Always available: the model lives on the office hub, not behind an API key.
+/**
+ * جسر الذكاء من السيرفر: كل مسار بياخد صاحب الطلب (req) عشان التوليد يروح
+ * بمفتاحه هو وموديله هو — مفيش مفتاح مشترك ولا موديل ثابت في الكود.
+ */
+export interface JudicialAiBridge {
+  generate: (
+    req: ExpressRequest,
+    request: { system?: string; prompt?: string; messages?: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> },
+    options?: { kind?: 'draft' | 'chat'; maxTokens?: number }
+  ) => Promise<{ text: string; model: string }>;
+  modelName: (req: ExpressRequest) => string;
+}
+
+function createModelClient(req: ExpressRequest, bridge: JudicialAiBridge): LocalModelClient {
   return {
     models: {
       async generateContent(args: any) {
@@ -73,17 +85,11 @@ function createLocalModelClient(): LocalModelClient | null {
           .join('\n\n');
         const system =
           typeof args?.config?.systemInstruction === 'string' ? args.config.systemInstruction : undefined;
-        const result = await generateLocalAiText({ system, prompt }, resolveAiConfig());
+        const result = await bridge.generate(req, { system, prompt }, { kind: 'draft' });
         return { text: result.text };
       },
     },
   };
-}
-
-function resolveModel(): string {
-  // اسم الموديل بييجي من إعدادات المكتب (المحرك المحلي المدمج)، ومفيش اسم
-  // مزوّد سحابي هنا ولا متغير بيئة لمزوّد خارجي.
-  return String(resolveAiConfig().model || DEFAULT_MODEL);
 }
 
 function clampText(value: unknown, maxLength = 12000): string {
@@ -150,38 +156,26 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
 
 function mapLocalModelError(error: any): { status: number; message: string } {
   const rawMessage = String(error?.message || '');
-  const status = Number(error?.status || error?.code || 0);
+  const status = Number(error?.status || 0);
+  const code = String(error?.code || '');
 
-  if (
-    status === 403 ||
-    /PERMISSION_DENIED|API_KEY_INVALID|API key not valid/i.test(rawMessage)
-  ) {
-    return {
-      status: 403,
-      message:
-        'تعذر الوصول إلى النموذج المحلي على جهاز المكتب.',
-    };
+  // أخطاء المزوّد بتيجي من aiProvider برسالة عربية وكود وحالة جاهزين:
+  // مفيش مفتاح، مفتاح مرفوض، حصة خلصت، مفيش اتصال، موديل غلط. بنمررهم زي
+  // ما هما بدل ما نلفّهم في «خطأ غير متوقع».
+  if (code.startsWith('AI_') || code.startsWith('PROVIDER_')) {
+    return { status: status >= 400 && status <= 599 ? status : 502, message: rawMessage || 'تعذر الوصول لمزوّد الذكاء.' };
   }
-  // رفض حارس المحرك (ذاكرة مش كفاية، المحرك لسه بيجهّز، أو قاطع بعد فشل
-  // متكرر): الرسالة نفسها مفهومة، فبنتقالها زي ما هي بدل ما نلفّها في «خطأ
-  // غير متوقع» أو نحوّلها لـ«المحرك مش موجود».
-  const engineCode = String(error?.code || '');
-  if (engineCode.startsWith('ENGINE_') || engineCode === 'LOW_MEMORY' || status === 503) {
-    return { status: 503, message: rawMessage || 'محرك الذكاء المحلي مش جاهز دلوقتي. البرنامج شغال.' };
+  if (status === 403 || /PERMISSION_DENIED|API_KEY_INVALID|API key not valid/i.test(rawMessage)) {
+    return { status: 401, message: rawMessage || 'مفتاح OpenAI مرفوض.' };
+  }
+  if (status === 503 || /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|fetch failed|timeout/i.test(rawMessage)) {
+    return { status: 503, message: rawMessage || 'مفيش اتصال بـOpenAI من الجهاز ده دلوقتي.' };
   }
   if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(rawMessage)) {
-    return {
-      status: 429,
-      message:
-        'خدمة الذكاء المحلي مشغولة دلوقتي. استنى لحظات وكرر الطلب.',
-    };
+    return { status: 429, message: 'الحصة أو حد الاستخدام على حساب OpenAI خلص. استنى شوية أو راجع حدود الحساب.' };
   }
   if (status === 404 || /NOT_FOUND|is not found for API version/i.test(rawMessage)) {
-    return {
-      status: 404,
-      message:
-        'نموذج الذكاء المحلي مش جاهز على جهاز المكتب. البرنامج بيجهّزه لوحده؛ استنى لحد ما يخلص أو راجع حالة الذكاء الصناعي في الإعدادات.',
-    };
+    return { status: 404, message: 'الموديل المختار مش موجود على حساب OpenAI. غيّر اسم الموديل من الإعدادات.' };
   }
   return {
     status: 500,
@@ -262,6 +256,7 @@ export function registerJudicialAiRoutes(
    * طابور الاستشهاد، فهرس المكتبة) — الحد الأدنى إنها تعرف مين بيسأل.
    */
   requireIdentity: (req: Request, res: Response, message?: string) => any | null,
+  bridge: JudicialAiBridge,
 ): void {
   const rateBuckets = new Map<string, RateBucket>();
 
@@ -287,15 +282,17 @@ export function registerJudicialAiRoutes(
   app.post('/api/ai/judicial-draft', async (req: Request, res: Response) => {
     if (!requireIdentity(req, res, 'صياغة العرائض بتتطلب هوية موثقة: اربط الجهاز أو افتح من واجهة المكتب.')) return;
     if (!checkRateLimit(req, res)) return;
-    const ai = createLocalModelClient();
-    if (!ai) {
-      return res.status(503).json({
-        error: 'خدمة الذكاء القضائي غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
-      });
-    }
+    const ai = createModelClient(req, bridge);
 
     try {
-      const mode = clampText(req.body?.mode, 40) || 'full_draft';
+      const mode = clampText(req.body?.mode, 40) || 'defenses_enrich';
+      // الذكاء للدفوع والمذكرات بس. الدعوى والعرائض والإعلانات نماذج جاهزة في
+      // المحرر من غير أي توليد (قرار 29 ديسمبر 2026).
+      if (mode === 'full_draft') {
+        return res.status(400).json({
+          error: 'الدعوى والعرائض والإعلانات نماذج جاهزة من غير ذكاء. الذكاء في المحرر للدفوع والمذكرات بس — اختار «تدعيم بالدفوع» أو «تنقيح» أو «الرد على الخصم».',
+        });
+      }
       const category = clampText(req.body?.category, 40) || 'civil';
       const lawsuitType = clampText(req.body?.lawsuitType, 300);
       const court = clampText(req.body?.court, 240);
@@ -322,9 +319,7 @@ export function registerJudicialAiRoutes(
 
       // الصياغة تمر الآن على مسار استدلالي: استرجاع المواد من مكتبته ثم خطة ثم صياغة ثم تحقق.
       const model = async (call: { system?: string; prompt: string }) => {
-        const response = await withRetry(() =>
-          generateLocalAiText({ system: call.system, prompt: call.prompt }, resolveAiConfig())
-        );
+        const response = await withRetry(() => bridge.generate(req, { system: call.system, prompt: call.prompt }, { kind: 'draft' }));
         return response.text;
       };
 
@@ -370,12 +365,7 @@ export function registerJudicialAiRoutes(
   // 2) تحليل ملف القضية والمستندات المحلية الممسوحة واستخراج الدفوع والثغرات
   app.post('/api/ai/analyze-case-dossier', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createLocalModelClient();
-    if (!ai) {
-      return res.status(503).json({
-        error: 'خدمة التحليل الذكي غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
-      });
-    }
+    const ai = createModelClient(req, bridge);
 
     try {
       const focusQuestion = clampText(req.body?.focusQuestion, 2000);
@@ -431,7 +421,7 @@ export function registerJudicialAiRoutes(
 
       const response = await withRetry(() =>
         ai.models.generateContent({
-          model: resolveModel(),
+          model: bridge.modelName(req),
           contents: parts,
           config: {
             systemInstruction,
@@ -524,7 +514,7 @@ export function registerJudicialAiRoutes(
   // 3) مستشار مواعيد الطعن والسوابق القضائية والإجراءات المصرية
   app.post('/api/ai/deadlines-research', async (req: Request, res: Response) => {
     if (!checkRateLimit(req, res)) return;
-    const ai = createLocalModelClient();
+    const ai = createModelClient(req, bridge);
     if (!ai) {
       return res.status(503).json({
         error: 'خدمة الاستعلام القانوني غير مفعّلة بعد. شغّل نموذج الذكاء الصناعي المحلي على جهاز المكتب واضبط LEGALAI_AI_MODEL.',
@@ -563,7 +553,7 @@ export function registerJudicialAiRoutes(
 
       const response = await withRetry(() =>
         ai.models.generateContent({
-          model: resolveModel(),
+          model: bridge.modelName(req),
           contents: prompt,
           config: {
             systemInstruction,
@@ -856,12 +846,7 @@ export function registerJudicialAiRoutes(
         });
       }
 
-    const ai = createLocalModelClient();
-    if (!ai) {
-      return res.status(503).json({
-        error: 'المساعد الذكي يحتاج تشغيل النموذج المحلي على جهاز المكتب.',
-      });
-    }
+    const ai = createModelClient(req, bridge);
 
       const officeSummary = req.body?.officeSummary || {};
       const activeCaseContext = req.body?.activeCaseContext
@@ -937,7 +922,7 @@ export function registerJudicialAiRoutes(
 
       const response = await withRetry(() =>
         ai.models.generateContent({
-          model: resolveModel(),
+          model: bridge.modelName(req),
           contents: prompt,
           config: {
             systemInstruction,

@@ -36,6 +36,7 @@ import {
   Star,
   Trash2,
   Users,
+  Sparkles,
   X,
 } from 'lucide-react';
 import type { LawyerProfile } from '../types';
@@ -226,6 +227,22 @@ const IconAction: React.FC<{
 );
 
 export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName = 'المستخدم الحالي' }) => {
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/ai/requests', { headers: { Accept: 'application/json' } });
+        const body = await res.json().catch(() => null);
+        if (live && res.ok && Array.isArray(body?.enabled)) setAiTypes(body.enabled.map(String));
+      } catch {
+        /* الهب لسه بيقوم — الزرار يفضل مخفي */
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const [templates, setTemplates] = useState<RequestTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -248,6 +265,11 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showVersions, setShowVersions] = useState(false);
   const [copied, setCopied] = useState(false);
+  // أنواع الطلبات اللي المكتب فعّل فيها الذكاء (إعداد لكل مكتب، ومفيش نوع
+  // مفعّل افتراضيًا). زرار الذكاء بيظهر للنوع المفعّل بس.
+  const [aiTypes, setAiTypes] = useState<string[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   /** بانل الخانات الجانبي: بيتطوى عشان الورقة تكبر على 1366×768. */
   const [showFields, setShowFields] = useState(false);
   /** معاينة قبل الطباعة: الورقة زي ما هتطلع + زرار طباعة وزرار رجوع. */
@@ -369,6 +391,46 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
         phones: profile.phone,
       }
     : undefined);
+
+  /**
+   * صياغة متن الطلب بالذكاء — للنوع المفعّل بس (التفعيل من الإعدادات).
+   * النص بيرجع لمتن الطلب، والمستخدم يعدّل بعده زي أي نص.
+   */
+  const handleAiDraftRequest = async () => {
+    const template = editor?.template;
+    if (!template) return;
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const res = await fetch('/api/ai/requests/draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          category: template.category,
+          title: title || template.title,
+          templateBody: fillFields(templateToHtml(template.body), values),
+          values,
+        }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        setAiError(String(body?.message || body?.error || `تعذرت الصياغة (HTTP ${res.status}).`));
+        return;
+      }
+      const text = String(body?.text || '').trim();
+      if (!text) {
+        setAiError('مفيش نص رجع من الذكاء. جرّب تاني.');
+        return;
+      }
+      setBodyHtml(templateToHtml(text));
+      setUserEdited(true);
+      onNotify?.('اتكتب متن الطلب بالذكاء — راجعه قبل الطباعة.');
+    } catch (err) {
+      setAiError(`تعذرت الصياغة: ${String((err as Error)?.message || err)}`);
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const openTemplate = (template: RequestTemplate) => {
     setUserEdited(false);
@@ -956,6 +1018,18 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
           >
             <Save className="w-3.5 h-3.5" /> حفظ
           </button>
+          {editor.template && aiTypes.includes(editor.template.category) ? (
+            <button
+              type="button"
+              data-rq-ai="1"
+              onClick={() => void handleAiDraftRequest()}
+              disabled={aiBusy}
+              title="اكتب متن الطلب بالذكاء — النوع ده مفعّل من الإعدادات"
+              className="flex items-center gap-1 rounded-lg border border-[color:var(--accent-border)] bg-white/5 px-2.5 py-1 text-[11px] font-bold text-[color:var(--accent-text)] disabled:opacity-60"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> {aiBusy ? 'بيتكتب…' : 'اكتب بالذكاء'}
+            </button>
+          ) : null}
           <button
             type="button"
             data-rq-print="1"
@@ -1110,6 +1184,11 @@ export const RequestsWorkspace: React.FC<Props> = ({ profile, onNotify, userName
                   {new Date(version.at).toLocaleString('ar-EG')} — {version.by}
                 </button>
               ))}
+            </div>
+          )}
+          {aiError && (
+            <div data-rq-ai-error="1" className="rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-200 px-2 py-1 text-[10.5px]">
+              {aiError}
             </div>
           )}
           {saveError && (

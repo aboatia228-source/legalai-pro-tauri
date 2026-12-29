@@ -1,4 +1,4 @@
-import { freeMemBytes } from '../../../node-services/sysMem.cjs';
+import os from 'node:os';
 /**
  * The assistant's grounding: one stable call that turns a question into cited texts.
  *
@@ -174,7 +174,13 @@ let lastWarm: { ok: boolean; ms: number; documents: number; error: string; at: s
 
 function load(): IndexedCorpus {
   if (cache) return cache;
-  const free = freeMemBytes();
+  // فحص ذاكرة لفهرس الموسوعة (مش للموديل — مفيش موديل محلي في البرنامج).
+  let free = 0;
+  try {
+    free = os.freemem();
+  } catch {
+    free = 0;
+  }
   if (free > 0 && free < MIN_LOAD_FREE_BYTES) {
     throw new Error(
       `الذاكرة الفاضية ${Math.round(free / MIB)} ميجا، وفهرس الموسوعة محتاج ${Math.round(MIN_LOAD_FREE_BYTES / MIB)} ميجا فاضية عشان يتبني. قفل أي برنامج تقيل وجرب تاني — البرنامج والمكتب شغالين.`

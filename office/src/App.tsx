@@ -83,7 +83,7 @@ import { FieldExpensesTab } from './components/FieldExpensesTab';
 import { listUsers } from './auth/usersRepo';
 import { readHubReachability } from './lib/hubReachability';
 import { JUDICIAL_AI_TAB_ID } from 'virtual:legalai-judicial-ai';
-import { AIAssistantTab, AiRuntimeBanner, FloatingLegalRobot } from 'virtual:legalai-judicial-ai-ui';
+import { AIAssistantTab, FloatingLegalRobot } from 'virtual:legalai-judicial-ai-ui';
 
 export default function App() {
   // Role & permission session: nothing renders until a role is known.
@@ -947,7 +947,6 @@ export default function App() {
           <OfficeIdentityBanner />
           {/* شريط حالة الذكاء المحلي: كان مكتوب بس مش متحمّل في أي شاشة،
               فالمستخدم ما كانش بيشوف لا نسبة ولا رسالة خطأ أثناء التنزيل. */}
-          <AiRuntimeBanner />
 
           {/* شريط تنبيه النسخ الاحتياطي للمكتب بس: التليفون مش بيعمل نسخ. */}
           {/* «إعدادات النسخ» كانت بتفتح تبويب الإعدادات العام (إعدادات المستخدم)

@@ -5,7 +5,6 @@ import { Printer } from 'lucide-react';
 import { UI } from '../lib/uiText';
 import { printLawyerProfilePdf } from '../lib/printPdfUtils';
 import React, { useState, useRef, useEffect } from 'react';
-import { OnlineAiPanel } from './OnlineAiPanel';
 import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import { readReminderSettings, writeReminderSettings, DEFAULT_REMINDER_SETTINGS } from '../lib/sessionReminders';
 import { OfficeNotices, type LocalAgendaStatus } from '../lib/nativeOfficeNotices';
@@ -51,6 +50,7 @@ import {
 import { PALETTE_CONFIGS, THEME_ORDER } from '../config/themePalettes';
 import { WorkspaceCardShell } from './ui/WorkspaceCardShell';
 import { SectionHeaderBar } from './ui/SectionHeaderBar';
+import { AiProviderPanel } from './AiProviderPanel';
 
 
 // نسخة المكتب الرئيسي ما بتحملش شاشات الربط خالص: القسم بيتشال وقت البناء.
@@ -828,9 +828,9 @@ export const SettingsTab: React.FC<Props> = ({
       </div>
 
 
-      {/* مزوّدات الذكاء الإضافية (على الجهاز / أونلاين) — مقفولة افتراضيًا،
-          والتحذير جوه القسم نفسه مش تولتيب. */}
-      <OnlineAiPanel />
+      {/* الذكاء الأونلاين: مزوّد OpenAI بمفتاح كل مستخدم — التحذير جوه
+          القسم نفسه مش تولتيب. */}
+      <AiProviderPanel />
 
       {/* إشعارات المكتبات مفتوحة المصدر — لازم تتشحن جوه التطبيق */}
       <div className="p-6 liquid-glass liquid-glass-card app-card rounded-2xl space-y-3 border border-slate-200/70 dark:border-white/10">

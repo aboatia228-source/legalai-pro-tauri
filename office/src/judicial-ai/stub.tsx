@@ -2,5 +2,4 @@
 import React from 'react';
 export * from './constants.stub';
 export const AIAssistantTab: React.FC<any> = () => null;
-export const AiRuntimeBanner: React.FC<any> = () => null;
 export const FloatingLegalRobot: React.FC<any> = () => null;

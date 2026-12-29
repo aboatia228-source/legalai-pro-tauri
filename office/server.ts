@@ -52,26 +52,22 @@ import {
   recordVersion,
   resolveConflict,
 } from './src/server/syncMerge';
-import {
-  aiConfigSummary,
-  checkAiHealth,
-  generateText as generateAiText,
-  lastAiAnswer,
-  resolveAiConfig,
-  setAiProviderResolver,
-  type AiConfig,
-} from './src/server/aiService';
+import { generateText as generateAiText, lastAiAnswer } from './src/server/aiService';
 import {
   applyProviderPatch,
-  clearProviderKey,
-  isLocalEndpoint,
-  maskKey,
-  readOnlineAiConfig,
-  readProviderKey,
-  saveProviderKey,
+  clearUserKey,
+  DEFAULT_BASE_URL,
+  DEFAULT_MODEL,
+  describeProviderFailure,
+  normalizeBaseUrl,
+  providerRuntimeFor,
+  providerStateFor,
+  readUserProvider,
+  readUserKey,
+  saveUserKey,
   testProvider,
-  ONLINE_KEY_FILE,
-} from './src/server/onlineAi';
+  PROVIDER_KEY_FILE,
+} from './src/server/aiProvider';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
 import { warmCorpus, corpusWarmState } from './src/lib/judicial/assistantCorpus';
 import { corpusChildEnabled, warmCorpusInChild, corpusChildScriptPath, corpusChildStats } from './src/server/corpusService';
@@ -937,316 +933,131 @@ async function startServer() {
     return false;
   }
 
-  // ---------- خدمة الذكاء الصناعي المحلية (Ollama / سيرفر متوافق) ----------
-  function currentAiConfig(): AiConfig {
-    // النسخة المدمجة (محرك + موديل جوّا التطبيق) هي المصدر الوحيد للإعدادات،
-    // فأي إعداد قديم متخزّن من شاشة الإعدادات ما يلخبطهاش.
-    if (process.env.LEGALAI_AI_MANAGED === '1') return resolveAiConfig();
-    const stored = (officeDbStore && (officeDbStore as any).aiConfig) || {};
-    return resolveAiConfig(stored);
-  }
-
-  // آخر حالة لمحرك الذكاء المدمج، بيكتبها برنامج النسخة (Electron) في ملف جوه
-  // مجلد البيانات، فالواجهة بتعرف منها: بينزّل، بيحمّل، جاهز، ولا فيه مشكلة.
+  // ---------- الذكاء: OpenAI أونلاين بمفتاح المستخدم ----------
+  //
+  // مفيش موديل محلي ولا محرك ولا حارس ذاكرة. التوليد بيروح لمزوّد OpenAI
+  // (أو أي مزوّد بنفس شكل الطلب) بمفتاح صاحب الطلب نفسه، والخطأ العربي
+  // واضح: مفيش مفتاح، مفتاح مرفوض، حصة خلصت، ولا مفيش اتصال.
   /**
-   * تشغيل المحرك المحلي عند الطلب: بنكتب ملف الطلب اللي aiRuntimeCli بيراقبه.
-   * المحرك ما بقاش يشتغل مع الإقلاع، فده الطريق الوحيد اللي يصحّيه.
+   * صاحب الطلب: حسابه هو اللي بيحدد المفتاح والموديل. بيرجع '' لو الطلب
+   * بلا هوية معتبرة.
+   *
+   * جهاز مربوط (تليفون/كمبيوتر فرع) بياخد هويته من نفس فحص قناة المزامنة
+   * (توكن جهاز صالح) — قبل كده /api/ai/status كان بيرد 401 لجهاز مربوط
+   * وهو موثق في whoami، فكارت الذكاء على التليفون ما كانش يقدر يقرا حالته.
    */
-  function requestLocalAiRuntime(reason: string) {
+  function aiOwnerOf(req: express.Request): string {
+    const profile: any = hubActorOf(req).profile;
+    const uid = String(profile?.uid || profile?.id || '').trim();
+    if (uid) return uid;
+    // جهاز المكتب الرئيسي مش صف مستخدم (دوره ''): إعداداته تحت معرّف المكتب،
+    // فصاحب المكتب يقدر يضبط مفتاحه من جهاز المكتب من غير حساب.
+    if (profile && isOfficeIdentityProfile(profile)) return 'office_main';
+    let caller: any = null;
     try {
-      const state = readAiRuntimeState();
-      const current = String(state?.state || '');
-      if (current === 'ready' || current === 'loading' || current === 'downloading' || current === 'starting') return;
-      const file = path.join(DATA_DIR, 'ai-retry-request');
-      if (fs.existsSync(file)) return;
-      fs.writeFileSync(file, `${new Date().toISOString()} ${reason}`, 'utf-8');
-      console.log(`[ai] local runtime start requested: ${reason} (state was ${current || 'unknown'})`);
-    } catch (err) {
-      console.warn('[ai] could not request the local runtime:', String((err as Error)?.message || err));
+      caller = checkSyncCallerAuth(req);
+    } catch {
+      caller = { valid: false };
     }
+    // جهاز المكتب نفسه (loopback/عنوانه) — سلطة محلية زي قناة المزامنة.
+    if (caller === null) return 'office_main';
+    if (caller && caller.valid) {
+      const deviceUid = String(caller?.device?.uid || caller?.uid || '').trim();
+      if (deviceUid) return deviceUid;
+      const deviceId = String(caller?.device?.deviceId || req.headers['x-legalai-device-id'] || '').trim();
+      // جهاز صالح من غير حساب مرتبط: مفتاحه في خانة خاصة بيه، مش خانة المكتب.
+      if (deviceId) return `device:${deviceId}`;
+    }
+    return '';
   }
 
-  function readAiRuntimeState(): any {
-    try {
-      const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
-      return JSON.parse(fs.readFileSync(path.join(dir, 'ai-runtime-state.json'), 'utf-8'));
-    } catch {
-      return null;
+  function aiProviderState(uid: string) {
+    return providerStateFor(ensureStoreInitialized(), uid, DATA_DIR, STORE_SEAL_KEY_HEX);
+  }
+
+  /** التوليد لصاحب الطلب، أو خطأ عربي جاهز للعرض. */
+  async function generateForOwner(
+    req: express.Request,
+    request: { system?: string; prompt?: string; messages?: any[]; temperature?: number; maxTokens?: number; model?: string },
+    options: { kind?: 'draft' | 'chat'; maxTokens?: number } = {}
+  ) {
+    const uid = aiOwnerOf(req);
+    const runtime = providerRuntimeFor(ensureStoreInitialized(), uid, DATA_DIR, STORE_SEAL_KEY_HEX);
+    if (runtime.ok === false) {
+      const err: any = new Error(runtime.failure.message);
+      err.code = runtime.failure.code;
+      err.status = runtime.failure.status;
+      throw err;
     }
+    return generateAiText(request, runtime.provider, options);
   }
 
   app.post('/api/ai', async (req, res) => {
     try {
-      if (!hubActorOf(req).profile) {
+      const owner = aiOwnerOf(req);
+      if (!owner) {
         return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'مساعد الذكاء بيتطلب هوية موثقة: اربط الجهاز أو افتح من واجهة المكتب.' });
       }
       const { system, prompt, messages, temperature, maxTokens, model } = req.body || {};
-      // طلب صريح من المستخدم للمساعد = إذن بتشغيل المحرك المحلي. المحرك ما
-      // بقاش يقوم مع الإقلاع (كان بيحجز الموديل والـKV ويوقع الجهاز)، فبنكتب
-      // طلب التشغيل هنا قبل التوليد.
-      requestLocalAiRuntime('assistant used');
-      const result = await generateAiText(
+      const result = await generateForOwner(
+        req,
         { system, prompt, messages, temperature, maxTokens, model },
-        currentAiConfig()
+        { kind: 'chat' }
       );
       return res.json({
         success: true,
         text: result.text,
         model: result.model,
         provider: result.provider,
-        // مين رد فعلاً: المحلي ولا الأونلاين، ولو رجع للمحلي فليه.
-        engine: result.engine,
-        fallbackReason: result.fallbackReason || '',
       });
     } catch (err: any) {
-      return res.status(502).json({
-        success: false,
-        error: err?.message || 'تعذر توليد الرد من النموذج المحلي',
-        hint: 'موديل الذكاء المدمج لسه بينزّل أو بيجهز أو وقف — الحالة ظاهرة في شريط الذكاء المحلي فوق.',
-      });
+      const failure = describeProviderFailure(err?.code || 'AI_PROVIDER_ERROR', Number(err?.status) || 0, '', String(err?.message || ''));
+      return res.status(failure.status).json({ success: false, error: failure.code, message: failure.message });
     }
   });
 
   app.get('/api/ai/status', async (req, res) => {
-    // الحالة بتكشف إعدادات الذكاء وبتفتح اتصال بالمزوّد، فبتتطلب هوية موثقة.
-    if (!hubActorOf(req).profile) {
+    // الحالة بتكشف إعداد المزوّد، فبتتطلب هوية موثقة: واجهة المكتب أو جهاز
+    // مربوط بتوكنه (نفس قاعدة /api/sync).
+    const uid = aiOwnerOf(req);
+    if (!uid) {
       return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'حالة الذكاء متاحة للجهاز الموثق أو واجهة المكتب.' });
     }
-    const config = currentAiConfig();
-    const health = await checkAiHealth(config);
     return res.json({
       success: true,
-      config: aiConfigSummary(config),
-      health,
-      runtime: readAiRuntimeState(),
-      // حالة الوضع الأونلاين وآخر توليد — الشاشة بتقول للمستخدم مين اللي رد.
-      online: onlineAiState(),
+      provider: aiProviderState(uid),
       lastAnswer: lastAiAnswer(),
     });
   });
 
-  // ---------- سجل الأعطال: شاشة الواجهة بتبعت الخطأ هنا ----------
-  // الهدف: أي وقوع في البرنامج يبقى له أثر مكتوب — الشاشة اللي كان عليها،
-  // والخطأ نفسه، في نفس ملف الأعطال اللي الهب والغلاف بيكتبوا فيه.
-  app.post('/api/client-error', (req, res) => {
-    // سجل الأعطال بيانات تشغيل داخلية للجهاز: مش مفتوح لهوية مجهولة على الشبكة.
-    if (!isOfficeUiRequest(req)) {
-      return res.status(403).json({ success: false, error: 'OFFICE_UI_ONLY', message: 'سجل الأعطال متاح لواجهة المكتب على الجهاز نفسه بس.' });
+  // إعداد مزوّد المستخدم: العنوان والموديل في المخزن، والمفتاح مقفول على القرص.
+  app.get('/api/ai/provider', (req, res) => {
+    const uid = aiOwnerOf(req);
+    if (!uid) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'إعداد الذكاء متاح للجهاز الموثق أو واجهة المكتب.' });
     }
-    const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
-    const body = (req.body || {}) as any;
-    const screen = String(body.screen || '').slice(0, 120);
-    const action = String(body.action || '').slice(0, 160);
-    const message = String(body.message || '').slice(0, 2000);
-    const stack = String(body.stack || '').slice(0, 4000);
-    const source = String(body.source || 'ui').slice(0, 40);
-    crashLog.appendCrash(
-      dir,
-      `ui:${source}`,
-      `screen=${screen || '-'} action=${action || '-'}\n${message}${stack ? '\n' + stack.split('\n').slice(0, 8).join('\n') : ''}`
-    );
-    return res.json({ success: true });
+    return res.json({ success: true, provider: aiProviderState(uid) });
   });
 
-  // أسماء أصحاب التعديلات: سجل التعديلات كان بيطبع معرّف الجهاز (office_main)
-  // مكان اسم المستخدم. الأسماء بتيجي من سجل المستخدمين هنا، والواجهة بتحلّ
-  // المعرّف لاسم وقت العرض — عشان السجلات القديمة تتحل هي كمان.
-  app.get('/api/actor-names', (req, res) => {
-    if (!hubActorOf(req).profile) {
-      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED' });
-    }
-    const actors: Array<{ uid: string; name: string; deviceIds: string[] }> = [];
-    try {
-      for (const row of hubUsersStore()) {
-        const uid = String(row?.uid || '').trim();
-        if (!uid) continue;
-        const name = String(row?.displayName || row?.username || row?.email || '').trim() || uid;
-        actors.push({ uid, name, deviceIds: Array.isArray(row?.deviceIds) ? row.deviceIds.map(String) : [] });
-      }
-    } catch { /* السجل مش متاح — الواجهة بتعرض المعرّف زي ما هو */ }
-    return res.json({ success: true, actors });
-  });
-
-  // آخر سطور سجل الأعطال — للعرض في شاشة حالة المكتب وللإرسال.
-  app.get('/api/crash-log', (req, res) => {
-    // قراءة السجل مسموحة للجهاز الموثق كمان (عشان يبعته من التليفون)، وممنوعة
-    // على أي طلب مجهول من الشبكة.
-    if (!isOfficeUiRequest(req) && !hubActorOf(req).profile) {
-      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'قراءة سجل الأعطال للجهاز الموثق أو واجهة المكتب.' });
-    }
-    const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
-    const lines = Math.min(500, Math.max(20, Number(req.query.lines) || 120));
-    return res.json({ success: true, path: crashLog.crashLogPath(dir), text: crashLog.readCrash(dir, lines) });
-  });
-
-  // زرار «حاول تاني» في شريط الذكاء: بيسيب طلب في مجلد البيانات، ومحرك النسخة
-  // بيشوفه ويحاول فورًا بدل ما يستنى المهلة. مفيش IPC، الملف هو القناة.
-  app.post('/api/ai/retry', async (req, res) => {
-    try {
-      if (!hubActorOf(req).profile) {
-        return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'إعادة تشغيل الذكاء متاحة للجهاز الموثق أو واجهة المكتب.' });
-      }
-      // خدمات إدارة النماذج للمكتب بس (الوثيقة الهندسية، بند ٦): الهاتف ما
-      // بيشغّلش ولا بيدير نموذج على جهاز المكتب.
-      if (!isOfficeUiRequest(req)) {
-        return res.status(403).json({ success: false, error: 'JUDICIAL_AI_OFFICE_ONLY', message: 'إدارة نماذج الذكاء من جهاز المكتب فقط.' });
-      }
-      const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
-      fs.writeFileSync(path.join(dir, 'ai-retry-request'), new Date().toISOString(), 'utf-8');
-      return res.json({ success: true });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, error: err?.message || 'RETRY_REQUEST_FAILED' });
-    }
-  });
-
-  // «تحقق من الملف»: بيمسح بصمة الموديل فيعيد المحرك حساب الـSHA256 ويعرض
-  // النتيجة، بدل ما المستخدم يمسح الملف بنفسه أو يعيد تنزيل ٣ جيجا.
-  app.post('/api/ai/verify', async (req, res) => {
-    try {
-      if (!hubActorOf(req).profile) {
-        return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'التحقق من ملف الموديل متاح للجهاز الموثق أو واجهة المكتب.' });
-      }
-      if (!isOfficeUiRequest(req)) {
-        return res.status(403).json({ success: false, error: 'JUDICIAL_AI_OFFICE_ONLY', message: 'التحقق من ملف الموديل من جهاز المكتب فقط.' });
-      }
-      const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
-      fs.writeFileSync(path.join(dir, 'ai-verify-request'), new Date().toISOString(), 'utf-8');
-      return res.json({ success: true });
-    } catch (err: any) {
-      return res.status(500).json({ success: false, error: err?.message || 'VERIFY_REQUEST_FAILED' });
-    }
-  });
-
-  app.post('/api/ai/config', (req, res) => {
-    // غياب الهوية مش صلاحية كاملة: requireFullAccess بيرفض الغياب والدور الناقص.
-    const configProfile = requireFullAccess(req, res, 'إعدادات الذكاء للمدير العام أو المكتب الرئيسي فقط.');
-    if (!configProfile) return;
-    const body = (req.body || {}) as any;
-    const store = ensureStoreInitialized();
-    const next = { ...(store.aiConfig || {}) };
-    if (body.provider === 'ollama' || body.provider === 'openai') next.provider = body.provider;
-    if (typeof body.baseUrl === 'string' && body.baseUrl.trim()) next.baseUrl = body.baseUrl.trim();
-    if (typeof body.model === 'string') next.model = body.model.trim();
-    if (body.temperature !== undefined) next.temperature = Number(body.temperature);
-    if (body.maxTokens !== undefined) next.maxTokens = Number(body.maxTokens);
-    if (body.timeoutMs !== undefined) next.timeoutMs = Number(body.timeoutMs);
-    store.aiConfig = next;
-    persistOfficeDbStoreSync();
-    return res.json({ success: true, config: aiConfigSummary(resolveAiConfig(next)) });
-  });
-
-  // ---------- مزوّدات الذكاء الإضافية (على الجهاز / أونلاين) ----------
-  //
-  // إضافة جنب الموديل المدمج، مش بديل: التوليد بيمشي بالترتيب — مزوّد على
-  // الجهاز، بعده مزوّد أونلاين، وأخيرًا الموديل المدمج (aiService.generateText).
-  // التصنيف محلي/بعيد بيتحسب من العنوان على السيرفر (isLocalEndpoint)، مش من
-  // اختيار المستخدم: عنوان بعيد مايتقبلش في خانة «على الجهاز».
-  // المفاتيح مش في المخزن: ملف مقفول بمفتاح مشتق من مفتاح قفل المخزن، ومفيش
-  // مفتاح مخزن = مفيش حفظ للمفتاح (مفيش مسار نص مكشوف).
-  const PROVIDER_SLOTS = ['local', 'remote'] as const;
-
-  function providerState(slot: (typeof PROVIDER_SLOTS)[number]) {
-    const config = readOnlineAiConfig(ensureStoreInitialized());
-    const provider = config[slot];
-    const saved = readProviderKey(DATA_DIR, STORE_SEAL_KEY_HEX, slot);
-    return {
-      slot,
-      enabled: provider.enabled,
-      baseUrl: provider.baseUrl,
-      model: provider.model,
-      // العنوان اللي على الجهاز نفسه = مفيش بيانات بتخرج منه.
-      localEndpoint: provider.baseUrl ? isLocalEndpoint(provider.baseUrl) : slot === 'local',
-      hasKey: Boolean(saved.key),
-      keyMask: maskKey(saved.key),
-      keyError: saved.error,
-    };
-  }
-
-  function onlineAiState() {
-    const config = readOnlineAiConfig(ensureStoreInitialized());
-    const ready = (slot: (typeof PROVIDER_SLOTS)[number]) => {
-      const provider = config[slot];
-      return provider.enabled && Boolean(provider.baseUrl) && Boolean(provider.model);
-    };
-    return {
-      local: providerState('local'),
-      remote: providerState('remote'),
-      updatedAt: config.updatedAt,
-      // الترتيب الفعلي اللي التوليد بيمشي عليه — الشاشة بتقوله للمستخدم.
-      precedence: [...(ready('local') ? ['local'] : []), ...(ready('remote') ? ['remote'] : []), 'builtin'],
-      sealedAtRest: Boolean(STORE_SEAL_KEY),
-      keyFilePath: ONLINE_KEY_FILE,
-    };
-  }
-
-  // المصدر الوحيد اللي aiService بياخد منه المزوّدات وقت التوليد. بتتقري وقت
-  // الطلب مش وقت الإقلاع، فأي تغيير في الإعدادات بيسري على الطلب اللي بعده.
-  setAiProviderResolver(() => {
-    const config = readOnlineAiConfig(ensureStoreInitialized());
-    const list: Array<{
-      slot: (typeof PROVIDER_SLOTS)[number];
-      engine: 'local-provider' | 'online';
-      baseUrl: string;
-      model: string;
-      apiKey: string;
-    }> = [];
-    // اللي على الجهاز الأول: مفيش بيانات بتخرج منه، فبيتقدم على الأونلاين.
-    for (const slot of PROVIDER_SLOTS) {
-      const provider = config[slot];
-      if (!provider.enabled || !provider.baseUrl || !provider.model) continue;
-      list.push({
-        slot,
-        engine: slot === 'local' ? 'local-provider' : 'online',
-        baseUrl: provider.baseUrl,
-        model: provider.model,
-        apiKey: readProviderKey(DATA_DIR, STORE_SEAL_KEY_HEX, slot).key,
-      });
-    }
-    return list;
-  });
-
-  function parseProviderSlot(value: any): (typeof PROVIDER_SLOTS)[number] | null {
-    const slot = String(value || '').trim();
-    return slot === 'local' || slot === 'remote' ? slot : null;
-  }
-
-  app.get('/api/ai/online', (req, res) => {
-    if (!hubActorOf(req).profile) {
-      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'إعداد مزوّدات الذكاء متاح للجهاز الموثق أو واجهة المكتب.' });
-    }
-    return res.json({ success: true, online: onlineAiState() });
-  });
-
-  app.post('/api/ai/online', (req, res) => {
-    const profile = requireFullAccess(req, res, 'مزوّدات الذكاء للمدير العام أو المكتب الرئيسي فقط.');
-    if (!profile) return;
-    // مفتاح المزوّد سر جهاز: بيتظبط من كمبيوتر المكتب نفسه، مش من تليفون.
-    if (!isOfficeUiRequest(req)) {
-      return res.status(403).json({
-        success: false,
-        error: 'OFFICE_UI_ONLY',
-        message: 'مزوّدات الذكاء ومفتاحها بيتظبطوا من كمبيوتر المكتب نفسه.',
-      });
-    }
-    const body = (req.body || {}) as any;
-    const slot = parseProviderSlot(body.slot);
-    if (!slot) {
-      return res.status(400).json({ success: false, error: 'INVALID_PROVIDER_SLOT', message: 'حدد الخانة: مزوّد على الجهاز ولا أونلاين.' });
+  app.post('/api/ai/provider', (req, res) => {
+    const uid = aiOwnerOf(req);
+    if (!uid) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'إعداد الذكاء بيتطلب هوية موثقة: اربط الجهاز أو افتح من واجهة المكتب.' });
     }
     const store = ensureStoreInitialized();
-    const current = readOnlineAiConfig(store);
-    const next = applyProviderPatch(current[slot], slot, body);
+    const current = readUserProvider(store, uid);
+    const next = applyProviderPatch(current, req.body || {});
     if (!next.ok) {
       return res.status(400).json({ success: false, error: 'INVALID_PROVIDER_SETTINGS', message: next.error });
     }
-
+    const body = (req.body || {}) as any;
     // المفتاح: نص جديد = حفظ، نص فاضي = مسح، مش موجود = سيب اللي محفوظ.
     // بنحفظه بعد ما الإعداد اتأكد — إعداد مرفوض ما بيسيبش مفتاح محفوظ وراه.
     if (typeof body.apiKey === 'string') {
       const apiKey = String(body.apiKey).trim();
       try {
-        if (apiKey) saveProviderKey(DATA_DIR, STORE_SEAL_KEY_HEX, slot, apiKey);
-        else clearProviderKey(DATA_DIR, slot);
+        if (apiKey) saveUserKey(DATA_DIR, STORE_SEAL_KEY_HEX, uid, apiKey);
+        else clearUserKey(DATA_DIR, uid);
       } catch (err: any) {
         return res.status(409).json({
           success: false,
@@ -1255,59 +1066,121 @@ async function startServer() {
         });
       }
     }
-
-    const updated = { ...current, [slot]: next.provider, updatedAt: new Date().toISOString() };
-    store.aiOnline = updated;
+    if (!Array.isArray(store.aiProvider)) store.aiProvider = {};
+    if (!store.aiProvider || typeof store.aiProvider !== 'object') store.aiProvider = {};
+    store.aiProvider[uid] = { ...next.config, updatedAt: new Date().toISOString() };
     persistOfficeDbStoreSync();
-    const state = onlineAiState();
-    const saved = slot === 'local' ? state.local : state.remote;
-    return res.json({
-      success: true,
-      online: state,
-      // تحذير صريح في الرد كمان: المزوّد مبيطلبش مفتاح، بس ممكن يرفض بعدين.
-      keyWarning:
-        saved.enabled && !saved.hasKey && slot === 'remote'
-          ? 'المزوّد الأونلاين متفعّل من غير مفتاح محفوظ — لو المزوّد بيطلب مفتاح، التوليد هيرجع للموديل المدمج.'
-          : '',
-    });
+    return res.json({ success: true, provider: aiProviderState(uid) });
   });
 
-  app.post('/api/ai/online/test', async (req, res) => {
-    const profile = requireFullAccess(req, res, 'فحص مزوّدات الذكاء للمدير العام أو المكتب الرئيسي فقط.');
-    if (!profile) return;
-    if (!isOfficeUiRequest(req)) {
-      return res.status(403).json({
-        success: false,
-        error: 'OFFICE_UI_ONLY',
-        message: 'فحص المزوّد بيتعمل من كمبيوتر المكتب نفسه.',
-      });
+  app.post('/api/ai/provider/test', async (req, res) => {
+    const uid = aiOwnerOf(req);
+    if (!uid) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'فحص الذكاء بيتطلب هوية موثقة: اربط الجهاز أو افتح من واجهة المكتب.' });
     }
+    const store = ensureStoreInitialized();
+    const saved = readUserProvider(store, uid);
     const body = (req.body || {}) as any;
-    const slot = parseProviderSlot(body.slot);
-    if (!slot) {
-      return res.status(400).json({ success: false, error: 'INVALID_PROVIDER_SLOT', message: 'حدد الخانة: مزوّد على الجهاز ولا أونلاين.' });
-    }
-    const config = readOnlineAiConfig(ensureStoreInitialized());
-    // الشاشة بتفحص اللي مكتوب قبل الحفظ؛ اللي في المخزن بديل لو الحقول فاضية.
-    const baseUrl = typeof body.baseUrl === 'string' && body.baseUrl.trim() ? body.baseUrl : config[slot].baseUrl;
-    const model = typeof body.model === 'string' && body.model.trim() ? body.model : config[slot].model;
     const typedKey = typeof body.apiKey === 'string' ? String(body.apiKey).trim() : '';
-    const apiKey = typedKey || readProviderKey(DATA_DIR, STORE_SEAL_KEY_HEX, slot).key;
-    const result = await testProvider({ baseUrl, apiKey, model });
-    // الخانة لازم تطابق العنوان: عنوان بعيد في خانة «على الجهاز» بيترفض هنا
-    // كمان، عشان التحذير ما يتشالش عن مزوّد خارجي.
-    if (result.localEndpoint !== (slot === 'local')) {
-      return res.status(400).json({
-        success: false,
-        error: 'PROVIDER_SLOT_MISMATCH',
-        message:
-          slot === 'local'
-            ? 'العنوان ده مش على الجهاز ده — حطه في قسم المزوّد الأونلاين عشان تحذير خروج البيانات يظهر معاه.'
-            : 'العنوان ده بيرجع للجهاز نفسه — حطه في قسم المزوّد اللي على الجهاز.',
-      });
+    const apiKey = typedKey || readUserKey(DATA_DIR, STORE_SEAL_KEY_HEX, uid).key;
+    const baseUrl = typeof body.baseUrl === 'string' && body.baseUrl.trim() ? body.baseUrl : saved.baseUrl;
+    const model = typeof body.model === 'string' && body.model.trim() ? body.model : saved.model;
+    const normalized = normalizeBaseUrl(baseUrl);
+    if (!normalized.ok) {
+      return res.status(400).json({ success: false, error: 'INVALID_PROVIDER_SETTINGS', message: normalized.error });
     }
+    const result = await testProvider({ baseUrl: normalized.baseUrl, apiKey, model });
     return res.json({ success: true, test: result, keySource: typedKey ? 'typed' : apiKey ? 'saved' : 'none' });
   });
+
+  // ---------- الطلبات: أنواع مسموح فيها الذكاء (إعداد المكتب، مقفول افتراضيًا) ----------
+  //
+  // الذكاء في «طلباتي» مش شغال على كل الأنواع: كل مكتب بيفعّل الأنواع اللي
+  // عايزها من الإعدادات، والباقي قوالب بس. مفيش نوع مفعّل افتراضيًا.
+  function aiRequestTypes(): string[] {
+    const store = ensureStoreInitialized();
+    const list = Array.isArray((store as any).aiRequestTypes) ? (store as any).aiRequestTypes : [];
+    return list.map((v: any) => String(v || '').trim()).filter(Boolean).slice(0, 80);
+  }
+
+  app.get('/api/ai/requests', (req, res) => {
+    if (!aiOwnerOf(req)) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'إعداد الطلبات متاح للجهاز الموثق أو واجهة المكتب.' });
+    }
+    return res.json({ success: true, enabled: aiRequestTypes() });
+  });
+
+  app.post('/api/ai/requests', (req, res) => {
+    const profile = requireFullAccess(req, res, 'تفعيل الذكاء في الطلبات للمدير العام أو المكتب الرئيسي فقط.');
+    if (!profile) return;
+    if (!isOfficeUiRequest(req)) {
+      return res.status(403).json({ success: false, error: 'OFFICE_UI_ONLY', message: 'تفعيل الذكاء في الطلبات بيتظبط من كمبيوتر المكتب نفسه.' });
+    }
+    const body = (req.body || {}) as any;
+    const raw = Array.isArray(body.enabled) ? body.enabled : [];
+    const clean = [...new Set(raw.map((v: any) => String(v || '').trim()).filter((v: string) => v && v.length <= 60))].slice(0, 80);
+    const store = ensureStoreInitialized();
+    (store as any).aiRequestTypes = clean;
+    persistOfficeDbStoreSync();
+    return res.json({ success: true, enabled: clean });
+  });
+
+  // صياغة/تدعيم طلب بالذكاء — لنوع مفعّل بس.
+  app.post('/api/ai/requests/draft', async (req, res) => {
+    const uid = aiOwnerOf(req);
+    if (!uid) {
+      return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'صياغة الطلب بالذكاء بتتطلب هوية موثقة.' });
+    }
+    const body = (req.body || {}) as any;
+    const category = String(body.category || '').trim();
+    if (!category || !aiRequestTypes().includes(category)) {
+      return res.status(403).json({
+        success: false,
+        error: 'AI_REQUEST_TYPE_DISABLED',
+        message: 'الذكاء مش مفعّل لنوع الطلب ده. فعّله من الإعدادات ← الذكاء الأونلاين ← الطلبات المسموح فيها الذكاء.',
+      });
+    }
+    const title = String(body.title || '').slice(0, 200);
+    const templateBody = String(body.templateBody || '').slice(0, 6000);
+    const instruction = String(body.instruction || '').slice(0, 2000);
+    const values = body.values && typeof body.values === 'object' ? body.values : {};
+    const fieldsText = Object.entries(values)
+      .map(([k, v]) => `${String(k).slice(0, 60)}: ${String(v || '').slice(0, 400)}`)
+      .filter((line) => line.split(': ')[1])
+      .join('\n');
+    try {
+      const result = await generateForOwner(
+        req,
+        {
+          system:
+            'أنت محامٍ مصري بيكتب طلبات إدارية وقضائية بصيغة رسمية موجزة. اكتب متن الطلب فقط بالعربي الفصيح، من غير أي شرح أو تعليق، ومن غير ترويسة أو توقيع.',
+          prompt: [
+            `نوع الطلب: ${category}`,
+            title ? `عنوان الطلب: ${title}` : '',
+            templateBody ? `نص القالب المرجعي:\n${templateBody}` : '',
+            fieldsText ? `بيانات الطلب:\n${fieldsText}` : '',
+            instruction ? `ملاحظات المحامي:\n${instruction}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+        },
+        { kind: 'chat', maxTokens: 1200 }
+      );
+      return res.json({ success: true, text: result.text, model: result.model });
+    } catch (err: any) {
+      const failure = describeProviderFailure(err?.code || 'AI_PROVIDER_ERROR', Number(err?.status) || 0, '', String(err?.message || ''));
+      return res.status(failure.status).json({ success: false, error: failure.code, message: failure.message });
+    }
+  });
+
+  // ملف المفاتيح القديم (خانة واحدة للمكتب) بيتشال من الأجهزة اللي جرّبت
+  // النسخة الوسيطة، عشان ما يفضلش سر قديم على القرص من غير ما حد يستخدمه.
+  try {
+    fs.rmSync(path.join(DATA_DIR, 'ai-online-key.json'), { force: true });
+  } catch {
+    /* الملف مش موجود */
+  }
+
 
   // ---------- المستخدمون: يُعرَّفون هنا فقط، وتُدفع أدوارهم للأجهزة ----------
   const HUB_ROLES = ['general_manager', 'assistant_lawyer'];
@@ -1796,8 +1669,6 @@ async function startServer() {
         : 'pending';
     const listenAddress = String((ensureStoreInitialized() as any)?.meshConfig?.listenAddress || '').trim();
     const addressState = listenAddress ? 'set' : 'unset';
-    const runtime = readAiRuntimeState();
-    const engine = String(runtime?.state || 'idle');
     const ready = storeState === 'ready' && identityState === 'ready' && addressState === 'set';
     const phase = storeState === 'failed' || identityState === 'failed'
       ? 'failed'
@@ -1825,7 +1696,6 @@ async function startServer() {
       identity: identityState,
       address: addressState,
       listenAddress,
-      engine,
       at: new Date().toISOString(),
     };
   }
@@ -3097,7 +2967,11 @@ async function startServer() {
   });
 
 
-  registerJudicialAiRoutes(app, requireIdentity);
+  registerJudicialAiRoutes(app, requireIdentity, {
+    // كل توليد بيروح بمفتاح وموديل صاحب الطلب (aiOwnerOf + aiProvider).
+    generate: (req, request, options) => generateForOwner(req as any, request, options),
+    modelName: (req) => readUserProvider(ensureStoreInitialized(), aiOwnerOf(req as any)).model,
+  });
 
   app.use((req, res, next) => {
     // لا تطمس الأصل الذي سمحنا به أعلاه: المتصفح يرفض الرد لو رجع له
@@ -3281,6 +3155,18 @@ async function startServer() {
     );
   } catch {
     /* اللوج مايكسرش التشغيل */
+  }
+
+  // بقايا الموديل المحلي (اتشال من البرنامج ٢٩ ديسمبر ٢٠٢٦): ملف الحالة
+  // وطلبات «حاول تاني» و«تحقق من الملف» مكانهم مجلد البيانات. بنمسحهم عند
+  // الإقلاع عشان ما يفضلش أثر لمحرك مش موجود. مجلد الموديل نفسه (2.3 جيجا)
+  // بيتمسح من الغلاف قبل ما الهب يقوم — مش من هنا.
+  for (const leftover of ['ai-runtime-state.json', 'ai-retry-request', 'ai-verify-request']) {
+    try {
+      fs.rmSync(path.join(DATA_DIR, leftover), { force: true });
+    } catch {
+      /* الملف مش موجود أو مقفول — مش هيوقف الإقلاع */
+    }
   }
 
   // هوية جهاز المكتب: سجل واحد في المخزن (`officeDevice`). بيتبنّى السر الموجود

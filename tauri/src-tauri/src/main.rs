@@ -30,10 +30,6 @@ const DISPLAY_VERSION: &str = env!("LEGALAI_DISPLAY_VERSION");
 const SETUP_FILE: &str = ".office_setup.json";
 
 struct HubProcess(Mutex<Option<Child>>);
-/// عملية محرك الذكاء المحلي: بنحتفظ بيها عشان تتقتل مع البرنامج. من غير كده
-/// كل فتح للبرنامج كان بيسيب محرك شغال للأبد (وقفل المحرك في المحرك نفسه
-/// بيمنع النسخة التانية، لكن العملية القديمة كانت بتفضل قايمة).
-struct AiRuntimeProcess(Mutex<Option<Child>>);
 
 /// ملفات الهب: في التطوير من الشجرة، وفي المثبت من مجلد الموارد.
 fn resolve_server(app: &tauri::AppHandle) -> Option<PathBuf> {
@@ -2369,59 +2365,30 @@ fn store_seal_key(_dir: &Path) -> Result<String, String> {
     Err("قفل المخزن مبني على ويندوز".to_string())
 }
 
-/// محرك الذكاء المحلي في نسخة Tauri: بيشغّل سكربت node اللي بينزّل الموديل
-/// ويشغّل llama-server. الفشل هنا مش بيوقف الهب — البرنامج بيفتح، والشريط في
-/// الواجهة بيقول الحالة من ai-runtime-state.json.
-fn start_ai_runtime(app: &tauri::AppHandle, data_dir: &Path) {
-    let node = resolve_node(app);
-    let script = match app
-        .path()
-        .resource_dir()
-        .map(|d| d.join("resources").join("electron").join("aiRuntimeCli.cjs"))
-        .ok()
-        .filter(|p| p.exists())
-    {
-        Some(path) => path,
-        None => {
-            append_hub_log(data_dir, "ai runtime not started: aiRuntimeCli.cjs missing from the package");
-            return;
-        }
-    };
-    let engine = app
-        .path()
-        .resource_dir()
-        .map(|d| d.join("resources").join("ai-runtime"))
-        .ok();
-    let mut cmd = Command::new(node);
-    cmd.arg(script)
-        .env("LEGALAI_DATA_DIR", data_dir)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    if let Some(engine) = engine {
-        cmd.env("LEGALAI_AI_RUNTIME_DIR", engine);
-    }
-    // عملية المحرك القديمة بتتقفل قبل ما نشغّل واحدة جديدة: كل إقلاع كان
-    // بيسيب نسخة شغالة (والقفل كان بيخليها تعيش من غير شغل)، فكان بيتراكم
-    // أكتر من عملية على نفس ملف الحالة.
-    if let Some(state) = app.try_state::<AiRuntimeProcess>() {
-        if let Ok(mut slot) = state.0.lock() {
-            if let Some(mut previous) = slot.take() {
-                let _ = previous.kill();
-                let _ = previous.wait();
-            }
+/// بقايا الموديل المحلي: البرنامج بقى أونلاين بس (قرار ٢٩ ديسمبر ٢٠٢٦)، فمجلد
+/// الموديل اللي كان بيتنزّل في %LOCALAPPDATA%\LegalAIPro-AI بيتشال عند أول
+/// تشغيل للنسخة الجديدة — ٢.٣ جيجا مش هنسيبها على جهاز صاحب المكتب.
+fn remove_local_model_leftovers(data_dir: &Path) {
+    let mut targets: Vec<PathBuf> = Vec::new();
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        if !local.trim().is_empty() {
+            targets.push(PathBuf::from(local).join("LegalAIPro-AI"));
         }
     }
-    hidden(&mut cmd);
-    match cmd.spawn() {
-        Ok(child) => {
-            if let Some(state) = app.try_state::<AiRuntimeProcess>() {
-                if let Ok(mut slot) = state.0.lock() {
-                    *slot = Some(child);
-                }
-            }
-            append_hub_log(data_dir, "ai runtime started (model download/launch in background)");
+    // ملفات الحالة القديمة كانت جوه مجلد بيانات المكتب.
+    for name in ["ai-runtime-state.json", "ai-retry-request", "ai-verify-request"] {
+        let path = data_dir.join(name);
+        if path.exists() {
+            let _ = std::fs::remove_file(&path);
         }
-        Err(err) => append_hub_log(data_dir, &format!("ai runtime failed to start: {err}")),
+    }
+    for dir in targets {
+        if dir.exists() {
+            match std::fs::remove_dir_all(&dir) {
+                Ok(()) => append_hub_log(data_dir, &format!("removed the old local model folder {}", dir.display())),
+                Err(err) => append_hub_log(data_dir, &format!("could not remove the old model folder {}: {err}", dir.display())),
+            }
+        }
     }
 }
 
@@ -2499,10 +2466,6 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
         .env("LEGALAI_APP_VERSION", NUMERIC_VERSION)
         .env("LEGALAI_APP_DISPLAY_VERSION", DISPLAY_VERSION)
         .env("LEGALAI_WEB_DIR", web_dir)
-        .env("LEGALAI_AI_PROVIDER", "openai")
-        .env("LEGALAI_AI_BASE_URL", "http://127.0.0.1:11435")
-        .env("LEGALAI_AI_MODEL", "jais3-3.7b")
-        .env("LEGALAI_AI_MANAGED", "1")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     let corpus = app
@@ -2519,9 +2482,8 @@ fn start_hub(app: &tauri::AppHandle, office: &Office) -> Option<(Child, mpsc::Re
         cmd.env("LEGALAI_ASSISTANT_CORPUS", corpus);
     }
     hidden(&mut cmd);
-    // المحرك بيتشغّل قبل الهب: بيبدأ التنزيل في الخلفية، والهب بيعرض حالته
-    // من الملف زي ما غلاف إلكترون بيعمل.
-    start_ai_runtime(app, &dir);
+    // مفيش محرك ذكاء محلي خلاص: بنشيل بقايا الموديل القديم قبل ما الهب يقوم.
+    remove_local_model_leftovers(&dir);
     let mut child = cmd.spawn().ok()?;
     let (ready_tx, ready_rx) = mpsc::channel();
     // نفس اللي إلكترون بيعمله: كل اللي الهب بيقوله بيتكتب في hub.log،
@@ -3168,7 +3130,6 @@ fn main() {
             append_hub_log(&offices_root(), "second instance blocked: focused the running window");
         }))
         .manage(HubProcess(Mutex::new(None)))
-        .manage(AiRuntimeProcess(Mutex::new(None)))
         // أصل التطبيق: كل طلب على http://app.localhost بيتحوّل للهب.
         .register_asynchronous_uri_scheme_protocol("app", |_ctx, request, responder| {
             std::thread::spawn(move || {
@@ -3270,16 +3231,6 @@ fn main() {
                     if let Ok(mut slot) = state.0.lock() {
                         if let Some(mut child) = slot.take() {
                             let _ = child.kill();
-                        }
-                    }
-                }
-                // محرك الذكاء بيتقتل مع البرنامج: مايفضلش تنزيل شغال بعد ما
-                // المستخدم يقفل، ومايتكررش مع كل فتح.
-                if let Some(state) = app.try_state::<AiRuntimeProcess>() {
-                    if let Ok(mut slot) = state.0.lock() {
-                        if let Some(mut child) = slot.take() {
-                            let _ = child.kill();
-                            let _ = child.wait();
                         }
                     }
                 }

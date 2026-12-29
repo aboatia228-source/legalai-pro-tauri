@@ -5,5 +5,4 @@
 import React from 'react';
 export * from './constants';
 export { AIAssistantTab } from '../components/AIAssistantTab';
-export { AiRuntimeBanner } from '../components/AiRuntimeBanner';
 export { FloatingLegalRobot } from '../components/FloatingLegalRobot';
