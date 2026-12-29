@@ -1806,6 +1806,17 @@ fn start_ai_runtime(app: &tauri::AppHandle, data_dir: &Path) {
     if let Some(engine) = engine {
         cmd.env("LEGALAI_AI_RUNTIME_DIR", engine);
     }
+    // عملية المحرك القديمة بتتقفل قبل ما نشغّل واحدة جديدة: كل إقلاع كان
+    // بيسيب نسخة شغالة (والقفل كان بيخليها تعيش من غير شغل)، فكان بيتراكم
+    // أكتر من عملية على نفس ملف الحالة.
+    if let Some(state) = app.try_state::<AiRuntimeProcess>() {
+        if let Ok(mut slot) = state.0.lock() {
+            if let Some(mut previous) = slot.take() {
+                let _ = previous.kill();
+                let _ = previous.wait();
+            }
+        }
+    }
     hidden(&mut cmd);
     match cmd.spawn() {
         Ok(child) => {

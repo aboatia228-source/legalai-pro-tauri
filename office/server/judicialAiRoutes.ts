@@ -162,6 +162,13 @@ function mapLocalModelError(error: any): { status: number; message: string } {
         'تعذر الوصول إلى النموذج المحلي على جهاز المكتب.',
     };
   }
+  // رفض حارس المحرك (ذاكرة مش كفاية، المحرك لسه بيجهّز، أو قاطع بعد فشل
+  // متكرر): الرسالة نفسها مفهومة، فبنتقالها زي ما هي بدل ما نلفّها في «خطأ
+  // غير متوقع» أو نحوّلها لـ«المحرك مش موجود».
+  const engineCode = String(error?.code || '');
+  if (engineCode.startsWith('ENGINE_') || engineCode === 'LOW_MEMORY' || status === 503) {
+    return { status: 503, message: rawMessage || 'محرك الذكاء المحلي مش جاهز دلوقتي. البرنامج شغال.' };
+  }
   if (status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(rawMessage)) {
     return {
       status: 429,

@@ -2,14 +2,20 @@
  * «الموديل موجود وسليم» لازم تفضل صح بعد انهيار أو قفل مفاجئ.
  *
  * اللي حصل فعلًا (٢٩ ديسمبر، جهاز المكتب): الموديل نزل مرة، وبعد ما النظام
- * وقع كذا مرة، البرنامج رجع ينزّله من الأول. الاختبار ده بيمشي على الكود
- * الحقيقي (aiRuntimeCli.ensureModel) بسيرفر محلي بيدعم Range، وبيغطي:
+ * وقع كذا مرة، البرنامج رجع ينزّله من الأول، وكل تشغيل كان بيقعد دقايق
+ * «بيتحقق من الملف» — قراية ٢٫٢٥ جيجا كاملة كل مرة.
+ *
+ * الاختبار ده بيمشي على الكود الحقيقي (aiRuntimeCli.ensureModel) بسيرفر محلي
+ * بيدعم Range، وبيغطي:
  *   ١) تنزيل كامل مرة واحدة + بصمة، وما بينزّلش تاني.
  *   ٢) بصمة ضايعة → تحقق بس، صفر طلبات شبكة.
  *   ٣) ملف .part كامل بلا اسم نهائي (انهيار قبل الـrename) → بيتقفل من غير تنزيل.
  *   ٤) اسم نهائي ناقص (انهيار في نص الكتابة) → بيتضمّ ويكمّل بـRange من مكانه.
  *   ٥) ملف كامل محتواه غلط → HASH_MISMATCH والملف بيفضل مكانه.
  *   ٦) ميزانية الذاكرة بتحسب الموديل نفسه + هامش النظام.
+ *   ٧) ماركر فيه البصمة + الحجم + وقت التعديل = ثقة من غير قراية الملف.
+ *   ٨) الملف اتغيّر (وقت تعديل مختلف) → بصمة كاملة، والملف الغلط بيتمسك.
+ *   ٩) ماركر قديم (نص البصمة لوحده) → بيتوثق ويترقّى من غير قراية ٢٫٢٥ جيجا.
  */
 import assert from 'node:assert';
 import crypto from 'node:crypto';
@@ -22,6 +28,16 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-model-state-'));
 process.env.LEGALAI_DATA_DIR = dataDir;
+
+// عدّاد للبصمات: بيقيس إن المسار السريع ما بيقراش الملف خالص.
+const fileDigest = require('../../node-services/fileDigest.cjs');
+let hashCalls = 0;
+const realSha256File = fileDigest.sha256File;
+fileDigest.sha256File = (file, onProgress) => {
+  hashCalls += 1;
+  return realSha256File(file, onProgress);
+};
+
 const runtime = require('../../node-services/aiRuntimeCli.cjs');
 const { ensureModel, requiredBytes, residentModelBytes } = runtime;
 const { SETTINGS, MODEL } = require('../../node-services/aiModel.cjs');
@@ -52,7 +68,18 @@ const model = { id: 'test-model', fileName: 'test-model.gguf', url, sizeBytes: T
 const target = runtime.modelPath(model);
 const marker = `${target}.sha256`;
 const part = `${target}.part`;
-const reset = () => { for (const f of [target, marker, part, `${target}.mismatch`]) { try { fs.unlinkSync(f); } catch {} } };
+const reset = () => {
+  hashCalls = 0;
+  for (const f of [target, marker, part, `${target}.mismatch`]) {
+    try { fs.unlinkSync(f); } catch {}
+  }
+};
+/** الماركر بقى JSON (بصمة + حجم + وقت تعديل)؛ ده بيقرا البصمة منه في الحالتين. */
+const markerSha = (file = marker) => {
+  const raw = String(fs.readFileSync(file, 'utf-8')).trim();
+  if (!raw.startsWith('{')) return raw;
+  return String(JSON.parse(raw).sha256 || '');
+};
 
 let checks = 0;
 const ok = (name, cond, detail = '') => {
@@ -64,13 +91,19 @@ const ok = (name, cond, detail = '') => {
 // ١) تنزيل كامل مرة واحدة
 reset();
 await ensureModel(model);
-ok('١ الملف النهائي كامل بالبصمة', fs.statSync(target).size === TOTAL && fs.readFileSync(marker, 'utf-8').trim() === expected);
+ok('١ الملف النهائي كامل بالبصمة', fs.statSync(target).size === TOTAL && markerSha() === expected);
 ok('١ب طلب شبكة واحد', requests === 1, `requests=${requests}`);
+ok('١ج الماركر فيه الحجم ووقت التعديل', (() => {
+  const info = JSON.parse(fs.readFileSync(marker, 'utf-8'));
+  return info.size === TOTAL && info.mtimeMs > 0 && info.version >= 2;
+})());
 
-// ٢) تشغيل تاني: مفيش أي طلب
+// ٢) تشغيل تاني: مفيش أي طلب، ومفيش أي قراية للملف
 const before2 = requests;
+hashCalls = 0;
 await ensureModel(model);
 ok('٢ موديل موثّق ما بينزّلش تاني', requests === before2, `requests=${requests - before2}`);
+ok('٢ب الماركر بيمنع قراية ٢٫٢٥ جيجا تاني', hashCalls === 0, `hashCalls=${hashCalls}`);
 
 // ٣) بصمة ضايعة (انهيار قبل ما تتكتب): تحقق بس، مفيش تنزيل
 fs.unlinkSync(marker);
@@ -85,7 +118,7 @@ const before4 = requests;
 const rangesBefore4 = rangeRequests;
 await ensureModel(model);
 ok('٤ اسم ناقص → بيكمّل بـRange مش من الأول', rangeRequests > rangesBefore4, `ranges=${rangeRequests - rangesBefore4}`);
-ok('٤ب الملف اكتمل بالبصمة', fs.statSync(target).size === TOTAL && fs.readFileSync(marker, 'utf-8').trim() === expected);
+ok('٤ب الملف اكتمل بالبصمة', fs.statSync(target).size === TOTAL && markerSha() === expected);
 
 // ٥) انهيار قبل الـrename: ملف جزء كامل بلا اسم نهائي
 reset();
@@ -102,14 +135,45 @@ let threw = '';
 try { await ensureModel(model); } catch (err) { threw = String(err?.message || err); }
 const state = JSON.parse(fs.readFileSync(runtime.statePath(), 'utf-8'));
 ok('٦ بصمة غلط → HASH_MISMATCH والملف بيفضل', threw === 'HASH_MISMATCH' && fs.existsSync(target) && state.code === 'HASH_MISMATCH', `threw=${threw} requests=${requests - before6}`);
-reset();
 
-// ٧) ميزانية الذاكرة بتحسب الموديل
+// ٧) ماركر سليم (بصمة + حجم + وقت تعديل) = صفر قراية، حتى لو الملف كبير
+reset();
+fs.writeFileSync(target, payload);
+const st = fs.statSync(target);
+fs.writeFileSync(marker, JSON.stringify({
+  version: 2, sha256: expected, size: st.size, mtimeMs: st.mtimeMs, verifiedAt: new Date().toISOString(),
+}));
+const before7 = requests;
+hashCalls = 0;
+await ensureModel(model);
+ok('٧ الماركر السليم = ثقة من غير بصمة', hashCalls === 0 && requests === before7, `hashCalls=${hashCalls} requests=${requests - before7}`);
+
+// ٨) الملف اتغيّر بعد الماركر (وقت تعديل مختلف) → بصمة كاملة، والمحتوى الغلط بيتمسك
+const later = new Date(st.mtimeMs + 60000);
+fs.utimesSync(target, later, later);
+fs.writeFileSync(target, Buffer.alloc(TOTAL, 9));
+hashCalls = 0;
+let threw8 = '';
+try { await ensureModel(model); } catch (err) { threw8 = String(err?.message || err); }
+ok('٨ تغيّر الملف → بصمة كاملة والملف الغلط بيتمسك', hashCalls === 1 && threw8 === 'HASH_MISMATCH', `hashCalls=${hashCalls} threw=${threw8}`);
+
+// ٩) ماركر قديم (نص البصمة لوحده): بيتوثق ويترقّى، مفيش قراية للملف
+reset();
+fs.writeFileSync(target, payload);
+fs.writeFileSync(marker, expected);
+hashCalls = 0;
+await ensureModel(model);
+const upgraded = JSON.parse(fs.readFileSync(marker, 'utf-8'));
+ok('٩ الماركر القديم بيتوثق ويترقّى بدون بصمة', hashCalls === 0 && upgraded.version === 2 && upgraded.sha256 === expected, `hashCalls=${hashCalls}`);
+
+// ١٠) ميزانية الذاكرة بتحسب الموديل
 const geometry = { blockCount: 32, kvHeads: 8, keyLength: 128, valueLength: 128 };
 const need = requiredBytes(geometry, 2048);
 const modelPart = residentModelBytes();
-ok('٧ الميزانية فيها الموديل نفسه', modelPart >= MODEL.sizeBytes * 0.99, `model=${Math.round(modelPart / 1048576)}MB`);
-ok('٧ب الميزانية فيها هامش النظام', need >= modelPart + SETTINGS.osReserveBytes, `need=${Math.round(need / 1048576)}MB reserve=${Math.round(SETTINGS.osReserveBytes / 1048576)}MB`);
+ok('١٠ الميزانية فيها الموديل نفسه', modelPart >= MODEL.sizeBytes * 0.99, `model=${Math.round(modelPart / 1048576)}MB`);
+ok('١٠ب الميزانية فيها هامش النظام', need >= modelPart + SETTINGS.osReserveBytes, `need=${Math.round(need / 1048576)}MB reserve=${Math.round(SETTINGS.osReserveBytes / 1048576)}MB`);
 
+reset();
 server.close();
+fs.rmSync(dataDir, { recursive: true, force: true });
 console.log(`AI_MODEL_STATE_OK ${checks} checks`);

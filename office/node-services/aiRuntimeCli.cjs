@@ -14,9 +14,10 @@ const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
 const { MODEL, SETTINGS, MIB, OBSOLETE_MODEL_FILES } = require('./aiModel.cjs');
-const { downloadFile, partialBytes, partPath } = require('./aiDownload.cjs');
+const { downloadFile, partialBytes, partPath, flushFile } = require('./aiDownload.cjs');
 const { sha256File } = require('./fileDigest.cjs');
 const { appendCrash, installCrashHandlers } = require('./crashLog.cjs');
+const { toMb } = require('./sysMem.cjs');
 const { writeFileAtomic } = require('./backupSnapshot.cjs');
 
 const SERVER_HOST = '127.0.0.1';
@@ -71,15 +72,19 @@ function hubLog(line) {
 function modelFacts(model = MODEL) {
   const file = modelPath(model);
   let bytes = 0;
-  let actual = '';
-  let verifiedAt = '';
   try { bytes = fs.statSync(file).size; } catch {}
-  try { actual = String(fs.readFileSync(`${file}.sha256`, 'utf-8')).trim(); } catch {}
-  // وقت التحقق = وقت كتابة ملف البصمة (بس لما البصمة موجودة ومطابقة).
-  if (actual && actual === model.sha256) {
-    try { verifiedAt = new Date(fs.statSync(`${file}.sha256`).mtimeMs).toISOString(); } catch {}
-  }
-  return { modelBytes: bytes, expectedSha256: model.sha256, actualSha256: actual, verifiedAt };
+  const marker = readMarkerInfo(`${file}.sha256`);
+  const actual = marker ? marker.sha256 : '';
+  // وقت التحقق = اللي مكتوب في البصمة نفسها (بس لما البصمة مطابقة للموديل).
+  const verifiedAt = marker && marker.sha256 === model.sha256 ? String(marker.verifiedAt || '') : '';
+  return {
+    modelBytes: bytes,
+    expectedSha256: model.sha256,
+    actualSha256: actual,
+    verifiedAt,
+    modelSizeOnDisk: marker ? marker.size : 0,
+    modelMtimeMs: marker ? marker.mtimeMs : 0,
+  };
 }
 
 function readState() {
@@ -98,7 +103,7 @@ function writeState(patch) {
   return next;
 }
 
-function freeBytes(dir) {
+function diskFreeBytes(dir) {
   try {
     const stat = fs.statfsSync(dir);
     return Number(stat.bavail) * Number(stat.bsize);
@@ -204,33 +209,155 @@ function hashMismatchState(actual, model = MODEL) {
   hubLog(`ai model hash mismatch: ${actual} != ${model.sha256} (file kept, waiting for an explicit retry)`);
 }
 
-/** البصمة المحفوظة بترجع بس لو محتواها هو بصمة الموديل المطلوب فعلًا. */
-function readMarker(marker, model = MODEL) {
+/**
+ * ملف البصمة (الماركر) — النسخة التانية بتحمل حقيقة الملف اللي اتحسبت عليه:
+ * البصمة + الحجم + وقت آخر تعديل. التلاتة مع بعض كفاية لإننا نثق في الملف
+ * من غير ما نقراه: لو أي واحد فيهم اتغيّر يبقى الملف اتغيّر ولازم بصمة كاملة.
+ * النسخة القديمة (نص البصمة لوحده) بتتقري وتترقّى مرة واحدة، مش بتترمي.
+ */
+const MARKER_VERSION = 2;
+const MTIME_TOLERANCE_MS = 2;
+
+function statOf(file) {
   try {
-    return String(fs.readFileSync(marker, 'utf-8')).trim() === model.sha256;
+    const st = fs.statSync(file);
+    return { size: st.size, mtimeMs: st.mtimeMs };
+  } catch {
+    return null;
+  }
+}
+
+function readMarkerInfo(marker) {
+  let raw = '';
+  try {
+    raw = String(fs.readFileSync(marker, 'utf-8')).trim();
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw);
+      const sha256 = String(parsed && parsed.sha256 || '').trim();
+      if (!sha256) return null;
+      return {
+        version: Number(parsed.version) || MARKER_VERSION,
+        sha256,
+        size: Number(parsed.size) || 0,
+        mtimeMs: Number(parsed.mtimeMs) || 0,
+        verifiedAt: String(parsed.verifiedAt || ''),
+        trusted: parsed.trusted !== false,
+      };
+    } catch {
+      return null;
+    }
+  }
+  // ماركر قديم: نص البصمة بس، من غير حجم ولا وقت تعديل.
+  return { version: 1, sha256: raw, size: 0, mtimeMs: 0, verifiedAt: '', trusted: true };
+}
+
+/** كتابة الماركر: ذرّية، ومصفّرة على القرص، وبعدها تصريف تاني بعد الـrename. */
+function writeMarker(target, model = MODEL) {
+  const stat = statOf(target);
+  if (!stat) return false;
+  const body = JSON.stringify({
+    version: MARKER_VERSION,
+    sha256: model.sha256,
+    size: stat.size,
+    mtimeMs: stat.mtimeMs,
+    verifiedAt: new Date().toISOString(),
+    model: model.id,
+  });
+  const marker = `${target}.sha256`;
+  try {
+    writeFileAtomic(marker, body);
+    flushFile(marker);
+    return true;
   } catch {
     return false;
   }
+}
+
+/**
+ * قرار الثقة: الماركر بيغطي الملف اللي على القرص فعلًا؟
+ * بيرجع { trusted, upgrade, reason } — upgrade معناها «البصمة صح بس محتاجة
+ * تتكتب بالشكل الجديد» (ماركر قديم)، مش إعادة بصمة.
+ */
+function trustFromMarker(target, model = MODEL) {
+  const stat = statOf(target);
+  if (!stat) return { trusted: false, upgrade: false, reason: 'missing-file' };
+  if (stat.size !== model.sizeBytes) return { trusted: false, upgrade: false, reason: 'size-changed' };
+  const marker = readMarkerInfo(`${target}.sha256`);
+  if (!marker) return { trusted: false, upgrade: false, reason: 'no-marker' };
+  if (marker.sha256 !== model.sha256) return { trusted: false, upgrade: false, reason: 'marker-for-another-model' };
+  if (marker.version < MARKER_VERSION || !marker.size || !marker.mtimeMs) {
+    // ماركر قديم: البصمة دي اتحسبت للملف ده مرة، بس مش معروف على أي نسخة
+    // منه. بنثق فيها وبنرقّيها، عشان ما نقراش 2٫25 جيجا تاني على الفاضي.
+    return { trusted: true, upgrade: true, reason: 'legacy-marker' };
+  }
+  if (marker.size !== stat.size) return { trusted: false, upgrade: false, reason: 'size-changed' };
+  if (Math.abs(marker.mtimeMs - stat.mtimeMs) > MTIME_TOLERANCE_MS) {
+    return { trusted: false, upgrade: false, reason: 'mtime-changed' };
+  }
+  return { trusted: true, upgrade: false, reason: 'marker' };
 }
 
 function statSize(file) {
   try { return fs.statSync(file).size; } catch { return 0; }
 }
 
+/**
+ * التحقق الكامل بيتشغّل مرة واحدة في الخلفية: اللي بيستناه هو تشغيل المحرك بس
+ * (مفيش محرك بيشتغل على ملف مش متحقق منه)، وكل حاجة تانية — الهب، الشاشة،
+ * حالة المكتب، وطلبات «إعادة المحاولة» — شغالة عادي وهو ماشي.
+ */
+let verificationTask = null;
+
+function verifyModelOnce(target, model = MODEL) {
+  if (verificationTask) return verificationTask;
+  const task = (async () => {
+    hubLog(`ai model verifying in background: ${model.id} (${statSize(target)} بايت)`);
+    const hash = await sha256File(target, ({ progress }) => {
+      writeState({ state: 'verifying', progress, detail: `التحقق من ملف الموديل: ${progress}%` });
+      // ضغطة «إعادة المحاولة» أو «تحقق من الملف» من الشاشة بتوقف البصمة
+      // الجارية بدل ما تستنى دقايق. الطلب نفسه ما بيتشالش هنا — الحلقة اللي
+      // برّه هي اللي بتاخده وتنفّذه.
+      if (fs.existsSync(retryRequestPath()) || fs.existsSync(verifyRequestPath())) {
+        throw new Error('VERIFY_CANCELLED_BY_REQUEST');
+      }
+    });
+    return hash;
+  })();
+  verificationTask = task;
+  task.catch(() => {}).finally(() => {
+    if (verificationTask === task) verificationTask = null;
+  });
+  return task;
+}
+
 async function ensureModel(model = MODEL) {
   const target = modelPath(model);
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  const marker = `${target}.sha256`;
 
   // 0) الموديلات القديمة بتتشال قبل أي تنزيل: بتفضّي 3 جيجا على القرص، وبتمنع
   // إنها تدخل في النسخة الاحتياطية الكاملة (اللي كانت بتفشل فوق 2 جيجا).
   removeObsoleteModels(model);
 
-  // 1) الملف كامل وبصمته محفوظة ومطابقة؟ خلصنا.
+  // 1) الماركر بيغطي الملف ده؟ (بصمة + حجم + وقت تعديل) — صفر قراية للملف.
+  // ده المسار العادي: كل تشغيل كان بيقرا 2٫25 جيجا ويحسب البصمة من الأول.
   let size = statSize(target);
-  if (size === model.sizeBytes && readMarker(marker, model)) {
-    hubLog(`ai model ready: ${model.id} (${size} بايت)`);
+  const trust = trustFromMarker(target, model);
+  if (size === model.sizeBytes && trust.trusted) {
+    if (trust.upgrade) {
+      writeMarker(target, model);
+      hubLog('ai model marker upgraded to size+mtime (no hash needed)');
+    }
+    writeState({ state: 'starting', progress: 100, modelTrusted: true, verifiedBy: 'marker' });
+    hubLog(`ai model ready: ${model.id} (${size} بايت) — بصمة محفوظة، مفيش فحص كامل`);
     return target;
+  }
+  if (size === model.sizeBytes) {
+    hubLog(`ai model marker not enough (${trust.reason}) — full hash needed`);
   }
 
   // 2) الملف موجود بحجمه الصح بس من غير بصمة: بنتحقق منه (بتقدّم).
@@ -242,15 +369,20 @@ async function ensureModel(model = MODEL) {
     }
   }
   if (size === model.sizeBytes) {
-    hubLog(`ai model verifying: ${model.id} (${size} بايت)`);
-    const hash = await sha256File(target, ({ progress }) => {
-      writeState({ state: 'verifying', progress, detail: `التحقق من ملف الموديل: ${progress}%` });
-    });
+    let hash = '';
+    try {
+      hash = await verifyModelOnce(target, model);
+    } catch (err) {
+      if (String((err && err.message) || err) === 'VERIFY_CANCELLED_BY_REQUEST') {
+        writeState({ state: 'retrying', progress: 0, detail: 'التحقق اتوقف بطلب منك، وبيرجع من أوله.' });
+      }
+      throw err;
+    }
     if (hash === model.sha256) {
-      try { writeFileAtomic(marker, hash); } catch {}
+      writeMarker(target, model);
       try { fs.unlinkSync(mismatchMarkerPath(model)); } catch {}
-      writeState({ state: 'verifying', progress: 100, detail: 'الملف اتحقق منه', verifiedAt: new Date().toISOString() });
-      hubLog('ai model verified: بصمة الملف مطابقة');
+      writeState({ state: 'starting', progress: 100, modelTrusted: true, verifiedBy: 'hash', verifiedAt: new Date().toISOString() });
+      hubLog('ai model verified: بصمة الملف مطابقة (اتحفظت بالحجم ووقت التعديل)');
       return target;
     }
     rememberMismatch(target, hash, model);
@@ -275,7 +407,7 @@ async function ensureModel(model = MODEL) {
   }
 
   // 4) مساحة كافية قبل ما نبدأ.
-  const free = freeBytes(runtimeRoot());
+  const free = diskFreeBytes(runtimeRoot());
   if (free >= 0 && free < MIN_FREE_BYTES) {
     const need = (model.sizeBytes / 1073741824).toFixed(2);
     const detail = `مساحة القرص مش كافية: محتاج ${need} جيجا فاضية عشان ينزّل الموديل. فضّي مساحة وحاول تاني.`;
@@ -345,17 +477,15 @@ async function ensureModel(model = MODEL) {
   }
 
   // 6) البصمة بعد التنزيل — بتقدّم، ولو مختلفة الملف بيفضل مكانه بقرار المستخدم.
-  const hash = await sha256File(target, ({ progress }) => {
-    writeState({ state: 'verifying', progress, detail: `التحقق من ملف الموديل: ${progress}%` });
-  });
+  const hash = await verifyModelOnce(target, model);
   if (hash !== model.sha256) {
     rememberMismatch(target, hash, model);
     hashMismatchState(hash, model);
     throw new Error('HASH_MISMATCH');
   }
   try { fs.unlinkSync(mismatchMarkerPath(model)); } catch {}
-  writeFileAtomic(marker, hash);
-  writeState({ state: 'verifying', progress: 100, detail: 'الملف اتحقق منه', verifiedAt: new Date().toISOString() });
+  writeMarker(target, model);
+  writeState({ state: 'starting', progress: 100, modelTrusted: true, verifiedBy: 'hash', verifiedAt: new Date().toISOString() });
   hubLog(`ai model downloaded and verified: ${model.id} (${model.sizeBytes} بايت)`);
   return target;
 }
@@ -380,6 +510,15 @@ function spawnServer(exe, args, cwd, ctxLabel) {
       }
     }
   };
+  // فشل التشغيل نفسه (الملف مش موجود، صلاحية، أو ذاكرة): من غير المستمع ده
+  // العملية بترمي 'error' من غير مستمع، ووعد الخروج ما بيتحلّش أبدًا.
+  child.on('error', (err) => {
+    record.memoryError = record.memoryError || MEMORY_ERROR.test(String(err && err.message));
+    record.spawnError = String((err && err.code) || (err && err.message) || err);
+    appendCrash(dataDir(), 'ai-engine', `llama-server spawn failed ctx=${ctxLabel}: ${record.spawnError}`);
+    hubLog(`ai engine spawn failed: ${record.spawnError}`);
+    markExited(undefined);
+  });
   child.stdout.on('data', onData);
   child.stderr.on('data', onData);
   child.on('exit', (code, signal) => {
@@ -492,10 +631,6 @@ function requiredBytes(geometry, contextSize, model = MODEL) {
   );
 }
 
-function mb(bytes) {
-  return Math.round(Number(bytes) / MIB);
-}
-
 /** قمة الاستهلاك الحقيقية للمحرك: VmHWM على لينكس، PeakWorkingSet64 على ويندوز. */
 function peakRssMb(pid) {
   if (!pid) return Promise.resolve(0);
@@ -599,7 +734,7 @@ function removeObsoleteModels(model = MODEL) {
       } catch {}
     }
   }
-  if (freed > 0) hubLog(`ai obsolete model files removed: ${mb(freed)} MB freed`);
+  if (freed > 0) hubLog(`ai obsolete model files removed: ${toMb(freed)} MB freed`);
   return freed;
 }
 
@@ -641,19 +776,29 @@ async function runOnce() {
   const ladder = Array.isArray(SETTINGS.contextLadder) && SETTINGS.contextLadder.length
     ? SETTINGS.contextLadder
     : [SETTINGS.contextSize];
+  // الميزانية بتتكتب في ملف الحالة عشان الهب يستخدم نفس الأرقام في فحصه قبل
+  // التوليد، بدل ما كل واحد يخمّن من عنده.
+  try {
+    writeState({
+      needBytes: requiredBytes(geometry, ladder[0]),
+      needBytesMin: requiredBytes(geometry, ladder[ladder.length - 1]),
+      contextLadder: ladder,
+      modelTrusted: true,
+    });
+  } catch { /* الحالة مش هي اللي بتوقف الشغل */ }
   let lastFailure = null;
 
   for (const contextSize of ladder) {
     const need = requiredBytes(geometry, contextSize);
     const free = os.freemem();
     hubLog(
-      `ai memory check: ctx=${contextSize} kv=${mb(kvBytes(geometry, contextSize))} MB need=${mb(need)} MB free=${mb(free)} MB ` +
+      `ai memory check: ctx=${contextSize} kv=${toMb(kvBytes(geometry, contextSize))} MB need=${toMb(need)} MB free=${toMb(free)} MB ` +
         `geometry=${geometry.source} layers=${geometry.blockCount} kvHeads=${geometry.kvHeads}`
     );
     if (free > 0 && free < need) {
       lastFailure = {
         code: 'LOW_MEMORY',
-        detail: `الذاكرة المتاحة ${mb(free)} ميجا، والمحرك محتاج ${mb(need)} ميجا على سياق ${contextSize}.`,
+        detail: `الذاكرة المتاحة ${toMb(free)} ميجا، والمحرك محتاج ${toMb(need)} ميجا على سياق ${contextSize}.`,
       };
       continue; // جرّب سياق أصغر بدل ما تفشل
     }
@@ -665,7 +810,7 @@ async function runOnce() {
         progress: 100,
         contextSize,
         peakRssMb: attempt.peakRssMb,
-        kvCacheMb: mb(kvBytes(geometry, contextSize)),
+        kvCacheMb: toMb(kvBytes(geometry, contextSize)),
         detail: `${MODEL.id} جاهز على ${SERVER_BASE} (سياق ${contextSize}، قمة الاستهلاك ${attempt.peakRssMb} ميجا)`,
       });
       return true;
@@ -673,7 +818,7 @@ async function runOnce() {
     lastFailure = {
       code: attempt.memoryError ? 'LOW_MEMORY' : 'ENGINE_NOT_READY',
       detail: attempt.memoryError
-        ? `المحرك ما قدرش يحجز ذاكرة على سياق ${contextSize} (المتاح ${mb(os.freemem())} ميجا، والمطلوب ${mb(need)} ميجا).`
+        ? `المحرك ما قدرش يحجز ذاكرة على سياق ${contextSize} (المتاح ${toMb(os.freemem())} ميجا، والمطلوب ${toMb(need)} ميجا).`
         : `المحرك ما اشتغلش على سياق ${contextSize} خلال 15 دقيقة.`,
     };
     if (!attempt.memoryError) break; // مش مشكلة ذاكرة: تصغير السياق مش هيساعد

@@ -58,6 +58,7 @@ import {
   type AiConfig,
 } from './src/server/aiService';
 import { registerJudicialAiRoutes } from './server/judicialAiRoutes';
+import { warmCorpus, corpusWarmState } from './src/lib/judicial/assistantCorpus';
 import { scanClientRoot, scanClientDir, buildDriftReport } from './server/folderTree';
 import { mergeStore as authorityMergeStore, decideReview as authorityDecideReview, diffRowFields, sameSourceRows } from './src/core/authority/merge';
 import { partitionRecords } from './src/core/authority/validate';
@@ -387,6 +388,21 @@ async function startServer() {
   app.use((req, res, next) => {
     // مفيش بروكسي مواقع بعد كده — الاستثناء القديم اتشال مع المسار.
     if (req.method === 'PUT' && req.path.startsWith('/api/mesh/files/')) return next();
+    // جسم كبير على ذاكرة فاضية قليلة: V8 بيرمي «out of memory» قاتل في الحالة
+    // دي، مش استثناء نمسكه. بنرفض الطلب برسالة مفهومة بدل ما نخاطر بالهب.
+    const declared = Number(req.headers['content-length'] || 0);
+    if (declared > 8 * 1024 * 1024) {
+      let free = 0;
+      try { free = os.freemem(); } catch { free = 0; }
+      if (free > 0 && free < 700 * 1024 * 1024) {
+        crashLog.appendCrash(DATA_DIR, 'hub', `big request refused (LOW_MEMORY): ${Math.round(declared / 1048576)}MB body, ${Math.round(free / 1048576)}MB free`);
+        return res.status(503).json({
+          success: false,
+          error: 'LOW_MEMORY',
+          message: `الذاكرة الفاضية ${Math.round(free / 1048576)} ميجا، والطلب ده ${Math.round(declared / 1048576)} ميجا. قفل أي برنامج تقيل وجرب تاني — المكتب والبيانات شغالين.`,
+        });
+      }
+    }
     return express.json({ limit: '50mb' })(req, res, next);
   });
 
@@ -9276,6 +9292,22 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
   } else {
     console.warn(`[server] ${plan.note}`);
   }
+
+  // فهرس الموسوعة كان بيتبني في نص أول طلب من المساعد: ١١٧ ميجا فكّ ضغط +
+  // ٤٫١ مليون مدخل، شغل متزامن بيوقف الهب ثواني (دقايق على جهاز المكتب)
+  // ويحجز نص جيجا وقت ما الموديل شغال. بنبنيه هنا في الخلفية بعد ما الهب يقوم،
+  // وبحد أدنى للذاكرة الفاضية، وبإعادة محاولة لو الذاكرة كانت مشغولة.
+  const scheduleCorpusWarm = (round = 1) => {
+    if (corpusWarmState().loaded) return;
+    const warm = warmCorpus();
+    if (warm.ok) {
+      crashLog.appendCrash(DATA_DIR, 'hub', `assistant corpus index ready: ${warm.documents} documents in ${warm.ms}ms`);
+      return;
+    }
+    crashLog.appendCrash(DATA_DIR, 'hub', `assistant corpus index deferred (round ${round}): ${warm.error}`);
+    if (round < 30) setTimeout(() => scheduleCorpusWarm(round + 1), 60 * 1000);
+  };
+  setTimeout(() => scheduleCorpusWarm(1), 15000);
 }
 
 startServer();

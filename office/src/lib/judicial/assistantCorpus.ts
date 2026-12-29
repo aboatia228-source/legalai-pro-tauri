@@ -1,3 +1,4 @@
+import { freeMemBytes } from '../../../node-services/sysMem.cjs';
 /**
  * The assistant's grounding: one stable call that turns a question into cited texts.
  *
@@ -11,6 +12,7 @@
 
 import { gunzipSync } from 'node:zlib';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+
 import { dirname, join } from 'node:path';
 import { stripAl, tokenise, STOP } from './normalise';
 import { retrieve } from './retriever';
@@ -147,12 +149,44 @@ function documentHashes(doc: CorpusDocument): Set<number> {
   return hashes;
 }
 
+/**
+ * بناء فهرس الموسوعة مش مجاني: الملف المضغوط 18٫7 ميجا، وفكّه 117 ميجا،
+ * والفهرس نفسه 4٫1 مليون مدخل (433 ميجا RSS مقاسة، و5٫2 ثانية شغل متزامن
+ * على جهاز سريع — يعني دقايق على جهاز المكتب وهو بينزّل). عشان كده:
+ *   - الفحص ده قبل أي بناء: لو الذاكرة الفاضية أقل من الحد، بنرفض برسالة
+ *     مفهومة بدل ما نحاول حجز نص جيجا على جهاز تعبان (ده اللي بيقتل الهب).
+ *   - النسخة المدمجة بتبني الفهرس في الخلفية بعد ما تقوم (warmCorpus)،
+ *     فمش بيتبني في نص طلب مستخدم.
+ *   - الوسائط الكبيرة (البافر والسترينج) بتتفضّى بعد الاستخدام، عشان القمة
+ *     تبقى نص اللي كانت عليه.
+ */
+const MIN_LOAD_FREE_BYTES = 900 * 1024 * 1024;
+const MIB = 1024 * 1024;
+
+/** آخر نتيجة محاولة بناء — للعرض في تقرير حالة المكتب. */
+let lastWarm: { ok: boolean; ms: number; documents: number; error: string; at: string } = {
+  ok: false,
+  ms: 0,
+  documents: 0,
+  error: '',
+  at: '',
+};
+
 function load(): IndexedCorpus {
   if (cache) return cache;
-  const raw = readFileSync(corpusPath());
+  const free = freeMemBytes();
+  if (free > 0 && free < MIN_LOAD_FREE_BYTES) {
+    throw new Error(
+      `الذاكرة الفاضية ${Math.round(free / MIB)} ميجا، وفهرس الموسوعة محتاج ${Math.round(MIN_LOAD_FREE_BYTES / MIB)} ميجا فاضية عشان يتبني. قفل أي برنامج تقيل وجرب تاني — البرنامج والمكتب شغالين.`
+    );
+  }
+  // البافر المفكوك والسترينج بيتفضّوا بنهاية البلوك ده: القمة بتقع قبل بناء
+  // الفهرس، مش بعد ما الفهرسين يتجمعوا مع بعض.
   let packed: PackedCorpus;
   try {
-    packed = JSON.parse(gunzipSync(raw).toString('utf8')) as PackedCorpus;
+    const gz = readFileSync(corpusPath());
+    const text = gunzipSync(gz).toString('utf8');
+    packed = JSON.parse(text) as PackedCorpus;
   } catch {
     throw new Error('corpus: الملف المضغوط تالف أو محتواه مش JSON صحيح.');
   }
@@ -173,6 +207,28 @@ function load(): IndexedCorpus {
     builtAt: packed.builtAt,
   };
   return cache;
+}
+
+/** بناء الفهرس بره مسار الطلبات — النسخة المدمجة بتناديها بعد ما تقوم. */
+export function warmCorpus(): { ok: boolean; ms: number; documents: number; error: string; at: string } {
+  const started = Date.now();
+  try {
+    const built = load();
+    lastWarm = { ok: true, ms: Date.now() - started, documents: built.documents.length, error: '', at: new Date().toISOString() };
+  } catch (err: any) {
+    lastWarm = {
+      ok: false,
+      ms: Date.now() - started,
+      documents: 0,
+      error: String((err && err.message) || err).slice(0, 200),
+      at: new Date().toISOString(),
+    };
+  }
+  return lastWarm;
+}
+
+export function corpusWarmState(): { ok: boolean; ms: number; documents: number; error: string; at: string; loaded: boolean } {
+  return { ...lastWarm, loaded: Boolean(cache) };
 }
 
 

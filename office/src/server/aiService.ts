@@ -15,8 +15,8 @@
  * GPU decide it. Set it with LEGALAI_AI_MODEL (or POST /api/ai/config) before
  * the AI features can answer.
  */
-import http from 'http';
-import https from 'https';
+// عميل المحرك المشترك: مستمعات على الرد، فحص ذاكرة، وقاطع للفشل المتكرر.
+import engine from '../../node-services/engineClient.cjs';
 import { postJson, type HttpReply } from '../lib/httpJson';
 
 export type AiProvider = 'ollama' | 'openai';
@@ -139,6 +139,29 @@ function buildMessages(request: AiGenerateRequest): AiMessage[] {
   return messages;
 }
 
+/**
+ * كل نداء للمحرك بيمر من هنا: فحص ذاكرة، وقاطع بعد فشلين، وتسجيل في سجل
+ * الأعطال. المحرك لو وقع أو ذاكرته خلصت، الهب بيقول السبب ويفضل شغال.
+ */
+async function callEngine<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  const guard: any = engine.preflight();
+  if (!guard.ok) {
+    // الرفض بيوصل للشاشة برسالة مفهومة وكود مسمّى، مش كخطأ شبكة غامض.
+    const refusal: any = new Error(guard.message);
+    refusal.code = guard.code;
+    refusal.status = 503;
+    throw refusal;
+  }
+  try {
+    const value = await fn();
+    engine.noteSuccess();
+    return value;
+  } catch (err: any) {
+    engine.noteFailure(err?.code || 'ENGINE_FAILED', String(err?.message || err));
+    throw err;
+  }
+}
+
 /** إرسال POST عبر node:http — الواجهة بتستخدم fetch، والخادم ده. */
 function sendOverNodeHttp(
   url: string,
@@ -146,68 +169,12 @@ function sendOverNodeHttp(
   headers: Record<string, string>,
   timeoutMs: number
 ): Promise<HttpReply> {
-  return new Promise((resolve, reject) => {
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      reject(new Error(`عنوان غير صالح: ${url}`));
-      return;
-    }
-    const client = parsed.protocol === 'https:' ? https : http;
-    const data = Buffer.from(body, 'utf-8');
-
-    const req = client.request(
-      {
-        hostname: parsed.hostname,
-        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
-        path: `${parsed.pathname}${parsed.search}`,
-        method: 'POST',
-        headers: { ...headers, 'Content-Length': data.length },
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-        res.on('end', () => resolve({ status: res.statusCode || 0, body: Buffer.concat(chunks).toString('utf-8') }));
-      }
-    );
-
-    req.setTimeout(timeoutMs, () => {
-      req.destroy(new Error(`انتهت مهلة الاتصال بمزود الذكاء الصناعي (${timeoutMs}ms)`));
-    });
-    req.on('error', reject);
-    req.write(data);
-    req.end();
-  });
+  // العميل المشترك: مستمعات على الطلب والرد، ووعد بيتحل مرة واحدة.
+  return engine.engineRequestJson({ url, method: 'POST', body, headers, timeoutMs, label: 'chat' }) as Promise<HttpReply>;
 }
 
-function getJson(url: string, timeoutMs: number): Promise<{ status: number; body: string }> {
-  return new Promise((resolve, reject) => {
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      reject(new Error(`عنوان غير صالح: ${url}`));
-      return;
-    }
-    const client = parsed.protocol === 'https:' ? https : http;
-    const req = client.request(
-      {
-        hostname: parsed.hostname,
-        port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
-        path: `${parsed.pathname}${parsed.search}`,
-        method: 'GET',
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
-        res.on('end', () => resolve({ status: res.statusCode || 0, body: Buffer.concat(chunks).toString('utf-8') }));
-      }
-    );
-    req.setTimeout(timeoutMs, () => req.destroy(new Error('انتهت مهلة الاتصال')));
-    req.on('error', reject);
-    req.end();
-  });
+async function getJson(url: string, timeoutMs: number): Promise<{ status: number; body: string }> {
+  return (await engine.engineRequestJson({ url, method: 'GET', timeoutMs, label: 'health' })) as { status: number; body: string };
 }
 
 /**
@@ -248,17 +215,19 @@ export async function generateText(
   const maxTokens = request.maxTokens ?? config.maxTokens;
 
   if (config.provider === 'ollama') {
-    const { status, body } = await postJson(
-      sendOverNodeHttp,
-      `${config.baseUrl}/api/chat`,
-      {
-        model,
-        messages,
-        stream: false,
-        keep_alive: MODEL_KEEP_ALIVE,
-        options: { temperature, num_predict: maxTokens, num_ctx: MODEL_NUM_CTX },
-      },
-      config.timeoutMs
+    const { status, body } = await callEngine('ollama-chat', () =>
+      postJson(
+        sendOverNodeHttp,
+        `${config.baseUrl}/api/chat`,
+        {
+          model,
+          messages,
+          stream: false,
+          keep_alive: MODEL_KEEP_ALIVE,
+          options: { temperature, num_predict: maxTokens, num_ctx: MODEL_NUM_CTX },
+        },
+        config.timeoutMs
+      )
     );
     if (status < 200 || status >= 300) {
       throw new Error(`Ollama رد بحالة ${status}: ${body.slice(0, 300)}`);
@@ -269,13 +238,17 @@ export async function generateText(
     return { text, model, provider: 'ollama' };
   }
 
-  const { status, body } = await postJson(
-    sendOverNodeHttp,
-    `${config.baseUrl}/v1/chat/completions`,
-    { model, messages, temperature, max_tokens: maxTokens, stream: false },
-    config.timeoutMs
+  const { status, body } = await callEngine('openai-chat', () =>
+    postJson(
+      sendOverNodeHttp,
+      `${config.baseUrl}/v1/chat/completions`,
+      { model, messages, temperature, max_tokens: maxTokens, stream: false },
+      config.timeoutMs
+    )
   );
   if (status < 200 || status >= 300) {
+    // المحرك رد بحالة خطأ: ده فشل بيتحسب على القاطع، مش نجاح.
+    engine.noteFailure(`ENGINE_HTTP_${status}`, String(body || '').slice(0, 300));
     throw new Error(`مزود الذكاء الصناعي رد بحالة ${status}: ${body.slice(0, 300)}`);
   }
   let parsed: any;
