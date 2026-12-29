@@ -293,6 +293,31 @@ async function startServer() {
   // كل معالج بيتسجّل بعد السطر ده بيتلفّ تلقائيًا: أي رفض أو استثناء بيوصل
   // لمعالج الأخطاء المركزي، والطلب بياخد ردّه بدل ما يفضل معلّق للأبد.
   installRequestSafety(app, { dataDir: String(process.env.LEGALAI_DATA_DIR || process.cwd()) });
+  // ضغط الردود: سحب المكتب بيتكرر كل دورة، ولقطة ٥٧٩ ك.ب من JSON عربي بلا ضغط
+  // بتاخد ثواني على شبكة التيلنت على 4G. نفس البيانات، أضغر على السلك.
+  // البايتات الممسوحة والملفات مش بتمر من هنا، فما فيهاش أي تغيير في المحتوى.
+  app.use((req: any, res: any, next: any) => {
+    const accepts = String(req.headers?.['accept-encoding'] || '');
+    if (!/\bgzip\b/.test(accepts)) return next();
+    const originalJson = res.json.bind(res);
+    res.json = (body: any) => {
+      try {
+        const text = JSON.stringify(body);
+        if (typeof text === 'string' && text.length >= 1024) {
+          const buf = zlib.gzipSync(text);
+          res.setHeader('Content-Encoding', 'gzip');
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Vary', 'Accept-Encoding');
+          res.removeHeader('Content-Length');
+          return res.end(buf);
+        }
+      } catch {
+        /* أي مشكلة في الضغط: بنرد زي الأول بلا ضغط */
+      }
+      return originalJson(body);
+    };
+    next();
+  });
   // مراقب المزامنة لازم قبل تسجيل المسارات: الميدلوير اللي بيتسجّل بعد مسار
   // بيرد ما بيشتغلش خالص. هو نفسه مش بيمسك المسار، بيسجّل استماع على نجاحه بس.
   watchHttpSync(app);
@@ -4108,20 +4133,36 @@ async function startServer() {
       return true;
     };
 
-    const filterSince = <T extends { updated_at?: string; updatedAt?: number | string }>(items: T[]) =>
-      scanSinceTimestamp > 0 ? items.filter((i) => toEpochMs(i.updatedAt ?? i.updated_at, 0) > scanSinceTimestamp) : items;
+    // السحبة الجزئية بتقارن وقت السجل الخام، قبل التطبيع. التطبيع بيملا وقت
+    // مفقود بـ Date.now() (syncNormalizer)، فالمقارنة بعده كانت بتخلي كل سجل
+    // قديم بلا وقت يبان جديد في كل طلب: السحبة الجزئية كانت بترجّع اللقطة
+    // الكاملة (٥٧٩ ك.ب) في كل دورة، والتليفون على التيلنت كان بياخد ١٥ ثانية
+    // في سحب ما فيهوش جديد. السجل اللي مالوش أي وقت بيتسيب يتبعت دايمًا،
+    // عشان ما يضيعش سجل أبدًا لو المخزن قديم.
+    const rawStampMs = (i: any) =>
+      toEpochMs(
+        i?.updatedAt ?? i?.updated_at ?? i?.uploadedAt ?? i?.uploaded_at ?? i?.createdAt ?? i?.created_at,
+        0
+      );
+    const filterSince = <T extends Record<string, any>>(items: T[]) =>
+      scanSinceTimestamp > 0
+        ? items.filter((i) => {
+            const ms = rawStampMs(i);
+            return ms === 0 || ms > scanSinceTimestamp;
+          })
+        : items;
 
-    const rawCases: any[] = Array.isArray(store.cases) ? store.cases : [];
-    const rawClients: any[] = Array.isArray(store.clients) ? store.clients : [];
-    const rawSessions: any[] = Array.isArray(store.sessions || store.hearings)
-      ? store.sessions || store.hearings
-      : [];
+    const rawCases: any[] = filterSince(Array.isArray(store.cases) ? store.cases : []);
+    const rawClients: any[] = filterSince(Array.isArray(store.clients) ? store.clients : []);
+    const rawSessions: any[] = filterSince(
+      Array.isArray(store.sessions || store.hearings) ? store.sessions || store.hearings : []
+    );
 
     const casesList = filterSince(sortByUpdatedDesc(rawCases.map((c) => normalizeCaseRecord(c)).filter((r) => isAllowed(r, 'case'))));
     const clientsList = filterSince(sortByUpdatedDesc(rawClients.map((c) => normalizeClientRecord(c)).filter((r) => isAllowed(r, 'client'))));
     const sessionsList = filterSince(sortSessionsByDateDesc(rawSessions.map((s) => normalizeSessionRecord(s, casesList)).filter((r) => isAllowed(r, 'session'))));
     const archiveList = filterSince(
-      sortByUpdatedDesc((Array.isArray(store.archive) ? store.archive : []).filter((r: any) => isAllowed(r, 'archive')).map((a: any) => normalizeArchiveRecord(a)).filter(Boolean) as any[])
+      sortByUpdatedDesc(filterSince(Array.isArray(store.archive) ? store.archive : []).filter((r: any) => isAllowed(r, 'archive')).map((a: any) => normalizeArchiveRecord(a)).filter(Boolean) as any[])
     );
     // المستندات: ملكية المستند بتتحسب على السيرفر قبل الإرسال.
     const documentReaderProfile: any = (req as any).legalaiActor?.profile || null;
@@ -4133,7 +4174,7 @@ async function startServer() {
       || isOfficeIdentityProfile(documentReaderProfile);
     const documentsList = filterSince(
       sortByUpdatedDesc(
-        (Array.isArray(store.documents) ? store.documents : [])
+        filterSince(Array.isArray(store.documents) ? store.documents : [])
           .filter((d: any) => isAllowed(d, 'document') && d.syncWithMobile !== false)
           .filter((d: any) => documentReaderSeesAll || deviceMaySeeDocument(documentReaderProfile, documentReaderDevice, d))
           .map((d: any) => normalizeDocumentRecord(d))
@@ -4142,16 +4183,16 @@ async function startServer() {
     );
 
     const executionsList = filterSince(
-      sortByUpdatedDesc((Array.isArray(store.executions) ? store.executions : []).filter((r: any) => isAllowed(r, 'execution')).map((x: any) => normalizeExecutionRecord(x)).filter(Boolean) as any[])
+      sortByUpdatedDesc(filterSince(Array.isArray(store.executions) ? store.executions : []).filter((r: any) => isAllowed(r, 'execution')).map((x: any) => normalizeExecutionRecord(x)).filter(Boolean) as any[])
     );
     const borrowingsList = filterSince(
-      sortByUpdatedDesc((Array.isArray(store.borrowings) ? store.borrowings : []).filter((r: any) => isAllowed(r, 'borrow')).map((x: any) => normalizeBorrowRecord(x)).filter(Boolean) as any[])
+      sortByUpdatedDesc(filterSince(Array.isArray(store.borrowings) ? store.borrowings : []).filter((r: any) => isAllowed(r, 'borrow')).map((x: any) => normalizeBorrowRecord(x)).filter(Boolean) as any[])
     );
     const notesList = filterSince(
-      sortByUpdatedDesc((Array.isArray(store.notes) ? store.notes : []).filter((r: any) => isAllowed(r, 'note')).map((x: any) => normalizeNoteRecord(x)).filter(Boolean) as any[])
+      sortByUpdatedDesc(filterSince(Array.isArray(store.notes) ? store.notes : []).filter((r: any) => isAllowed(r, 'note')).map((x: any) => normalizeNoteRecord(x)).filter(Boolean) as any[])
     );
     const audioNotesList = filterSince(
-      sortByUpdatedDesc((Array.isArray(store.audio_notes) ? store.audio_notes : []).filter((r: any) => isAllowed(r, 'audio_note')).map((x: any) => normalizeAudioNoteRecord(x)).filter(Boolean) as any[])
+      sortByUpdatedDesc(filterSince(Array.isArray(store.audio_notes) ? store.audio_notes : []).filter((r: any) => isAllowed(r, 'audio_note')).map((x: any) => normalizeAudioNoteRecord(x)).filter(Boolean) as any[])
     );
     // The office UI may fetch Android-originated field expenses from its local
     // office store. Paired mobile callers never receive this collection.
@@ -4159,7 +4200,7 @@ async function startServer() {
     const fieldExpenseReaderUid = isMobileCaller && !isFullAccessRole(callerRoleOf(req)) ? callerUidOf(req) : '';
     const fieldExpensesForOffice = filterSince(
       sortByUpdatedDesc(
-        (Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
+        filterSince(Array.isArray(store.financeTransactions) ? store.financeTransactions : [])
           .filter((r: any) => isAllowed(r, 'expense') ||
             (fieldExpenseReaderUid && isFieldFinanceRow(r) &&
               String(r.created_by_uid || r.created_by || '') === fieldExpenseReaderUid))
@@ -4176,7 +4217,7 @@ async function startServer() {
           return [{ id, uuid: id, type: 'field_expense', deleted_at: ts }];
         });
     const reviewCasesList = filterSince(
-      sortByUpdatedDesc((Array.isArray(store.reviewCases) ? store.reviewCases : []).filter((r: any) => isAllowed(r, 'review_case')).map((r: any) => normalizeReviewCaseRecord(r)).filter(Boolean) as any[])
+      sortByUpdatedDesc(filterSince(Array.isArray(store.reviewCases) ? store.reviewCases : []).filter((r: any) => isAllowed(r, 'review_case')).map((r: any) => normalizeReviewCaseRecord(r)).filter(Boolean) as any[])
     );
 
     // قضايا قيد الاطلاع بتتوزّع بالاسم: المحامي بياخد القضايا المخصصة له بس،

@@ -58,13 +58,15 @@ try {
     if (!url.includes('/api/')) return;
     const path = url.replace(/^https?:\/\/[^/]+/, '');
     let bytes = 0;
+    let enc = '';
     try {
+      const sizes = req.sizes();
+      bytes = Number(sizes.responseBodySize || 0);
       const res = await req.response();
-      const len = res ? Number((await res.headerValue('content-length')) || 0) : 0;
-      bytes = len || 0;
+      enc = res ? String((await res.headerValue('content-encoding')) || '') : '';
     } catch { /* ignore */ }
     const timing = req.timing();
-    calls.push({ path, start: timing.startTime, ms: Math.round(timing.responseEnd - timing.requestStart), bytes });
+    calls.push({ path, start: timing.startTime, ms: Math.round(timing.responseEnd - timing.requestStart), bytes, enc });
   });
 
   // دورة مزامنة واحدة من الشاشة: ننتظر أول دورة تلقائية بعد التحميل.
@@ -80,7 +82,7 @@ try {
   const span = rows.length ? Math.max(...rows.map((c) => c.t + c.ms)) : 0;
   console.log(`\n=== rtt=${rtt}ms — ${rows.length} نداء، المدى الكلي ${span}ms ===`);
   for (const r of rows.sort((a, b) => a.t - b.t)) {
-    console.log(`${String(r.t).padStart(6)}ms  ${String(r.ms).padStart(6)}ms  ${String(r.bytes).padStart(8)}B  ${r.path}`);
+    console.log(`${String(r.t).padStart(6)}ms  ${String(r.ms).padStart(6)}ms  ${String(r.bytes).padStart(8)}B ${(r.enc || '-').padEnd(5)} ${r.path}`);
   }
   const totalBytes = rows.reduce((s, r) => s + r.bytes, 0);
   console.log(`إجمالي ${rows.length} نداء · ${totalBytes} بايت · مدى ${span}ms`);
