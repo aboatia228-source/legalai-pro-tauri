@@ -2457,11 +2457,30 @@ fn hub_restart_delay(attempt: usize) -> Duration {
     }
 }
 
+/// بنستنى لحد ما البورت يتقفل (العملية القديمة سابت المقبض).
+fn wait_port_closed(port: u16, secs: u64) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_secs(secs.max(1)) {
+        match TcpStream::connect_timeout(
+            &std::net::SocketAddr::from(([127u8, 0, 0, 1], port)),
+            Duration::from_millis(250),
+        ) {
+            Ok(_) => std::thread::sleep(Duration::from_millis(200)),
+            Err(_) => return true,
+        }
+    }
+    false
+}
+
 fn supervise_hub(app: tauri::AppHandle, spec: HubSpec) {
     if HUB_SUPERVISOR_STARTED.swap(true, Ordering::SeqCst) {
         return;
     }
     std::thread::spawn(move || {
+        append_hub_log(
+            &spec.dir,
+            &format!("hub supervisor watching (port {}, cap {} restarts / {}s)", spec.port, HUB_RESTART_CAP, HUB_RESTART_WINDOW.as_secs()),
+        );
         let mut attempts: Vec<Instant> = Vec::new();
         let mut health_fails: u32 = 0;
         let mut up_since = Instant::now();
@@ -2524,6 +2543,9 @@ fn supervise_hub(app: tauri::AppHandle, spec: HubSpec) {
                 if HUB_SHUTDOWN.load(Ordering::SeqCst) {
                     return;
                 }
+                // البورت لازم يبقى فاضي قبل ما نشغّل هب جديد، وإلا الجديد
+                // بيموت بـEADDRINUSE ويفضل المشرف يدور في حلقة إعادة تشغيل.
+                wait_port_closed(spec.port, 5);
                 let office = Office {
                     key: spec.key.clone(),
                     dir: spec.dir.clone(),
@@ -2563,34 +2585,36 @@ fn supervise_hub(app: tauri::AppHandle, spec: HubSpec) {
                 up_since = Instant::now();
                 append_hub_log(&spec.dir, "hub stayed up 60s — restart counter reset");
             }
-            if last_probe.elapsed() >= Duration::from_secs(10) {
+            // فحص الصحة بيسجّل بس — ما بيقتلش الهب.
+            //
+            // M-1.1.22 نزل بقتل الهب بعد 3 إخفاقات صحة متتالية، وده كان غلط:
+            // جهاز مكتب مشغول (فهرس الموسوعة + الموديل) بياخد وقت في أول
+            // دقايق، فطلب صحة واحد بيتأخر 2 ثانية كان كفاية إن المشرف يقتل
+            // هب سليم ويعيد تشغيله في حلقة — والتطبيق يفضل على شاشة التشغيل.
+            // القرار: العملية اللي ماتت بترجع (ده اللي المستخدم محتاجه)،
+            // والعملية اللي ردها بطيء بتتسجل في hub.log ومش بتتقتل.
+            if last_probe.elapsed() >= Duration::from_secs(30) {
                 last_probe = Instant::now();
-                let healthy = hub_health_body(spec.port, 2)
+                let healthy = hub_health_body(spec.port, 5)
                     .map(|body| body.contains("\"ok\""))
                     .unwrap_or(false);
                 if healthy {
+                    if health_fails > 0 {
+                        append_hub_log(
+                            &spec.dir,
+                            &format!("hub health recovered after {health_fails} slow probe(s)"),
+                        );
+                    }
                     health_fails = 0;
                 } else {
                     health_fails += 1;
                     append_hub_log(
                         &spec.dir,
-                        &format!("hub health probe failed ({health_fails}/3)"),
+                        &format!(
+                            "hub health probe slow or unanswered on port {} ({health_fails}) — not killing it",
+                            spec.port
+                        ),
                     );
-                    if health_fails >= 3 {
-                        append_hub_log(
-                            &spec.dir,
-                            "hub alive but not answering health 3 times — killing it so it can be restarted",
-                        );
-                        if let Some(state) = app.try_state::<HubProcess>() {
-                            if let Ok(mut slot) = state.0.lock() {
-                                if let Some(mut child) = slot.take() {
-                                    let _ = child.kill();
-                                    let _ = child.wait();
-                                }
-                            }
-                        }
-                        health_fails = 0;
-                    }
                 }
             }
         }
