@@ -99,17 +99,23 @@ async function shootAll(page, prefix, startIndex) {
   let index = startIndex;
   for (const [slug, label] of SCREENS) {
     if (slug !== 'home') {
-      // النقر على زرار الشريط السفلي مباشرة في الـDOM: بعض الأزرار عليها شارة
-      // إشعار فوق النص، فنقر ماوس عادي بيقع على الشارة مش على الزرار.
+      // التنقل: نقر مباشر في الـDOM على أي زرار في الشريط السفلي نصه يبدأ
+      // باسم الشاشة (رقم الإشعار ممكن يكون ملزوق في النص). لو ملقيناش،
+      // بنطبع أسماء كل أزرار الشريط عشان السبب يبان في اللوج.
       const clicked = await page.evaluate((text) => {
-        const nodes = Array.from(document.querySelectorAll('.app-bottombar button, .app-bottombar a'));
-        // النص ممكن يكون ملزوق فيه رقم الإشعار، فبنقارن بالبداية.
-        const target = nodes.find((el) => (el.textContent || '').replace(/\s+/g, '').startsWith(text.replace(/\s+/g, '')));
-        if (!target) return false;
-        target.click();
-        return true;
+        const nodes = Array.from(document.querySelectorAll('button, a'));
+        const clean = (v) => (v || '').replace(/\s+/g, '');
+        const wanted = clean(text);
+        const inBar = nodes.filter((el) => el.closest('.app-bottombar, nav, [role="navigation"]'));
+        const pool = inBar.length ? inBar : nodes;
+        const target = pool.find((el) => clean(el.textContent).startsWith(wanted));
+        if (target) { target.click(); return { ok: true }; }
+        return { ok: false, labels: pool.map((el) => (el.textContent || '').trim()).filter(Boolean).slice(0, 20) };
       }, label);
-      if (!clicked) await openScreen(page, label);
+      if (!clicked.ok) {
+        console.log('BAR_LABELS', JSON.stringify(clicked.labels));
+        await openScreen(page, label);
+      }
       await sleep(2400);
     }
     const name = `${String(index).padStart(2, '0')}-${prefix}-${slug}.png`;
