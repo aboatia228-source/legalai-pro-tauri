@@ -899,6 +899,40 @@ async function runOnce() {
   } catch { /* الحالة مش هي اللي بتوقف الشغل */ }
   let lastFailure = null;
 
+  // بوابة واحدة قبل أي محاولة تشغيل: أصغر سياق في السلم هو أرضية الجهاز.
+  // لو الأرضية دي مش داخلة في المتاح، مفيش فايدة من تجربة أي سياق — والمحرك
+  // ما بيتشغّلش خالص. قبل كده كان بيدخل LOW_MEMORY ويحاول، فالجهاز يقع والهب
+  // يتقتل ويعيد من جديد في نفس الحايطة (شاشة «محاولة من 13» عند المستخدم).
+  const smallestContext = ladder[ladder.length - 1];
+  const floorNeed = requiredBytes(geometry, smallestContext);
+  const headroom = Number(SETTINGS.memoryHeadroomRatio) > 0 ? Number(SETTINGS.memoryHeadroomRatio) : 1;
+  const floorWithHeadroom = Math.round(floorNeed * headroom);
+  const freeNow = os.freemem();
+  const modelAlone = residentModelBytes();
+  hubLog(
+    `ai memory gate: free=${toMb(freeNow)} MB floorNeed=${toMb(floorNeed)} MB (ctx ${smallestContext}) ` +
+      `withHeadroom=${toMb(floorWithHeadroom)} MB modelAlone=${toMb(modelAlone)} MB headroom=${headroom}`
+  );
+  if (freeNow > 0 && freeNow < floorWithHeadroom) {
+    const detail =
+      `الذاكرة المتاحة ${toMb(freeNow)} ميجا، والمحرك محتاج ${toMb(floorWithHeadroom)} ميجا على أقل سياق (${smallestContext}). ` +
+      `الموديل لوحده ${toMb(modelAlone)} ميجا. المحرك ما اتشغّلش. ` +
+      `اقفل البرامج اللي بتاخد ذاكرة (المتصفح، واتساب، أي حاجة بتشتغل مع الويندوز) وجرّب تاني، أو شغّل المساعد لوحده من غير باقي البرامج.`;
+    writeState({
+      state: 'error',
+      code: 'LOW_MEMORY',
+      progress: 0,
+      needBytes: floorWithHeadroom,
+      needBytesMin: floorNeed,
+      modelAloneBytes: modelAlone,
+      freeBytes: freeNow,
+      contextSize: smallestContext,
+      detail,
+    });
+    hubLog(`ai engine refused: not enough memory — free=${toMb(freeNow)} MB need=${toMb(floorWithHeadroom)} MB modelAlone=${toMb(modelAlone)} MB`);
+    return false;
+  }
+
   for (const contextSize of ladder) {
     const need = requiredBytes(geometry, contextSize);
     const free = os.freemem();
@@ -906,7 +940,7 @@ async function runOnce() {
       `ai memory check: ctx=${contextSize} kv=${toMb(kvBytes(geometry, contextSize))} MB need=${toMb(need)} MB free=${toMb(free)} MB ` +
         `geometry=${geometry.source} layers=${geometry.blockCount} kvHeads=${geometry.kvHeads}`
     );
-    if (free > 0 && free < need) {
+    if (free > 0 && free < Math.round(need * headroom)) {
       lastFailure = {
         code: 'LOW_MEMORY',
         detail: `الذاكرة المتاحة ${toMb(free)} ميجا، والمحرك محتاج ${toMb(need)} ميجا على سياق ${contextSize}.`,
@@ -945,9 +979,36 @@ async function runOnce() {
   return false;
 }
 
+/**
+ * أول دورة: المحرك ما يقومش مع الإقلاع لوحده.
+ *
+ * كان بيقوم مع البرنامج ويحجز الموديل والـKV قبل ما حد يستخدم المساعد. على
+ * جهاز 8 جيجا ده بيخلي الجهاز على الحد، وأول توليد بيدفعه للـpagefile فيقع
+ * الهب ويتقتل ويعيد. دلوقتي بيقعد idle، وبيشتغل لما حد يطلب المساعد من
+ * الواجهة (الهب بيكتب ai-retry-request) أو يدوس «إعادة المحاولة».
+ */
+async function waitForFirstRequest() {
+  writeState({
+    state: 'idle',
+    progress: 0,
+    detail: 'الذكاء المحلي جاهز بيشتغل لما تطلبه — مش شغّال في الخلفية.',
+  });
+  hubLog('ai runtime idle at boot: waiting for a request (startOnBoot=false)');
+  for (;;) {
+    if (takeRequest(retryRequestPath()) || takeRequest(verifyRequestPath())) {
+      hubLog('ai runtime start requested from UI');
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+
 async function main() {
   installCrashHandlers(dataDir(), 'ai-runtime');
   if (!takeRuntimeLock()) return;
+  if (SETTINGS.startOnBoot === false) {
+    await waitForFirstRequest();
+  }
   for (;;) {
     try {
       await runOnce();

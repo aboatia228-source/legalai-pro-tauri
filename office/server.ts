@@ -923,6 +923,24 @@ async function startServer() {
 
   // آخر حالة لمحرك الذكاء المدمج، بيكتبها برنامج النسخة (Electron) في ملف جوه
   // مجلد البيانات، فالواجهة بتعرف منها: بينزّل، بيحمّل، جاهز، ولا فيه مشكلة.
+  /**
+   * تشغيل المحرك المحلي عند الطلب: بنكتب ملف الطلب اللي aiRuntimeCli بيراقبه.
+   * المحرك ما بقاش يشتغل مع الإقلاع، فده الطريق الوحيد اللي يصحّيه.
+   */
+  function requestLocalAiRuntime(reason: string) {
+    try {
+      const state = readAiRuntimeState();
+      const current = String(state?.state || '');
+      if (current === 'ready' || current === 'loading' || current === 'downloading' || current === 'starting') return;
+      const file = path.join(DATA_DIR, 'ai-retry-request');
+      if (fs.existsSync(file)) return;
+      fs.writeFileSync(file, `${new Date().toISOString()} ${reason}`, 'utf-8');
+      console.log(`[ai] local runtime start requested: ${reason} (state was ${current || 'unknown'})`);
+    } catch (err) {
+      console.warn('[ai] could not request the local runtime:', String((err as Error)?.message || err));
+    }
+  }
+
   function readAiRuntimeState(): any {
     try {
       const dir = String(process.env.LEGALAI_DATA_DIR || process.cwd());
@@ -938,6 +956,10 @@ async function startServer() {
         return res.status(401).json({ success: false, error: 'UNAUTHENTICATED', message: 'مساعد الذكاء بيتطلب هوية موثقة: اربط الجهاز أو افتح من واجهة المكتب.' });
       }
       const { system, prompt, messages, temperature, maxTokens, model } = req.body || {};
+      // طلب صريح من المستخدم للمساعد = إذن بتشغيل المحرك المحلي. المحرك ما
+      // بقاش يقوم مع الإقلاع (كان بيحجز الموديل والـKV ويوقع الجهاز)، فبنكتب
+      // طلب التشغيل هنا قبل التوليد.
+      requestLocalAiRuntime('assistant used');
       const result = await generateAiText(
         { system, prompt, messages, temperature, maxTokens, model },
         currentAiConfig()

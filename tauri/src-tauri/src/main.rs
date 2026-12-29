@@ -2620,6 +2620,29 @@ fn hub_restart_delay(attempt: usize) -> Duration {
     }
 }
 
+/// الذاكرة الفيزيائية المتاحة (ميجا) — عشان المشرف ما يعيدش تشغيل الهب
+/// والجهاز نفسه مش لاقي ذاكرة. إعادة التشغيل وقت نقص الذاكرة بتزوّد الحمل
+/// وبتخلي الحلقة أطول، وده اللي كان بيحصل على جهاز 8 جيجا.
+#[cfg(windows)]
+fn available_mb() -> u64 {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    status.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    let ok = unsafe { GlobalMemoryStatusEx(&mut status) };
+    if ok == 0 {
+        return 0;
+    }
+    status.ullAvailPhys / (1024 * 1024)
+}
+
+#[cfg(not(windows))]
+fn available_mb() -> u64 {
+    0
+}
+
+/// أقل ذاكرة فاضية نقبل نعيد فيها تشغيل الهب. أقل من كده: بنستنى بدل ما نضرب.
+const MIN_FREE_MB_TO_RESTART: u64 = 900;
+
 /// مين ماسك المنفذ؟ بنقتله لما نتأكد إن اللي عليه هو هبنا (هوية الخدمة).
 /// بنستخدم أدوات النظام بدل أي مكتبة: netstat + taskkill على ويندوز، lsof + kill
 /// على غير ويندوز. بيرجع true لو بعت القتل.
@@ -2746,6 +2769,22 @@ fn supervise_hub(app: tauri::AppHandle, spec: HubSpec) {
                     );
                     notify_hub_down(&app, &spec);
                     return;
+                }
+                // الذاكرة مش كفاية؟ ما نعيدش التشغيل دلوقتي: إعادة التشغيل وقت
+                // نقص الذاكرة بتزوّد الحمل وبتخلي الحلقة أطول. بنستنى لحد ما
+                // الجهاز يتنفس، والسبب بيتكتب في hub.log عشان يبان.
+                let free = available_mb();
+                if free > 0 && free < MIN_FREE_MB_TO_RESTART {
+                    append_hub_log(
+                        &spec.dir,
+                        &format!(
+                            "hub exited ({status}) but memory is exhausted (free {free} MB < {MIN_FREE_MB_TO_RESTART} MB) — delaying restart 60s"
+                        ),
+                    );
+                    std::thread::sleep(Duration::from_secs(60));
+                    if HUB_SHUTDOWN.load(Ordering::SeqCst) {
+                        return;
+                    }
                 }
                 attempts.push(Instant::now());
                 let attempt = attempts.len();

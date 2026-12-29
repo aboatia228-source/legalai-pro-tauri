@@ -18,4 +18,4 @@ getrandom = "0.2"
 # سر واجهة المكتب في مخزن بيانات الاعتماد في ويندوز (التوصية الرسمية بدل
 # stronghold المهجور). الملف على القرص بقى بديل بس.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_Foundation"] }
+windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_Foundation", "Win32_System_SystemInformation"] }
