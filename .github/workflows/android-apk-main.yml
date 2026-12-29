@@ -213,6 +213,7 @@ jobs:
       - name: نشر الإصدار على GitHub
         # البناء للفحص بس هو الافتراضي: النشر لازم يتطلب صريح.
         if: ${{ inputs.publish == 'true' }}
+        continue-on-error: true
         working-directory: office
         shell: bash
         env:
@@ -243,6 +244,9 @@ jobs:
           gh release create "$TAG" "$FILE" --title "$TITLE" --notes "$NOTES" 
 
       - name: رفع الأرتيفاكت
+        # الـAPK لازم يتّرفع حتى لو النشر بتوكن الووركفلو رجع 403 — النشر بيتم
+        # من بره بالتوكن الخاص (M-1.1.21).
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: LegalAI-Pro-Main-Android-APK

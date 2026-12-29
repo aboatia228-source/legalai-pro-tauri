@@ -201,6 +201,10 @@ jobs:
           if-no-files-found: warn
 
       - name: نشر الإصدار على GitHub
+        # ملاحظة M-1.1.21: توكن الووركفلو (GITHUB_TOKEN) بيرجّع 403 عند إنشاء
+        # الإصدار («Resource not accessible by integration»)، فالنشر بيتم من
+        # بره بالتوكن الخاص — والخطوة دي مالهاش حق توقف رفع الملفات.
+        continue-on-error: true
         # النشر فعل مقصود، مش نتيجة دفع. الدفع بيكمپايل ويرفع الملف بس،
         # والإصدار بيتنشر لما حد يشغّل الوركفلو بنفسه.
         # النشر بقى بإذن صريح: تشغيل اللقطات والتجارب ما بيمسحش الإصدار
@@ -240,6 +244,7 @@ jobs:
           Write-Host 'RELEASE_PUBLISHED'
 
       - name: رفع الملفات
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: LegalAI-Pro-T-windows
