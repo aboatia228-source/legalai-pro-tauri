@@ -6,7 +6,7 @@ import { fetchWithDeadline, isNativeShell } from '../lib/hubEndpoint';
  * «الذكاء الأونلاين»: مزوّدات إضافية جنب الموديل المدمج — مقفولة افتراضيًا.
  *
  * فيه خانتين، والفرق بينهم مش تسمية:
- *  - «على الجهاز» (Jan / Ollama / LM Studio على localhost أو عنوان الجهاز):
+ *  - «على الجهاز» (Jan / LM Studio أو أي مزوّد متوافق على localhost أو عنوان الجهاز):
  *    مفيش بيانات بتخرج، مفيش مفتاح مطلوب، ومفيش تحذير خروج بيانات.
  *  - «أونلاين»: أي عنوان برّه الجهاز — لازم https، والتحذير ظاهر جوه القسم.
  * السيرفر بيراجع التصنيف بنفسه: عنوان بعيد مايتقبلش في خانة «على الجهاز».
@@ -177,7 +177,7 @@ function ProviderGroup(props: {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-[12.5px] font-bold text-slate-100 flex items-center gap-2">
           {remote ? <Cloud className="w-4 h-4 text-sky-400" /> : <Cpu className="w-4 h-4 text-emerald-400" />}
-          {remote ? 'مزوّد أونلاين (خارج الجهاز)' : 'مزوّد على الجهاز (Jan / Ollama / LM Studio)'}
+          {remote ? 'مزوّد أونلاين (خارج الجهاز)' : 'مزوّد على الجهاز (Jan / LM Studio)'}
         </h4>
         <span
           data-online-ai-state={slot}
@@ -194,7 +194,7 @@ function ProviderGroup(props: {
       <p className="text-[11px] leading-relaxed text-slate-400">
         {remote
           ? 'أي مزوّد متوافق مع OpenAI على الإنترنت. لازم https، ومفتاحه بيتحفظ مشفّر على الجهاز.'
-          : 'سيرفر متوافق مع OpenAI شغال على الجهاز ده (زي Jan أو Ollama أو LM Studio). مفيش بيانات بتخرج من الجهاز، ومفيش مفتاح مطلوب.'}
+          : 'سيرفر متوافق مع OpenAI شغال على الجهاز ده (زي Jan أو LM Studio أو أي مزوّد محلي متوافق). مفيش بيانات بتخرج من الجهاز، ومفيش مفتاح مطلوب.'}
       </p>
 
       {remote ? (
@@ -270,7 +270,7 @@ function ProviderGroup(props: {
             dir="ltr"
             value={model}
             onChange={(e) => setModel(e.target.value)}
-            placeholder={remote ? 'gpt-4o-mini' : 'llama3.1:8b'}
+            placeholder={remote ? 'gpt-4o-mini' : 'jais3-3.7b'}
             disabled={disabled || busy !== ''}
             data-online-ai-model={slot}
             className="w-full liquid-glass-input rounded-xl px-3 py-2 text-slate-100 focus:outline-none transition-all font-mono text-[11.5px]"

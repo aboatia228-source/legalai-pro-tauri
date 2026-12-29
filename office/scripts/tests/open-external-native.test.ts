@@ -75,3 +75,4 @@ assert.equal(await openExternalUrl(shareUrl), true, 'رابط فيه & على ا
 assert.equal(sharedDesktopUrl, shareUrl, 'رابط فيه & على الكمبيوتر: لازم يوصل كامل مش مقصوص');
 
 console.log('PASS  اللينكات الخارجية بتفتح في متصفح النظام على التليفون (GovBrowser.openExternal) والفشل بيرجّع false');
+console.log('OPEN_EXTERNAL_NATIVE_OK');

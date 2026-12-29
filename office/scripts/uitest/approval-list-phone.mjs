@@ -169,7 +169,7 @@ try {
   const law = await openPhone('assistant_lawyer', 'ph_law');
   const lawButton = await law.page.locator('[data-approvals-button]').count();
   check('تليفون المحامي: مفيش زر قائمة الاعتماد', lawButton === 0, `buttons=${lawButton}`);
-  const more = law.page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/ });
+  const more = law.page.locator('.app-bottombar button, .app-bottombar a').filter({ hasText: /^المزيد$/, exact: true });
   if (await more.count().catch(() => 0)) {
     await more.first().click({ timeout: 5000 }).catch(() => {});
     await sleep(1200);

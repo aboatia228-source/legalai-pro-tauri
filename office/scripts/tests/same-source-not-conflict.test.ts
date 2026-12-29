@@ -99,3 +99,4 @@ assert.equal(notAllowed.report.conflicts.length, 1);
 assert.equal(notAllowed.report.conflicts[0].reason, 'not-permitted', 'الرفض بالصلاحية ليه سببه الخاص');
 
 console.log('same-source-not-conflict: ok');
+console.log('SAME_SOURCE_NOT_CONFLICT_OK');
