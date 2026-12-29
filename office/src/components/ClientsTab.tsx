@@ -150,16 +150,18 @@ export const ClientsTab: React.FC<Props> = ({
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-bold text-[13px] text-amber-600 dark:text-amber-300 flex items-center gap-1 min-w-0">
                     <Users className="w-3.5 h-3.5 shrink-0 opacity-80" />
-                    <span className="truncate">{client.name}</span>
+                    {/* على التليفون الاسم بيلف سطر تاني بدل ما يتقصّ بنقط:
+                        بعد مقياس الخط (29 ديسمبر) الاسم الطويل مكانش بيسع. */}
+                    <span className="break-words">{client.name}</span>
                   </span>
                   <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/25 text-amber-600 dark:text-amber-300 text-[10px] font-bold tabular-nums">
                     {linkedCount} قضية
                   </span>
                 </div>
-                <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
-                  <span className="truncate">الهاتف: {client.phone ? <span className="font-mono dir-ltr">{client.phone}</span> : '—'}</span>
-                  <span className="truncate">الرقم القومي: {client.national || '—'}</span>
-                  <span className="col-span-2 truncate">التوكيل: {client.poa || '—'}</span>
+                <div className="mt-1.5 grid grid-cols-1 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                  <span>الهاتف: {client.phone ? <span className="font-mono dir-ltr">{client.phone}</span> : '—'}</span>
+                  <span>الرقم القومي: {client.national || '—'}</span>
+                  <span>التوكيل: {client.poa || '—'}</span>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button

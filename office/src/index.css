@@ -1,6 +1,53 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.theme-dark, .theme-dark *));
 
+/* ============================================================================
+   مقياس الخط الموحّد — ٢٩ ديسمبر ٢٠٢٦: «كبّر الخط شوية في النسختين».
+   مفتاح واحد --type-scale، وكل مقاسات النص بتتضرب فيه — مفيش تكبير شاشة شاشة:
+   • توكنات تايلويند (text-xs / sm / base / lg / xl / 2xl) من @theme تحت.
+   • المقاسات الحرة text-[11px] ونظيراتها من البلوك اللي بعد @theme.
+   • كل font-size بالبكسل في الملف ده بقى calc(Npx * var(--type-scale)).
+   خط المستندات (صفحة الصياغة، هامش المكتب، ملفات PDF) مش داخل المقياس: ده خط
+   الورق اللي بيتطبع وليه أدوات مقاس خاصة بيه.
+   الحساب عند ١.١٠: 9→9.9 · 10→11 · 11→12.1 · 12→13.2 · 12.5→13.75 ·
+   14→15.4 · 16→17.6 · 20→22
+   ============================================================================ */
+:root {
+  --type-scale: 1.1;
+}
+
+@theme {
+  --text-xs: calc(0.75rem * var(--type-scale));
+  --text-sm: calc(0.875rem * var(--type-scale));
+  --text-base: calc(1rem * var(--type-scale));
+  --text-lg: calc(1.125rem * var(--type-scale));
+  --text-xl: calc(1.25rem * var(--type-scale));
+  --text-2xl: calc(1.5rem * var(--type-scale));
+  --text-3xl: calc(1.875rem * var(--type-scale));
+}
+
+/* المقاسات الحرة: تايلويند بيولّدها font-size ثابت (مش توكن)، فبتتغطى هنا مرة
+   واحدة بنفس المفتاح. البلوك مش جوه @layer، فبيغلب utilities بغض النظر عن
+   الترتيب — وبيفضل يتحسب مع كل تكبير لاحق. */
+.text-\[9px\] { font-size: calc(9px * var(--type-scale)); }
+.text-\[9\.5px\] { font-size: calc(9.5px * var(--type-scale)); }
+.text-\[10px\] { font-size: calc(10px * var(--type-scale)); }
+.text-\[10\.5px\] { font-size: calc(10.5px * var(--type-scale)); }
+.text-\[11px\] { font-size: calc(11px * var(--type-scale)); }
+.text-\[11\.5px\] { font-size: calc(11.5px * var(--type-scale)); }
+.text-\[12px\] { font-size: calc(12px * var(--type-scale)); }
+.text-\[12\.5px\] { font-size: calc(12.5px * var(--type-scale)); }
+.text-\[13px\] { font-size: calc(13px * var(--type-scale)); }
+.text-\[13\.5px\] { font-size: calc(13.5px * var(--type-scale)); }
+.text-\[14px\] { font-size: calc(14px * var(--type-scale)); }
+.text-\[15\.5px\] { font-size: calc(15.5px * var(--type-scale)); }
+.text-\[17px\] { font-size: calc(17px * var(--type-scale)); }
+/* المقاسين الوحيدين اللي بيتغيروا على الشاشات الكبيرة */
+@media (min-width: 768px) {
+  .md\:text-\[11px\] { font-size: calc(11px * var(--type-scale)); }
+}
+
+
 @layer base {
   html,
   body,
@@ -1226,11 +1273,11 @@ html.native-shell .app-topbar .topbar-label { display: inline !important; }
 
 /* 1) مقياس الخط العربي ------------------------------------------------------ */
 .theme-dark table {
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--type-scale));
   line-height: 1.65;
 }
 .theme-dark thead {
-  font-size: 12px;
+  font-size: calc(12px * var(--type-scale));
   letter-spacing: 0;
 }
 .theme-dark th {
@@ -1250,10 +1297,10 @@ html.native-shell .app-topbar .topbar-label { display: inline !important; }
 }
 /* أصغر مقاسين كانوا 10 و10.5px — أصغر من حد القراية على عربي Cairo */
 .theme-dark .text-\[10px\] {
-  font-size: 11px;
+  font-size: calc(11px * var(--type-scale));
 }
 .theme-dark .text-\[10\.5px\] {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--type-scale));
 }
 
 /* 2) تباين النص الثانوي ----------------------------------------------------- */
@@ -1269,7 +1316,7 @@ nav.mobile-bottomnav {
   padding-bottom: env(safe-area-inset-bottom);
 }
 nav.mobile-bottomnav .nav-item > span:not(.absolute) {
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--type-scale));
   line-height: 1.25;
   max-width: 100%;
   white-space: nowrap;
@@ -1325,7 +1372,7 @@ nav.mobile-bottomnav .nav-item svg {
   background: transparent;
   color: var(--app-muted);
   font-family: 'Cairo', system-ui, sans-serif;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--type-scale));
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
@@ -1361,7 +1408,7 @@ nav.mobile-bottomnav .nav-item svg {
      ٣٦٠) والاسم أطول. العنصر النشط بياخد عرضه الطبيعي والاسم بيبان كامل. */
   .app-bottombar__item.is-active { flex: 0 0 auto; min-width: 4.9rem; }
   .app-bottombar__item.is-active .app-bottombar__label {
-    display: block; font-size: 9px; overflow: visible; text-overflow: clip;
+    display: block; font-size: calc(9px * var(--type-scale)); overflow: visible; text-overflow: clip;
   }
   .app-bottombar__icon svg { width: 1.15rem; height: 1.15rem; }
   /* على أضيق شاشة (٣٢٠px) الأيقونة كانت بتطلع بره الشريط ٤px يمين وشمال:
@@ -1390,7 +1437,7 @@ nav.mobile-bottomnav .nav-item svg {
   border-radius: 999px;
   background: var(--accent-primary);
   color: var(--app-on-primary);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--type-scale));
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -1398,7 +1445,7 @@ nav.mobile-bottomnav .nav-item svg {
 }
 @media (min-width: 768px) {
   .app-bottombar { height: calc(4.25rem + env(safe-area-inset-bottom)); }
-  .app-bottombar__item { font-size: 12.5px; }
+  .app-bottombar__item { font-size: calc(12.5px * var(--type-scale)); }
   .app-bottombar__icon svg { width: 1.25rem; height: 1.25rem; }
 }
 
@@ -1428,7 +1475,7 @@ nav.mobile-bottomnav .nav-item svg {
   padding: 12px 16px;
   border-bottom: 1px solid var(--app-border);
   font-weight: 800;
-  font-size: 13px;
+  font-size: calc(13px * var(--type-scale));
 }
 .more-groups__close {
   display: flex;
@@ -1447,7 +1494,7 @@ nav.mobile-bottomnav .nav-item svg {
 .more-groups__section + .more-groups__section { margin-top: 14px; }
 .more-groups__section h3 {
   margin: 0 0 6px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--type-scale));
   font-weight: 800;
   color: var(--app-muted);
 }
@@ -1464,7 +1511,7 @@ nav.mobile-bottomnav .nav-item svg {
   background: color-mix(in srgb, var(--app-surface) 86%, var(--app-bg));
   color: var(--app-text);
   font-family: 'Cairo', system-ui, sans-serif;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--type-scale));
   font-weight: 600;
   line-height: 1.35;
   text-align: start;
@@ -1482,7 +1529,7 @@ nav.mobile-bottomnav .nav-item svg {
   border-radius: 999px;
   background: var(--accent-primary);
   color: var(--app-on-primary);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--type-scale));
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -1506,12 +1553,12 @@ nav.mobile-bottomnav .nav-item svg {
   background: var(--accent-bg-subtle); color: var(--accent-text); border: 1px solid var(--accent-border);
 }
 .empty-state__icon svg { width: 1.35rem; height: 1.35rem; }
-.empty-state__title { margin: 0; font-size: 13.5px; font-weight: 800; color: var(--app-text); }
-.empty-state__hint { margin: 0; font-size: 12px; line-height: 1.75; color: var(--app-muted); max-width: 36ch; }
+.empty-state__title { margin: 0; font-size: calc(13.5px * var(--type-scale)); font-weight: 800; color: var(--app-text); }
+.empty-state__hint { margin: 0; font-size: calc(12px * var(--type-scale)); line-height: 1.75; color: var(--app-muted); max-width: 36ch; }
 .empty-state__action {
   margin-top: 4px; min-height: 40px; padding: 0 18px; border-radius: 11px; border: 0;
   background: var(--accent-primary); color: var(--app-on-primary);
-  font-family: 'Cairo', system-ui, sans-serif; font-size: 12.5px; font-weight: 800; cursor: pointer;
+  font-family: 'Cairo', system-ui, sans-serif; font-size: calc(12.5px * var(--type-scale)); font-weight: 800; cursor: pointer;
 }
 .empty-state__action:hover { background: var(--accent-primary-hover); }
 
@@ -1530,7 +1577,7 @@ nav.mobile-bottomnav .nav-item svg {
   user-select: none;
   touch-action: pan-y;
 }
-.swipe-confirm__label { position: relative; z-index: 2; font-size: 12px; font-weight: 800; color: var(--accent-text); pointer-events: none; }
+.swipe-confirm__label { position: relative; z-index: 2; font-size: calc(12px * var(--type-scale)); font-weight: 800; color: var(--accent-text); pointer-events: none; }
 .swipe-confirm__fill {
   position: absolute; inset-inline-start: 0; top: 0; bottom: 0; z-index: 1;
   background: color-mix(in srgb, var(--accent-primary) 20%, transparent);
@@ -1550,7 +1597,7 @@ nav.mobile-bottomnav .nav-item svg {
 /* اسحب لأسفل للتحديث */
 .pull-refresh {
   display: flex; align-items: center; justify-content: center; gap: 6px;
-  overflow: hidden; font-size: 11.5px; font-weight: 700; color: var(--app-muted);
+  overflow: hidden; font-size: calc(11.5px * var(--type-scale)); font-weight: 700; color: var(--app-muted);
   transition: height 0.18s ease, opacity 0.18s ease;
 }
 .pull-refresh svg { width: 15px; height: 15px; transition: transform 0.2s ease; }
@@ -1560,10 +1607,10 @@ nav.mobile-bottomnav .nav-item svg {
 
 /* مقياس خط الموبايل: 14px أساسي، والجداول الكثيفة 12.5px أدنى حد */
 @media (max-width: 767px) {
-  body { font-size: 14px; }
-  .text-xs { font-size: 13px; line-height: 1.6; }
-  .theme-dark .text-\[11px\] { font-size: 12px; }
-  .theme-dark table { font-size: 12.5px; }
+  body { font-size: calc(14px * var(--type-scale)); }
+  .text-xs { font-size: calc(13px * var(--type-scale)); line-height: 1.6; }
+  .theme-dark .text-\[11px\] { font-size: calc(12px * var(--type-scale)); }
+  .theme-dark table { font-size: calc(12.5px * var(--type-scale)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1634,15 +1681,15 @@ nav.mobile-bottomnav .nav-item svg {
    اللي بيتغير بين الثيمين اللون بس.
    ============================================================================ */
 @media (max-width: 767px) {
-  html, body { font-size: 16px; }
+  html, body { font-size: calc(16px * var(--type-scale)); }
   body { line-height: 1.6; }
-  .text-xs { font-size: 14px; line-height: 1.6; }
-  .text-sm { font-size: 15px; line-height: 1.6; }
-  .theme-dark .text-\[11px\] { font-size: 12.5px; }
-  .theme-dark .text-\[11\.5px\] { font-size: 13px; }
+  .text-xs { font-size: calc(14px * var(--type-scale)); line-height: 1.6; }
+  .text-sm { font-size: calc(15px * var(--type-scale)); line-height: 1.6; }
+  .theme-dark .text-\[11px\] { font-size: calc(12.5px * var(--type-scale)); }
+  .theme-dark .text-\[11\.5px\] { font-size: calc(13px * var(--type-scale)); }
   /* الجداول الكثيفة على التليفون: 13px أدنى حد، وأي ضيق بيتحل بسكرول أفقي
      للجدول نفسه — مش بتصغير الخط تاني. */
-  .theme-dark table { font-size: 13px; min-width: 560px; }
+  .theme-dark table { font-size: calc(13px * var(--type-scale)); min-width: 560px; }
   div:has(> table) { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
 
@@ -1684,7 +1731,7 @@ nav.mobile-bottomnav .nav-item svg {
      البلِتات الغامقة. لون واحد للتنيين بيكسر الاتجاه التاني، فالتفريق بالوضع. */
   color: var(--app-muted);
   font-family: 'Cairo', system-ui, sans-serif;
-  font-size: 11px;
+  font-size: calc(11px * var(--type-scale));
   line-height: 1.15;
   overflow: hidden;
   white-space: nowrap;
@@ -1703,7 +1750,7 @@ nav.mobile-bottomnav .nav-item svg {
     justify-content: space-between;
     gap: 6px;
     padding-block: 0;
-    font-size: 10.5px;
+    font-size: calc(10.5px * var(--type-scale));
     line-height: 1;
   }
   .app-status-strip > div { width: auto; }
@@ -1749,7 +1796,7 @@ nav.mobile-bottomnav .nav-item svg {
   color: var(--badge-fg);
   box-shadow: 0 0 0 2px var(--badge-ring), 0 2px 6px rgba(2, 6, 23, 0.28);
   font-family: 'Cairo', system-ui, sans-serif;
-  font-size: 11px;
+  font-size: calc(11px * var(--type-scale));
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0;
@@ -1829,7 +1876,7 @@ nav.mobile-bottomnav .nav-item svg {
   border-radius: 999px;
   border: 1px solid transparent;
   font-family: 'Cairo', system-ui, sans-serif;
-  font-size: 11px;
+  font-size: calc(11px * var(--type-scale));
   font-weight: 800;
   line-height: 1;
   white-space: nowrap;
@@ -1905,13 +1952,13 @@ nav.mobile-bottomnav .nav-item svg {
   white-space: normal;
 }
 .app-conn-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.app-conn-panel__head strong { font-size: 12px; font-weight: 800; }
-.app-conn-panel__detail { margin: 0 0 6px; font-size: 11px; line-height: 1.5; color: var(--app-muted); }
-.app-conn-panel__upload { margin: 0 0 9px; font-size: 11px; font-weight: 700; }
+.app-conn-panel__head strong { font-size: calc(12px * var(--type-scale)); font-weight: 800; }
+.app-conn-panel__detail { margin: 0 0 6px; font-size: calc(11px * var(--type-scale)); line-height: 1.5; color: var(--app-muted); }
+.app-conn-panel__upload { margin: 0 0 9px; font-size: calc(11px * var(--type-scale)); font-weight: 700; }
 .app-conn-panel__actions { display: flex; gap: 8px; }
 .app-conn-panel__actions button {
   font-family: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--type-scale));
   font-weight: 800;
   padding: 6px 11px;
   border-radius: 9px;
@@ -1942,8 +1989,8 @@ nav.mobile-bottomnav .nav-item svg {
 .app-credit:hover { background: color-mix(in srgb, var(--app-surface) 60%, transparent); }
 .app-credit__logo { width: 20px; height: 20px; border-radius: 6px; object-fit: cover; flex: 0 0 auto; }
 .app-credit__txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; min-width: 0; }
-.app-credit__txt strong { font-size: 10.5px; font-weight: 800; color: var(--accent-text); white-space: nowrap; }
-.app-credit__txt span { font-size: 9px; color: var(--app-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.app-credit__txt strong { font-size: calc(10.5px * var(--type-scale)); font-weight: 800; color: var(--accent-text); white-space: nowrap; }
+.app-credit__txt span { font-size: calc(9px * var(--type-scale)); color: var(--app-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* التوقيع الكامل جوه الشريط على الشاشات الواسعة، وعلى التليفون السطر اللي
    تحت الشريط (.app-credit-strip) هو اللي شايل اللوجو والاسم — فالعلامة
@@ -1968,7 +2015,7 @@ nav.mobile-bottomnav .nav-item svg {
   border: 0;
   background: transparent;
   cursor: pointer;
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--type-scale));
   font-weight: 700;
   line-height: 1.3;
   color: var(--app-muted, #94a3b8);
@@ -2023,9 +2070,9 @@ nav.mobile-bottomnav .nav-item svg {
   padding: 14px 16px;
   border-radius: 16px;
 }
-.dash-kpi__label { font-size: 11.5px; font-weight: 700; color: var(--app-muted, #64748b); }
-.dash-kpi__value { font-size: 25px; font-weight: 900; line-height: 1.15; color: var(--app-text, #0f172a); }
-.dash-kpi__delta { font-size: 11px; font-weight: 600; color: var(--accent-text, #8A6A46); }
+.dash-kpi__label { font-size: calc(11.5px * var(--type-scale)); font-weight: 700; color: var(--app-muted, #64748b); }
+.dash-kpi__value { font-size: calc(25px * var(--type-scale)); font-weight: 900; line-height: 1.15; color: var(--app-text, #0f172a); }
+.dash-kpi__delta { font-size: calc(11px * var(--type-scale)); font-weight: 600; color: var(--accent-text, #8A6A46); }
 
 /* سطح واحد لكل كروت لوحة المعلومات: الـKPI والكروت التلاتة على الشمال وكارت
    الجلسات. كانوا شفافين، فطبقة أرضية الصفحة والكورة كانت بتعدي من وراهم
@@ -2066,14 +2113,14 @@ nav.mobile-bottomnav .nav-item svg {
 
 .dash-card { padding: 14px; border-radius: 16px; display: flex; flex-direction: column; gap: 10px; }
 .dash-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dash-card__title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--app-text, #0f172a); }
+.dash-card__title { display: flex; align-items: center; gap: 6px; font-size: calc(13px * var(--type-scale)); font-weight: 800; color: var(--app-text, #0f172a); }
 .dash-card__add {
   width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center;
-  font-size: 16px; font-weight: 800; line-height: 1; cursor: pointer;
+  font-size: calc(16px * var(--type-scale)); font-weight: 800; line-height: 1; cursor: pointer;
   color: var(--accent-text, #8A6A46); background: var(--accent-bg-subtle, rgba(138,106,70,.12));
   border: 1px solid var(--accent-border, rgba(138,106,70,.35));
 }
-.dash-card__count { font-size: 12px; font-weight: 800; color: var(--app-muted, #64748b); }
+.dash-card__count { font-size: calc(12px * var(--type-scale)); font-weight: 800; color: var(--app-muted, #64748b); }
 
 .dash-dates { display: flex; flex-direction: column; }
 .dash-dates__row {
@@ -2081,40 +2128,40 @@ nav.mobile-bottomnav .nav-item svg {
   padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--app-border, #e2e8f0) 70%, transparent);
 }
 .dash-dates__row:first-child { border-top: 0; }
-.dash-dates__title { display: block; font-size: 12.5px; font-weight: 700; color: var(--app-text, #0f172a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dash-dates__src { display: block; font-size: 10.5px; color: var(--app-muted, #64748b); }
+.dash-dates__title { display: block; font-size: calc(12.5px * var(--type-scale)); font-weight: 700; color: var(--app-text, #0f172a); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-dates__src { display: block; font-size: calc(10.5px * var(--type-scale)); color: var(--app-muted, #64748b); }
 .dash-dates__pill {
-  flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+  flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: calc(10.5px * var(--type-scale)); font-weight: 800;
   color: var(--accent-text, #8A6A46); background: var(--accent-bg-subtle, rgba(138,106,70,.12));
   border: 1px solid var(--accent-border, rgba(138,106,70,.35));
 }
 .dash-dates__pill.is-now { color: var(--app-on-primary, #fff); background: var(--accent-primary, #5C1A2B); border-color: var(--accent-primary, #5C1A2B); }
-.dash-dates__empty { font-size: 11.5px; color: var(--app-muted, #64748b); padding: 6px 0; }
+.dash-dates__empty { font-size: calc(11.5px * var(--type-scale)); color: var(--app-muted, #64748b); padding: 6px 0; }
 
 .dash-date-form { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
 .dash-date-form__save {
   grid-column: 1 / -1; padding: 6px 10px; border-radius: 9px; cursor: pointer;
-  font-size: 12px; font-weight: 800; color: var(--app-on-primary, #fff);
+  font-size: calc(12px * var(--type-scale)); font-weight: 800; color: var(--app-on-primary, #fff);
   background: var(--accent-primary, #5C1A2B); border: 1px solid var(--accent-primary, #5C1A2B);
 }
 
 .dash-sync__badge {
-  font-size: 10.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+  font-size: calc(10.5px * var(--type-scale)); font-weight: 800; padding: 3px 9px; border-radius: 999px;
   color: var(--app-muted, #64748b);
   background: color-mix(in srgb, var(--app-muted, #64748b) 16%, transparent);
   border: 1px solid color-mix(in srgb, var(--app-muted, #64748b) 30%, transparent);
 }
 .dash-sync__badge.is-ok { color: var(--accent-text, #8A6A46); background: var(--accent-bg-subtle, rgba(138,106,70,.12)); border-color: var(--accent-border, rgba(138,106,70,.35)); }
 .dash-sync__rows { display: flex; flex-direction: column; gap: 6px; }
-.dash-sync__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--app-muted, #64748b); }
+.dash-sync__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: calc(11.5px * var(--type-scale)); color: var(--app-muted, #64748b); }
 .dash-sync__row b { color: var(--app-text, #0f172a); font-weight: 700; }
 
 .dash-bars { display: flex; flex-direction: column; gap: 9px; }
 .dash-bars__row { display: flex; align-items: center; gap: 8px; }
-.dash-bars__label { width: 44px; flex-shrink: 0; font-size: 11.5px; font-weight: 700; color: var(--app-muted, #64748b); }
+.dash-bars__label { width: 44px; flex-shrink: 0; font-size: calc(11.5px * var(--type-scale)); font-weight: 700; color: var(--app-muted, #64748b); }
 .dash-bars__track { flex: 1; height: 7px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--app-border, #e2e8f0) 65%, transparent); }
 .dash-bars__fill { display: block; height: 100%; border-radius: 999px; background: var(--accent-gradient, var(--accent-primary, #5C1A2B)); }
-.dash-bars__num { width: 38px; text-align: left; font-size: 11.5px; font-weight: 800; color: var(--app-text, #0f172a); }
+.dash-bars__num { width: 38px; text-align: left; font-size: calc(11.5px * var(--type-scale)); font-weight: 800; color: var(--app-text, #0f172a); }
 
 /* مكان محفوظ لشريحة حالة الجلسة — لسه مش مبنية، والعمود محجوز */
 .dash-chip-slot {
@@ -2143,7 +2190,7 @@ nav.mobile-bottomnav .nav-item svg {
   display: inline-block;
   padding: 2px 9px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--type-scale));
   font-weight: 800;
   line-height: 1.6;
   cursor: pointer;
@@ -2170,7 +2217,7 @@ nav.mobile-bottomnav .nav-item svg {
   text-align: right;
   padding: 5px 8px;
   border-radius: 7px;
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--type-scale));
   font-weight: 700;
   color: var(--app-text, #d4cbc4);
   background: transparent;
@@ -2196,7 +2243,7 @@ nav.mobile-bottomnav .nav-item svg {
 .dash-seg__btn {
   padding: 3px 11px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: calc(11px * var(--type-scale));
   font-weight: 800;
   color: var(--app-muted, #9c918b);
   background: transparent;
@@ -2226,7 +2273,7 @@ nav.mobile-bottomnav .nav-item svg {
 .dash-roll__btn {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 6px 10px; border-radius: 999px;
-  font-size: 11.5px; font-weight: 800;
+  font-size: calc(11.5px * var(--type-scale)); font-weight: 800;
   color: var(--app-text, #d4cbc4);
   background: color-mix(in srgb, var(--app-surface, #171516) 88%, transparent);
   border: 1px solid var(--app-border, #2b2728);
@@ -2235,7 +2282,7 @@ nav.mobile-bottomnav .nav-item svg {
 }
 .dash-roll__count {
   min-width: 18px; padding: 0 5px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 900; text-align: center;
+  font-size: calc(10.5px * var(--type-scale)); font-weight: 900; text-align: center;
   color: var(--roll-amber-ink); background: var(--roll-amber-bg);
 }
 .dash-roll__pop {
@@ -2246,23 +2293,23 @@ nav.mobile-bottomnav .nav-item svg {
   box-shadow: 0 18px 40px -20px rgba(0,0,0,.9);
   display: flex; flex-direction: column; gap: 8px;
 }
-.dash-roll__head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--app-text, #d4cbc4); }
-.dash-roll__x { font-size: 16px; line-height: 1; color: var(--app-muted, #9c918b); background: transparent; cursor: pointer; }
-.dash-roll__list { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--app-muted, #9c918b); }
+.dash-roll__head { display: flex; align-items: center; justify-content: space-between; font-size: calc(12px * var(--type-scale)); color: var(--app-text, #d4cbc4); }
+.dash-roll__x { font-size: calc(16px * var(--type-scale)); line-height: 1; color: var(--app-muted, #9c918b); background: transparent; cursor: pointer; }
+.dash-roll__list { display: flex; flex-direction: column; gap: 4px; font-size: calc(11.5px * var(--type-scale)); color: var(--app-muted, #9c918b); }
 .dash-roll__list b { color: var(--app-text, #d4cbc4); }
 .dash-roll__actions { display: flex; gap: 6px; }
 .dash-roll__go {
-  flex: 1; padding: 6px 10px; border-radius: 9px; font-size: 11.5px; font-weight: 800;
+  flex: 1; padding: 6px 10px; border-radius: 9px; font-size: calc(11.5px * var(--type-scale)); font-weight: 800;
   color: var(--app-on-primary, #fff); background: var(--accent-primary, #8A3348); cursor: pointer;
 }
 .dash-roll__read {
-  padding: 6px 10px; border-radius: 9px; font-size: 11.5px; font-weight: 800;
+  padding: 6px 10px; border-radius: 9px; font-size: calc(11.5px * var(--type-scale)); font-weight: 800;
   color: var(--app-text, #d4cbc4); background: transparent;
   border: 1px solid var(--app-border, #2b2728); cursor: pointer;
 }
 .dash-roll__item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .dash-roll__one {
-  flex-shrink: 0; padding: 2px 8px; border-radius: 7px; font-size: 10.5px; font-weight: 800;
+  flex-shrink: 0; padding: 2px 8px; border-radius: 7px; font-size: calc(10.5px * var(--type-scale)); font-weight: 800;
   color: var(--app-text, #d4cbc4); background: transparent;
   border: 1px solid var(--app-border, #2b2728); cursor: pointer;
 }

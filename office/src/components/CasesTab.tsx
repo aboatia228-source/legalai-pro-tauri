@@ -225,9 +225,11 @@ export const CasesTab: React.FC<Props> = ({
                   )}
                 </div>
                 <div className="mt-1.5 space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
-                  <div className="truncate">الموكل: <b className="text-slate-800 dark:text-slate-100">{formatPartiesSummary(clientParties, cs.client) || '—'}</b></div>
-                  <div className="truncate">الخصم: {formatPartiesSummary(oppParties, cs.opp || 'غير محدد')}</div>
-                  <div className="truncate">المحكمة: {cs.court || 'غير محددة'}{cs.chamber ? ` — ${cs.chamber}` : ''}</div>
+                  {/* على التليفون السطور بيلفّ سطر تاني بدل القصّ بالنقط
+                      (بعد مقياس الخط 29 ديسمبر المحكمة مكانتش بتسع). */}
+                  <div className="break-words">الموكل: <b className="text-slate-800 dark:text-slate-100">{formatPartiesSummary(clientParties, cs.client) || '—'}</b></div>
+                  <div className="break-words">الخصم: {formatPartiesSummary(oppParties, cs.opp || 'غير محدد')}</div>
+                  <div className="break-words">المحكمة: {cs.court || 'غير محددة'}{cs.chamber ? ` — ${cs.chamber}` : ''}</div>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <button

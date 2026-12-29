@@ -1283,7 +1283,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                       <td className="px-2 py-1.5 text-slate-700 dark:text-slate-300 max-w-[145px]">
                         <button
                           onClick={() => setCourtFilter(courtFilter === s.court ? '' : s.court)}
-                          className="hover:text-amber-600 dark:hover:text-amber-300 transition-colors text-right cursor-pointer truncate block max-w-full"
+                          className="hover:text-amber-600 dark:hover:text-amber-300 transition-colors text-right cursor-pointer truncate max-sm:whitespace-normal block max-w-full"
                           title={`تصفية حسب هذه المحكمة: ${s.court}`}
                         >
                           {s.court}
