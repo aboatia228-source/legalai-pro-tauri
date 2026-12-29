@@ -1,5 +1,5 @@
 /**
- * حماية الطلبات: أي خطأ في أي مسار بيرجع رد ٥٠٠ بدل ما يعلّق الطلب، وأي طلب
+ * حماية الطلبات: أي خطأ في أي مسار بيرجع رد 500 بدل ما يعلّق الطلب، وأي طلب
  * بياخد وقت طويل بيتسجل بالمسار والمدة في crash.log.
  *
  * العيب اللي الملف ده بيقفله: Express 4 ما بيمرّرش رفض الوعود للمعالج المركزي.
@@ -82,7 +82,7 @@ export function installRequestSafety(app: Express, options: { dataDir: string; s
     (app as any)[method] = (...args: any[]) => {
       const wrapped = args.map((arg) => {
         if (typeof arg !== 'function') return arg;
-        // معالج الأخطاء (٤ وسائط) بياخد err مكان next، فما يتلفّش.
+        // معالج الأخطاء (4 وسائط) بياخد err مكان next، فما يتلفّش.
         if ((arg as AnyHandler).length >= 4) return arg;
         return safe(arg as AnyHandler);
       });
