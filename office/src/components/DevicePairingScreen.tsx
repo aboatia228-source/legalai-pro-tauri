@@ -10,14 +10,25 @@ interface Props {
   onLinked: () => void;
 }
 
-export const DevicePairingScreen: React.FC<Props> = ({ onLinked }) => (
-  <div className="pairing-gate space-y-3 p-4" dir="rtl">
+export const DevicePairingScreen: React.FC<Props> = ({ onLinked }) => {
+  // شاشة الربط مالهاش شريط سفلي، بس تلاشي body::after (اللي بيضبّب المحتوى
+  // تحت الشريط) كان بيترسم فوق آخر ٧٢ بكسل من الشاشة — وعلى تليفون قصير ده
+  // بيغطي سطر «الربط بيتم على المكتب» وزرار الربط نفسهم، والنص يبان باهت.
+  React.useEffect(() => {
+    document.body.classList.add('pairing-gate-open');
+    return () => document.body.classList.remove('pairing-gate-open');
+  }, []);
+  return (
+    <div className="pairing-gate space-y-3 p-4" dir="rtl">
     <PairingForm
       onPaired={onLinked}
       beforeSubmit={
-        <p className="flex items-center gap-1.5 text-[10px] text-slate-500">
-          <ShieldCheck className="h-3 w-3" /> الربط بيتم على المكتب، والتوكن بيتحفظ مشفّر على التليفون.
-        </p>
+        // شريحة بسطح صريح: النص لوحده كان بيبان باهت على أرضية الكارت الزجاجية،
+        // والسطر ده هو اللي بيطمّن المستخدم إن التوكن محفوظ على تليفونه.
+        <div className="pairing-note flex items-center gap-1.5 rounded-lg bg-slate-950/70 px-2 py-1.5 text-[11px] font-bold text-slate-100">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+          <span>الربط بيتم على المكتب، والتوكن بيتحفظ مشفّر على التليفون.</span>
+        </div>
       }
       intro={
         <div className="pairing-intro rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-amber-950 dark:text-amber-100">
@@ -26,5 +37,6 @@ export const DevicePairingScreen: React.FC<Props> = ({ onLinked }) => (
         </div>
       }
     />
-  </div>
-);
+    </div>
+  );
+};
