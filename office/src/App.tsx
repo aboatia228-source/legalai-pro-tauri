@@ -1763,6 +1763,7 @@ export default function App() {
           executions={visibleExecutions}
           financeTransactions={store.financeRef.current}
           profile={settings.profile}
+          canEditCase={isFullAccessRole(roleProfile?.role)}
           clientsBasePath={settings.clientsBasePath}
           onOpenFolder={modals.handleOpenFolder}
           onDeleteAudioNote={store.handleDeleteAudioNote}

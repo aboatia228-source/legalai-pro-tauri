@@ -70,6 +70,7 @@ interface Props {
   profile?: LawyerProfile;
   clientsBasePath?: string;
   onEditCase: (caseItem: CaseItem) => void;
+  canEditCase: boolean;
   onUpdateCase?: (caseId: string, updates: Partial<CaseItem>) => void;
   onOpenFolder: (path: string, title: string) => void;
   /** فتح مجلد القضية من السجل مع إعادة الإنشاء لو مش موجود — مش المسار الخام. */
@@ -96,6 +97,7 @@ export const CaseDetailsModal: React.FC<Props> = ({
   financeTransactions = [],
   profile,
   onEditCase,
+  canEditCase,
   onUpdateCase,
   onOpenFolder,
   onOpenCaseFolder,
@@ -558,13 +560,15 @@ export const CaseDetailsModal: React.FC<Props> = ({
                 <Layers className="w-4 h-4" />
                 <span>بيانات وملف القضية والدعوى</span>
               </h3>
-              <button
-                onClick={() => onEditCase(caseItem)}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/15 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 transition border border-amber-500/30 cursor-pointer"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>تعديل بيانات القضية</span>
-              </button>
+              {!phoneNoPaths && (
+                <button
+                  onClick={() => onEditCase(caseItem)}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/15 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 transition border border-amber-500/30 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>تعديل بيانات القضية</span>
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
@@ -1552,13 +1556,26 @@ export const CaseDetailsModal: React.FC<Props> = ({
               <span>ملف الموكل الشامل</span>
             </button>
 
-            <button
-              onClick={() => (onOpenCaseFolder ? onOpenCaseFolder(caseItem) : onOpenFolder(caseItem.dir, caseItem.no))}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 transition border border-amber-500/30 cursor-pointer flex items-center gap-1"
-            >
-              <FolderOpen className="w-3.5 h-3.5" />
-              <span>فتح المجلد</span>
-            </button>
+            {phoneNoPaths ? (
+              canEditCase && (
+                <button
+                  type="button"
+                  onClick={() => onEditCase(caseItem)}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 transition border border-amber-500/30 cursor-pointer flex items-center gap-1"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>تعديل القضية</span>
+                </button>
+              )
+            ) : (
+              <button
+                onClick={() => (onOpenCaseFolder ? onOpenCaseFolder(caseItem) : onOpenFolder(caseItem.dir, caseItem.no))}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500 text-amber-700 dark:text-amber-300 hover:text-slate-950 transition border border-amber-500/30 cursor-pointer flex items-center gap-1"
+              >
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>فتح المجلد</span>
+              </button>
+            )}
 
             <button
               onClick={onClose}
