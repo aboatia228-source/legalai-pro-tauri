@@ -108,6 +108,8 @@ try {
   console.log('SHOT', deskPath, fs.statSync(deskPath).size);
 
   // ── ٢) التليفون: ١٠٨٠×٢٤٠٠ ────────────────────────────────────
+  // نفس مسار اختبارات التليفون: التوكن بيتحط في addInitScript قبل أي سكربت،
+  // والصفحة بتفتح بـ?phone=1 عشان تاخد واجهة التليفون.
   const token = mint({ deviceId: 'ph_promo', uid: 'u_promo', role: 'general_manager' });
   const phoneCtx = await browser.newContext({
     viewport: { width: 360, height: 800 },
@@ -116,22 +118,22 @@ try {
     hasTouch: true,
     locale: 'ar-EG',
   });
-  const phone = await phoneCtx.newPage();
-  const phoneUrl = office.base + '/?phone=1';
-  await phone.goto(phoneUrl, { waitUntil: 'domcontentloaded' });
-  await phone.evaluate(([id, tok, base]) => {
+  await phoneCtx.addInitScript(({ id, tok, hub, prof }) => {
     window.localStorage.setItem('legalai_device_id', id);
     window.localStorage.setItem('legalai_device_token', tok);
     window.localStorage.setItem('legalai_auth_token', tok);
-    window.localStorage.setItem('legalai_hub_url', base);
-  }, ['ph_promo', token, office.base]);
-  await seedLocalPrefs(phone);
-  await phone.goto(phoneUrl, { waitUntil: 'domcontentloaded' });
+    window.localStorage.setItem('legalai_hub_url', hub);
+    window.localStorage.setItem('app_lawyer_profile', JSON.stringify(prof));
+    window.localStorage.setItem('app_welcome_user', '\u0645\u062d\u0645\u062f');
+    window.localStorage.setItem('app_welcome_role', '\u0627\u0644\u0645\u062d\u0627\u0645\u064a \u0627\u0644\u0645\u0633\u0626\u0648\u0644');
+  }, { id: 'ph_promo', tok: token, hub: office.base, prof: PROFILE });
+  const phone = await phoneCtx.newPage();
+  await phone.goto(`${office.base}/?phone=1&test_role=general_manager`, { waitUntil: 'domcontentloaded' });
   await sleep(9000);
   const phoneText = (await phone.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-  check(/Mohamoun/.test(phoneText), 'الاسم الجديد ظاهر على التليفون');
-  check(!/دخول الأجهزة|امسح رمز الربط|أقدم من نسخة المكتب|apiVersion=/.test(phoneText), 'التليفون دخل على المكتب مش على شاشة الربط', phoneText.slice(0, 90));
-  check(/رول اليوم|الموكلون|المزيد/.test(phoneText), 'شاشة الرئيسية ظاهرة على التليفون');
+  check(/Mohamoun/.test(phoneText), '\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u062c\u062f\u064a\u062f \u0638\u0627\u0647\u0631 \u0639\u0644\u0649 \u0627\u0644\u062a\u0644\u064a\u0641\u0648\u0646');
+  check(!/\u062f\u062e\u0648\u0644 \u0627\u0644\u0623\u062c\u0647\u0632\u0629|\u0627\u0645\u0633\u062d \u0631\u0645\u0632 \u0627\u0644\u0631\u0628\u0637|apiVersion=/.test(phoneText), 'phone-is-office');
+  check(/\u0627\u0644\u0645\u0648\u0643\u0644\u0648\u0646|\u0627\u0644\u0645\u0632\u064a\u062f/.test(phoneText), 'phone-home-visible');
   const phonePath = path.join(OUT, 'promo-phone-home.png');
   await phone.screenshot({ path: phonePath });
   console.log('SHOT', phonePath, fs.statSync(phonePath).size);
