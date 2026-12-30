@@ -3,6 +3,8 @@ import { isOfficeHostEdition } from '../lib/hubEndpoint';
 import React, { useMemo, useState } from 'react';
 import { formatNumber } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
+import { isBeforeWeek, weekStartOf } from '../lib/fieldWeek';
+import { readFieldSweepWeek } from '../lib/fieldExpenseRetention';
 import { Wallet, Plus, Trash2, Calendar, Briefcase, Receipt, Info, User } from 'lucide-react';
 import type { CaseItem, FinanceTransaction, TransactionCategory } from '../types';
 import type { RoleProfile } from '../auth/roles';
@@ -16,6 +18,8 @@ interface Props {
   onSave: (transaction: FinanceTransaction) => void;
   onDelete: (id: string) => void;
   onNotify: (message: string) => void;
+  /** بداية أسبوع المسحة (السبت) من علامة المكتب — لو مش موجودة بتحسب محليًا. */
+  weekStart?: string;
 }
 
 const FIELD_CATEGORIES: TransactionCategory[] = [
@@ -31,7 +35,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * Assistant lawyer screen: field expenses only.
  * No income, no agreed fees, no client accounts, no office totals.
  */
-export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, onSave, onDelete, onNotify, readOnly }) => {
+export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, onSave, onDelete, onNotify, readOnly, weekStart }) => {
   const [date, setDate] = useState(today());
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<TransactionCategory>('انتقالات وبدل سفر');
@@ -46,8 +50,14 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
 
   // جهاز المكتب (عرض بس): بيشوف مصروفات كل المحامين وإجماليها، ومع كل صف
   // اسم صاحبه. المحامي على تليفونه بيشوف مصروفاته هو بس.
+  // المسحة الأسبوعية: القايمة بتبدأ من السبت. الصفوف القديمة ما بتتمسحش من
+  // المخزن — بتختفي من القايمة بس، والفلوس تفضل محسوبة في مالية المكتب والخزنة.
+  // علامة المكتب هي الأصل؛ لو التليفون لسه ما استلمهاش بنحسبها محليًا.
+  const sweepWeek = weekStart || readFieldSweepWeek() || weekStartOf(new Date());
   const mine = useMemo(() => {
-    const rows = transactions.filter((tx) => tx.scope === 'field' && !tx.isDeleted);
+    const rows = transactions.filter(
+      (tx) => tx.scope === 'field' && !tx.isDeleted && !isBeforeWeek(tx.date, sweepWeek)
+    );
     const scoped = viewOnly ? rows : rows.filter((tx) => tx.created_by_uid === actor.uid);
     return scoped.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   }, [transactions, actor.uid, viewOnly]);

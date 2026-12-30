@@ -12,6 +12,7 @@ import type { FinanceTransaction } from '../types';
 
 export const FIELD_PURGE_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 const LAST_KEY = 'legalai_field_purge_last';
+const WEEK_KEY = 'legalai_field_sweep_week';
 const IDS_KEY = 'legalai_field_purge_ids';
 const MAX_IDS = 2000;
 
@@ -104,6 +105,51 @@ export function runFieldExpenseSweep(rows: FinanceTransaction[], now = Date.now(
     /* ignore */
   }
   return { rows: kept, purged: purgedIds, ran: true, nextDueAt: now + FIELD_PURGE_INTERVAL_MS };
+}
+
+/** بداية الأسبوع اللي المكتب قال عليها آخر مرة (فاضية = لسه مفيش علامة). */
+export function readFieldSweepWeek(): string {
+  const s = store();
+  if (!s) return '';
+  try {
+    return String(s.getItem(WEEK_KEY) || '');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * مسحة المكتب: المكتب قال إن الأسبوع بدأ. بنمسح صفوف المصروف الميداني اللي
+ * المكتب استلمها وقبل بداية الأسبوع ده. اللي المكتب ما استلمهوش بيفضل — شغل
+ * أوفلاين ما يضيعش. وبنفتكر اللي اتمسح عشان السحب ما يرجّعهوش.
+ */
+export function applyOfficeFieldSweep(
+  rows: FinanceTransaction[],
+  weekStart: string
+): { rows: FinanceTransaction[]; purged: string[] } {
+  const list = Array.isArray(rows) ? rows : [];
+  const week = String(weekStart || '').trim();
+  const s = store();
+  if (!s || !week) return { rows: list, purged: [] };
+  const purged: string[] = [];
+  const kept = list.filter((row) => {
+    if (!isFieldExpense(row)) return true;
+    const rowDate = String((row as any)?.date || '');
+    if (!rowDate || rowDate >= week) return true; // جوه الأسبوع الحالي
+    if (!isConfirmedByOffice(row)) return true; // المكتب ما استلمهوش: يفضل
+    const id = String((row as any)?.id || '');
+    if (id) purged.push(id);
+    return false;
+  });
+  try {
+    const previous = Array.from(readPurgedFieldIds());
+    const next = Array.from(new Set([...previous, ...purged])).slice(-MAX_IDS);
+    s.setItem(IDS_KEY, JSON.stringify(next));
+    s.setItem(WEEK_KEY, week);
+  } catch {
+    /* ignore */
+  }
+  return { rows: kept, purged };
 }
 
 /** الصفوف الجاية من المكتب: بنستبعد اللي اتمسح محليًا عشان ما يرجعش. */

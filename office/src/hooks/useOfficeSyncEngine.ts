@@ -2,7 +2,8 @@ import { buildRejectNotice } from '../lib/officeRejectNotice';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { entityAliasesOf } from '../utils/syncEntityAliases';
 import { wipeDeviceStorage } from '../auth/syncScope';
-import { dropLocallyPurged } from '../lib/fieldExpenseRetention';
+import { applyOfficeFieldSweep, dropLocallyPurged, readFieldSweepWeek } from '../lib/fieldExpenseRetention';
+import { isNewerWeek } from '../lib/fieldWeek';
 import { formatTime } from '../lib/format';
 import { bootLog } from '../lib/bootLog';
 import { createPullScheduler, type PullScheduler } from '../lib/syncPullScheduler';
@@ -1060,6 +1061,21 @@ export function useOfficeSyncEngine({
       // والمكتب ممكن يقرروا نفس السجل بطريقتين.
       const applyDirection = <T extends Record<string, any>>(rows: T[]): T[] =>
         (Array.isArray(rows) ? rows : []).map((row) => decideDirection(row) as T);
+      // علامة المسحة من المكتب: لو بداية أسبوع أحدث من اللي عندنا، بنمسح
+      // المصروف الميداني المؤكد اللي قبلها (شغل المكتب ما استلمهوش بيفضل)،
+      // وبنسجّل اللي اتمسح عشان السحب ما يرجّعهوش.
+      const incomingSweepWeek = String((d as any)?.fieldSweep?.weekStart || '');
+      if (incomingSweepWeek && isNewerWeek(incomingSweepWeek, readFieldSweepWeek())) {
+        const swept = applyOfficeFieldSweep(financeRef.current as any[], incomingSweepWeek);
+        if (swept.purged.length > 0) {
+          const keptRows = (financeRef.current as any[]).filter(
+            (row) => !swept.purged.includes(String(row?.id || ''))
+          );
+          financeRef.current = keptRows as any;
+          setFinanceTransactions(keptRows as any);
+          changedCount += 1;
+        }
+      }
       // المصروفات اللي اتمسحت محليًا في المسحة الأسبوعية ما ترجعش تاني من السحب
       const mergedIncomingFinance = applyDirection(
         dropLocallyPurged([...incomingSnapshotFinance, ...incomingFieldExpenses]) as any[]
