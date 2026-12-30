@@ -100,7 +100,12 @@ export interface WeekDeletionPreview {
   confirmText: string;
 }
 
-const money = (value: number) => `${Number(value || 0).toLocaleString('en-US')} ج.م`;
+/**
+ * المبلغ في نص عربي: الأرقام معزولة LTR عشان علامة السالب ما تتاكلش في RTL.
+ * من غير العزل ده، «-475» بتتعرض «475» والمحامي بيأكد حذف على رقم غلط.
+ */
+const money = (value: number) =>
+  `\u2066${Number(value || 0).toLocaleString('en-US')}\u2069 ج.م`;
 
 /**
  * اللي هيحصل بالظبط لو الأسبوع ده اتحذف: الأرقام قبل وبعد، ونص التأكيد.
