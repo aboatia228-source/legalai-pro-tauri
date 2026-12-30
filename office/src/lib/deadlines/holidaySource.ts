@@ -46,9 +46,16 @@ export interface ParsedHolidayDay {
 export interface ParsedYear {
   year: number;
   days: ParsedHolidayDay[];
+  /** العطلات اللي الدولة نقلتها: اليوم اللي أخدته → التاريخ الاسمي */
+  moved?: Record<string, string>;
+  /** الأيام الاسمية اللي بقت يوم عمل */
+  movedAwayFrom?: Record<string, string>;
+  /** مصدر البيانات وتاريخ قراءتها، عشان الشاشة تقدر تقولهم */
+  source?: string;
+  readAt?: string;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
+import { twoDigits as pad } from '../twoDigits';
 
 /** HTML → سطور نص، من غير وسوم ولا مسافات زيادة. */
 function htmlToLines(html: string): string[] {
@@ -115,9 +122,12 @@ export function parseOfficialHolidayHtml(html: string): ParsedYear | null {
   return { year, days };
 }
 
-/** نفس الشكل من ملف JSON موثّق: { year, days: [{date, name}] } */
+/**
+ * نفس الشكل من ملف JSON موثّق: { year, days: [{date, name}], moved, movedAwayFrom,
+ * source, readAt }. نفس التحقق بيمشي على المسارين: الملف مش استثناء.
+ */
 export function parseHolidayJson(raw: unknown): ParsedYear | null {
-  const data = raw as { year?: unknown; days?: unknown };
+  const data = raw as { year?: unknown; days?: unknown; moved?: unknown; movedAwayFrom?: unknown; source?: unknown; readAt?: unknown };
   const year = Number(data?.year);
   if (!Number.isFinite(year) || year < 2020 || year > 2100) return null;
   if (!Array.isArray(data?.days)) return null;
@@ -129,5 +139,23 @@ export function parseHolidayJson(raw: unknown): ParsedYear | null {
     days.push({ date, name });
   }
   if (!days.length) return null;
-  return { year, days };
+
+  const map = (value: unknown): Record<string, string> | undefined => {
+    if (!value || typeof value !== 'object') return undefined;
+    const out: Record<string, string> = {};
+    for (const [key, name] of Object.entries(value as Record<string, unknown>)) {
+      if (!/^\d{2}-\d{2}$/.test(key)) return undefined;
+      out[key] = String(name || '').trim();
+    }
+    return out;
+  };
+
+  return {
+    year,
+    days,
+    moved: map(data.moved),
+    movedAwayFrom: map(data.movedAwayFrom),
+    source: typeof data.source === 'string' ? data.source : undefined,
+    readAt: typeof data.readAt === 'string' ? data.readAt : undefined,
+  };
 }

@@ -86,7 +86,32 @@ export function validateParsedYear(parsed: ParsedYear | null): ValidationResult 
     }
   }
 
-  return { ok: true, year: { fixed, moving: {}, complete: true } };
+  // العطلات المنقولة بتمر زي ما هي بعد التحقق من صيغتها، عشان المحرك يعرف
+  // اليوم اللي الدولة أخدته والتاريخ الاسمي.
+  const moved: Record<string, string> = {};
+  for (const [operative, nominal] of Object.entries(parsed.moved || {})) {
+    if (!/^\d{2}-\d{2}$/.test(operative) || !/^\d{2}-\d{2}$/.test(nominal)) {
+      return { ok: false, reason: `نقل غير صالح: ${operative} → ${nominal}` };
+    }
+    if (!fixed[operative]) return { ok: false, reason: `عطلة منقولة مش موجودة في الأيام: ${operative}` };
+    moved[operative] = nominal;
+  }
+  const movedAwayFrom: Record<string, string> = {};
+  for (const [nominal, name] of Object.entries(parsed.movedAwayFrom || {})) {
+    if (!/^\d{2}-\d{2}$/.test(nominal)) return { ok: false, reason: `يوم اسمي غير صالح: ${nominal}` };
+    movedAwayFrom[nominal] = String(name || '').trim();
+  }
+
+  return {
+    ok: true,
+    year: {
+      fixed,
+      moving: {},
+      complete: true,
+      ...(Object.keys(moved).length ? { moved } : {}),
+      ...(Object.keys(movedAwayFrom).length ? { movedAwayFrom } : {}),
+    },
+  };
 }
 
 const dayKeys = (year: HolidayYear): string[] =>

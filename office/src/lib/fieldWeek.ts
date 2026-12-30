@@ -7,7 +7,7 @@
  * كان بيخلّي الصف اللي اتسجل السبت الصبح يقع في الأسبوع اللي قبله.
  */
 
-const pad = (n: number) => String(n).padStart(2, '0');
+import { twoDigits as pad } from './twoDigits';
 
 /** تاريخ محلي على شكل YYYY-MM-DD (مش UTC). */
 export function localIsoDate(date: Date): string {
