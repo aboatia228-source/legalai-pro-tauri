@@ -367,7 +367,7 @@ export function AiProviderPanel() {
                   >
                     <span
                       className="absolute rounded-full"
-                      style={{ width: 12, height: 12, top: 2, right: on ? 2 : 18, backgroundColor: '#ffffff' }}
+                      style={{ width: 12, height: 12, top: 2, right: on ? 2 : 18, backgroundColor: 'var(--toggle-knob)' }}
                     />
                   </span>
                 </button>
