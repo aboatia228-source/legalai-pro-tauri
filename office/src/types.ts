@@ -455,6 +455,7 @@ export type TabId =
   | 'folder-tree'
   | 'case-document-scanner'
   | 'review-cases'
+  | 'experts'
   | 'approvals'
   | 'finance'
   | 'notes'

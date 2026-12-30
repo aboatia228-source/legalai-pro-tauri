@@ -12,7 +12,7 @@ import type { ElementType } from 'react';
 import {
   Home, Users, CalendarDays, FolderTree, ScanLine, FileSearch, Coins, Wallet,
   StickyNote, Stamp, FileSignature, BrainCircuit, Landmark, BookOpen,
-  SlidersHorizontal, ShieldCheck, Archive, ClipboardCheck, FileText } from 'lucide-react';
+  SlidersHorizontal, ShieldCheck, Archive, ClipboardCheck, FileText, UserCog } from 'lucide-react';
 import type { TabId } from '../types';
 
 export interface NavEntry {
@@ -75,6 +75,14 @@ export const NAV_ITEMS: NavEntry[] = [
     purpose: 'القضايا الواردة للمراجعة والاطلاع قبل اتخاذ إجراء، وهي شاشة عمل المحامي المساعد.',
     steps: ['«قضايا قيد الاطلاع» من القائمة (وعلى التليفون من شريط الأسفل).', 'اضغط «إضافة» لتسجيل قضية للاطلاع، وحدّد الموكل والمحكمة والملاحظات.'],
   },
+  {
+    id: 'experts',
+    label: 'قسم الخبراء ودليل الخبراء',
+    shortLabel: 'الخبراء',
+    icon: UserCog,
+    purpose: 'دليل خبراء المكتب: الاسم والتخصص والتليفون والمحكمة أو الجهة والملاحظات، متزامن مع المكتب.',
+    steps: ['«الخبراء» ← «خبير جديد».', 'اكتب الاسم والتخصص والتليفون، ثم احفظ — الخبير بيتزامن مع المكتب على طول.'],
+  },,
   {
     id: 'approvals',
     label: 'قائمة الاعتماد',

@@ -25,6 +25,7 @@ const CATEGORY: Record<string, GroupTitle> = {
   'folder-tree': 'القضايا',
   'case-document-scanner': 'القضايا',
   'review-cases': 'القضايا',
+  experts: 'القضايا',
   approvals: 'القضايا',
   'calendar-sessions': 'الجلسات',
   'execution-notices': 'الجلسات',

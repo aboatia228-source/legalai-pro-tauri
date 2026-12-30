@@ -10,6 +10,7 @@ import {
   Session,
   CaseItem,
   ReviewCaseItem,
+  Expert,
   ExecutionItem,
   BorrowItem,
   NoteItem,
@@ -67,6 +68,7 @@ export interface SnapshotOverride {
   audioNotes?: AudioNoteItem[];
   documents?: DocumentItem[];
   reviewCases?: ReviewCaseItem[];
+  experts?: Expert[];
   financeTransactions?: FinanceTransaction[];
 }
 
@@ -242,6 +244,22 @@ export function useOfficeDataStore({
     }
   });
 
+  const [experts, setExperts] = useState<Expert[]>(() => {
+    try {
+      const saved = readOfficeCache('pro_experts');
+      if (saved) {
+        const parsed = westernizeDeep(JSON.parse(saved));
+        if (Array.isArray(parsed)) {
+          const tombstones = getLocalTombstones();
+          return parsed.filter((r: any) => !r?.isDeleted && !r?.is_deleted && !tombstones[r.id]);
+        }
+      }
+      return [];
+    } catch {
+      return [];
+    }
+  });
+
   const [financeTransactions, setFinanceTransactions] = useState<FinanceTransaction[]>(() => {
     try {
       const saved = readOfficeCache('pro_finance_transactions');
@@ -309,6 +327,7 @@ export function useOfficeDataStore({
   const notesRef = useRef<NoteItem[]>(notes);
   const audioNotesRef = useRef<AudioNoteItem[]>(audioNotes);
   const reviewCasesRef = useRef<ReviewCaseItem[]>(reviewCases);
+  const expertsRef = useRef<Expert[]>(experts);
   const financeRef = useRef<FinanceTransaction[]>(financeTransactions);
   const phoneDocumentsRef = useRef<DocumentItem[]>(phoneDocuments);
   const scannedCaseDocumentsRef = useRef<DocumentItem[]>(scannedCaseDocuments);
@@ -322,6 +341,7 @@ export function useOfficeDataStore({
   useEffect(() => { notesRef.current = notes; }, [notes]);
   useEffect(() => { audioNotesRef.current = audioNotes; }, [audioNotes]);
   useEffect(() => { reviewCasesRef.current = reviewCases; }, [reviewCases]);
+  useEffect(() => { expertsRef.current = experts; }, [experts]);
   useEffect(() => { financeRef.current = financeTransactions; }, [financeTransactions]);
   useEffect(() => { phoneDocumentsRef.current = phoneDocuments; }, [phoneDocuments]);
   useEffect(() => { scannedCaseDocumentsRef.current = scannedCaseDocuments; }, [scannedCaseDocuments]);
@@ -336,6 +356,7 @@ export function useOfficeDataStore({
   useEffect(() => { writeOfficeCache('pro_phone_documents', phoneDocuments); }, [phoneDocuments]);
   useEffect(() => { writeOfficeCache(STORAGE_KEYS.scannedCaseDocuments, scannedCaseDocuments); }, [scannedCaseDocuments]);
   useEffect(() => { writeOfficeCache('pro_review_cases', reviewCases); }, [reviewCases]);
+  useEffect(() => { writeOfficeCache('pro_experts', experts); }, [experts]);
   // المكتب مابيكتبش نسخة كاش من ماليته في المتصفح: مخزنه هو الأصل، والكاش
   // ده كان بيلفّ ويرجّع أرقام قديمة قبل ما المخزن يتقرأ.
   useEffect(() => {
@@ -483,6 +504,47 @@ export function useOfficeDataStore({
     },
     [onSnapshotPushRef, showToast]
   );
+
+  // دليل الخبراء: نفس نمط الموكلين — حفظ يدفع للمكتب فوراً، وحذف بعلامة
+  // tombstone عشان الحذف يوصل باقي الأجهزة.
+  const handleSaveExpert = useCallback((expertData: Omit<Expert, 'id'>, editId?: string) => {
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    if (editId) {
+      const next = expertsRef.current.map((e) =>
+        e.id === editId ? { ...e, ...expertData, isDeleted: false, updatedAt: nowMs, updated_at: now } : e
+      );
+      expertsRef.current = next;
+      setExperts(next);
+      writeOfficeCache('pro_experts', next);
+      void onSnapshotPushRef.current?.({ experts: next });
+      showToast('✅ تم تعديل بيانات الخبير وحفظها');
+      return;
+    }
+    const newExpert: Expert = {
+      ...expertData,
+      id: 'ex-' + nowMs,
+      updatedAt: nowMs,
+      updated_at: now,
+    };
+    const next = [newExpert, ...expertsRef.current];
+    expertsRef.current = next;
+    setExperts(next);
+    writeOfficeCache('pro_experts', next);
+    void onSnapshotPushRef.current?.({ experts: next });
+    showToast('✅ تم إضافة الخبير إلى الدليل');
+  }, [onSnapshotPushRef, showToast]);
+
+  const handleDeleteExpert = useCallback((id: string) => {
+    if (!canDelete()) return;
+    recordLocalDeletion(id, 'expert');
+    const next = expertsRef.current.filter((e) => e.id !== id);
+    expertsRef.current = next;
+    setExperts(next);
+    writeOfficeCache('pro_experts', next);
+    void onSnapshotPushRef.current?.({ experts: next });
+    showToast('✅ تم وضع علامة الحذف على الخبير ومزامنتها');
+  }, [onSnapshotPushRef, showToast]);
 
   const handleSaveClient = useCallback((clientData: Omit<Client, 'id'>, editId?: string) => {
     const nowMs = Date.now();
@@ -1103,6 +1165,8 @@ export function useOfficeDataStore({
     rendererSettingsRef,
     reviewCases,
     reviewCasesRef,
+    experts,
+    expertsRef,
     scannedCaseDocuments,
     scannedCaseDocumentsRef,
     sessions,
@@ -1116,6 +1180,7 @@ export function useOfficeDataStore({
     setNotes,
     setPhoneDocuments,
     setReviewCases,
+    setExperts,
     setScannedCaseDocuments,
     setSessions,
     showToast,
@@ -1152,6 +1217,7 @@ export function useOfficeDataStore({
     phoneDocumentsRef.current = [];
     scannedCaseDocumentsRef.current = [];
     reviewCasesRef.current = [];
+    expertsRef.current = [];
     financeRef.current = [];
     setClients([]);
     setSessions([]);
@@ -1163,6 +1229,7 @@ export function useOfficeDataStore({
     setPhoneDocuments([]);
     setScannedCaseDocuments([]);
     setReviewCases([]);
+    setExperts([]);
     setFinanceTransactions([]);
     onResetProfileAndWelcome();
     // كل نسخة محلية، ومعاها كتاب نسخ المكتب والمالية والاتفاقيات —
@@ -1178,6 +1245,7 @@ export function useOfficeDataStore({
       'pro_phone_documents',
       STORAGE_KEYS.scannedCaseDocuments,
       'pro_review_cases',
+      'pro_experts',
       'pro_finance_transactions',
       'pro_client_agreed_fees',
       'pro_client_settlements',
@@ -1329,6 +1397,8 @@ export function useOfficeDataStore({
     setAudioNotes,
     reviewCases,
     setReviewCases,
+    experts,
+    setExperts,
     financeTransactions,
     setFinanceTransactions,
     phoneDocuments,
@@ -1343,6 +1413,7 @@ export function useOfficeDataStore({
     notesRef,
     audioNotesRef,
     reviewCasesRef,
+    expertsRef,
     financeRef,
     phoneDocumentsRef,
     scannedCaseDocumentsRef,
@@ -1352,6 +1423,8 @@ export function useOfficeDataStore({
     handleDeleteAudioNote,
     handleSaveClient,
     handleDeleteClient,
+    handleSaveExpert,
+    handleDeleteExpert,
     handleSaveSession,
     handleDeleteSession,
     handleSaveCase,

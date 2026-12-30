@@ -31,6 +31,7 @@ import { TailscalePeersCard } from './components/TailscalePeersCard';
 import { HubConnectionCard } from './components/HubConnectionCard';
 import { useOfficeSelfStatus } from './lib/officeSelfStatus';
 import { ApprovalListTab } from './components/ApprovalListTab';
+import { ExpertsTab } from './components/ExpertsTab';
 import { RecoveredStoreBanner } from './components/RecoveredStoreBanner';
 import { ClientModal } from './components/Modals/ClientModal';
 import { SessionModal } from './components/Modals/SessionModal';
@@ -228,6 +229,7 @@ export default function App() {
     notesRef: store.notesRef,
     audioNotesRef: store.audioNotesRef,
     reviewCasesRef: store.reviewCasesRef,
+    expertsRef: store.expertsRef,
     financeRef: store.financeRef,
     phoneDocumentsRef: store.phoneDocumentsRef,
     scannedCaseDocumentsRef: store.scannedCaseDocumentsRef,
@@ -239,6 +241,7 @@ export default function App() {
     setNotes: store.setNotes,
     setAudioNotes: store.setAudioNotes,
     setReviewCases: store.setReviewCases,
+    setExperts: store.setExperts,
     setFinanceTransactions: store.setFinanceTransactions,
     setPhoneDocuments: store.setPhoneDocuments,
     setScannedCaseDocuments: store.setScannedCaseDocuments,
@@ -1122,6 +1125,15 @@ export default function App() {
                   // المدير العام أو من غير بروفايل (زي الفرع قبل التطبيق).
                   !roleProfile || roleProfile.role === 'general_manager'
                 }
+              />
+            )}
+
+            {activeTab === 'experts' && canAccess('experts') && (
+              <ExpertsTab
+                experts={store.experts}
+                onSave={store.handleSaveExpert}
+                onDelete={store.handleDeleteExpert}
+                onNotify={showToast}
               />
             )}
 

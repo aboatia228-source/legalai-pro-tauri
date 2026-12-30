@@ -26,6 +26,7 @@ export interface Tombstone {
     | 'archive'
     | 'audio_note'
     | 'review_case'
+    | 'expert'
     | 'record';
   deletedAt: string;
 }

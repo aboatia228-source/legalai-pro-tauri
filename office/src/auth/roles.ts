@@ -63,6 +63,7 @@ export type ModuleKey =
   | 'backup'
   | 'case-document-scanner'
   | 'review-cases'
+  | 'experts'
   | 'approvals';
 
 export const ALL_MODULES: ModuleKey[] = [
@@ -86,6 +87,7 @@ export const ALL_MODULES: ModuleKey[] = [
   // النسخ الاحتياطي بيتضاف من سطح النسخ (مش موجود في حزمة الأندرويد).
   'case-document-scanner',
   'review-cases',
+  'experts',
   'approvals',
 ];
 
@@ -139,6 +141,8 @@ export const PERMISSION_MATRIX = {
   // أدوات عمل على القضايا: متاحة للمحامي المساعد أيضاً
   'case-document-scanner': ['general_manager', 'assistant_lawyer'],
   'review-cases': ['general_manager', 'assistant_lawyer'],
+  // دليل الخبراء: أداة عمل على القضايا زي قيد الاطلاع — للمدير العام والمساعد.
+  experts: ['general_manager', 'assistant_lawyer'],
 } as Record<ModuleKey, UserRole[]>;
 
 /** Modules that expose money or client financial accounts. */

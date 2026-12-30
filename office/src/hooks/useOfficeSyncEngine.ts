@@ -18,6 +18,7 @@ import {
   Session,
   CaseItem,
   ReviewCaseItem,
+  Expert,
   ExecutionItem,
   BorrowItem,
   NoteItem,
@@ -65,6 +66,7 @@ import {
   normalizeAudioNoteRecord,
   normalizeFieldExpenseRecord,
   normalizeReviewCaseRecord,
+  normalizeExpertRecord,
   sortByUpdatedDesc,
   sortSessionsByDateDesc,
   mergeSortedLists,
@@ -223,6 +225,7 @@ interface UseOfficeSyncEngineOptions {
   notesRef: React.MutableRefObject<NoteItem[]>;
   audioNotesRef?: React.MutableRefObject<AudioNoteItem[]>;
   reviewCasesRef: React.MutableRefObject<ReviewCaseItem[]>;
+  expertsRef?: React.MutableRefObject<Expert[]>;
   financeRef: React.MutableRefObject<FinanceTransaction[]>;
   phoneDocumentsRef?: React.MutableRefObject<DocumentItem[]>;
   scannedCaseDocumentsRef?: React.MutableRefObject<DocumentItem[]>;
@@ -234,6 +237,7 @@ interface UseOfficeSyncEngineOptions {
   setNotes: React.Dispatch<React.SetStateAction<NoteItem[]>>;
   setAudioNotes?: React.Dispatch<React.SetStateAction<AudioNoteItem[]>>;
   setReviewCases: React.Dispatch<React.SetStateAction<ReviewCaseItem[]>>;
+  setExperts?: React.Dispatch<React.SetStateAction<Expert[]>>;
   setFinanceTransactions: React.Dispatch<React.SetStateAction<FinanceTransaction[]>>;
   setPhoneDocuments?: React.Dispatch<React.SetStateAction<DocumentItem[]>>;
   setScannedCaseDocuments?: React.Dispatch<React.SetStateAction<DocumentItem[]>>;
@@ -303,6 +307,7 @@ export function useOfficeSyncEngine({
   notesRef,
   audioNotesRef,
   reviewCasesRef,
+  expertsRef,
   financeRef,
   phoneDocumentsRef,
   scannedCaseDocumentsRef,
@@ -314,6 +319,7 @@ export function useOfficeSyncEngine({
   setNotes,
   setAudioNotes,
   setReviewCases,
+  setExperts,
   setFinanceTransactions,
   setPhoneDocuments,
   setScannedCaseDocuments,
@@ -413,7 +419,7 @@ export function useOfficeSyncEngine({
     const pendingRows = readPendingRows();
     const pendingSnapshot = new Map<string, any>();
     if (pendingRows.size > 0) {
-      for (const ref of [casesRef, clientsRef, sessionsRef, executionsRef, borrowingsRef, notesRef, financeRef, reviewCasesRef]) {
+      for (const ref of [casesRef, clientsRef, sessionsRef, executionsRef, borrowingsRef, notesRef, financeRef, reviewCasesRef, ...(expertsRef ? [expertsRef] : [])]) {
         for (const row of (ref?.current as any[]) || []) {
           if (row && pendingRows.has(String(row.id))) pendingSnapshot.set(String(row.id), row);
         }
@@ -480,6 +486,7 @@ export function useOfficeSyncEngine({
       collectFlagDeletes(d.notes || d.notebook_notes || d.notebookNotes, 'note');
       collectFlagDeletes(d.audio_notes || d.audioNotes, 'audio_note');
       collectFlagDeletes(d.reviewCases || d.review_cases, 'review_case');
+      collectFlagDeletes(d.experts, 'expert');
       collectFlagDeletes(d.expenses || d.financeTransactions || d.field_expenses || d.fieldExpenses, 'finance');
 
       collectDeletedArrays(d.deleted_cases || d.deletedCases, 'case');
@@ -675,6 +682,17 @@ export function useOfficeSyncEngine({
         reviewCasesRef.current = nextReviewCases;
         setReviewCases(nextReviewCases);
         writeOfficeCache('pro_review_cases', nextReviewCases);
+
+        if (expertsRef && setExperts) {
+          const nextExperts = sortByUpdatedDesc(
+            filterAllowed(Array.isArray(d.experts) ? d.experts : [], 'expert')
+              .map((raw) => normalizeExpertRecord(raw))
+              .filter((x): x is Expert => Boolean(x))
+          );
+          expertsRef.current = nextExperts;
+          setExperts(nextExperts);
+          writeOfficeCache('pro_experts', nextExperts);
+        }
 
         const rawRestoredFinance = Array.isArray(d.financeTransactions)
           ? d.financeTransactions
@@ -961,6 +979,26 @@ export function useOfficeSyncEngine({
         }
       }
 
+      // دليل الخبراء: نفس مسار قيد الاطلاع — المكتب هو السلطة، والصف اللي
+      // على الجهاز ولسه مستني اعتماد مايتغطّاش.
+      const incomingExpertsRaw = Array.isArray(d.experts)
+        ? filterAllowed(d.experts, 'expert')
+            .map((raw) => normalizeExpertRecord(raw))
+            .filter((x): x is Expert => Boolean(x))
+        : undefined;
+      if ((incomingExpertsRaw && incomingExpertsRaw.length > 0) || tombRes.addedOrUpdatedCount > 0) {
+        if (expertsRef && setExperts) {
+          const prevLen = expertsRef.current.length;
+          const resExperts = mergeWithOptimisticLocking(expertsRef.current, incomingExpertsRaw, 'expert');
+          if (resExperts.hasChanges) {
+            expertsRef.current = resExperts.merged;
+            setExperts(resExperts.merged);
+            writeOfficeCache('pro_experts', resExperts.merged);
+            changedCount += Math.max(1, Math.abs(resExperts.merged.length - prevLen));
+          }
+        }
+      }
+
       // مصروفات الميدان تفضل اتجاه واحد: من الجهاز للمكتب.
       //
       // العيب اللي اتصلح هنا: صفوف مالية المكتب كانت بتوصل التليفون في نفس
@@ -1113,7 +1151,7 @@ export function useOfficeSyncEngine({
       // الصفوف اللي المكتب رفضها: قيمة المكتب هي الصح، بنستبدلها في أول سحب.
       if (forcedOfficeIdsRef.current.size > 0) {
         const incomingById = new Map<string, any>();
-        for (const list of [d.cases, d.clients, d.sessions, d.hearings, d.reviewCases]) {
+        for (const list of [d.cases, d.clients, d.sessions, d.hearings, d.reviewCases, d.experts]) {
           if (!Array.isArray(list)) continue;
           for (const row of list) if (row && row.id) incomingById.set(String(row.id), row);
         }
@@ -1138,6 +1176,7 @@ export function useOfficeSyncEngine({
           }
         };
         applyForced(reviewCasesRef, setReviewCases, 'pro_review_cases');
+        if (expertsRef && setExperts) applyForced(expertsRef, setExperts, 'pro_experts');
         applyForced(sessionsRef, setSessions, 'pro_sessions');
         applyForced(clientsRef, setClients, 'pro_clients');
         applyForced(casesRef, setCases, 'pro_cases');
@@ -1209,6 +1248,7 @@ export function useOfficeSyncEngine({
       fieldExpenses?: any[];
       field_expenses?: any[];
       reviewCases?: any[];
+      experts?: any[];
       financeTransactions?: FinanceTransaction[];
       settings?: any;
       deletedIds?: Record<string, any>;
@@ -1228,6 +1268,7 @@ export function useOfficeSyncEngine({
           notes: notesRef.current,
           audioNotes: audioNotesRef?.current || [],
           reviewCases: reviewCasesRef.current,
+          experts: expertsRef?.current || [],
           financeTransactions: financeRef.current,
           applicationSettings: rendererSettingsRef.current,
           deletedIds: getLocalTombstones(),
@@ -1243,6 +1284,7 @@ export function useOfficeSyncEngine({
       desktopStorageHydratedRef,
       executionsRef,
       financeRef,
+      expertsRef,
       ingestIncomingOfficeData,
       notesRef,
       rendererSettingsRef,
@@ -1278,6 +1320,7 @@ export function useOfficeSyncEngine({
         return { ...doc, compressed_base64: '', compressedBase64: '' };
       });
       const nextReviewCases = override?.reviewCases ?? reviewCasesRef.current;
+      const nextExperts = override?.experts ?? expertsRef?.current ?? [];
       const nextFinance = override?.financeTransactions ?? financeRef.current;
       const tombstones = getLocalTombstones();
       const syncableTombstones = Object.fromEntries(
@@ -1300,6 +1343,7 @@ export function useOfficeSyncEngine({
       const nextNotesForPush = pushable('notes', nextNotes as any[]) as any[];
       const nextAudioNotesForPush = pushable('audioNotes', nextAudioNotes as any[]) as any[];
       const nextReviewCasesForPush = pushable('reviewCases', nextReviewCases as any[]) as any[];
+      const nextExpertsForPush = pushable('experts', nextExperts as any[]) as any[];
 
       const electronApi = typeof window !== 'undefined' ? (window as any).hostApi : null;
       if (electronApi?.saveAllData && desktopStorageHydratedRef.current) {
@@ -1315,6 +1359,7 @@ export function useOfficeSyncEngine({
             notes: nextNotes,
             audioNotes: nextAudioNotes,
             reviewCases: nextReviewCases,
+            experts: nextExperts,
             applicationSettings: rendererSettingsRef.current,
             deletedIds: tombstones,
           });
@@ -1380,6 +1425,7 @@ export function useOfficeSyncEngine({
               audioNotes: nextAudioNotesForPush,
               audio_notes: nextAudioNotesForPush,
               reviewCases: nextReviewCasesForPush,
+              experts: nextExpertsForPush,
               ...(financeForPush.length ? { financeTransactions: financeForPush } : {}),
               deletedIds: syncableTombstones,
               updated_at: nowIso,
@@ -1569,6 +1615,7 @@ export function useOfficeSyncEngine({
       desktopStorageHydratedRef,
       executionsRef,
       financeRef,
+      expertsRef,
       notesRef,
       rendererSettingsRef,
       reviewCasesRef,
@@ -1602,6 +1649,7 @@ export function useOfficeSyncEngine({
       notes: notesRef.current,
       audioNotes: audioNotesRef?.current || [],
       reviewCases: reviewCasesRef.current,
+      experts: expertsRef?.current || [],
       applicationSettings: fullSettings,
       deletedIds: getLocalTombstones(),
     });
@@ -1613,6 +1661,7 @@ export function useOfficeSyncEngine({
     collectSyncedDocsForSnapshot,
     executionsRef,
     financeRef,
+    expertsRef,
     notesRef,
     rendererSettingsRef,
     reviewCasesRef,
