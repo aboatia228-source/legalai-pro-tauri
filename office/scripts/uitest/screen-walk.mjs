@@ -51,7 +51,8 @@ const browser = await chromium.launch();
 
 // الأزرار اللي بنضغطها: فتح/إضافة. مش بنضغط حفظ ولا حذف ولا تأكيد — المشي
 // بيثبت إن الشاشة بتفتح وبتبني من غير أخطاء، مش بيعمل بيانات.
-const CTA = /(جديد|إضافة|أضف)/;
+// الزر الأساسي: لازم يبدأ بكلمة إضافة/جديد — مش أي بطاقة فيها كلمة «جديد»
+const CTA = /^(\+\s*)?(جديد|إضافة|أضف|خبير جديد|تسجيل إعلان|موكل جديد|قضية جديدة|جلسة جديدة)/;
 const NEVER = /(حذف|مسح|تأكيد|إلغاء|خروج|حفظ|موافق|دفع|طباعة|استرجاع|تحديث)/;
 
 const failures = [];
@@ -67,7 +68,22 @@ async function record(page, tag, screen, pressed, before, rejectionsSeen) {
   return newErrors.length + newRejections.length;
 }
 
-async function pressCta(page) {
+async function dialogCount(page) {
+  return page.evaluate(() => document.querySelectorAll('[role="dialog"], .modal, .sheet').length).catch(() => 0);
+}
+
+async function closeDialogs(page, baseline) {
+  for (let i = 0; i < 3; i++) {
+    if (await dialogCount(page) <= baseline) return true;
+    const x = page.locator('[role="dialog"] button[aria-label="إغلاق"], [role="dialog"] button').filter({ hasText: /^(إلغاء|إغلاق|رجوع|تم)$/ }).first();
+    if (await x.count().catch(() => 0)) await x.click({ timeout: 2000 }).catch(() => {});
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(250);
+  }
+  return (await dialogCount(page)) <= baseline;
+}
+
+async function pressCta(page, baseline) {
   const buttons = page.locator('#app-main button');
   const count = await buttons.count().catch(() => 0);
   for (let i = 0; i < count && i < 40; i++) {
@@ -78,10 +94,8 @@ async function pressCta(page) {
     if (!(await btn.isVisible().catch(() => false))) continue;
     await btn.click({ timeout: 2500 }).catch(() => {});
     await page.waitForTimeout(450);
-    const close = page.locator('#app-main button, [role="dialog"] button').filter({ hasText: /^(إلغاء|إغلاق|رجوع|تم)$/ }).first();
-    if (await close.count().catch(() => 0)) await close.click({ timeout: 2000 }).catch(() => {});
-    await page.keyboard.press('Escape').catch(() => {});
-    await page.waitForTimeout(250);
+    const closed = await closeDialogs(page, baseline);
+    if (!closed) return `${text} (نافذة ما اتقفلتش)`;
     return text;
   }
   return '-';
@@ -143,6 +157,8 @@ async function walk({ width, height, tag, mobile }) {
   }
   for (const label of drawerLabels) {
     if (bar.includes(label) || label === 'المزيد') continue;
+    await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.waitForTimeout(1600);
     const before = errors.length;
     await moreBtn.click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(500);
@@ -155,7 +171,8 @@ async function walk({ width, height, tag, mobile }) {
     }
     await item.click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(700);
-    const pressed = await pressCta(page);
+    const baseline = await dialogCount(page);
+    const pressed = await pressCta(page, baseline);
     const bad = await record(page, tag, label, pressed, before, seen);
     results.push(`${label}:${bad ? '✗' : '✓'}`);
     console.log(`   ${tag} ${label} [${pressed}] ${bad ? '✗' : '✓'}`);
@@ -163,10 +180,13 @@ async function walk({ width, height, tag, mobile }) {
 
   // الشاشات اللي في الشريط
   for (const label of bar) {
+    await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.waitForTimeout(1600);
     const before = errors.length;
     await page.locator('.app-bottombar__item').filter({ hasText: new RegExp('^' + label + '$') }).first().click({ timeout: 6000 }).catch(() => {});
     await page.waitForTimeout(700);
-    const pressed = await pressCta(page);
+    const baseline = await dialogCount(page);
+    const pressed = await pressCta(page, baseline);
     const bad = await record(page, tag, label, pressed, before, seen);
     results.push(`${label}:${bad ? '✗' : '✓'}`);
     console.log(`   ${tag} ${label} [${pressed}] ${bad ? '✗' : '✓'}`);
