@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, RefreshCw, ClipboardCheck, WifiOff, ShieldAlert, Link2Off, Inbox } from 'lucide-react';
+import { X, Check, RefreshCw, ClipboardCheck, WifiOff, ShieldAlert, Link2Off, Inbox } from 'lucide-react';
 import { SwipeToConfirm } from './ui/SwipeToConfirm';
 import { isDemoMode } from '../demo/demoMode';
 import { formatDateTime } from '../lib/format';
@@ -250,6 +250,44 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void; p
   }, [maySee]);
   React.useEffect(load, [load]);
 
+  // اعتماد الكل: بيعتمد كل بند له مرشّح واحد بس — البند اللي فيه أكتر من جهاز
+  // محتاج اختيار المدير، فما بيتعمدش بالجملة عشان ما نختارش عنه.
+  const [confirmAll, setConfirmAll] = React.useState(false);
+  const [bulkBusy, setBulkBusy] = React.useState(false);
+  const bulkApprovable = items.filter((item) => (Array.isArray(item.candidates) ? item.candidates : []).length === 1);
+  const approveAll = async () => {
+    setBulkBusy(true);
+    let ok = 0;
+    let failed = 0;
+    try {
+      for (const item of bulkApprovable) {
+        const deviceId = (Array.isArray(item.candidates) ? item.candidates : [])[0]?.deviceId;
+        try {
+          const res = await fetch('/api/sync/reviews/decide', {
+            method: 'POST',
+            headers: approvalHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ collection: item.collection, id: item.id, approveDeviceId: deviceId }),
+          });
+          const json = await res.json().catch(() => null);
+          if (res.ok && json?.success === true) ok += 1;
+          else failed += 1;
+        } catch {
+          failed += 1;
+        }
+      }
+      notifyApprovalsChanged();
+      onNotify?.(
+        failed
+          ? `اتعمد ${ok} تعديل، و${failed} مااتعمدوش — جرّب تاني`
+          : `اتعمد ${ok} تعديل وبقوا هم المعتمدين`
+      );
+      await load();
+    } finally {
+      setBulkBusy(false);
+      setConfirmAll(false);
+    }
+  };
+
   const decide = async (item: ReviewItem, body: Record<string, unknown>) => {
     if (DEMO_BUILD && isDemoMode()) {
       // وضع العرض: القرار بيتطبق على القائمة المحلية عشان الشاشة تتصرّف زي الحقيقية.
@@ -294,6 +332,27 @@ export const ApprovalListTab: React.FC<{ onNotify?: (message: string) => void; p
             {items.length}
           </span>
         </h2>
+        {bulkApprovable.length > 1 && (
+          <button
+            type="button"
+            data-approval-approve-all="1"
+            disabled={bulkBusy || status !== 'ok'}
+            onClick={() => (confirmAll ? void approveAll() : setConfirmAll(true))}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 disabled:opacity-60 ${
+              confirmAll
+                ? 'bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-100'
+                : 'bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-200'
+            }`}
+            title={confirmAll ? 'اضغط تاني للتأكيد' : `يعتمد ${bulkApprovable.length} بند لهم مرشّح واحد`}
+          >
+            <Check className="w-3.5 h-3.5" />
+            {bulkBusy
+              ? 'بيعتمد…'
+              : confirmAll
+                ? `تأكيد اعتماد ${bulkApprovable.length} تعديل`
+                : `اعتماد الكل (${bulkApprovable.length})`}
+          </button>
+        )}
         <button
           type="button"
           onClick={load}
