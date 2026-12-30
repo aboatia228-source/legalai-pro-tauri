@@ -35,6 +35,7 @@ import {
   sortSessionsByDateDesc,
 } from './src/utils/syncNormalizer';
 import { entityAliasesOf } from './src/utils/syncEntityAliases';
+import { weekStartOf } from './src/lib/fieldWeek';
 import {
   createAccessController,
   createStoreRoleDirectory,
@@ -3923,6 +3924,38 @@ async function startServer() {
 
 
   // API Route: Get / Pull Synced Office Data (for Mobile & Desktop)
+  /**
+   * علامة المسحة الأسبوعية للمصروف الميداني: بداية الأسبوع (السبت) المحسوبة
+   * من ساعة جهاز المكتب. المكتب هو الكاتب الوحيد، والأجهزة بتقراها بس.
+   *
+   * الصفوف نفسها ما بتتمسحش: المسحة بتخفي اللي قبل بداية الأسبوع من قايمة
+   * المصروفات الميدانية، والفلوس تفضل محسوبة في مالية المكتب والخزنة.
+   */
+  function advanceFieldSweep(store: any): { weekStart: string; at: string; by: string; swept: number } | null {
+    if (!store || typeof store !== 'object') return null;
+    const now = new Date();
+    const weekStart = weekStartOf(now);
+    const current = store.fieldSweep && typeof store.fieldSweep === 'object' ? store.fieldSweep : null;
+    if (current && String(current.weekStart || '') >= weekStart) {
+      return {
+        weekStart: String(current.weekStart),
+        at: String(current.at || ''),
+        by: String(current.by || 'office'),
+        swept: Number(current.swept || 0),
+      };
+    }
+    const rows: any[] = Array.isArray(store.financeTransactions) ? store.financeTransactions : [];
+    const swept = rows.filter(
+      (r) => String(r?.scope || '').toLowerCase() === 'field' && String(r?.date || '') !== '' && String(r.date) < weekStart
+    ).length;
+    const next = { weekStart, at: now.toISOString(), by: 'office', swept };
+    store.fieldSweep = next;
+    store.updated_at = now.toISOString();
+    try { persistOfficeDbStoreSync(); } catch { /* الحفظ بيقول فشله لوحده */ }
+    console.log('[field-sweep] advanced', JSON.stringify(next));
+    return next;
+  }
+
   app.get('/api/sync', async (req, res) => {
     const callerAuth = checkSyncCallerAuth(req);
     // مفيش توكن خالص: لازم تكون واجهة المكتب نفسها (سر محلي/كوكي)، وإلا رفض مسمّى.
@@ -4202,6 +4235,7 @@ async function startServer() {
             deleted_field_expenses: deletedFieldExpensesForOffice,
           }
         : { fieldExpenses: [], deleted_field_expenses: deletedFieldExpensesForOffice }),
+      fieldSweep: advanceFieldSweep(store),
       experts: expertsList,
       reviewCases: reviewCasesForReader,
       ...(readerSeesFinance ? { financeTransactions: officeFinanceForReader } : {}),
