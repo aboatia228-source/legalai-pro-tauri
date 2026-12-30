@@ -46,12 +46,14 @@ async function shoot({ width, height, tag, mobile }) {
   await addBtn.click({ timeout: 8000 }).catch(() => {});
   await p.waitForTimeout(600);
 
-  const dialog = p.locator('div').filter({ has: p.locator('text=حفظ الخبير') }).last();
-  const inputs = dialog.locator('input');
-  await inputs.nth(0).fill('د. أحمد عبد الرحمن').catch(() => {});
-  await inputs.nth(1).fill('محاسبة وخبرة مالية').catch(() => {});
-  await inputs.nth(2).fill('01003341936').catch(() => {});
-  await inputs.nth(3).fill('محكمة استئناف أسيوط').catch(() => {});
+  // الفورم لوحة جوه الصفحة، مش نافذة منفصلة: الحقول بتتحدد بالليبل بتاعها.
+  // المحدّد القديم (div فيه «حفظ الخبير» ثم .last()) كان بيلقط صف الأزرار —
+  // صفر حقول — فكل fill كان بيستنى ٣٠ ثانية والسكربت يموت على المهلة.
+  const field = (label) => p.locator('label').filter({ hasText: label }).locator('input').first();
+  await field('الاسم').fill('د. أحمد عبد الرحمن', { timeout: 4000 }).catch(() => {});
+  await field('التخصص').fill('محاسبة وخبرة مالية', { timeout: 4000 }).catch(() => {});
+  await field('التليفون').fill('01003341936', { timeout: 4000 }).catch(() => {});
+  await field('المحكمة').fill('محكمة استئناف أسيوط', { timeout: 4000 }).catch(() => {});
   await p.waitForTimeout(400);
   await p.screenshot({ path: `${OUT}/x-${tag}-form.png` });
 
