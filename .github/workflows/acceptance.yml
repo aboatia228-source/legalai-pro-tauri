@@ -72,6 +72,11 @@ jobs:
       - name: تعارض جهاز واحد بنسخة أقدم
         run: node scripts/uitest/older-version-single-device.mjs
 
+      # جهاز عميل والمكتب مش واصل: الشل بيفتح بالبيانات المحلية، وشريط
+      # «المكتب مش واصل» اتشال بقرار محمد 30 ديسمبر — الحالة على زرار الاتصال بس.
+      - name: جهاز عميل بلا مكتب — فتح محلي بلا شريط
+        run: node scripts/uitest/offline-client-boot.mjs
+
       - name: حذف المكتب ووصوله للتليفون
         run: node scripts/uitest/delete-roundtrip-e2e.mjs
 
