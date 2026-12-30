@@ -15,6 +15,7 @@ import { RequestsWorkspace } from './RequestsWorkspace';
 import { AiNotConfiguredCard } from './AiNotConfiguredCard';
 import { CaseIntelligenceAnalyzer } from './CaseIntelligenceAnalyzer';
 import { LegalDeadlinesResearcher } from './LegalDeadlinesResearcher';
+import { DeadlineEnginePanel } from './DeadlineEnginePanel';
 
 type JudicialWorkspaceMode = 'studio' | 'analyzer' | 'deadlines' | 'requests';
 
@@ -224,18 +225,21 @@ export const AIAssistantTab: React.FC<Props> = ({
       )}
 
       {workspaceMode === 'deadlines' && (
-        <LegalDeadlinesResearcher
-          cases={cases}
-          clients={clients}
-          sessions={sessions}
-          executions={executions}
-          notes={notes}
-          documents={documents}
-          onAddNotice={onAddNotice}
-          onAddSession={onAddSession}
-          onAddNote={onAddNote}
-          onNotify={onNotify}
-        />
+        <div className="flex flex-col gap-3">
+          <DeadlineEnginePanel cases={cases} onAddNotice={onAddNotice} onAddSession={onAddSession} onNotify={onNotify} />
+          <LegalDeadlinesResearcher
+            cases={cases}
+            clients={clients}
+            sessions={sessions}
+            executions={executions}
+            notes={notes}
+            documents={documents}
+            onAddNotice={onAddNotice}
+            onAddSession={onAddSession}
+            onAddNote={onAddNote}
+            onNotify={onNotify}
+          />
+        </div>
       )}
     </div>
   );
