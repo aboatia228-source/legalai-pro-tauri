@@ -21,19 +21,19 @@ async function shoot({ width, height, tag, mobile }) {
   await p.waitForTimeout(5000);
 
   // القائمة الجانبية على الديسكتوب، وشريط «المزيد» على التليفون.
-  const nav = p.locator('aside button, nav button, .app-bottombar button').filter({ hasText: /الخبراء/ }).first();
+  const nav = p.locator('aside button, nav button, .app-bottombar button').filter({ hasText: /الخبراء/ , exact: false }).first();
   if (await nav.count()) {
     await nav.click({ timeout: 8000 }).catch(() => {});
   } else {
-    const more = p.locator('.app-bottombar button').filter({ hasText: /المزيد/ }).first();
+    const more = p.locator('.app-bottombar button').filter({ hasText: /المزيد/ , exact: false }).first();
     if (await more.count()) await more.click({ timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(700);
-    const item = p.locator('.more-groups button, [role="dialog"] button').filter({ hasText: /الخبراء/ }).first();
+    const item = p.locator('.more-groups button, [role="dialog"] button').filter({ hasText: /الخبراء/ , exact: false }).first();
     if (await item.count()) await item.click({ timeout: 8000 }).catch(() => {});
   }
   await p.waitForTimeout(2000);
 
-  const addBtn = p.locator('button').filter({ hasText: /خبير جديد/ }).first();
+  const addBtn = p.locator('button').filter({ hasText: /خبير جديد/ , exact: false }).first();
   const found = await addBtn.count();
   console.log(tag, 'expertsTabFound', found);
   if (!found) {
@@ -49,7 +49,7 @@ async function shoot({ width, height, tag, mobile }) {
   // الفورم لوحة جوه الصفحة، مش نافذة منفصلة: الحقول بتتحدد بالليبل بتاعها.
   // المحدّد القديم (div فيه «حفظ الخبير» ثم .last()) كان بيلقط صف الأزرار —
   // صفر حقول — فكل fill كان بيستنى 30 ثانية والسكربت يموت على المهلة.
-  const field = (label) => p.locator('label').filter({ hasText: label }).locator('input').first();
+  const field = (label) => p.locator('label').filter({ hasText: label , exact: false }).locator('input').first();
   await field('الاسم').fill('د. أحمد عبد الرحمن', { timeout: 4000 }).catch(() => {});
   await field('التخصص').fill('محاسبة وخبرة مالية', { timeout: 4000 }).catch(() => {});
   await field('التليفون').fill('01003341936', { timeout: 4000 }).catch(() => {});
@@ -57,7 +57,7 @@ async function shoot({ width, height, tag, mobile }) {
   await p.waitForTimeout(400);
   await p.screenshot({ path: `${OUT}/x-${tag}-form.png` });
 
-  await p.locator('button').filter({ hasText: /حفظ الخبير/ }).first().click({ timeout: 8000 }).catch(() => {});
+  await p.locator('button').filter({ hasText: /حفظ الخبير/ , exact: false }).first().click({ timeout: 8000 }).catch(() => {});
   await p.waitForTimeout(1500);
 
   const rows = await p.locator('table tbody tr, [role="row"]').count().catch(() => 0);
@@ -69,13 +69,13 @@ async function shoot({ width, height, tag, mobile }) {
   // إعادة تحميل: هل الخبير فضل في المخزن المحلي؟
   await p.reload({ waitUntil: 'domcontentloaded' });
   await p.waitForTimeout(5000);
-  const nav2 = p.locator('aside button, nav button, .app-bottombar button').filter({ hasText: /الخبراء/ }).first();
+  const nav2 = p.locator('aside button, nav button, .app-bottombar button').filter({ hasText: /الخبراء/ , exact: false }).first();
   if (await nav2.count()) await nav2.click({ timeout: 8000 }).catch(() => {});
   else {
-    const more = p.locator('.app-bottombar button').filter({ hasText: /المزيد/ }).first();
+    const more = p.locator('.app-bottombar button').filter({ hasText: /المزيد/ , exact: false }).first();
     if (await more.count()) await more.click({ timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(700);
-    const item = p.locator('.more-groups button, [role="dialog"] button').filter({ hasText: /الخبراء/ }).first();
+    const item = p.locator('.more-groups button, [role="dialog"] button').filter({ hasText: /الخبراء/ , exact: false }).first();
     if (await item.count()) await item.click({ timeout: 8000 }).catch(() => {});
   }
   await p.waitForTimeout(2000);

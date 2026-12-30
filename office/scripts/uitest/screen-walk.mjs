@@ -75,7 +75,7 @@ async function dialogCount(page) {
 async function closeDialogs(page, baseline) {
   for (let i = 0; i < 3; i++) {
     if (await dialogCount(page) <= baseline) return true;
-    const x = page.locator('[role="dialog"] button[aria-label="إغلاق"], [role="dialog"] button').filter({ hasText: /^(إلغاء|إغلاق|رجوع|تم)$/ }).first();
+    const x = page.locator('[role="dialog"] button[aria-label="إغلاق"], [role="dialog"] button').filter({ hasText: /^(إلغاء|إغلاق|رجوع|تم)$/ , exact: true }).first();
     if (await x.count().catch(() => 0)) await x.click({ timeout: 2000 }).catch(() => {});
     await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(250);
@@ -137,11 +137,11 @@ async function walk({ width, height, tag, mobile }) {
   // الشاشات اللي جوه «المزيد» — نقفل أي نافذة سايبة الأول، وإلا النقرة بتتحجز
   for (let i = 0; i < 2; i++) {
     await page.keyboard.press('Escape').catch(() => {});
-    const closeBtn = page.locator('[role="dialog"] button').filter({ hasText: /^(إلغاء|إغلاق)$/ }).first();
+    const closeBtn = page.locator('[role="dialog"] button').filter({ hasText: /^(إلغاء|إغلاق)$/ , exact: true }).first();
     if (await closeBtn.count().catch(() => 0)) await closeBtn.click({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(250);
   }
-  const moreBtn = page.locator('.app-bottombar__item').filter({ hasText: /^المزيد$/ }).first();
+  const moreBtn = page.locator('.app-bottombar__item').filter({ hasText: /^المزيد$/ , exact: true }).first();
   let drawerLabels = [];
   if (await moreBtn.count().catch(() => 0)) {
     for (let attempt = 0; attempt < 3 && !drawerLabels.length; attempt++) {
@@ -162,7 +162,7 @@ async function walk({ width, height, tag, mobile }) {
     const before = errors.length;
     await moreBtn.click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(500);
-    const item = page.locator('.more-groups button, [role="dialog"] button').filter({ hasText: new RegExp('^' + label + '$') }).first();
+    const item = page.locator('.more-groups button, [role="dialog"] button').filter({ hasText: new RegExp('^' + label + '$') , exact: true }).first();
     if (!(await item.count().catch(() => 0))) {
       await page.keyboard.press('Escape').catch(() => {});
       failures.push(`${tag} ${label}: مش موجود في «المزيد» بعد ما اتقري`);
@@ -183,7 +183,7 @@ async function walk({ width, height, tag, mobile }) {
     await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
     await page.waitForTimeout(1600);
     const before = errors.length;
-    await page.locator('.app-bottombar__item').filter({ hasText: new RegExp('^' + label + '$') }).first().click({ timeout: 6000 }).catch(() => {});
+    await page.locator('.app-bottombar__item').filter({ hasText: new RegExp('^' + label + '$') , exact: true }).first().click({ timeout: 6000 }).catch(() => {});
     await page.waitForTimeout(700);
     const baseline = await dialogCount(page);
     const pressed = await pressCta(page, baseline);

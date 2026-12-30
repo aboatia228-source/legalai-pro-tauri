@@ -10,11 +10,11 @@ async function shoot({ width, height, tag, mobile }) {
   await p.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
   await p.waitForTimeout(5000);
   // تبويب الذكاء القضائي
-  const tab = p.locator('aside button, nav button, .app-bottombar button').filter({ hasText: /الذكاء القضائي/ }).first();
+  const tab = p.locator('aside button, nav button, .app-bottombar button').filter({ hasText: /الذكاء القضائي/ , exact: false }).first();
   if (await tab.count()) await tab.click({ timeout: 8000 }).catch(() => {});
   await p.waitForTimeout(2500);
   // تبويب «المواعيد والسوابق والإجراءات» جوه تبويب الذكاء القضائي
-  const mode = p.locator('button').filter({ hasText: /المواعيد والسوابق/ }).first();
+  const mode = p.locator('button').filter({ hasText: /المواعيد والسوابق/ , exact: false }).first();
   if (await mode.count()) await mode.click({ timeout: 8000 }).catch(() => {});
   await p.waitForTimeout(2000);
 
@@ -24,7 +24,7 @@ async function shoot({ width, height, tag, mobile }) {
   if (!visible) { await p.screenshot({ path: `${OUT}/h-${tag}-missing.png` }); await ctx.close(); return; }
 
   // مثال حقيقي: حكم حضوري صادر 2026-11-10، إعلان 2026-11-20
-  const card = p.locator('div.app-card').filter({ hasText: 'حاسبة المواعيد الإجرائية' }).first();
+  const card = p.locator('div.app-card').filter({ hasText: 'حاسبة المواعيد الإجرائية' , exact: false }).first();
   await card.locator('select').first().selectOption({ index: 0 }).catch(() => {});
   const kindSelect = card.locator('select').nth(await card.locator('select').count() > 1 ? 1 : 0);
   await kindSelect.selectOption('in_present').catch(async () => { await card.locator('select').last().selectOption('in_present').catch(() => {}); });
