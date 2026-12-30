@@ -223,7 +223,7 @@ function finish(
   // بيخلّي المحامي يقدّم بدري، وميعاد متأخر بيخلّيه يفوت — فبناخد الأقدم لحد
   // ما يتقال غير كده. لما يجاوب، التغيير سطر واحد: RECESS_MOVES_URGENT = true.
   const RECESS_MOVES_URGENT = false;
-  const urgentFamily = rule.urgency === 'urgent' || rule.id === 'appeal_urgent';
+  const urgentFamily = facts.urgency === 'urgent' || rule.id === 'appeal_urgent';
   const recessApplies = RECESS_MOVES_URGENT || !urgentFamily;
 
   if (recessApplies && isInsideRecess(last)) {
