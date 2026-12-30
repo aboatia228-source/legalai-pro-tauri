@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { entityAliasesOf } from '../utils/syncEntityAliases';
 import { wipeDeviceStorage } from '../auth/syncScope';
 import { applyOfficeFieldSweep, dropLocallyPurged, readFieldSweepWeek } from '../lib/fieldExpenseRetention';
+import { setAdoptedHolidayYears } from '../lib/deadlines/calendar';
 import { isNewerWeek } from '../lib/fieldWeek';
 import { formatTime } from '../lib/format';
 import { bootLog } from '../lib/bootLog';
@@ -1064,6 +1065,12 @@ export function useOfficeSyncEngine({
       // علامة المسحة من المكتب: لو بداية أسبوع أحدث من اللي عندنا، بنمسح
       // المصروف الميداني المؤكد اللي قبلها (شغل المكتب ما استلمهوش بيفضل)،
       // وبنسجّل اللي اتمسح عشان السحب ما يرجّعهوش.
+      // تقويم العطلات المعتمد على المكتب: الأجهزة بتقرا السنوات اللي اعتمدها
+      // المكتب وتستعملها في حساب المواعيد. الجهاز ما بيكتبش هنا خالص.
+      const incomingHolidayYears = (d as any)?.holidayCalendar?.active;
+      if (incomingHolidayYears && typeof incomingHolidayYears === 'object') {
+        setAdoptedHolidayYears(incomingHolidayYears);
+      }
       const incomingSweepWeek = String((d as any)?.fieldSweep?.weekStart || '');
       if (incomingSweepWeek && isNewerWeek(incomingSweepWeek, readFieldSweepWeek())) {
         const swept = applyOfficeFieldSweep(financeRef.current as any[], incomingSweepWeek);

@@ -36,6 +36,14 @@ import {
 } from './src/utils/syncNormalizer';
 import { entityAliasesOf } from './src/utils/syncEntityAliases';
 import { weekStartOf } from './src/lib/fieldWeek';
+import { parseOfficialHolidayHtml, parseHolidayJson } from './src/lib/deadlines/holidaySource';
+import {
+  adoptParsedYear,
+  describeChange,
+  emptyHolidayCalendarState,
+  rollbackYear,
+} from './src/lib/deadlines/holidayAdoption';
+import type { HolidayCalendarState } from './src/lib/deadlines/holidayAdoption';
 import {
   createAccessController,
   createStoreRoleDirectory,
@@ -3956,6 +3964,160 @@ async function startServer() {
     return next;
   }
 
+  /**
+   * تقويم العطلات الرسمي: المكتب بيفحص المصدر الرسمي أسبوعيًا وعند أول فتح،
+   * وبيعتمد أي سنة جديدة لوحده من غير موافقة، بيكتب في السجل اللي اتغيّر،
+   * وبيحتفظ بالنسخة اللي كانت شغالة عشان الرجوع.
+   *
+   * القاعدة اللي بتحمي المحامي: أي قراءة مش سليمة ما بتغيّرش الجدول الشغال.
+   * المصدر ورا حماية متصفح أحيانًا (صفحة تحقق)، وده بيرجع قراءة غير صالحة —
+   * بنحتفظ باللي شغال وبنكتب إن المحاولة اترفضت وليه.
+   */
+  const HOLIDAY_SOURCE_URL =
+    process.env.LEGALAI_HOLIDAY_SOURCE_URL ||
+    'https://www.presidency.eg/ar/%D9%85%D8%B5%D8%B1/%D8%A7%D9%84%D8%B9%D8%B7%D9%84%D8%A7%D8%AA-%D8%A7%D9%84%D8%B1%D8%B3%D9%85%D9%8A%D8%A9/';
+  const HOLIDAY_JSON_URL = process.env.LEGALAI_HOLIDAY_JSON_URL || '';
+  const HOLIDAY_CHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
+
+  function readHolidayCalendarState(store: any): HolidayCalendarState {
+    const raw = store && typeof store === 'object' ? store.holidayCalendar : null;
+    if (!raw || typeof raw !== 'object') return emptyHolidayCalendarState();
+    return {
+      active: raw.active && typeof raw.active === 'object' ? raw.active : {},
+      previous: raw.previous && typeof raw.previous === 'object' ? raw.previous : {},
+      log: Array.isArray(raw.log) ? raw.log : [],
+      lastCheckedAt: typeof raw.lastCheckedAt === 'string' ? raw.lastCheckedAt : undefined,
+      lastError: typeof raw.lastError === 'string' ? raw.lastError : undefined,
+    };
+  }
+
+  async function fetchWithTimeout(url: string, ms: number): Promise<string | null> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: { 'user-agent': 'LegalAI-Office/1.0 (+holiday-calendar-check)' },
+      });
+      if (!response.ok) {
+        console.log('[holidays] source answered', response.status, url);
+        return null;
+      }
+      return await response.text();
+    } catch (error: any) {
+      console.log('[holidays] fetch failed', String(error?.message || error));
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  let holidayCheckRunning = false;
+
+  /** فحص واحد: بيقرا المصدر الرسمي (أو النسخة الموثقة)، وبيعتمد لو القراءة سليمة. */
+  async function runHolidayCheck(reason: string): Promise<{ changed: boolean; entry?: any; error?: string }> {
+    if (holidayCheckRunning) return { changed: false, error: 'فحص شغال بالفعل' };
+    holidayCheckRunning = true;
+    try {
+      const store = ensureStoreInitialized() as any;
+      const state = readHolidayCalendarState(store);
+      const at = new Date().toISOString();
+
+      let parsed = null as ReturnType<typeof parseHolidayJson>;
+      let source = HOLIDAY_SOURCE_URL;
+
+      if (HOLIDAY_JSON_URL) {
+        const body = await fetchWithTimeout(HOLIDAY_JSON_URL, 6000);
+        if (body) {
+          try {
+            parsed = parseHolidayJson(JSON.parse(body));
+            source = HOLIDAY_JSON_URL;
+          } catch {
+            parsed = null;
+          }
+        }
+      }
+
+      if (!parsed) {
+        const html = await fetchWithTimeout(HOLIDAY_SOURCE_URL, 8000);
+        parsed = html ? parseOfficialHolidayHtml(html) : null;
+        source = HOLIDAY_SOURCE_URL;
+      }
+
+      const outcome = adoptParsedYear(state, parsed, { source, at });
+      store.holidayCalendar = outcome.state;
+      store.updated_at = at;
+      try {
+        persistOfficeDbStoreSync();
+      } catch {
+        /* الحفظ بيقول فشله لوحده */
+      }
+      console.log(`[holidays] ${reason}: ${describeChange(outcome.entry)}`);
+      return { changed: outcome.changed, entry: outcome.entry };
+    } catch (error: any) {
+      console.log('[holidays] check crashed', String(error?.message || error));
+      return { changed: false, error: String(error?.message || error) };
+    } finally {
+      holidayCheckRunning = false;
+    }
+  }
+
+  /** أول فتح + كل أسبوع. مفيش انتظار: الفحص بيمشي في الخلفية. */
+  function scheduleHolidayChecks() {
+    try {
+      const store = ensureStoreInitialized() as any;
+      const state = readHolidayCalendarState(store);
+      const last = state.lastCheckedAt ? Date.parse(state.lastCheckedAt) : 0;
+      if (!last || Date.now() - last >= HOLIDAY_CHECK_INTERVAL_MS) {
+        setTimeout(() => { void runHolidayCheck('first-open'); }, 2000).unref?.();
+      }
+    } catch {
+      /* الفحص مش سبب يمنع فتح المكتب */
+    }
+    const timer = setInterval(() => { void runHolidayCheck('weekly'); }, HOLIDAY_CHECK_INTERVAL_MS);
+    timer.unref?.();
+  }
+
+  app.get('/api/holidays', (req, res) => {
+    const store = ensureStoreInitialized() as any;
+    const state = readHolidayCalendarState(store);
+    res.json({
+      active: state.active,
+      log: (state.log || []).slice(0, 20),
+      lastCheckedAt: state.lastCheckedAt || null,
+      lastError: state.lastError || null,
+      source: HOLIDAY_SOURCE_URL,
+    });
+  });
+
+  app.post('/api/holidays/check', async (req, res) => {
+    const result = await runHolidayCheck('manual');
+    res.json({ ok: !result.error, ...result });
+  });
+
+  app.post('/api/holidays/rollback', (req, res) => {
+    const year = String(req.body?.year || '').trim();
+    if (!/^\d{4}$/.test(year)) {
+      res.status(400).json({ error: 'السنة مطلوبة بصيغة YYYY' });
+      return;
+    }
+    const store = ensureStoreInitialized() as any;
+    const state = readHolidayCalendarState(store);
+    const result = rollbackYear(state, year, new Date().toISOString());
+    if (!result.changed) {
+      res.status(409).json({ error: result.reason || 'مفيش نسخة سابقة' });
+      return;
+    }
+    store.holidayCalendar = result.state;
+    try {
+      persistOfficeDbStoreSync();
+    } catch {
+      /* ignore */
+    }
+    console.log('[holidays] rolled back', year);
+    res.json({ ok: true, active: result.state.active[year] || null });
+  });
+
   app.get('/api/sync', async (req, res) => {
     const callerAuth = checkSyncCallerAuth(req);
     // مفيش توكن خالص: لازم تكون واجهة المكتب نفسها (سر محلي/كوكي)، وإلا رفض مسمّى.
@@ -4236,6 +4398,17 @@ async function startServer() {
           }
         : { fieldExpenses: [], deleted_field_expenses: deletedFieldExpensesForOffice }),
       fieldSweep: advanceFieldSweep(store),
+      // تقويم العطلات المعتمد على المكتب: المكتب هو الكاتب الوحيد، والأجهزة
+      // بتقرا السنوات المعتمدة وتستعملها في حساب المواعيد.
+      holidayCalendar: (() => {
+        const calendar = readHolidayCalendarState(store);
+        return {
+          active: calendar.active,
+          log: (calendar.log || []).slice(0, 10),
+          lastCheckedAt: calendar.lastCheckedAt || null,
+          lastError: calendar.lastError || null,
+        };
+      })(),
       experts: expertsList,
       reviewCases: reviewCasesForReader,
       ...(readerSeesFinance ? { financeTransactions: officeFinanceForReader } : {}),
@@ -9719,6 +9892,10 @@ function probePortAvailable(port: number, host: string): Promise<{ free: boolean
   } else {
     console.warn(`[server] ${plan.note}`);
   }
+
+  // فحص تقويم العطلات: أول فتح + كل أسبوع، في الخلفية. مش بيوقف الهب ومش
+  // بيوقف حساب أي ميعاد لو المصدر وقع.
+  scheduleHolidayChecks();
 
   // فهرس الموسوعة كان بيتبني في نص أول طلب من المساعد: ١١٧ ميجا فكّ ضغط +
   // ٤٫١ مليون مدخل، شغل متزامن بيوقف الهب ثواني (دقايق على جهاز المكتب)

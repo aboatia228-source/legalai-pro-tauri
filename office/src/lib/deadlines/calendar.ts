@@ -6,32 +6,75 @@
  * here on purpose: their dates are announced, not calculated, and guessing them would put a wrong
  * last day in front of a lawyer. A year without its moving holidays is marked incomplete, and the
  * result says so.
+ *
+ * المصدر: صفحة العطلات الرسمية على موقع رئاسة الجمهورية. والقاعدة اللي بنمشي عليها:
+ * العطلة اللي الدولة نقلتها بتتحسب في اليوم اللي الدولة أخدته فعلًا، مش في تاريخها
+ * الاسمي. التاريخ الاسمي بنحتفظ بيه جنبها عشان الشاشة تقدر تقول الاتنين، واليوم
+ * الاسمي نفسه بيبقى يوم عمل لأن الدولة ما قعدتش فيه.
  */
 
 export interface HolidayYear {
-  /** Fixed-date holidays, MM-DD → name */
+  /** Fixed-date holidays, MM-DD → name. These are the operative days. */
   fixed: Record<string, string>;
   /** Moving holidays as announced, MM-DD → name. Empty means not loaded yet. */
   moving: Record<string, string>;
   /** True only when both lists are the office's approved table for that year */
   complete: boolean;
+  /**
+   * العطلات اللي الدولة نقلتها: اليوم اللي أخدته (المفتاح) → تاريخها الاسمي.
+   * الاتنين MM-DD. مثال 2026: '01-29': '01-25'.
+   */
+  moved?: Record<string, string>;
+  /**
+   * الأيام الاسمية اللي بقت يوم عمل لأن الدولة أخدت العطلة في يوم تاني.
+   * MM-DD → اسم المناسبة، عشان لو حد سأل «هو 25 يناير عطلة؟» الإجابة تبان.
+   */
+  movedAwayFrom?: Record<string, string>;
 }
 
 export const HOLIDAY_YEARS: Record<string, HolidayYear> = {
+  // 2026: التقويم الرسمي المنشور على صفحة رئاسة الجمهورية، يوم بيوم. الثلاث
+  // اللي الدولة نقلتهم (25 يناير و1 مايو و30 يونيو) متسجلين في يومهم اللي
+  // الدولة أخدته، والاسمي متسجل جنبهم.
   '2026': {
     fixed: {
       '01-07': 'عيد الميلاد المجيد',
-      '01-25': 'عيد الشرطة وثورة 25 يناير',
+      '01-29': 'ثورة 25 يناير وعيد الشرطة',
       '04-25': 'عيد تحرير سيناء',
-      '05-01': 'عيد العمال',
-      // 2026: العيد الرسمي اتنقل لـ2 يوليو، و30 يونيو نفسه يوم عمل (قرار محمد
-      // 30 ديسمبر بناءً على التقويم الرسمي للسنة).
+      '05-07': 'عيد العمال',
       '07-02': 'ثورة 30 يونيو',
       '07-23': 'ثورة 23 يوليو',
       '10-06': 'عيد القوات المسلحة',
     },
-    moving: {},
-    complete: false,
+    moving: {
+      // عيد الفطر: الخميس 19 مارس إلى الإثنين 23 مارس
+      '03-19': 'عيد الفطر المبارك',
+      '03-20': 'عيد الفطر المبارك',
+      '03-21': 'عيد الفطر المبارك',
+      '03-22': 'عيد الفطر المبارك',
+      '03-23': 'عيد الفطر المبارك',
+      '04-13': 'عيد شم النسيم',
+      // وقفة عيد الأضحى الثلاثاء 26 مايو، والعيد من الأربعاء 27 إلى الأحد 31 مايو
+      '05-26': 'وقفة عيد الأضحى المبارك',
+      '05-27': 'عيد الأضحى المبارك',
+      '05-28': 'عيد الأضحى المبارك',
+      '05-29': 'عيد الأضحى المبارك',
+      '05-30': 'عيد الأضحى المبارك',
+      '05-31': 'عيد الأضحى المبارك',
+      '06-18': 'رأس السنة الهجرية',
+      '08-27': 'المولد النبوي الشريف',
+    },
+    complete: true,
+    moved: {
+      '01-29': '01-25',
+      '05-07': '05-01',
+      '07-02': '06-30',
+    },
+    movedAwayFrom: {
+      '01-25': 'ثورة 25 يناير وعيد الشرطة',
+      '05-01': 'عيد العمال',
+      '06-30': 'ثورة 30 يونيو',
+    },
   },
   '2027': {
     fixed: {
@@ -47,6 +90,26 @@ export const HOLIDAY_YEARS: Record<string, HolidayYear> = {
     complete: false,
   },
 };
+
+/**
+ * السنوات اللي اتعمدت من المصدر الرسمي بعد ما البرنامج نزل. المكتب هو اللي
+ * بيقرا ويعتمد، والأجهزة بتقرا نفس الجدول من السحب. الجدول اللي في الكود
+ * بيفضل هو الأصل، وأي سنة معتمدة بتغلب نسختها المدمجة.
+ */
+let ADOPTED_YEARS: Record<string, HolidayYear> = {};
+
+export function setAdoptedHolidayYears(years: Record<string, HolidayYear> | null | undefined): void {
+  ADOPTED_YEARS = years && typeof years === 'object' ? years : {};
+}
+
+export function adoptedHolidayYears(): Record<string, HolidayYear> {
+  return ADOPTED_YEARS;
+}
+
+/** السنة الشغالة: المعتمدة لو موجودة، وإلا المدمجة. */
+export function holidayYearFor(year: number | string): HolidayYear | undefined {
+  return ADOPTED_YEARS[String(year)] || HOLIDAY_YEARS[String(year)];
+}
 
 const WEEKEND_DAYS = [5, 6]; // الجمعة والسبت
 
@@ -71,11 +134,50 @@ export function isWeekend(date: Date): boolean {
   return WEEKEND_DAYS.includes(date.getUTCDay());
 }
 
+function monthDayKey(date: Date): string {
+  return `${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
 export function holidayName(date: Date): string | null {
-  const year = HOLIDAY_YEARS[String(date.getUTCFullYear())];
+  const year = holidayYearFor(date.getUTCFullYear());
   if (!year) return null;
-  const key = `${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+  const key = monthDayKey(date);
   return year.moving[key] || year.fixed[key] || null;
+}
+
+export interface HolidayDetail {
+  name: string;
+  /** التاريخ الاسمي للمناسبة لما الدولة تكون نقلتها، وإلا مش موجود. */
+  nominal?: string;
+  /** جملة جاهزة للشاشة: العطلة اللي الدولة أخدتها والتاريخ الاسمي بتاعها. */
+  movedNote?: string;
+}
+
+/**
+ * تفصيل العطلة في اليوم ده. لما الدولة تكون نقلت العطلة، بيرجع اليوم اللي
+ * أخدته والتاريخ الاسمي مع بعض، عشان الشاشة ما تعرضش تاريخ والمحامي فاكر
+ * تاريخ تاني.
+ */
+export function holidayDetailFor(date: Date): HolidayDetail | null {
+  const name = holidayName(date);
+  if (!name) return null;
+  const year = holidayYearFor(date.getUTCFullYear());
+  const nominal = year?.moved?.[monthDayKey(date)];
+  if (!nominal) return { name };
+  return {
+    name,
+    nominal,
+    movedNote: `${name} — الدولة أخذتها في ${monthDayKey(date)} بدل ${nominal}.`,
+  };
+}
+
+/**
+ * اليوم الاسمي لمناسبة نقلتها الدولة ليوم تاني: هو يوم عمل، والاسم بيرجع
+ * عشان اللي بيسأل «هو 25 يناير عطلة؟» يلاقي إجابة، مش سكوت.
+ */
+export function movedAwayHolidayName(date: Date): string | null {
+  const year = holidayYearFor(date.getUTCFullYear());
+  return year?.movedAwayFrom?.[monthDayKey(date)] || null;
 }
 
 export function isWorkingDay(date: Date): boolean {
@@ -83,7 +185,7 @@ export function isWorkingDay(date: Date): boolean {
 }
 
 export function isHolidayTableComplete(date: Date): boolean {
-  const year = HOLIDAY_YEARS[String(date.getUTCFullYear())];
+  const year = holidayYearFor(date.getUTCFullYear());
   return Boolean(year && year.complete);
 }
 
@@ -190,7 +292,8 @@ export interface HolidayTableStatus {
 }
 
 export const HOLIDAY_TABLE_STATUS: Record<string, HolidayTableStatus> = {
-  // 2026: التقويم الرسمي صدر، والعيد الرسمي اتنقل لـ2 يوليو.
+  // 2026: التقويم الرسمي صدر كامل — الأعياد المتحركة والمنقولة كلها محمّلة
+  // من صفحة رئاسة الجمهورية، فالسنة مكتملة ومفيش تحذير بخصوصها.
   '2026': { year: '2026', loaded: true, approved: false, state: 'official' },
   // 2027: رئاسة الجمهورية ما نشرتش تقويم رسمي لسه. اللي موجود تقديرات صحفية
   // متضاربة على عيد الفطر، فالسنة مش «محمّلة بتستنى اعتماد» — هي مش صادرة.
@@ -198,11 +301,29 @@ export const HOLIDAY_TABLE_STATUS: Record<string, HolidayTableStatus> = {
 };
 
 export function holidayTableStatusFor(date: Date): HolidayTableStatus | null {
-  return HOLIDAY_TABLE_STATUS[String(date.getUTCFullYear())] || null;
+  const key = String(date.getUTCFullYear());
+  const adopted = ADOPTED_YEARS[key];
+  if (adopted) {
+    return {
+      year: key,
+      loaded: true,
+      approved: Boolean(adopted.complete),
+      state: 'official',
+    };
+  }
+  return HOLIDAY_TABLE_STATUS[key] || null;
 }
 
 export function loadedHolidayYears(): HolidayTableStatus[] {
-  return Object.keys(HOLIDAY_TABLE_STATUS)
+  const years = new Set<string>([...Object.keys(HOLIDAY_TABLE_STATUS), ...Object.keys(ADOPTED_YEARS)]);
+  return Array.from(years)
     .sort()
-    .map((year) => HOLIDAY_TABLE_STATUS[year]);
+    .map((year) => {
+      const adopted = ADOPTED_YEARS[year];
+      if (adopted) {
+        return { year, loaded: true, approved: Boolean(adopted.complete), state: 'official' as const };
+      }
+      return HOLIDAY_TABLE_STATUS[year];
+    })
+    .filter(Boolean);
 }

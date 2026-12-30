@@ -5,6 +5,7 @@ import {
   distanceDays,
   firstWorkingDayAfterRecess,
   formatArabic,
+  holidayDetailFor,
   holidayName,
   holidayTableStatusFor,
   isHolidayTableComplete,
@@ -251,6 +252,12 @@ function finish(
         kind: 'holiday',
         text: `${formatArabic(last)} ${holiday ? `— ${holiday}` : '— نهاية أسبوع'}، فيمتد الميعاد إلى أول يوم عمل بعده.`,
       });
+      // العطلة اللي الدولة نقلتها: بنقول اليوم اللي أخدته والتاريخ الاسمي مع بعض،
+      // عشان ما يبقاش في تاريخ في دماغ المحامي وتاريخ تاني في الحساب.
+      const movedHoliday = holidayDetailFor(last);
+      if (movedHoliday?.movedNote) {
+        steps.push({ kind: 'holiday', text: movedHoliday.movedNote });
+      }
       last = addDays(last, 1);
       moved = true;
     }
