@@ -98,6 +98,9 @@ export const SessionModal: React.FC<Props> = ({
 
   const caseDropdownRef = useRef<HTMLDivElement>(null);
   const clientDropdownRef = useRef<HTMLDivElement>(null);
+  // سطح النافذة اللي بيسكرول. الهوك هنا فوق أي return مشروط: حطه تحت
+  // `if (!isOpen) return null` بيغيّر ترتيب الهوكس بين الرسمتين (خطأ React 310).
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
 
   // نسخة حية من القوائم: ممنوع تكون في مصفوفة الاعتماديات.
   // لو المكوّن الأب بيعمل مصفوفة جديدة كل رسم (filter/map)، الاعتماد عليها
@@ -353,22 +356,35 @@ export const SessionModal: React.FC<Props> = ({
     });
   };
 
+  // سطح النافذة نفسه هو اللي بيسكرول (max-h-[92vh] overflow-y-auto). الرسالة
+  // بتتحط فوق، فلو المستخدم واقف عند الزرار تحت في تليفون، الضغط كان بيبان
+  // كأنه ما عملش حاجة: الرسالة موجودة بس فوق الشاشة. كل رفض بقى بيظهر جنب
+  // الزرار كمان، وبيرجّع السطح لفوق عشان الشارة تبان.
+  const failValidation = (message: string) => {
+    setFormError(message);
+    try {
+      surfaceRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      /* السكرول مش متاح: الرسالة جنب الزرار كفاية */
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!date || !no.trim()) {
-      setFormError('الرجاء إدخال التاريخ ورقم القضية بشكل صحيح!');
+      failValidation('الرجاء إدخال التاريخ ورقم القضية بشكل صحيح!');
       return;
     }
 
     let preparedFollowUps: FollowUpSessionInput[] | undefined;
     if (isPostponedStatus) {
       if (followUpSessions.length === 0) {
-        setFormError('تم وضع الجلسة في حالة تأجيل — يرجى إضافة جلسة جديدة وتحديد تاريخها.');
+        failValidation('تم وضع الجلسة في حالة تأجيل — يرجى إضافة جلسة جديدة وتحديد تاريخها.');
         return;
       }
       const missingDateIdx = followUpSessions.findIndex((item) => !item.date.trim());
       if (missingDateIdx !== -1) {
-        setFormError(`يرجى إدخال تاريخ الجلسة التالية رقم ${missingDateIdx + 1} أو حذف الخانة الفارغة.`);
+        failValidation(`يرجى إدخال تاريخ الجلسة التالية رقم ${missingDateIdx + 1} أو حذف الخانة الفارغة.`);
         return;
       }
 
@@ -419,6 +435,7 @@ export const SessionModal: React.FC<Props> = ({
   return (
     <div className="fixed inset-0 z-[140] flex items-center justify-center p-4 modal-backdrop-clean animate-in fade-in duration-150" onClick={onClose}>
       <div 
+        ref={surfaceRef}
         className={`w-full ${isPostponedStatus ? 'max-w-2xl' : 'max-w-xl'} modal-surface-clean rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4 fast-gpu max-h-[92vh] overflow-y-auto border border-slate-200 dark:border-white/10 transition-all`}
         onClick={(e) => e.stopPropagation()}
         dir="rtl"
@@ -971,6 +988,11 @@ export const SessionModal: React.FC<Props> = ({
           )}
 
           {/* Modal Actions */}
+          {formError ? (
+            <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400" role="alert">
+              ⚠️ {formError}
+            </p>
+          ) : null}
           <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-white/10">
             <button
               type="button"
