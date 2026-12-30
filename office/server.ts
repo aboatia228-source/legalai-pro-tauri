@@ -4103,6 +4103,28 @@ async function startServer() {
     return false;
   };
 
+  /**
+   * سجل المكتب: سطر واحد لكل عملية إدارية بتغيّر فلوس أو بيانات، بيتكتب في
+   * office-audit.log جوه مجلد بيانات المكتب. المكتب هو اللي بيكتب، والطلب
+   * لازم يكون من واجهة المكتب (loopback + السر).
+   */
+  app.post('/api/office/audit', (req, res) => {
+    if (!holidaysRequireOfficeUi(req, res)) return;
+    try {
+      const entry = {
+        at: new Date().toISOString(),
+        ...(req.body && typeof req.body === 'object' ? req.body : {}),
+      };
+      const line = `${JSON.stringify(entry)}\n`;
+      const dir = process.env.LEGALAI_DATA_DIR || process.cwd();
+      fs.appendFileSync(path.join(dir, 'office-audit.log'), line, 'utf8');
+      console.log('[audit]', line.trim());
+      res.json({ ok: true });
+    } catch (error: any) {
+      res.status(500).json({ error: String(error?.message || error) });
+    }
+  });
+
   app.get('/api/holidays', (req, res) => {
     if (!holidaysRequireOfficeUi(req, res)) return;
     const store = ensureStoreInitialized() as any;

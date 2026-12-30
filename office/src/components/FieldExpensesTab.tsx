@@ -5,6 +5,14 @@ import { formatNumber } from '../lib/format';
 import { computeFinanceTotals } from '../lib/financeTotals';
 import { isBeforeWeek, weekStartOf } from '../lib/fieldWeek';
 import { readFieldSweepWeek } from '../lib/fieldExpenseRetention';
+import {
+  deleteFieldWeek,
+  groupFieldExpensesByWeek,
+  initialDeleteConfirm,
+  nextDeleteConfirm,
+  previewWeekDeletion,
+} from '../lib/fieldWeekArchive';
+import { ChevronDown, ChevronLeft, ShieldAlert } from 'lucide-react';
 import { Wallet, Plus, Trash2, Calendar, Briefcase, Receipt, Info, User } from 'lucide-react';
 import type { CaseItem, FinanceTransaction, TransactionCategory } from '../types';
 import type { RoleProfile } from '../auth/roles';
@@ -74,6 +82,41 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
     }
     return Array.from(byLawyer, ([key, group]) => ({ key, name: group.name, amount: computeFinanceTotals(group.rows).expense }));
   }, [mine, viewOnly]);
+
+  // أسابيع فاتت: على المكتب بس، للقراءة. الأسبوع الحالي مش هنا.
+  const [openWeek, setOpenWeek] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState(initialDeleteConfirm);
+  const pastWeeks = useMemo(
+    () => (viewOnly ? groupFieldExpensesByWeek(transactions, sweepWeek) : []),
+    [transactions, sweepWeek, viewOnly]
+  );
+
+  /**
+   * حذف أسبوع كامل: أول ضغطة بتفتح التأكيد (ومعاه الخزنة قبل وبعد)، والتانية
+   * بتنفذ. الحذف بيشيل صفوف الأسبوع كلها، والخزنة بتتغيّر بقيمته بالظبط،
+   * والواقعة بتتكتب في سجل المكتب باسم اللي عملها.
+   */
+  const handleWeekDelete = (week: { weekStart: string; weekEnd: string; count: number; total: number }) => {
+    const step = nextDeleteConfirm(deleteConfirm, week.weekStart);
+    setDeleteConfirm(step.state);
+    if (!step.shouldDelete) return;
+    const preview = previewWeekDeletion(transactions, week);
+    const result = deleteFieldWeek(transactions, week.weekStart);
+    for (const id of result.deletedIds) onDelete(id);
+    setOpenWeek('');
+    void fetch('/api/office/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...result.audit,
+        by: actor.displayName || actor.email || actor.uid,
+        byUid: actor.uid,
+      }),
+    }).catch(() => undefined);
+    onNotify(
+      `🗑️ اتحذف أسبوع ${preview.weekStart} → ${preview.weekEnd}: ${result.deletedCount} صف بمبلغ ${formatNumber(result.deletedAmount)} ج.م. الخزنة بقت ${formatNumber(result.after.treasury)} ج.م.`
+    );
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -295,6 +338,68 @@ export const FieldExpensesTab: React.FC<Props> = ({ actor, transactions, cases, 
           </div>
         </div>
       </div>
+
+      {viewOnly && pastWeeks.length > 0 && (
+        <div className="liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
+            <Calendar className="w-4 h-4 text-amber-400" />
+            <span>أسابيع فاتت — للقراءة</span>
+          </div>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed">
+            الأسبوع الحالي فوق زي ما هو. اللي هنا أسابيع مقفولة، بتتفتح للقراءة بس. الحذف اختياري وبإيدك: محدش بيحذف أسبوع لوحده.
+          </p>
+          <div className="space-y-2">
+            {pastWeeks.map((week) => {
+              const open = openWeek === week.weekStart;
+              const pending = deleteConfirm.pending === week.weekStart;
+              const preview = pending ? previewWeekDeletion(transactions, week) : null;
+              return (
+                <div key={week.weekStart} className="rounded-xl border border-slate-200/70 dark:border-white/10 overflow-hidden">
+                  <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+                    <button
+                      type="button"
+                      onClick={() => setOpenWeek(open ? '' : week.weekStart)}
+                      className="flex items-center gap-1.5 text-[11px] font-bold text-slate-100 hover:text-amber-300"
+                      aria-expanded={open}
+                    >
+                      {open ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+                      <span>{week.weekStart} → {week.weekEnd}</span>
+                    </button>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">{week.count} صف</span>
+                    <span className="text-[11px] font-bold text-rose-300">{formatNumber(week.total)} ج.م</span>
+                    <button
+                      type="button"
+                      onClick={() => handleWeekDelete(week)}
+                      className="ms-auto inline-flex items-center gap-1 rounded-lg border border-rose-500/30 px-2 py-1 text-[10px] font-bold text-rose-300 hover:bg-rose-500/10"
+                      title="حذف الأسبوع كله"
+                    >
+                      <Trash2 className="w-3 h-3" /> {pending ? 'أكيد الحذف' : 'حذف الأسبوع'}
+                    </button>
+                  </div>
+                  {preview && (
+                    <div className="flex items-start gap-2 border-t border-rose-500/30 bg-rose-500/10 px-3 py-2 text-[10px] leading-relaxed text-rose-200">
+                      <ShieldAlert className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{preview.confirmText}</span>
+                    </div>
+                  )}
+                  {open && (
+                    <div className="border-t border-slate-200/70 dark:border-white/10 divide-y divide-slate-200/70 dark:divide-white/5">
+                      {week.rows.map((tx) => (
+                        <div key={tx.id} className="flex items-center gap-2 px-3 py-1.5 text-[10px]">
+                          <span className="text-slate-400">{tx.date}</span>
+                          <span className="text-slate-200 truncate">{tx.description || tx.category || 'مصروف'}</span>
+                          <span className="ms-auto text-rose-300 font-bold">{formatNumber(Number(tx.amount) || 0)} ج.م</span>
+                          <span className="text-slate-500 dark:text-slate-400">{tx.created_by || tx.created_by_uid || ''}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
