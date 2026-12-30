@@ -60,6 +60,7 @@ import { useThemeAndSettings } from './hooks/useThemeAndSettings';
 import { useOfficeDataStore, SnapshotOverride } from './hooks/useOfficeDataStore';
 import { useOfficeSyncEngine } from './hooks/useOfficeSyncEngine';
 import { StartupPrepScreen } from './components/StartupPrepScreen';
+import { isSecureStoreReady, whenSecureStoreReady } from './lib/secureStore';
 import { useAppModals } from './hooks/useAppModals';
 import { useApprovalInboxCount } from './hooks/useApprovalInbox';
 import type { JudicialDraftSeed } from './lib/judicialAiClient';
@@ -215,6 +216,16 @@ export default function App() {
     },
     showToast,
   });
+
+  // التخزين المشفّر بقى بيتحمّل بعد أول رسم: الشاشة بتقول إنها بتفتحه بدل ما
+  // تقرر هوية الجهاز على نص فاضي وتفتح شاشة الربط بالغلط.
+  const [secureReady, setSecureReady] = React.useState(() => isSecureStoreReady());
+  React.useEffect(() => {
+    if (secureReady) return;
+    let alive = true;
+    void whenSecureStoreReady().then(() => { if (alive) setSecureReady(true); });
+    return () => { alive = false; };
+  }, [secureReady]);
 
   const sync = useOfficeSyncEngine({
     clientsBasePath: settings.clientsBasePath,
@@ -831,9 +842,17 @@ export default function App() {
       </div>
 
       {/* شاشة تحضير مسمّاة: المكتب ما يبانش فاضي ولا نصّه فاضي وهو بيجهّز */}
-      {sync.firstLoadPending && (
+      {(sync.firstLoadPending || !secureReady) && (
         <StartupPrepScreen
-          step={isOfficeHostEdition() ? 'بنجهّز بيانات المكتب على الجهاز ده…' : (sync.syncStatus === 'syncing' ? 'بنوصل بالمكتب…' : 'بيجهّز قاعدة البيانات… بنقرا سجلات المكتب')}
+          step={
+            !secureReady
+              ? 'بنفتح التخزين المشفّر على الجهاز…'
+              : isOfficeHostEdition()
+              ? 'بنجهّز بيانات المكتب على الجهاز ده…'
+              : sync.syncStatus === 'syncing'
+              ? 'بنوصل بالمكتب…'
+              : 'بنفتح على بياناتك المحلية…'
+          }
           detail={sync.syncErrorDetail || undefined}
           onRetry={sync.handleManualSync}
         />
@@ -842,7 +861,7 @@ export default function App() {
       {/* المكتب مش واصل: الشل بيفتح محليًا، ولازم يقولها صريح — مش يسيب
           المستخدم فاكر إن شغله وصل المكتب. (قاعدة مصفوفة القواعد بتقيس العنصر
           ده بالاسم: data-offline-local-mode.) */}
-      {!isOfficeHostEdition() && !sync.firstLoadPending && (sync.syncStatus === 'offline' || sync.syncStatus === 'error') && (
+      {!isOfficeHostEdition() && !sync.firstLoadPending && secureReady && (sync.syncStatus === 'offline' || sync.syncStatus === 'error') && (
         <button
           type="button"
           data-offline-local-mode="1"

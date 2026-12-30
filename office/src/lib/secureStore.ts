@@ -52,6 +52,30 @@ export function getSecureStoreInitError(): string {
   return initFailure;
 }
 
+let readyWaiters: Array<() => void> = [];
+
+/** هل التخزين المشفّر خلص تحميل؟ الشاشة بتسأل قبل ما تقرر هوية الجهاز. */
+export function isSecureStoreReady(): boolean {
+  return ready;
+}
+
+/** وعد بيتحل لما التخزين يخلص (نجح أو فشل) — عشان مفيش حد يقرا نص فاضي ويظن إنه مش مربوط. */
+export function whenSecureStoreReady(): Promise<void> {
+  if (ready) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    readyWaiters.push(resolve);
+  });
+}
+
+function markSecureStoreReady(): void {
+  ready = true;
+  const waiters = readyWaiters;
+  readyWaiters = [];
+  for (const resolve of waiters) {
+    try { resolve(); } catch { /* مستمع واقع */ }
+  }
+}
+
 export async function initSecureStore(): Promise<void> {
   if (ready) return;
   try {
@@ -60,6 +84,9 @@ export async function initSecureStore(): Promise<void> {
   } catch (err) {
     // قاعدة القراءة الفاشلة: الفشل بيتسجل ويظهر، وما بيمنعش فتح المكتب.
     initFailure = String((err as Error)?.message || err) || 'unknown';
+  } finally {
+    // حتى لو فشل: مفيش حد يستنى للأبد، والقرار بياخده اللي بيقرا getSecureStoreInitError.
+    markSecureStoreReady();
   }
 }
 
@@ -72,7 +99,7 @@ async function initSecureStoreUnsafe(): Promise<void> {
       const value = storage?.getItem(key) || '';
       if (value) memory.set(key, value);
     }
-    ready = true;
+    markSecureStoreReady();
     return;
   }
   for (const key of Object.values(SECURE_KEYS)) {
@@ -85,7 +112,7 @@ async function initSecureStoreUnsafe(): Promise<void> {
     }
     if (value) memory.set(key, value);
   }
-  ready = true;
+  markSecureStoreReady();
 }
 
 export function readSecure(key: keyof typeof SECURE_KEYS): string {

@@ -2212,6 +2212,7 @@ export function useOfficeSyncEngine({
   // فلما التليفون يرفع جلسة أو حذف، المخزن بيتغيّر والشاشة بتفضل قديمة — «التعديل
   // ما وصلش». هنا بنسأل الهب كل 5 ثواني: المخزن اتغيّر؟ لو أيوه، بنقراه ونعيد عرضه.
   useEffect(() => {
+    bootLog(`sync-watch-start host=${isOfficeHostEdition() ? 'yes' : 'no'}`);
     bootLog(`office-watch-start host=${isOfficeHostEdition() ? 'yes' : 'no'}`);
     if (!isOfficeHostEdition()) return;
     let lastStamp = '';

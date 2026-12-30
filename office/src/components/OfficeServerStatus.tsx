@@ -1,6 +1,7 @@
 import React from 'react';
 import { Server, Loader2, AlertTriangle, CheckCircle2, Copy, RotateCw } from 'lucide-react';
 import { effectiveHubBase } from '../lib/hubEndpoint';
+import { bootTraceText, lastPersistedBootTrace } from '../lib/bootLog';
 
 /**
  * حالة سيرفر المكتب — جوه شاشة «الربط والمزامنة».
@@ -256,6 +257,55 @@ export const OfficeServerStatus: React.FC = () => {
         ) : null}
       </div>
     ) : null}
+    <BootTraceCard />
     </div>
+  );
+};
+
+/**
+ * تتبع الإقلاع — بالمللي ثانية، من أول ما الـwebview بدأ لآخر مرحلة.
+ *
+ * محمد بيشوف شاشة «بنجهّز مكتبك» دقايق، ومحتاجين نعرف هي واقفة على أنهي
+ * مرحلة بالظبط على تليفونه. البلوك ده بيتنسخ بزرار واحد ويتبعت، من غير كابل
+ * ومن غير ما نطلب منه يشيل الجهاز.
+ */
+const BootTraceCard: React.FC = () => {
+  const [open, setOpen] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
+  const live = React.useMemo(() => (open ? bootTraceText() : ''), [open]);
+  const persisted = React.useMemo(() => (open ? lastPersistedBootTrace() : ''), [open]);
+  const text = live && live.length > 40 ? live : persisted;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text || '');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <details
+      className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[11px] leading-5"
+      onToggle={(event) => setOpen((event.currentTarget as HTMLDetailsElement).open)}
+    >
+      <summary className="cursor-pointer opacity-90 font-bold">
+        تتبع الإقلاع (بالمللي ثانية) — انسخه وابعته لو البرنامج بيقعد على شاشة التحضير
+      </summary>
+      <div className="mt-1 space-y-1">
+        <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/30 p-2 font-mono text-[10px] leading-4">
+          {text || 'لسه مفيش تتبع محفوظ في الفتحة دي.'}
+        </pre>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-1 font-bold hover:bg-white/10"
+        >
+          <Copy className="h-3 w-3" /> {copied ? 'اتنسخ' : 'انسخ التتبع'}
+        </button>
+      </div>
+    </details>
   );
 };

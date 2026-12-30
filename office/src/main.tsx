@@ -2,7 +2,7 @@ import { initSecureStore } from './lib/secureStore';
 import { loadDurableDeviceId } from './lib/deviceIdentity';
 import { isDemoMode, seedDemoData } from './demo/demoMode';
 import { installHubFetchRewrite, isNativeShell, isOfficeHostEdition, loadOfficeUiSecret } from './lib/hubEndpoint';
-import { bootLog } from './lib/bootLog';
+import { bootLog, persistBootTrace, bootTraceText } from './lib/bootLog';
 import { installBackBridge } from './lib/backNav';
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -17,6 +17,11 @@ installHubFetchRewrite();
 // crash.log مع الشاشة وآخر زرار اتضغط. من غير كده الوقوع كان بيختفي مع
 // النافذة، ومحمد كان بيقفل البرنامج ويفتحه من غير أي أثر نقراه.
 function reportClientError(source: string, message: string, stack?: string) {
+  // تتبع الإقلاع بيروح مع كل تقرير عطل: من غيره بنعرف إن فيه عطل بس مش بنعرف
+  // هو حصل في أنهي مرحلة.
+  try {
+    stack = `${String(stack || '')}\n--- boot trace ---\n${bootTraceText()}`.trim();
+  } catch { /* التتبع مش شرط */ }
   try {
     const screen = String(
       (window as any).__legalaiScreen || window.location.hash || document.title || ''
@@ -79,26 +84,35 @@ bootLog('renderer-start');
 // بيستنهاش. العيب اللي كان: جهاز كمبيوتر مش تابع للمكتب وعنوان المكتب عنده
 // مش قابل للوصول كان بيقف على شاشة فاضية ~34 ثانية (8 محاولات × 4 ثواني قبل
 // المهلة) قبل ما بوابة الربط ترسم — فماكانش بيبان لا خانات الربط ولا سبب.
-const durableDeviceId = loadOfficeUiSecret().then(() => loadDurableDeviceId());
-const beforeFirstPaint = [initSecureStore()];
-if (isOfficeHostEdition()) {
-  beforeFirstPaint.push(durableDeviceId);
-} else {
-  // شغل في الخلفية: المعرّف بيتحفظ في الذاكرة لما يوصل، وأول رسم ما بيستناهوش.
-  void durableDeviceId.catch(() => undefined);
-}
-void Promise.all(beforeFirstPaint).catch((err) => {
-  // فشل تحميل التوكن ما يمنعش الرسم: الشاشة بتفتح وبتقول للمستخدم إن المزامنة واقفة.
-  bootLog('secret+store-failed: ' + String((err as Error)?.message || err));
-}).finally(() => {
-  bootLog('secret+store-ready');
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <AppErrorBoundary>
-        <App />
-      </AppErrorBoundary>
-    </StrictMode>,
-  );
-  bootLog('render');
+// أول رسم مبقاش مستني التخزين المشفّر ولا معرّف الجهاز.
+//
+// العيب اللي كان: createRoot().render() كان جوه finally بتاع Promise.all، يعني
+// الشاشة ما كانتش بترسم ولا سطر قبل ما التخزين المشفّر ومعرّف الجهاز يخلصوا.
+// لو أي واحد فيهم بطيء على التليفون، المستخدم بيقعد على شاشة فاضية ومفيش أي
+// مؤقّت شغال، لأن مفيش React لسه. الشل بيرسم الأول، والتحميل بيمشي وراه،
+// والشاشة بتقول إنها بتفتح التخزين المشفّر بدل ما تبان واقفة.
+bootLog('render-start');
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>
+  </StrictMode>,
+);
+bootLog('render-called');
 
-});
+const durableDeviceId = loadOfficeUiSecret().then(() => loadDurableDeviceId());
+void initSecureStore()
+  .catch((err) => {
+    // فشل تحميل التوكن ما يمنعش الرسم: الشاشة بتفتح وبتقول للمستخدم إن المزامنة واقفة.
+    bootLog('secret+store-failed: ' + String((err as Error)?.message || err));
+  })
+  .finally(() => bootLog('secret+store-ready'));
+void durableDeviceId
+  .then(() => bootLog('device-id-ready'))
+  .catch((err) => bootLog('device-id-failed: ' + String((err as Error)?.message || err)));
+
+// بنحفظ التتبع بعد أول رسم وبعد 20 ثانية: الأول بيغطي الإقلاع، والتاني بيغطي
+// أول مزامنة. اللي بيقفل التطبيق بسرعة يلاقي الأول على الأقل.
+setTimeout(() => persistBootTrace(), 1500);
+setTimeout(() => persistBootTrace(), 20000);
