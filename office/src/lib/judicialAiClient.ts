@@ -112,7 +112,6 @@ export interface DeadlineAndPrecedentResult {
   deadlineCalculation: {
     hasDeadline: boolean;
     legalDays: number;
-    calculatedLastDate: string;
     statusLabel: string;
     governingRule: string;
     distanceAndHolidayNote: string;
@@ -449,7 +448,6 @@ function normalizeDeadlinesResult(value: unknown): DeadlineAndPrecedentResult {
     deadlineCalculation: {
       hasDeadline: Boolean(deadline.hasDeadline),
       legalDays: Number.isFinite(Number(deadline.legalDays)) ? Number(deadline.legalDays) : 0,
-      calculatedLastDate: asString(deadline.calculatedLastDate),
       statusLabel: asString(deadline.statusLabel),
       governingRule: asString(deadline.governingRule),
       distanceAndHolidayNote: asString(deadline.distanceAndHolidayNote),

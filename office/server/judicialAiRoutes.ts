@@ -536,7 +536,8 @@ export function registerJudicialAiRoutes(
 
       const systemInstruction = [
         'أنت باحث قانوني مصري متخصص في قانون المرافعات المدنية والتجارية، قانون الإجراءات الجنائية، قانون مجلس الدولة، وأحكام محكمة النقض والمحكمة الإدارية العليا المصرية.',
-        `تاريخ اليوم المرجعي هو: ${todayIso}. عند وجود تاريخ واقعة أو حكم أو إعلان (${eventDate || 'غير محدد'})، احسب الميعاد الإجرائي بدقة طبقاً للقانون المصري مع توضيح قاعدة احتساب اليوم الأول وامتداد الميعاد إذا صادف عطلة رسمية أو أضيفت إليه مواعيد مسافة، وحدد حالة الميعاد مقارنة بتاريخ اليوم.`,
+        'المواعيد والمدد بتتحسب في البرنامج بالكود من قواعد معتمدة، مش منك: ممنوع تحسب أو تذكر أي تاريخ ميعاد أو حالة ميعاد (منقضٍ/متبقٍ). لو السؤال فيه تاريخ، اذكر المادة والقاعدة الإجرائية الحاكمة ونصها وطريقة احتساب اليوم الأول والامتداد للعطلات ومواعيد المسافة كقاعدة فقط، من غير أي تاريخ ناتج.',
+        'مهمتك هنا: المبادئ والسوابق القضائية ذات الصلة، والخطوات الإجرائية العملية، والمواد القانونية. أي حقل تاريخ في الرد يفضل فاضي.',
         'لا تختلق أرقام طعون نقض غير مؤكدة؛ اذكر المبدأ المستقر وصيغة الاستشهاد الدقيقة بأمانة علمية.',
       ].join('\n');
 
@@ -568,7 +569,6 @@ export function registerJudicialAiRoutes(
                   properties: {
                     hasDeadline: { type: Type.BOOLEAN },
                     legalDays: { type: Type.INTEGER },
-                    calculatedLastDate: { type: Type.STRING },
                     statusLabel: { type: Type.STRING },
                     governingRule: { type: Type.STRING },
                     distanceAndHolidayNote: { type: Type.STRING },
@@ -609,7 +609,6 @@ export function registerJudicialAiRoutes(
         deadlineCalculation: {
           hasDeadline: false,
           legalDays: 0,
-          calculatedLastDate: '',
           statusLabel: 'استرشادي',
           governingRule: '',
           distanceAndHolidayNote: '',
