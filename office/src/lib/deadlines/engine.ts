@@ -288,6 +288,21 @@ function finish(
     steps.push({ kind: 'rule', text: `المدة حسب صفة الطاعن (${ROLE_LABELS[allFacts.role || 'party']}): ${amount} ${unitLabel}.` });
   }
 
+  // حالة سنة التقويم اللي الحساب اعتمد عليها: سنة رسمية، تقديرات صحفية، أو
+  // تقويم رسمي لسه ما صدرش. المحرك بيقول أنهي واحدة استخدمها، مش بيسيبها
+  // للشاشة تخمّن.
+  const yearStatus = holidayTableStatusFor(last);
+  if (yearStatus && yearStatus.state && yearStatus.state !== 'official') {
+    caution = true;
+    steps.push({
+      kind: 'warning',
+      text:
+        yearStatus.state === 'absent'
+          ? `سنة ${yearStatus.year}: التقويم الرسمي ما صدرش لسه، فأي عيد هجري فيها تقدير صحفي غير رسمي — راجع التاريخ قبل الاعتماد.`
+          : `سنة ${yearStatus.year}: الأعياد الهجرية فيها تقديرات صحفية غير رسمية لحد ما يتنشر الإعلان الرسمي.`,
+    });
+  }
+
   return { status: 'computed', rule, lastDay: toIso(last), daysRemaining, steps, caution };
 }
 

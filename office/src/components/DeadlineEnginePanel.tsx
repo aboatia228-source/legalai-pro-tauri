@@ -276,8 +276,15 @@ export const DeadlineEnginePanel: React.FC<Props> = ({ onComputedDeadline, cases
             <div className="font-bold">جدول العطلات — باعتماد المكتب</div>
             {loadedHolidayYears().map((status) => (
               <div key={status.year}>
-                {status.year}: {status.loaded ? 'محمّل' : 'غير محمّل'} —{' '}
-                {status.approved ? `معتمد${status.approvedOn ? ` في ${status.approvedOn}` : ''}` : 'غير معتمد بعد'}
+                {status.year}:{' '}
+                {status.state === 'absent'
+                  ? 'لم يصدر التقويم الرسمي بعد — أي عيد هجري هنا تقدير صحفي غير رسمي'
+                  : status.state === 'tentative'
+                  ? 'تقديرات صحفية للأعياد الهجرية — غير رسمية'
+                  : status.loaded
+                  ? 'التقويم الرسمي محمّل'
+                  : 'غير محمّل'}
+                {status.state !== 'absent' && ` — ${status.approved ? `معتمد${status.approvedOn ? ` في ${status.approvedOn}` : ''}` : 'غير معتمد بعد'}`}
               </div>
             ))}
             <div>الأعياد المتحركة (الفطر والأضحى والمولد) لا تُحسب تخمينًا، وأي ميعاد يقع قريبًا منها يُعلَّم للمراجعة.</div>

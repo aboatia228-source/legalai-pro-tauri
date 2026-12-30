@@ -181,11 +181,20 @@ export interface HolidayTableStatus {
   loaded: boolean;
   approved: boolean;
   approvedOn?: string;
+  /**
+   * حالة السنة في التقويم الرسمي:
+   * official = صدرت قايمة رسمية للسنة، tentative = تقديرات صحفية بس (الأعياد
+   * الهجرية متغيرة)، absent = التقويم الرسمي لسه ما صدرش خالص.
+   */
+  state?: 'official' | 'tentative' | 'absent';
 }
 
 export const HOLIDAY_TABLE_STATUS: Record<string, HolidayTableStatus> = {
-  '2026': { year: '2026', loaded: true, approved: false },
-  '2027': { year: '2027', loaded: true, approved: false },
+  // 2026: التقويم الرسمي صدر، والعيد الرسمي اتنقل لـ2 يوليو.
+  '2026': { year: '2026', loaded: true, approved: false, state: 'official' },
+  // 2027: رئاسة الجمهورية ما نشرتش تقويم رسمي لسه. اللي موجود تقديرات صحفية
+  // متضاربة على عيد الفطر، فالسنة مش «محمّلة بتستنى اعتماد» — هي مش صادرة.
+  '2027': { year: '2027', loaded: false, approved: false, state: 'absent' },
 };
 
 export function holidayTableStatusFor(date: Date): HolidayTableStatus | null {
