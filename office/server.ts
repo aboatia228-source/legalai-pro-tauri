@@ -5675,6 +5675,65 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
    * من شكل الشجرة (خصم واحد → مجلد الخصم، أكتر من خصم → قضايا الخصوم
    * المشتركة). لو المجلد مش موجود على القرص، بنقول ده صريح وبنعيد إنشائه.
    */
+  /**
+   * نقل مجلد قضية من مسار لمسار: نسخ كل ملف، مقارنة بصمة sha256 بايت ببايت،
+   * وبعد ما كل النسخ تتأكد، مسح الأصل. أي فشل في أي خطوة = مفيش مسح خالص،
+   * والأصل بيفضل زي ما هو والنداء بيقول السبب.
+   */
+  function moveCaseFolderFiles(from: string, to: string): { ok: boolean; files: number; error: string } {
+    const list: Array<{ src: string; dst: string }> = [];
+    const walk = (dir: string, rel: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const src = path.join(dir, entry.name);
+        const nextRel = rel ? path.join(rel, entry.name) : entry.name;
+        if (entry.isDirectory()) walk(src, nextRel);
+        else if (entry.isFile()) list.push({ src, dst: path.join(to, nextRel) });
+      }
+    };
+    try {
+      walk(from, '');
+    } catch (err: any) {
+      return { ok: false, files: 0, error: `قراءة المجلد القديم فشلت: ${err?.message || err}` };
+    }
+    if (!list.length) {
+      // مفيش ملفات: نحدّث المسار بس، والأصل (لو فاضي) يتشال لو فاضي فعلًا
+      try {
+        if (fs.existsSync(from) && fs.readdirSync(from).length === 0) fs.rmdirSync(from);
+      } catch { /* مش مشكلة */ }
+      return { ok: true, files: 0, error: '' };
+    }
+    const digest = (file: string) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    try {
+      for (const item of list) {
+        fs.mkdirSync(path.dirname(item.dst), { recursive: true });
+        fs.copyFileSync(item.src, item.dst);
+        if (digest(item.src) !== digest(item.dst)) {
+          return { ok: false, files: 0, error: `نسخة الملف مش مطابقة: ${path.basename(item.src)}` };
+        }
+      }
+    } catch (err: any) {
+      return { ok: false, files: 0, error: `نسخ الملفات فشل: ${err?.message || err}` };
+    }
+    // كل النسخ اتأكدت — دلوقتي بس نمسح الأصل
+    let removed = 0;
+    try {
+      for (const item of list) {
+        fs.unlinkSync(item.src);
+        removed += 1;
+      }
+      const prune = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (entry.isDirectory()) prune(path.join(dir, entry.name));
+        }
+        if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+      };
+      if (fs.existsSync(from)) prune(from);
+    } catch (err: any) {
+      return { ok: false, files: removed, error: `النسخ تم لكن مسح الأصل فشل: ${err?.message || err}` };
+    }
+    return { ok: true, files: list.length, error: '' };
+  }
+
   app.post('/api/cases/folder', (req, res) => {
     try {
       const body = (req.body || {}) as any;
@@ -5715,8 +5774,24 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
       // السجل بيكتب المسار في `dir` (وده اللي شاشة القضية بتحفظه)، وبعض
       // السجلات القديمة عندها folder_path/folderPath. قراءة folder_path لوحده
       // كانت بتتجاهل المسار المحفوظ وترجع لمسار محسوب مش موجود.
+      //
+      // القاعدة بتتحسب كل مرة، والسجل بيتبعها: قضية كان لها خصم واحد واتضاف
+      // لها خصم تاني لازم تروح لـ«قضايا الخصوم المشتركة»، والعكس. المسار
+      // المحفوظ كان بيكسب على القاعدة للأبد، فالمجلد كان بيفضل على حاله.
+      // النقل مش بيمسح حاجة قبل ما يتأكد إن النسخة وصلت بايت ببايت.
       const stored = String(row.dir || row.folderPath || row.folder_path || '').trim();
-      const candidate = stored || derived;
+      let candidate = derived;
+      let movedFiles = 0;
+      let moveFailure = '';
+      if (stored && stored !== derived && fs.existsSync(stored)) {
+        const move = moveCaseFolderFiles(stored, derived);
+        if (move.ok) {
+          movedFiles = move.files;
+        } else {
+          moveFailure = move.error;
+          candidate = stored; // ما نسيبهوش تايه: نفضل على القديم ونقول
+        }
+      }
       const exists = fs.existsSync(candidate);
 
       if (!exists && !recreate) {
@@ -5739,11 +5814,33 @@ ${casesLines || '  - لا توجد قضايا مفهرسة بعد'}
           'utf-8'
         );
       }
-      if (row.folder_path !== candidate || !row.dir) {
+      if (row.folder_path !== candidate || row.dir !== candidate) {
+        const from = stored;
         row.folder_path = candidate;
-        if (!row.dir) row.dir = candidate;
+        row.dir = candidate;
         row.folder_kind = folderName === SHARED_CASES_FOLDER ? 'shared' : 'opponent';
         row.folder_opponent = folderName === SHARED_CASES_FOLDER ? '' : folderName;
+        // سطر في سجل المكتب: القضية، عدد الملفات، من فين لفين — يتشاف مش يتصدّق
+        try {
+          if (!Array.isArray(officeDbStore.auditLog)) officeDbStore.auditLog = [];
+          (officeDbStore.auditLog as any[]).push({
+            id: `folder_move_${Date.now().toString(36)}`,
+            at: new Date().toISOString(),
+            kind: 'case_folder_move',
+            caseId: String(row.id || ''),
+            caseNo: String(row.no || caseNo || ''),
+            client: clientName,
+            files: movedFiles,
+            from: from || '',
+            to: candidate,
+            failed: moveFailure || '',
+            note: moveFailure
+              ? `مجلد القضية ما اتنقلش: ${moveFailure} — الملفات فضلت مكانها.`
+              : movedFiles > 0
+                ? `مجلد القضية اتنقل: ${movedFiles} ملف من ${from} إلى ${candidate}.`
+                : `مسار مجلد القضية اتحدّث لـ${candidate} (مفيش ملفات قديمة تتنقل).`,
+          });
+        } catch { /* السجل مش هيمنع الفتح */ }
         try { persistOfficeDbStoreSync(); } catch { /* الحفظ بيقول فشله لوحده */ }
       }
       return res.json({

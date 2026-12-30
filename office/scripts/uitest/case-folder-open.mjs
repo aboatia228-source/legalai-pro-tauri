@@ -27,6 +27,16 @@ const seed = makeSeed({
 });
 const dir = `/tmp/caseopen-${Date.now()}`;
 fs.mkdirSync(dir, { recursive: true });
+// المجلدات لازم تكون موجودة على القرص: النداء بيرجع exists:false لو مش موجودة،
+// والشاشة بتعرض «إعادة إنشاء» بدل ما تفتح — والاختبار بيحسب ده فشل فتح.
+const clientsRoot = path.join(dir, 'الموكلين');
+const singlePath = path.join(clientsRoot, 'موكل المجلدات', 'خصم واحد', 'دعوى_2001');
+const sharedPath = path.join(clientsRoot, 'موكل المجلدات', 'قضايا الخصوم المشتركة', 'دعوى_2002');
+for (const p of [singlePath, sharedPath]) {
+  fs.mkdirSync(p, { recursive: true });
+  fs.writeFileSync(path.join(p, 'بطاقة_القضية.txt'), 'ملف للاختبار', 'utf8');
+}
+seed.settings = { clientsBasePath: clientsRoot };
 const PORT = 4807;
 const office = await startSeededOffice({ seed, port: PORT, dataDir: dir });
 const base = office.base;
