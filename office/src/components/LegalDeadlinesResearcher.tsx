@@ -287,7 +287,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                           date: result.recommendedReminder.suggestedDate,
                           action:
                             result.recommendedReminder.actionText ||
-                            `آخر ميعاد قانوني: ${result.deadlineCalculation.calculatedLastDate}`,
+                            `القاعدة الإجرائية: ${result.deadlineCalculation.governingRule || result.title}`,
                         });
                         onNotify?.('تم إدراج الموعد القانوني في جدول الإعلانات والتنبيهات');
                       }}
@@ -325,7 +325,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                           title: result.title,
                           content: [
                             result.deadlineCalculation.hasDeadline
-                              ? `الميعاد: ${result.deadlineCalculation.legalDays} يوماً — ينتهي في ${result.deadlineCalculation.calculatedLastDate} (${result.deadlineCalculation.governingRule})`
+                              ? `المدة القانونية: ${result.deadlineCalculation.legalDays} يوماً (${result.deadlineCalculation.governingRule}) — احسب آخر ميعاد من محرك المواعيد بتاريخ البداية`
                               : '',
                             result.principles
                               .map((p) => `• ${p.courtName} — ${p.principleTitle}: ${p.summary}`)
@@ -355,38 +355,13 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                 </div>
               </div>
 
-              {/* Deadline Card */}
-              {result.deadlineCalculation && (
-                <div
-                  className={`p-4 rounded-xl border space-y-2 ${statusTone(
-                    result.deadlineCalculation.statusLabel
-                  )}`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-bold flex items-center gap-1.5">
-                      <CalendarClock className="w-4 h-4" />
-                      <span>
-                        {result.deadlineCalculation.hasDeadline
-                          ? `المدة القانونية: ${result.deadlineCalculation.legalDays} يوماً · آخر ميعاد: ${result.deadlineCalculation.calculatedLastDate}`
-                          : 'القاعدة الإجرائية الحاكمة'}
-                      </span>
-                    </div>
-                    <span className="text-xs font-bold tabular-nums">
-                      الحالة: {result.deadlineCalculation.statusLabel || 'استرشادي'}
-                    </span>
-                  </div>
-                  {result.deadlineCalculation.governingRule && (
-                    <p className="text-xs leading-relaxed m-0 text-slate-800 dark:text-slate-200">
-                      {result.deadlineCalculation.governingRule}
-                    </p>
-                  )}
-                  {result.deadlineCalculation.distanceAndHolidayNote && (
-                    <div className="text-[11px] text-slate-700 dark:text-slate-300 pt-1 border-t border-black/10 dark:border-slate-200/70 dark:border-white/10">
-                      مواعيد المسافة والعطلات: {result.deadlineCalculation.distanceAndHolidayNote}
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* المواعيد المولّدة اتشالت: التاريخ بقى من محرك المواعيد بالقواعد
+                  المعتمدة فوق، والبحث ده للسوابق والمواد بس. تاريخين على شاشة
+                  واحدة — واحد محسوب وواحد مخمّن — هو اللي اتشال بقراره. */}
+              <div className="p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03] text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                المواعيد والمدد بتتحسب في «محرك المواعيد والمدد» فوق، بقواعد ثابتة وتاريخ بداية بتحدده أنت.
+                الشاشة دي للبحث عن المبادئ والسوابق والمواد القانونية المرتبطة بالطلب — من غير أي تاريخ محسوب.
+              </div>
 
               {/* Judicial Principles */}
               {result.principles.length > 0 && (
