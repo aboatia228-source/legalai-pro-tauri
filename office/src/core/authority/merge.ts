@@ -10,7 +10,7 @@ import { CATEGORY_EXPERT_FEES } from '../../types';
  */
 
 export type Row = Record<string, any>;
-export type Collection = 'clients' | 'cases' | 'sessions' | 'financeTransactions' | 'notes' | 'documents' | 'executions' | 'borrowings' | 'archive' | 'audio_notes' | 'reviewCases' | 'hearings';
+export type Collection = 'clients' | 'cases' | 'sessions' | 'financeTransactions' | 'notes' | 'documents' | 'executions' | 'borrowings' | 'archive' | 'audio_notes' | 'reviewCases' | 'hearings' | 'experts';
 
 export interface Conflict {
   collection: Collection | 'deletions';
@@ -489,7 +489,7 @@ const ENTITY_TYPE_BY_COLLECTION: Record<string, string> = {
   clients: 'client', cases: 'case', sessions: 'session', hearings: 'session',
   documents: 'document', notes: 'note', executions: 'execution',
   borrowings: 'borrow', archive: 'archive', reviewCases: 'review_case',
-  audio_notes: 'audio_note', financeTransactions: 'expense',
+  audio_notes: 'audio_note', financeTransactions: 'expense', experts: 'expert',
 };
 
 export function mergeStore(
@@ -514,7 +514,7 @@ export function mergeStore(
   const deviceNameOutside = String(options.deviceName || '');
   const authorUidOutside = String(options.authorUid || '');
   const authorNameOutside = String(options.authorName || '');
-  const collections: Collection[] = ['clients', 'cases', 'sessions', 'financeTransactions', 'notes', 'documents', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases', 'hearings'];
+  const collections: Collection[] = ['clients', 'cases', 'sessions', 'financeTransactions', 'notes', 'documents', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases', 'hearings', 'experts'];
   for (const collection of collections) {
     const prevRows = Array.isArray(previous?.[collection]) ? previous[collection] : [];
     const incomingRows = Array.isArray(incoming?.[collection]) ? incoming[collection] : [];
