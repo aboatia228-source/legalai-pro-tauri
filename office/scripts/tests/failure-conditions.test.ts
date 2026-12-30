@@ -71,7 +71,7 @@ function childrenOf(pid: number): number[] {
   return out;
 }
 
-// ── ١) المنفذ محجوز ببرنامج تاني ─────────────────────────────────────────
+// ── 1) المنفذ محجوز ببرنامج تاني ─────────────────────────────────────────
 {
   const port = await freePort();
   const squatter = await hold(port);
@@ -86,14 +86,14 @@ function childrenOf(pid: number): number[] {
     assert.ok(realPort && realPort !== port, `لازم يسجّل منفذ مختلف عن المحجوز، سجّل ${realPort}`);
     const took = await waitHealth(realPort);
     assert.ok(took >= 0, `الهب ما ردش على /api/health على المنفذ البديل ${realPort} خلال 20 ثانية. اللوج: ${log().slice(-400)}`);
-    console.log(`١ المنفذ محجوز: فتح على ${realPort} ورد في ${took}ms`);
+    console.log(`1 المنفذ محجوز: فتح على ${realPort} ورد في ${took}ms`);
   } finally {
     child.kill('SIGKILL');
     squatter.close();
   }
 }
 
-// ── ٢) الهب بيتقتل في نص الشغل، والعمليات الابنة ما تفضلش عايشة ─────────
+// ── 2) الهب بيتقتل في نص الشغل، والعمليات الابنة ما تفضلش عايشة ─────────
 {
   const port = await freePort();
   const dataDir = `/tmp/fail-kill-${Date.now()}`;
@@ -109,10 +109,10 @@ function childrenOf(pid: number): number[] {
   const alive = childrenOf(child.pid ?? -1);
   assert.equal(alive.length, 0, `سيبت ${alive.length} عملية ابنة عايشة بعد قتل الأب: ${alive.join(',')}`);
   assert.equal(child.killed || child.exitCode !== null || child.signalCode !== null, true, 'العملية الأب لسه عايشة');
-  console.log('٢ قتل في نص الشغل: مفيش عملية ابنة عايشة');
+  console.log('2 قتل في نص الشغل: مفيش عملية ابنة عايشة');
 }
 
-// ── ٣) قتل في نص الكتابة، وبعدها تشغيل تاني على نفس المجلد ───────────────
+// ── 3) قتل في نص الكتابة، وبعدها تشغيل تاني على نفس المجلد ───────────────
 {
   const port = await freePort();
   const dataDir = `/tmp/fail-midwrite-${Date.now()}`;
@@ -131,7 +131,7 @@ function childrenOf(pid: number): number[] {
   try {
     const took = await waitHealth(port);
     assert.ok(took >= 0, `الهب ما قامش تاني على نفس المجلد بعد ثلاث قتلات. اللوج: ${log().slice(-400)}`);
-    console.log(`٣ قتل في نص الكتابة: قام تاني في ${took}ms والمخزن سليم`);
+    console.log(`3 قتل في نص الكتابة: قام تاني في ${took}ms والمخزن سليم`);
   } finally {
     child.kill('SIGKILL');
   }

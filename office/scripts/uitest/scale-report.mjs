@@ -83,7 +83,7 @@ if (await searchBox.count().catch(() => 0)) {
 }
 const searchLong = await page.evaluate(() => ({ max: Math.max(0, ...(window.__long || [0])), total: (window.__long || []).reduce((a, b) => a + b, 0) })).catch(() => ({ max: -1, total: -1 }));
 
-// التمرير: ٢٠ حركة على شاشة الموكلين، وقياس إطارات مفرومة وأطول مهمة
+// التمرير: 20 حركة على شاشة الموكلين، وقياس إطارات مفرومة وأطول مهمة
 await openScreen(page, 'الموكلون').catch(() => {});
 await page.waitForTimeout(1200);
 const scroll = await page.evaluate(async () => {
