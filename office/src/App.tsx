@@ -858,24 +858,6 @@ export default function App() {
         />
       )}
 
-      {/* المكتب مش واصل: الشل بيفتح محليًا، ولازم يقولها صريح — مش يسيب
-          المستخدم فاكر إن شغله وصل المكتب. (قاعدة مصفوفة القواعد بتقيس العنصر
-          ده بالاسم: data-offline-local-mode.) */}
-      {!isOfficeHostEdition() && !sync.firstLoadPending && secureReady && (sync.syncStatus === 'offline' || sync.syncStatus === 'error') && (
-        <button
-          type="button"
-          data-offline-local-mode="1"
-          role="status"
-          onClick={() => setActiveTab('settings')}
-          title="افتح الربط والمزامنة"
-          className="relative z-20 mx-2 mt-1 w-[calc(100%-1rem)] rounded-xl border border-amber-400/50 bg-amber-400/10 px-3 py-1.5 text-right text-[11.5px] leading-5 text-amber-900 dark:text-amber-200"
-        >
-          <b>المكتب مش واصل — شغال على البيانات المحلية.</b> كل تعديل بيتسجل على الجهاز ده،
-          وأول ما المكتب يرجع هيتزامن تلقائيًا. آخر مزامنة ناجحة: {sync.lastSyncTime || 'لسه مفيش'}.
-          <span className="font-bold underline"> اضغط هنا للربط والمزامنة والتقرير.</span>
-        </button>
-      )}
-
       {/* Main App Wrapper */}
       <div className={`relative z-10 flex flex-1 min-h-0 overflow-hidden${sync.firstLoadPending ? ' invisible' : ''}`}>
         {/* Main Content Area */}

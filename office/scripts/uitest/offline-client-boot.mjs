@@ -69,12 +69,14 @@ for (const c of cases) {
     const afterClick = await page.evaluate(() => document.body.innerText);
     localDataVisible = afterClick.includes('موكل أوفلاين');
   }
-  const banner = await page.locator('[data-offline-local-mode]').first();
-  const bannerVisible = await banner.count();
-  const bannerText = bannerVisible ? (await banner.innerText()).replace(/\s+/g, ' ') : '';
-  console.log(`CASE=${c.key} REACHED_SHELL=${reachedShell} LOCAL_DATA=${localDataVisible} OFFLINE_BANNER=${bannerVisible} MS=${elapsed}`);
-  console.log(`BANNER_TEXT=${bannerText.slice(0, 220)}`);
-  results.push({ key: c.key, reachedShell, localDataVisible, bannerVisible });
+  // محمد قرر 30 ديسمبر إن شريط «المكتب مش واصل» يتشال من الكود خالص: زرار
+  // الاتصال نفسه بيقول «غير متصل»، والشريط كان بياكل أعلى الشاشة. القاعدة
+  // الجديدة بتقيس العكس — مفيش شريط، وحالة الاتصال على الزرار بس.
+  const banner = await page.locator('[data-offline-local-mode]').count();
+  const chipText = await page.evaluate(() => document.body.innerText);
+  const chipSaysOffline = /غير متصل/.test(chipText);
+  console.log(`CASE=${c.key} REACHED_SHELL=${reachedShell} LOCAL_DATA=${localDataVisible} OFFLINE_BANNER=${banner} CHIP_OFFLINE=${chipSaysOffline} MS=${elapsed}`);
+  results.push({ key: c.key, reachedShell, localDataVisible, bannerVisible: banner, chipSaysOffline });
   await page.screenshot({ path: `${SHOTS}/offline-boot-${c.key}.png` });
   await ctx.close();
 }
@@ -84,7 +86,7 @@ await browser.close(); office.stop();
 const profiled = results.filter((r) => r.key !== 'no_profile');
 const fresh = results.find((r) => r.key === 'no_profile');
 const ok = profiled.length === 2
-  && profiled.every((r) => r.reachedShell && r.localDataVisible && r.bannerVisible === 1)
+  && profiled.every((r) => r.reachedShell && r.localDataVisible && r.bannerVisible === 0 && r.chipSaysOffline)
   && Boolean(fresh) && fresh.reachedShell === false && fresh.bannerVisible === 0;
 console.log(ok ? 'OFFLINE_CLIENT_BOOT_OK' : 'OFFLINE_CLIENT_BOOT_FAILED');
 process.exit(ok ? 0 : 1);
