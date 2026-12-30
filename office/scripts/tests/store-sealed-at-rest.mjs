@@ -45,10 +45,16 @@ const boot = async (dir, port, env = {}) => {
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sealed-store-'));
 const first = await boot(dir, 4789, { LEGALAI_STORE_KEY: KEY, LEGALAI_REQUIRE_SEALED_STORE: '1' });
-const write = await fetch(`${first.base}/api/ai/config`, {
+// الكتابة بتمشي على مسار البرنامج الحقيقي للكتابة: /api/sync (مسار واحد
+// للكتابة على المكتب). كان بيكتب على /api/ai/config — مسار اتشال مع الموديل
+// المحلي، فالاختبار كان بياخد 404 وما بيكتبش حاجة أصلًا.
+const write = await fetch(`${first.base}/api/sync`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', ...(first.secret ? { 'x-legalai-office-ui': first.secret } : {}) },
-  body: JSON.stringify({ provider: 'local', model: 'qwen', note: SECRET_NAME }),
+  body: JSON.stringify({
+    updated_at: new Date().toISOString(),
+    clients: [{ id: 'c_sealed_probe', name: SECRET_NAME, phone: '01000000000', status: 'active', branchId: 'main' }],
+  }),
 });
 check('١ الكتابة من مسار البرنامج نجحت', write.status === 200, `http=${write.status}`);
 await new Promise((r) => setTimeout(r, 1200));
