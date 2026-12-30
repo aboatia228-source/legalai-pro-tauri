@@ -96,7 +96,7 @@ export function computeDeadline(rule: DeadlineRule, facts: DeadlineFacts, todayI
       status: 'inactive',
       rule,
       reason:
-        'الحكم غيابي: بداية الميعاد هي انقضاء ميعاد المعارضة، وميعاد المعارضة نفسه (المادة ٣٩٨) موقوف حتى مطابقة نصه. لا يُحسب تاريخ من قاعدة موقوفة.',
+        'الحكم غيابي: بداية الميعاد هي انقضاء ميعاد المعارضة، وميعاد المعارضة نفسه (المادة 398) موقوف حتى مطابقة نصه. لا يُحسب تاريخ من قاعدة موقوفة.',
     };
   }
 
@@ -119,7 +119,7 @@ export function computeDeadline(rule: DeadlineRule, facts: DeadlineFacts, todayI
   steps.push({
     kind: 'start',
     text: `البداية: ${formatArabic(trigger.date)} (${weekdayArabic(trigger.date)}) — ${trigger.label}${
-      excluded ? '، ويوم الواقعة لا يُحسب (م ١٥ مرافعات)' : ''
+      excluded ? '، ويوم الواقعة لا يُحسب (م 15 مرافعات)' : ''
     }.`,
   });
 
@@ -136,14 +136,14 @@ export function computeDeadline(rule: DeadlineRule, facts: DeadlineFacts, todayI
           {
             field: 'serviceDate',
             label: 'تاريخ إعلان الحكم',
-            why: 'المحكوم عليه لم يحضر أي جلسة ولم يقدم مذكرة، فالميعاد يبدأ من الإعلان لا من الصدور (م ٢١٣)',
+            why: 'المحكوم عليه لم يحضر أي جلسة ولم يقدم مذكرة، فالميعاد يبدأ من الإعلان لا من الصدور (م 213)',
           },
         ],
       };
     }
     steps.push({
       kind: 'rule',
-      text: `المحكوم عليه لم يحضر ولم يقدم مذكرة، فالميعاد يبدأ من الإعلان لا من الصدور (م ٢١٣): ${formatArabic(service)}.`,
+      text: `المحكوم عليه لم يحضر ولم يقدم مذكرة، فالميعاد يبدأ من الإعلان لا من الصدور (م 213): ${formatArabic(service)}.`,
     });
     const fromService = addDays(service, amount);
     return finish(rule, facts, today, fromService, steps, amount, unitLabel, caution, facts);
@@ -162,7 +162,7 @@ export function computeDeadline(rule: DeadlineRule, facts: DeadlineFacts, todayI
   }
 
   if (rule.id === 'criminal_appeal' && facts.judgmentKind === 'after_objection') {
-    steps.push({ kind: 'rule', text: 'الحكم صادر في المعارضة، والميعاد يبدأ من تاريخه (م ٤٠٦).' });
+    steps.push({ kind: 'rule', text: 'الحكم صادر في المعارضة، والميعاد يبدأ من تاريخه (م 406).' });
   }
 
   if (rule.id === 'admin_annulment') {
@@ -197,14 +197,14 @@ function finish(
   if (rule.addDistance) {
     if (facts.domicileAbroad) {
       last = addDays(last, 60);
-      steps.push({ kind: 'distance', text: 'موطن المحكوم عليه خارج مصر: يضاف ميعاد مسافة ستون يوماً (م ١٧ مرافعات).' });
+      steps.push({ kind: 'distance', text: 'موطن المحكوم عليه خارج مصر: يضاف ميعاد مسافة ستون يوماً (م 17 مرافعات).' });
     } else {
       const days = distanceDays(facts.distanceKm);
       if (days > 0) {
         last = addDays(last, days);
         steps.push({
           kind: 'distance',
-          text: `ميعاد المسافة من موطن الخصم: ${facts.distanceKm} كم تضيف ${days} ${days === 1 ? 'يوم' : 'أيام'} (م ١٦ مرافعات).`,
+          text: `ميعاد المسافة من موطن الخصم: ${facts.distanceKm} كم تضيف ${days} ${days === 1 ? 'يوم' : 'أيام'} (م 16 مرافعات).`,
         });
       } else {
         steps.push({ kind: 'warning', text: 'ميعاد المسافة غير محسوب: مسافة الانتقال غير مسجّلة. لم تُقدَّر.' });
@@ -214,11 +214,11 @@ function finish(
 
   // ── نقطة قانونية مفتوحة: هل العطلة القضائية بتمدّ الميعاد في المستعجل؟ ──
   //
-  // قرار المكتب ٣٠ ديسمبر ٢٠٢٦: «العطلة القضائية تطبَّق على كل عائلات القواعد،
+  // قرار المكتب 30 ديسمبر 2026: «العطلة القضائية تطبَّق على كل عائلات القواعد،
   // المستعجل داخلهم».
-  // المادة ٨٧ من قانون السلطة القضائية ٤٦/١٩٧٢: الأمور المستعجلة بتُسمع أثناء
+  // المادة 87 من قانون السلطة القضائية 46/1972: الأمور المستعجلة بتُسمع أثناء
   // العطلة، فميعادها ما بيمتدش بسببها.
-  // محمد لسه ما حسمش بعد ما عرضنا عليه المادة. التنفيذ الحالي على المادة (٨٧):
+  // محمد لسه ما حسمش بعد ما عرضنا عليه المادة. التنفيذ الحالي على المادة (87):
   // المستعجل ما بيتزحلقش بالعطلة، وغير المستعجل بيتزحلق. السبب: ميعاد بدري
   // بيخلّي المحامي يقدّم بدري، وميعاد متأخر بيخلّيه يفوت — فبناخد الأقدم لحد
   // ما يتقال غير كده. لما يجاوب، التغيير سطر واحد: RECESS_MOVES_URGENT = true.
@@ -257,7 +257,7 @@ function finish(
     if (moved) {
       steps.push({
         kind: 'rule',
-        text: rule.holidayRule === 'article18' ? 'الامتداد بالمادة ١٨ مرافعات.' : 'الامتداد عن العطلة جارٍ العمل به في الجنائي.',
+        text: rule.holidayRule === 'article18' ? 'الامتداد بالمادة 18 مرافعات.' : 'الامتداد عن العطلة جارٍ العمل به في الجنائي.',
       });
     }
     if (!isHolidayTableComplete(last)) {

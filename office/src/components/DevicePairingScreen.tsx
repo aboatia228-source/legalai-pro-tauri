@@ -12,7 +12,7 @@ interface Props {
 
 export const DevicePairingScreen: React.FC<Props> = ({ onLinked }) => {
   // شاشة الربط مالهاش شريط سفلي، بس تلاشي body::after (اللي بيضبّب المحتوى
-  // تحت الشريط) كان بيترسم فوق آخر ٧٢ بكسل من الشاشة — وعلى تليفون قصير ده
+  // تحت الشريط) كان بيترسم فوق آخر 72 بكسل من الشاشة — وعلى تليفون قصير ده
   // بيغطي سطر «الربط بيتم على المكتب» وزرار الربط نفسهم، والنص يبان باهت.
   React.useEffect(() => {
     document.body.classList.add('pairing-gate-open');
