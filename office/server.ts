@@ -3973,10 +3973,16 @@ async function startServer() {
    * المصدر ورا حماية متصفح أحيانًا (صفحة تحقق)، وده بيرجع قراءة غير صالحة —
    * بنحتفظ باللي شغال وبنكتب إن المحاولة اترفضت وليه.
    */
-  const HOLIDAY_SOURCE_URL =
+  // المصدر اللي البرنامج بيقرا منه فعلًا: نسخة JSON موثّقة في المستودع، لأن
+  // صفحة الرئاسة ورا حماية متصفح ومش بتنقري من غير متصفح (اتأكدنا 30 ديسمبر).
+  // الصفحة الرسمية هي الأصل الموثّق، والملف بيحمل عنوانها وتاريخ قراءتها.
+  const HOLIDAY_OFFICIAL_URL =
     process.env.LEGALAI_HOLIDAY_SOURCE_URL ||
     'https://www.presidency.eg/ar/%D9%85%D8%B5%D8%B1/%D8%A7%D9%84%D8%B9%D8%B7%D9%84%D8%A7%D8%AA-%D8%A7%D9%84%D8%B1%D8%B3%D9%85%D9%8A%D8%A9/';
-  const HOLIDAY_JSON_URL = process.env.LEGALAI_HOLIDAY_JSON_URL || '';
+  const HOLIDAY_SOURCE_URL = HOLIDAY_OFFICIAL_URL;
+  const HOLIDAY_JSON_URL =
+    process.env.LEGALAI_HOLIDAY_JSON_URL ||
+    'https://raw.githubusercontent.com/aboatia228-source/legalai-pro-tauri/release/m123/office/docs/holidays/2026.json';
   const HOLIDAY_CHECK_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
   function readHolidayCalendarState(store: any): HolidayCalendarState {
@@ -4030,8 +4036,10 @@ async function startServer() {
         const body = await fetchWithTimeout(HOLIDAY_JSON_URL, 6000);
         if (body) {
           try {
-            parsed = parseHolidayJson(JSON.parse(body));
+            const raw = JSON.parse(body);
+            parsed = parseHolidayJson(raw);
             source = HOLIDAY_JSON_URL;
+            if (parsed && !parsed.source) parsed.source = HOLIDAY_OFFICIAL_URL;
           } catch {
             parsed = null;
           }
