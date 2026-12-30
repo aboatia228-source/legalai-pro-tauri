@@ -1,16 +1,22 @@
 import type { DeadlineRule } from './types';
 
 /**
- * The sixteen rules, each read out of the article it cites.
+ * The rules, each read out of the article it cites.
  *
- * Two things are deliberate. Every rule carries the window in which its version of the law governs,
- * because the codes change: the Criminal Procedure Code 150/1950 stops applying to events after
- * 30 September 2027, and no rule is produced for a trigger date the engine has no version for.
- * And the three articles whose text is an amended text not yet checked against the Official Gazette
- * are listed with status 'needs-verification': they stay visible and they never produce a date.
+ * Three deliberate behaviours. Every rule carries the window in which its version of the law
+ * governs, because the codes change: the Criminal Procedure Code 150/1950 stops applying to events
+ * after 30 September 2027, and no date is produced for a trigger date the engine has no version for.
+ * The three articles whose text is an amended text not yet checked against the Official Gazette are
+ * listed as 'needs-verification' and never produce a date. And two rule families the office asked to
+ * park (economic courts, tax appeals) are listed as 'parked': visible, explained, and silent.
+ *
+ * A rule entry per article, not per paragraph: the prosecutor's longer period in article 227 and in
+ * article 406 is the same article, so it is the amount that changes with the party moving, not the
+ * rule.
  */
 
 const VERIFY = 'النص المشتق من تعديل لم يُراجع على الجريدة الرسمية بعد. القاعدة موقوفة حتى مطابقة النص.';
+const PARKED = 'مؤجلة بقرار المكتب: مفيش نص متحقق بعد. بتتفعّل لما تيجي قضية من النوع ده ويتراجع نصها.';
 
 export const DEADLINE_RULES: DeadlineRule[] = [
   {
@@ -22,7 +28,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
       number: '٢٢٧',
       quote:
         'ميعاد الاستئناف أربعون يوماً ما لم ينص القانون على غير ذلك. ويكون الميعاد خمسة عشر يوماً في المواد المستعجلة أياً كانت المحكمة التي أصدرت الحكم. ويكون ميعاد الاستئناف ستين يوماً بالنسبة للنائب العام أو من يقوم مقامه.',
-      note: 'وبدء الميعاد في المادة ٢١٣: من تاريخ صدور الحكم، ومن تاريخ إعلانه إذا تخلف المحكوم عليه عن الحضور في جميع الجلسات ولم يقدم مذكرة بدفاعه.',
+      note: 'وبدء الميعاد في المادة ٢١٣: من تاريخ صدور الحكم، ومن تاريخ إعلانه إذا تخلف المحكوم عليه عن الحضور في جميع الجلسات ولم يقدم مذكرة بدفاعه. ولا معارضة في المواد المدنية: الطريق هو الاستئناف.',
     },
     status: 'active',
     effectiveFrom: '1968-11-09',
@@ -126,7 +132,7 @@ export const DEADLINE_RULES: DeadlineRule[] = [
       number: '٤٠٦',
       quote:
         'يحصل الاستئناف بتقرير في قلم كتاب المحكمة التي أصدرت الحكم في ظرف عشرة أيام من تاريخ النطق بالحكم الحضوري، أو الحكم الصادر في المعارضة، أو من تاريخ انقضاء الميعاد المقرر للمعارضة في الحكم الغيابي، أو من تاريخ الحكم باعتبارها كأن لم تكن.',
-      note: 'المادة ٤٠٦ من القانون ١٥٠/١٩٥٠ سارية اليوم؛ قانون الإجراءات الجنائية ٢٠٢٥ يحل محله للأحداث الواقعة من أول أكتوبر ٢٠٢٧.',
+      note: 'المادة ٤٠٦ من القانون ١٥٠/١٩٥٠ سارية اليوم. أحكام القانون الجديد للأحداث الواقعة من أول أكتوبر ٢٠٢٧ غير مجهزة في المحرك بقرار المكتب، فلا يُحسب عليها ميعاد.',
     },
     status: 'active',
     effectiveFrom: '1951-11-14',
@@ -305,6 +311,44 @@ export const DEADLINE_RULES: DeadlineRule[] = [
     addDistance: true,
     holidayRule: 'article18',
   },
+  {
+    id: 'economic_court_appeal',
+    name: 'استئناف أحكام الدوائر الاقتصادية',
+    branch: 'parked',
+    citation: {
+      code: '120/2008',
+      number: '—',
+      quote: 'لم يُراجع نص المادة المنظِّمة لميعاد الطعن في قانون المحاكم الاقتصادية بعد.',
+    },
+    status: 'parked',
+    statusReason: PARKED,
+    effectiveFrom: '2008-06-01',
+    effectiveTo: null,
+    unit: 'days',
+    amount: 40,
+    start: 'judgment',
+    needs: [{ field: 'judgmentDate', label: 'تاريخ صدور الحكم', why: 'بداية الحساب' }],
+    holidayRule: 'article18',
+  },
+  {
+    id: 'tax_appeal',
+    name: 'الطعن في القرارات الضريبية',
+    branch: 'parked',
+    citation: {
+      code: '—',
+      number: '—',
+      quote: 'لم يُراجع نص المادة المنظِّمة لميعاد الطعن في القرارات الضريبية أو قرارات لجان الطعن بعد.',
+    },
+    status: 'parked',
+    statusReason: PARKED,
+    effectiveFrom: '2005-01-01',
+    effectiveTo: null,
+    unit: 'days',
+    amount: 30,
+    start: 'service',
+    needs: [{ field: 'serviceDate', label: 'تاريخ إعلان القرار', why: 'بداية الحساب' }],
+    holidayRule: 'article18',
+  },
 ];
 
 export const DEADLINE_RULES_BY_ID: Record<string, DeadlineRule> = DEADLINE_RULES.reduce(
@@ -318,4 +362,5 @@ export const BRANCH_LABELS: Record<string, string> = {
   administrative: 'إداري',
   arbitration: 'تحكيم',
   family: 'أحوال شخصية',
+  parked: 'مؤجلة',
 };

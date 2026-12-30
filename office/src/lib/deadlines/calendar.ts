@@ -24,7 +24,9 @@ export const HOLIDAY_YEARS: Record<string, HolidayYear> = {
       '01-25': 'عيد الشرطة وثورة 25 يناير',
       '04-25': 'عيد تحرير سيناء',
       '05-01': 'عيد العمال',
-      '06-30': 'ثورة 30 يونيو',
+      // 2026: العيد الرسمي اتنقل لـ2 يوليو، و30 يونيو نفسه يوم عمل (قرار محمد
+      // ٣٠ ديسمبر بناءً على التقويم الرسمي للسنة).
+      '07-02': 'ثورة 30 يونيو',
       '07-23': 'ثورة 23 يوليو',
       '10-06': 'عيد القوات المسلحة',
     },
@@ -130,4 +132,68 @@ export function weekdayArabic(date: Date): string {
 
 export function todayIso(): string {
   return toIso(new Date());
+}
+
+/**
+ * The judicial recess, per year, as a window rather than a fixed month.
+ * A last day that falls inside the window moves to the first working day after it.
+ */
+export interface RecessWindow {
+  from: string;
+  to: string;
+}
+
+export const JUDICIAL_RECESS: Record<string, RecessWindow> = {
+  '2026': { from: '2026-07-01', to: '2026-09-30' },
+  '2027': { from: '2027-07-01', to: '2027-09-30' },
+};
+
+export function recessWindowFor(date: Date): RecessWindow | null {
+  return JUDICIAL_RECESS[String(date.getUTCFullYear())] || null;
+}
+
+export function isInsideRecess(date: Date): boolean {
+  const window = recessWindowFor(date);
+  if (!window) return false;
+  const iso = toIso(date);
+  return iso >= window.from && iso <= window.to;
+}
+
+/** First working day strictly after the recess end of the year the date falls in. */
+export function firstWorkingDayAfterRecess(date: Date): Date | null {
+  const window = recessWindowFor(date);
+  if (!window) return null;
+  let next = addDays(parseIso(window.to) as Date, 1);
+  let guard = 0;
+  while (!isWorkingDay(next) && guard < 30) {
+    next = addDays(next, 1);
+    guard += 1;
+  }
+  return next;
+}
+
+/**
+ * The holiday table is approved by the office, one year at a time. The screen reads this status
+ * and says which year is loaded and whether it is approved.
+ */
+export interface HolidayTableStatus {
+  year: string;
+  loaded: boolean;
+  approved: boolean;
+  approvedOn?: string;
+}
+
+export const HOLIDAY_TABLE_STATUS: Record<string, HolidayTableStatus> = {
+  '2026': { year: '2026', loaded: true, approved: false },
+  '2027': { year: '2027', loaded: true, approved: false },
+};
+
+export function holidayTableStatusFor(date: Date): HolidayTableStatus | null {
+  return HOLIDAY_TABLE_STATUS[String(date.getUTCFullYear())] || null;
+}
+
+export function loadedHolidayYears(): HolidayTableStatus[] {
+  return Object.keys(HOLIDAY_TABLE_STATUS)
+    .sort()
+    .map((year) => HOLIDAY_TABLE_STATUS[year]);
 }

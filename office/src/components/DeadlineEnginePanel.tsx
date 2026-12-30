@@ -15,6 +15,7 @@ import {
   DEADLINE_RULES,
   computeForBranch,
   formatArabic,
+  loadedHolidayYears,
   parseIso,
   weekdayArabic,
 } from '../lib/deadlines';
@@ -29,7 +30,7 @@ interface Props {
   onNotify?: (msg: string) => void;
 }
 
-const BRANCHES: DeadlineBranch[] = ['civil', 'criminal', 'administrative', 'arbitration', 'family'];
+const BRANCHES: DeadlineBranch[] = ['civil', 'criminal', 'administrative', 'arbitration', 'family', 'parked'];
 
 const FIELD_CLASS =
   'w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500';
@@ -55,6 +56,11 @@ const STATUS_STYLES: Record<DeadlineOutcome['status'], { border: string; chip: s
     border: 'border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-900/60',
     chip: 'bg-slate-700 text-white',
     label: 'قاعدة موقوفة',
+  },
+  parked: {
+    border: 'border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/30',
+    chip: 'bg-slate-400 text-white',
+    label: 'مؤجلة',
   },
   'not-applicable': {
     border: 'border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/40',
@@ -251,7 +257,7 @@ export const DeadlineEnginePanel: React.FC<Props> = ({ onComputedDeadline, cases
 
           <div className="grid grid-cols-2 gap-2 items-end">
             <div>
-              <label className={LABEL_CLASS}>مسافة الانتقال (كم)</label>
+              <label className={LABEL_CLASS}>مسافة موطن الخصم (كم)</label>
               <input
                 type="number"
                 min={0}
@@ -266,8 +272,15 @@ export const DeadlineEnginePanel: React.FC<Props> = ({ onComputedDeadline, cases
             </label>
           </div>
 
-          <div className="p-2.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
-            الأعياد المتحركة (الفطر والأضحى والمولد) غير معتمدة في جدول المكتب بعد، فأي ميعاد يقع قريبًا منها يُعلَّم للمراجعة ولا يُحسب بحساب تخميني.
+          <div className="p-2.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed space-y-1">
+            <div className="font-bold">جدول العطلات — باعتماد المكتب</div>
+            {loadedHolidayYears().map((status) => (
+              <div key={status.year}>
+                {status.year}: {status.loaded ? 'محمّل' : 'غير محمّل'} —{' '}
+                {status.approved ? `معتمد${status.approvedOn ? ` في ${status.approvedOn}` : ''}` : 'غير معتمد بعد'}
+              </div>
+            ))}
+            <div>الأعياد المتحركة (الفطر والأضحى والمولد) لا تُحسب تخمينًا، وأي ميعاد يقع قريبًا منها يُعلَّم للمراجعة.</div>
           </div>
         </div>
 
@@ -394,7 +407,7 @@ export const DeadlineEnginePanel: React.FC<Props> = ({ onComputedDeadline, cases
                     </div>
                   )}
 
-                  {outcome.status === 'inactive' && (
+                  {(outcome.status === 'inactive' || outcome.status === 'parked') && (
                     <div className="mt-2 flex items-start gap-1.5 text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
                       <Ban className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                       <span>{outcome.reason}</span>

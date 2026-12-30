@@ -6,7 +6,7 @@
  * missing, or the article itself is not cleared for use yet.
  */
 
-export type DeadlineBranch = 'civil' | 'criminal' | 'administrative' | 'arbitration' | 'family';
+export type DeadlineBranch = 'civil' | 'criminal' | 'administrative' | 'arbitration' | 'family' | 'parked';
 
 export interface DeadlineCitation {
   /** Code number, e.g. 13/1968 */
@@ -19,7 +19,7 @@ export interface DeadlineCitation {
   note?: string;
 }
 
-export type DeadlineRuleStatus = 'active' | 'needs-verification';
+export type DeadlineRuleStatus = 'active' | 'needs-verification' | 'parked';
 
 export type JudgmentKind = 'in_present' | 'in_absentia' | 'after_objection';
 
@@ -118,6 +118,12 @@ export interface InactiveDeadline {
   reason: string;
 }
 
+export interface ParkedDeadline {
+  status: 'parked';
+  rule: DeadlineRule;
+  reason: string;
+}
+
 export interface NotApplicableDeadline {
   status: 'not-applicable';
   rule: DeadlineRule;
@@ -128,4 +134,5 @@ export type DeadlineOutcome =
   | ComputedDeadline
   | MissingDeadline
   | InactiveDeadline
+  | ParkedDeadline
   | NotApplicableDeadline;

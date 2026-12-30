@@ -3,11 +3,15 @@ import {
   addMonths,
   addYears,
   distanceDays,
+  firstWorkingDayAfterRecess,
   formatArabic,
   holidayName,
+  holidayTableStatusFor,
   isHolidayTableComplete,
+  isInsideRecess,
   isWorkingDay,
   parseIso,
+  recessWindowFor,
   toIso,
   weekdayArabic,
 } from './calendar';
@@ -56,6 +60,10 @@ export function computeDeadline(rule: DeadlineRule, facts: DeadlineFacts, todayI
 
   if (rule.status === 'needs-verification') {
     return { status: 'inactive', rule, reason: rule.statusReason || 'القاعدة موقوفة.' };
+  }
+
+  if (rule.status === 'parked') {
+    return { status: 'parked', rule, reason: rule.statusReason || 'القاعدة مؤجلة.' };
   }
 
   const trigger = startDateFor(rule, facts);
@@ -196,10 +204,41 @@ function finish(
         last = addDays(last, days);
         steps.push({
           kind: 'distance',
-          text: `ميعاد المسافة: ${facts.distanceKm} كم تضيف ${days} ${days === 1 ? 'يوم' : 'أيام'} (م ١٦ مرافعات).`,
+          text: `ميعاد المسافة من موطن الخصم: ${facts.distanceKm} كم تضيف ${days} ${days === 1 ? 'يوم' : 'أيام'} (م ١٦ مرافعات).`,
         });
       } else {
         steps.push({ kind: 'warning', text: 'ميعاد المسافة غير محسوب: مسافة الانتقال غير مسجّلة. لم تُقدَّر.' });
+      }
+    }
+  }
+
+  // ── نقطة قانونية مفتوحة: هل العطلة القضائية بتمدّ الميعاد في المستعجل؟ ──
+  //
+  // قرار المكتب ٣٠ ديسمبر ٢٠٢٦: «العطلة القضائية تطبَّق على كل عائلات القواعد،
+  // المستعجل داخلهم».
+  // المادة ٨٧ من قانون السلطة القضائية ٤٦/١٩٧٢: الأمور المستعجلة بتُسمع أثناء
+  // العطلة، فميعادها ما بيمتدش بسببها.
+  // محمد لسه ما حسمش بعد ما عرضنا عليه المادة. التنفيذ الحالي على المادة (٨٧):
+  // المستعجل ما بيتزحلقش بالعطلة، وغير المستعجل بيتزحلق. السبب: ميعاد بدري
+  // بيخلّي المحامي يقدّم بدري، وميعاد متأخر بيخلّيه يفوت — فبناخد الأقدم لحد
+  // ما يتقال غير كده. لما يجاوب، التغيير سطر واحد: RECESS_MOVES_URGENT = true.
+  const RECESS_MOVES_URGENT = false;
+  const urgentFamily = rule.urgency === 'urgent' || rule.id === 'appeal_urgent';
+  const recessApplies = RECESS_MOVES_URGENT || !urgentFamily;
+
+  if (recessApplies && isInsideRecess(last)) {
+    const window = recessWindowFor(last);
+    const afterRecess = firstWorkingDayAfterRecess(last);
+    if (window && afterRecess) {
+      steps.push({
+        kind: 'holiday',
+        text: `آخر يوم ${formatArabic(last)} واقع داخل العطلة القضائية (${formatArabic(parseIso(window.from) as Date)} إلى ${formatArabic(
+          parseIso(window.to) as Date
+        )})، فيمتد إلى أول يوم عمل بعدها.`,
+      });
+      last = afterRecess;
+      while (!isWorkingDay(last)) {
+        last = addDays(last, 1);
       }
     }
   }
@@ -223,9 +262,13 @@ function finish(
     }
     if (!isHolidayTableComplete(last)) {
       caution = true;
+      const status = holidayTableStatusFor(last);
+      const year = last.getUTCFullYear();
       steps.push({
         kind: 'warning',
-        text: `جدول العطلات المتحركة لسنة ${last.getUTCFullYear()} غير معتمد بعد، فراجع إن كان اليوم قريبًا من عيد متحرك.`,
+        text: status
+          ? `جدول العطلات لسنة ${year}: محمّل، ${status.approved ? 'ومعتمد من المكتب' : 'وغير معتمد بعد'} — الأعياد المتحركة فيه لسه محتاجة اعتمادك.`
+          : `جدول العطلات لسنة ${year} غير محمّل أصلًا، فراجع اليوم يدويًا.`,
       });
     }
   }

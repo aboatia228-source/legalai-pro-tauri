@@ -31,6 +31,7 @@ import {
 import { Session, ExecutionItem, Client, CaseItem, LawyerProfile } from '../types';
 import { ActionMenu } from './ActionMenu';
 import { printSessionsRollPdf } from '../lib/printPdfUtils';
+import { holidayName, parseIso } from '../lib/deadlines/calendar';
 import {
   getTodayDateStr,
   getTomorrowDateStr,
@@ -491,15 +492,22 @@ export const CalendarSessionsTab: React.FC<Props> = ({
               const hasExec = executions.some((e) => e.date === dateStr);
               const isSelected = selectedDate === dateStr;
               const isToday = dateStr === todayStr;
+              // العيد من جدول الأعياد المعتمد اللي محرك المواعيد بيقراه — مش
+              // نسخة تانية. اليوم نفسه بيتلوّن ذهبي، والشريط الرفيع بيسمّي العيد.
+              const parsedCell = parseIso(dateStr);
+              const holiday = parsedCell ? holidayName(parsedCell) : null;
 
               return (
                 <button
                   key={dateStr}
                   type="button"
                   onClick={() => setSelectedDate(dateStr)}
+                  title={holiday ? `عيد: ${holiday}` : undefined}
                   className={`h-10 xl:h-12 p-1.5 rounded-xl border flex flex-col justify-between text-right transition-all cursor-pointer relative ${
                     isSelected
                       ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_12px_var(--accent-glow)]'
+                      : holiday
+                      ? 'bg-yellow-500/15 border-yellow-400/50'
                       : isToday
                       ? 'bg-white/[0.08] border-sky-400/40'
                       : 'bg-white/[0.03] hover:bg-white/[0.08] border-white/5'
@@ -508,7 +516,7 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                   <div className="flex items-center justify-between w-full">
                     <span
                       className={`text-xs font-bold leading-none ${
-                        isToday ? 'text-sky-300' : isSelected ? 'text-amber-300' : 'text-slate-200'
+                        isToday ? 'text-sky-300' : holiday ? 'text-yellow-200' : isSelected ? 'text-amber-300' : 'text-slate-200'
                       }`}
                     >
                       {dayNumber}
@@ -517,6 +525,10 @@ export const CalendarSessionsTab: React.FC<Props> = ({
                       <span className="text-[9px] px-1 bg-sky-500/20 text-sky-300 rounded font-medium">اليوم</span>
                     )}
                   </div>
+
+                  {holiday && (
+                    <span className="absolute inset-x-1 bottom-1 h-1 rounded-full bg-yellow-400/80" aria-hidden="true" />
+                  )}
 
                   <div className="flex flex-wrap gap-1 mt-auto">
                     {hasSessions && (
@@ -560,6 +572,20 @@ export const CalendarSessionsTab: React.FC<Props> = ({
             </button>
           </div>
         </div>
+
+        {/* شريط العيد: بيظهر لما تختار يوم عيد، رفيع وباسم العيد من الجدول المعتمد */}
+        {(() => {
+          const selectedHolidayDate = parseIso(selectedDate);
+          const selectedHoliday = selectedHolidayDate ? holidayName(selectedHolidayDate) : null;
+          if (!selectedHoliday) return null;
+          return (
+            <div className="lg:col-span-12 flex items-center gap-2 rounded-lg border border-yellow-400/40 bg-yellow-500/10 px-3 py-1.5 text-[11px] font-bold text-yellow-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-yellow-300" />
+              <span>عيد: {selectedHoliday}</span>
+              <span className="font-normal text-yellow-200/70">— اليوم ده عطلة رسمية في جدول المكتب، وأي ميعاد بيوافقه بيمتد لأول يوم عمل بعده.</span>
+            </div>
+          );
+        })()}
 
         {/* Selected Day Agenda (5 cols) */}
         <div className="lg:col-span-5 p-3.5 sm:p-4 liquid-glass liquid-glass-card app-card rounded-2xl border border-slate-200/70 dark:border-white/10 flex flex-col fast-gpu shadow-xl gap-2.5">

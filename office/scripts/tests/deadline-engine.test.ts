@@ -44,7 +44,10 @@ function expectStatus(ruleId: string, facts: Partial<DeadlineFacts>, status: str
   const rule = DEADLINE_RULES_BY_ID[ruleId];
   const outcome = computeDeadline(rule, { ...base, ...facts }, TODAY);
   assert.equal(outcome.status, status, `${ruleId} should be ${status}`);
-  if (reasonIncludes && (outcome.status === 'inactive' || outcome.status === 'not-applicable')) {
+  if (
+    reasonIncludes &&
+    (outcome.status === 'inactive' || outcome.status === 'not-applicable' || outcome.status === 'parked')
+  ) {
     assert.ok(outcome.reason.includes(reasonIncludes), `${ruleId} reason mentions ${reasonIncludes}`);
   }
   passed += 1;
@@ -89,7 +92,28 @@ expectStatus('appeal_civil', { judgmentDate: '2026-12-01', attendedAllSessions: 
 expectStatus('criminal_appeal', { judgmentDate: '2026-12-22', judgmentKind: 'in_absentia' }, 'inactive');
 // نسخة القانون: واقعة بعد ٣٠ سبتمبر ٢٠٢٧ لا يحسبها المحرك
 expectStatus('criminal_appeal', { judgmentDate: '2027-10-15', judgmentKind: 'in_present' }, 'not-applicable', '2027-09-30');
-// ميعاد المسافة: ٩٠٠ كم تعطي أربعة أيام لا ثمانية عشر
+// ميعاد المسافة: ٩٠٠ كم من موطن الخصم تعطي أربعة أيام لا ثمانية عشر
 expectLastDay('cassation_civil', { judgmentDate: '2026-12-01', distanceKm: 900 }, '2027-02-03');
+// موطن الخصم خارج مصر: ستون يومًا (م ١٧)
+expectLastDay('cassation_civil', { judgmentDate: '2026-12-01', domicileAbroad: true }, '2027-03-31');
+// العطلة القضائية: آخر يوم ٢٥/٧ داخل العطلة فيمتد لأول يوم عمل بعد ٣٠/٩
+expectLastDay('appeal_civil', { judgmentDate: '2026-06-15', attendedAllSessions: true }, '2026-10-01');
+// العطلة على كل الفروع: جنائي — ٢٣/٩ يوم عمل داخل العطلة فيمتد
+expectLastDay('criminal_appeal', { judgmentDate: '2026-09-13', judgmentKind: 'in_present' }, '2026-10-01');
+// إداري — ٣٠/٩ داخل العطلة
+expectLastDay('admin_annulment', { noticeDate: '2026-08-01' }, '2026-10-01');
+// تحكيم — ٣٠/٩ داخل العطلة
+expectLastDay('arbitration_annulment', { awardServiceDate: '2026-07-02' }, '2026-10-01');
+// أحوال شخصية — ٣٠/٩ داخل العطلة
+expectLastDay('family_appeal', { judgmentDate: '2026-08-21', attendedAllSessions: true }, '2026-10-01');
+// المستعجل يدخل العطلة كذلك: ٢١/٩ يوم عمل داخل العطلة فيمتد
+// المستعجل لا تمده العطلة القضائية: المادة ٨٧ من قانون السلطة القضائية ٤٦/١٩٧٢
+// بتسمع المستعجل أثناء العطلة (قرار محمد ٣٠ ديسمبر). آخر يوم ٢١/٩ يفضل زي ما هو.
+expectLastDay('appeal_urgent', { judgmentDate: '2026-09-06', urgency: 'urgent' }, '2026-09-21');
+// ومستعجل آخر يومه خارج العطلة لا يتأثر بها
+expectLastDay('appeal_urgent', { judgmentDate: '2026-06-15', urgency: 'urgent' }, '2026-06-30');
+// القواعد المؤجلة: لا تنتج تاريخًا وتقول السبب
+expectStatus('economic_court_appeal', { judgmentDate: '2026-12-01' }, 'parked', 'قضية من النوع ده');
+expectStatus('tax_appeal', { serviceDate: '2026-12-01' }, 'parked', 'قضية من النوع ده');
 
 console.log(`deadline engine: ${passed} checks passed`);
