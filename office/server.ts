@@ -26,6 +26,7 @@ import {
   normalizeExecutionRecord,
   normalizeBorrowRecord,
   normalizeNoteRecord,
+  normalizeExpertRecord,
   normalizeAudioNoteRecord,
   normalizeFieldExpenseRecord,
   normalizeReviewCaseRecord,
@@ -110,7 +111,7 @@ const SHARED_CASES_FOLDER = 'قضايا الخصوم المشتركة';
 
 const STAMP_COLLECTIONS = [
   'clients', 'cases', 'sessions', 'hearings', 'documents', 'archive',
-  'executions', 'borrowings', 'notes', 'audio_notes', 'reviewCases', 'financeTransactions',
+  'executions', 'borrowings', 'notes', 'audio_notes', 'reviewCases', 'financeTransactions', 'experts',
 ];
 
 /**
@@ -3123,7 +3124,7 @@ async function startServer() {
   const countStoreRows = (store: any): number => {
     if (!store || typeof store !== 'object') return 0;
     let total = 0;
-    for (const key of ['clients', 'cases', 'sessions', 'documents', 'notes', 'financeTransactions', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases']) {
+    for (const key of ['clients', 'cases', 'sessions', 'documents', 'notes', 'financeTransactions', 'executions', 'borrowings', 'archive', 'audio_notes', 'reviewCases', 'experts']) {
       if (Array.isArray(store[key])) total += store[key].length;
     }
     return total;
@@ -3238,6 +3239,7 @@ async function startServer() {
     'audio_notes',
     'financeTransactions',
     'reviewCases',
+    'experts',
   ];
 
   const TOMBSTONE_TYPE_TO_ANDROID: Record<string, string> = {
@@ -3776,7 +3778,7 @@ async function startServer() {
       cases: 'case', clients: 'client', sessions: 'session', hearings: 'session',
       archive: 'archive', documents: 'document', executions: 'execution',
       borrowings: 'borrow', notes: 'note', audio_notes: 'audio_note',
-      financeTransactions: 'expense', reviewCases: 'review_case',
+      financeTransactions: 'expense', reviewCases: 'review_case', experts: 'expert',
     };
     const typeToKeys: Record<string, string[]> = {
       case: ['cases'], client: ['clients'], session: ['sessions', 'hearings'],
@@ -3784,7 +3786,7 @@ async function startServer() {
       borrow: ['borrowings'], document_loan: ['borrowings'], note: ['notes'], notebook_note: ['notes'],
       audio_note: ['audio_notes'], expense: ['financeTransactions'], finance: ['financeTransactions'],
       field_expense: ['financeTransactions'], field_expenses: ['financeTransactions'],
-      review_case: ['reviewCases'],
+      review_case: ['reviewCases'], expert: ['experts'],
     };
 
     for (const [rawId, rawVal] of entries) {
@@ -4102,6 +4104,14 @@ async function startServer() {
           if (!['expense', 'field_expense', 'field_expenses'].includes(type)) return [];
           return [{ id, uuid: id, type: 'field_expense', deleted_at: ts }];
         });
+    const expertsList = filterSince(
+      sortByUpdatedDesc(
+        (Array.isArray(store.experts) ? store.experts : [])
+          .filter((r: any) => isAllowed(r, 'expert'))
+          .map((r: any) => normalizeExpertRecord(r))
+          .filter(Boolean) as any[]
+      )
+    );
     const reviewCasesList = filterSince(
       sortByUpdatedDesc(filterSince(Array.isArray(store.reviewCases) ? store.reviewCases : []).filter((r: any) => isAllowed(r, 'review_case')).map((r: any) => normalizeReviewCaseRecord(r)).filter(Boolean) as any[])
     );
@@ -4189,6 +4199,7 @@ async function startServer() {
             deleted_field_expenses: deletedFieldExpensesForOffice,
           }
         : { fieldExpenses: [], deleted_field_expenses: deletedFieldExpensesForOffice }),
+      experts: expertsList,
       reviewCases: reviewCasesForReader,
       ...(readerSeesFinance ? { financeTransactions: officeFinanceForReader } : {}),
       ...deletedBuckets,
@@ -4486,7 +4497,7 @@ async function startServer() {
 
       // سجل بلا معرّف بيترفض هنا باسمه، وبيرجع في الرد — مش بيتخزن ويختفي.
       const rejectedRecords: any[] = [];
-      for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'executions', 'borrowings', 'financeTransactions', 'archive', 'reviewCases', 'audio_notes']) {
+      for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'executions', 'borrowings', 'financeTransactions', 'archive', 'reviewCases', 'audio_notes', 'experts']) {
         if (!Array.isArray((data as any)?.[key])) continue;
         const { accepted, rejected } = partitionRecords(key, (data as any)[key]);
         (data as any)[key] = accepted;
@@ -4495,7 +4506,7 @@ async function startServer() {
       const store = ensureStoreInitialized();
       // الحذف بيوصل في نفس الطلب؛ بيتحول لخريطة id → وقت.
       const deleteMap: Record<string, string> = {};
-      for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'executions', 'borrowings', 'financeTransactions', 'archive', 'reviewCases']) {
+      for (const key of ['clients', 'cases', 'sessions', 'hearings', 'documents', 'notes', 'executions', 'borrowings', 'financeTransactions', 'archive', 'reviewCases', 'experts']) {
         const list = (data as any)?.[key];
         if (!Array.isArray(list)) continue;
         for (const row of list) {
@@ -4586,6 +4597,7 @@ async function startServer() {
         notes: shapedList((data as any).notes, (r) => normalizeNoteRecord(r, sourceHint)),
         audio_notes: shapedList((data as any).audio_notes, (r) => normalizeAudioNoteRecord(r, sourceHint)),
         reviewCases: shapedList((data as any).reviewCases, (r) => normalizeReviewCaseRecord(r, sourceHint)),
+        experts: shapedList((data as any).experts, (r) => normalizeExpertRecord(r)),
       };
       // والسجلات اللي في المخزن نفسها بتتطبع بنفس الشكل قبل الدمج، وإلا الصف
       // القديم يفضل بشكله القديم والجديد بشكله الجديد في نفس الجدول.

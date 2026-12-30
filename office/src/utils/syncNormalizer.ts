@@ -10,7 +10,7 @@ import { UI } from '../lib/uiText';
  * ==============================================================================
  */
 
-import { AudioNoteItem, BORROW_ACTIVE, BORROW_LOANED, BORROW_RETURNED, BorrowItem, CaseItem, Client, DEFAULT_CLIENTS_BASE_PATH, DocumentItem, EXECUTION_TYPES, EXEC_TYPE_EXECUTION, EXEC_TYPE_EXPERT, EXEC_TYPE_NOTICE, EXEC_TYPE_SALE, ExecutionItem, FinanceTransaction, NoteItem, ReviewCaseItem, Session } from '../types';
+import { AudioNoteItem, BORROW_ACTIVE, BORROW_LOANED, BORROW_RETURNED, BorrowItem, CaseItem, Client, DEFAULT_CLIENTS_BASE_PATH, DocumentItem, EXECUTION_TYPES, EXEC_TYPE_EXECUTION, EXEC_TYPE_EXPERT, EXEC_TYPE_NOTICE, EXEC_TYPE_SALE, ExecutionItem, Expert, FinanceTransaction, NoteItem, ReviewCaseItem, Session } from '../types';
 
 /** أول قيمة نصية غير فاضية من الحقول المرشّحة، مقصوصة — نفس معنى `a ?? b ?? ''`. */
 function pickText(raw: any, ...keys: string[]): string {
@@ -727,6 +727,27 @@ export function normalizeBorrowRecord(raw: any, sourceHint?: 'mobile' | 'desktop
 }
 
 const NOTE_CATEGORIES = ['ملاحظة عامة', 'مذكرة دفاع', 'تكليف إجرائي', 'استفسار موكل', 'جلسة تحقيق', 'مستند مطلوب'];
+
+export function normalizeExpertRecord(raw: any): (Expert & Record<string, any>) | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = pickText(raw, 'id', 'uuid', 'expertId') || '';
+  const name = pickText(raw, 'name', 'expertName', 'fullName') || '';
+  if (!id && !name) return null;
+  const updatedMs = toEpochMs(raw?.updatedAt ?? raw?.updated_at, Date.now());
+  const updatedIso = new Date(updatedMs).toISOString();
+  return {
+    ...raw,
+    id: id || `ex_${Math.random().toString(36).slice(2, 10)}`,
+    name,
+    specialty: pickText(raw, 'specialty', 'field', 'expertise') || '',
+    phone: pickText(raw, 'phone', 'mobile', 'tel') || '',
+    court: pickText(raw, 'court', 'office') || '',
+    notes: pickText(raw, 'notes', 'note') || '',
+    isDeleted: raw?.isDeleted === true || raw?.is_deleted === true,
+    updatedAt: updatedMs,
+    updated_at: updatedIso,
+  };
+}
 
 export function normalizeNoteRecord(raw: any, sourceHint?: 'mobile' | 'desktop'): (NoteItem & Record<string, any>) | null {
   raw = expandSyncExtraFields(raw);

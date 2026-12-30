@@ -211,6 +211,22 @@ export const BORROW_RETURNED = 'تم الاسترداد';
 export const BORROW_STATUSES = [BORROW_ACTIVE, BORROW_LOANED, BORROW_AT_COURT, BORROW_LATE, BORROW_RETURNED] as const;
 export type BorrowStatus = (typeof BORROW_STATUSES)[number];
 
+/**
+ * خبير: سجل مكتبي مشترك زي دليل الموكلين — اسم وتخصص وتليفون ومحكمة وملاحظات.
+ * بيتزامن بين الأجهزة بنفس مسار /api/sync، وبيتحذف بـtombstone زيه زي أي سجل.
+ */
+export interface Expert {
+  id: string;
+  name: string;
+  specialty?: string;
+  phone?: string;
+  court?: string;
+  notes?: string;
+  isDeleted?: boolean;
+  updatedAt?: number;
+  updated_at?: string;
+}
+
 export interface BorrowItem {
   branchId?: string;
   created_by_uid?: string;
