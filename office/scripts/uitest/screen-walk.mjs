@@ -160,12 +160,19 @@ async function walk({ width, height, tag, mobile }) {
     await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
     await page.waitForTimeout(1600);
     const before = errors.length;
-    await moreBtn.click({ timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(500);
-    const item = page.locator('.more-groups button, [role="dialog"] button').filter({ hasText: new RegExp('^' + label + '$') , exact: true }).first();
-    if (!(await item.count().catch(() => 0))) {
-      await page.keyboard.press('Escape').catch(() => {});
-      failures.push(`${tag} ${label}: مش موجود في «المزيد» بعد ما اتقري`);
+    // الدرج بيتقفل أحيانًا بين قراءة الأسماء والنقرة (سباق حصل في CI على
+    // «الإعلانات والتنفيذ والخبراء» وهو موجود) — بنفتحه تاني ونجرب قبل ما نحكم.
+    let item = null;
+    for (let attempt = 0; attempt < 3 && !item; attempt++) {
+      await moreBtn.click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(600);
+      const candidate = page.locator('.more-groups button, [role="dialog"] button')
+        .filter({ hasText: new RegExp('^' + label + '$'), exact: true }).first();
+      if (await candidate.count().catch(() => 0)) item = candidate;
+      else { await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300); }
+    }
+    if (!item) {
+      failures.push(`${tag} ${label}: مش موجود في «المزيد» بعد 3 محاولات`);
       results.push(`${label}:✗`);
       continue;
     }
