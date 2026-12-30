@@ -1,0 +1,90 @@
+import { chromium } from 'playwright';
+import { makeSeed, startSeededOffice } from './harness.mjs';
+
+// شاشة الخبراء: تفتح من التنقل، تضيف خبير حقيقي من الفورم، وتصوّر
+// الديسكتوب والتليفون. الهدف إثبات إن الشاشة مركّبة ومربوطة بالمخزن،
+// وإن الحفظ بيعدّي على نفس مسار المزامنة.
+const office = await startSeededOffice({ seed: makeSeed({}), port: 4896, captureLog: true });
+const browser = await chromium.launch();
+const OUT = '/tmp/ui-fix';
+
+async function shoot({ width, height, tag, mobile }) {
+  const ctx = await browser.newContext({
+    viewport: { width, height },
+    isMobile: Boolean(mobile),
+    hasTouch: Boolean(mobile),
+    deviceScaleFactor: mobile ? 2 : 1,
+    extraHTTPHeaders: { 'x-legalai-office-ui': office.officeUiSecret },
+  });
+  const p = await ctx.newPage();
+  await p.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(5000);
+
+  // القائمة الجانبية على الديسكتوب، وشريط «المزيد» على التليفون.
+  const nav = p.locator('aside button, nav button, .app-bottombar button').filter({ hasText: /الخبراء/ }).first();
+  if (await nav.count()) {
+    await nav.click({ timeout: 8000 }).catch(() => {});
+  } else {
+    const more = p.locator('.app-bottombar button').filter({ hasText: /المزيد/ }).first();
+    if (await more.count()) await more.click({ timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(700);
+    const item = p.locator('.more-groups button, [role="dialog"] button').filter({ hasText: /الخبراء/ }).first();
+    if (await item.count()) await item.click({ timeout: 8000 }).catch(() => {});
+  }
+  await p.waitForTimeout(2000);
+
+  const addBtn = p.locator('button').filter({ hasText: /خبير جديد/ }).first();
+  const found = await addBtn.count();
+  console.log(tag, 'expertsTabFound', found);
+  if (!found) {
+    await p.screenshot({ path: `${OUT}/x-${tag}-missing.png` });
+    await ctx.close();
+    return;
+  }
+
+  await p.screenshot({ path: `${OUT}/x-${tag}-empty.png` });
+  await addBtn.click({ timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(600);
+
+  const dialog = p.locator('div').filter({ has: p.locator('text=حفظ الخبير') }).last();
+  const inputs = dialog.locator('input');
+  await inputs.nth(0).fill('د. أحمد عبد الرحمن').catch(() => {});
+  await inputs.nth(1).fill('محاسبة وخبرة مالية').catch(() => {});
+  await inputs.nth(2).fill('01003341936').catch(() => {});
+  await inputs.nth(3).fill('محكمة استئناف أسيوط').catch(() => {});
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: `${OUT}/x-${tag}-form.png` });
+
+  await p.locator('button').filter({ hasText: /حفظ الخبير/ }).first().click({ timeout: 8000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+
+  const rows = await p.locator('table tbody tr, [role="row"]').count().catch(() => 0);
+  const bodyText = await p.locator('body').innerText().catch(() => '');
+  const hasRow = bodyText.includes('أحمد عبد الرحمن');
+  console.log(tag, 'rowVisible', hasRow, 'rows', rows);
+  await p.screenshot({ path: `${OUT}/x-${tag}-saved.png` });
+
+  // إعادة تحميل: هل الخبير فضل في المخزن المحلي؟
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(5000);
+  const nav2 = p.locator('aside button, nav button, .app-bottombar button').filter({ hasText: /الخبراء/ }).first();
+  if (await nav2.count()) await nav2.click({ timeout: 8000 }).catch(() => {});
+  else {
+    const more = p.locator('.app-bottombar button').filter({ hasText: /المزيد/ }).first();
+    if (await more.count()) await more.click({ timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(700);
+    const item = p.locator('.more-groups button, [role="dialog"] button').filter({ hasText: /الخبراء/ }).first();
+    if (await item.count()) await item.click({ timeout: 8000 }).catch(() => {});
+  }
+  await p.waitForTimeout(2000);
+  const afterReload = (await p.locator('body').innerText().catch(() => '')).includes('أحمد عبد الرحمن');
+  console.log(tag, 'survivesReload', afterReload);
+  await p.screenshot({ path: `${OUT}/x-${tag}-reload.png` });
+  await ctx.close();
+}
+
+await shoot({ width: 1440, height: 900, tag: 'desktop' });
+await shoot({ width: 412, height: 860, tag: 'phone', mobile: true });
+await browser.close();
+console.log('DONE');
+process.exit(0);

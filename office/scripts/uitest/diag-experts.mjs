@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+import { makeSeed, startSeededOffice } from './harness.mjs';
+const office = await startSeededOffice({ seed: makeSeed({}), port: 4897, captureLog: true });
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { 'x-legalai-office-ui': office.officeUiSecret } });
+const p = await ctx.newPage();
+p.on('pageerror', (e) => console.log('PAGEERROR', e.message, '\nSTACK', (e.stack || '').split('\n').slice(0, 12).join('\n')));
+p.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 500)); });
+await p.goto(office.base + '/', { waitUntil: 'domcontentloaded' });
+await p.waitForTimeout(6000);
+await browser.close();
+process.exit(0);
