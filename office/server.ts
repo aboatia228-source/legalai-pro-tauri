@@ -4086,7 +4086,25 @@ async function startServer() {
     timer.unref?.();
   }
 
+  /**
+   * مسارات التقويم دي للمكتب بس: القراءة نفسها مش سر، لكن الفحص بيعمل نداء
+   * شبكة وبيعتمد ويكتب، والرجوع بيغيّر جدول شغال — فمينفعش أي حد على الشبكة
+   * يفتحها. نفس بوابة واجهة المكتب (loopback + سر الواجهة).
+   */
+  const holidaysRequireOfficeUi = (req: any, res: any): boolean => {
+    // loopback بس + سر الواجهة: عنوان الجهاز نفسه على الشبكة ما بيعدّيش هنا،
+    // زي ما اتقرر في مسارات الذكاء الاصطناعي. القراءة والفحص والرجوع كلهم
+    // بيكتبوا في المخزن، فمينفعش يبقوا مفتوحين للشبكة.
+    const secret = officeUiSecret();
+    const loopback = isLoopbackRequest(req);
+    const header = String(req.headers['x-legalai-office-ui'] || '');
+    if (loopback && secret && header === secret) return true;
+    res.status(403).json({ error: 'الطلب مش من واجهة المكتب.' });
+    return false;
+  };
+
   app.get('/api/holidays', (req, res) => {
+    if (!holidaysRequireOfficeUi(req, res)) return;
     const store = ensureStoreInitialized() as any;
     const state = readHolidayCalendarState(store);
     res.json({
@@ -4099,11 +4117,13 @@ async function startServer() {
   });
 
   app.post('/api/holidays/check', async (req, res) => {
+    if (!holidaysRequireOfficeUi(req, res)) return;
     const result = await runHolidayCheck('manual');
     res.json({ ok: !result.error, ...result });
   });
 
   app.post('/api/holidays/rollback', (req, res) => {
+    if (!holidaysRequireOfficeUi(req, res)) return;
     const year = String(req.body?.year || '').trim();
     if (!/^\d{4}$/.test(year)) {
       res.status(400).json({ error: 'السنة مطلوبة بصيغة YYYY' });
