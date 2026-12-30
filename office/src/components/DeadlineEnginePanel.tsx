@@ -21,6 +21,8 @@ import {
 import type { DeadlineBranch, DeadlineFacts, DeadlineOutcome, JudgmentKind } from '../lib/deadlines';
 
 interface Props {
+  /** أول ميعاد محسوب للقضية المختارة، عشان شاشة البحث تعرضه كمقترح بمصدره. */
+  onComputedDeadline?: (info: { date: string; ruleName: string; caseId: string } | null) => void;
   cases?: CaseItem[];
   onAddNotice?: (notice: Partial<ExecutionItem>) => void;
   onAddSession?: (session: Omit<Session, 'id'>) => void;
@@ -70,7 +72,7 @@ const STEP_TONE: Record<string, string> = {
   warning: 'text-amber-700 dark:text-amber-400',
 };
 
-export const DeadlineEnginePanel: React.FC<Props> = ({ cases = [], onAddNotice, onAddSession, onNotify }) => {
+export const DeadlineEnginePanel: React.FC<Props> = ({ onComputedDeadline, cases = [], onAddNotice, onAddSession, onNotify }) => {
   const activeCases = useMemo(() => cases.filter((c) => !c.isDeleted), [cases]);
   const [selectedCaseId, setSelectedCaseId] = useState('');
   const [branch, setBranch] = useState<DeadlineBranch>('civil');
@@ -98,6 +100,15 @@ export const DeadlineEnginePanel: React.FC<Props> = ({ cases = [], onAddNotice, 
 
   const rules = useMemo(() => DEADLINE_RULES.filter((rule) => rule.branch === branch), [branch]);
   const outcomes = useMemo(() => computeForBranch(rules, facts), [rules, facts]);
+
+  // نبلّغ أول ميعاد محسوب (لو فيه) بالقضية المختارة. القيمة دي هي الوحيدة اللي
+  // ممكن تتحط في الرول أو الإعلانات كمقترح — محسوبة بالكود، مش من الموديل.
+  React.useEffect(() => {
+    if (!onComputedDeadline) return;
+    const computed = outcomes.find((o) => o.status === 'computed');
+    const lastDay = computed && computed.status === 'computed' ? computed.lastDay : '';
+    onComputedDeadline(lastDay ? { date: lastDay, ruleName: computed!.rule.name, caseId: selectedCaseId || '' } : null);
+  }, [outcomes, selectedCaseId, onComputedDeadline]);
 
   const patch = (next: Partial<DeadlineFacts>) => setFacts((current) => ({ ...current, ...next }));
 

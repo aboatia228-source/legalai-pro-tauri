@@ -62,6 +62,8 @@ export const AIAssistantTab: React.FC<Props> = ({
   documents = [],
 }) => {
   const [workspaceMode, setWorkspaceMode] = useState<JudicialWorkspaceMode>('studio');
+  // آخر ميعاد محسوب بالكود من محرك المواعيد، بيتعرض في شاشة البحث كمقترح بتاريخه ومصدره.
+  const [computedDeadline, setComputedDeadline] = useState<{ date: string; ruleName: string; caseId: string } | null>(null);
   const [localDraftSeed, setLocalDraftSeed] = useState<JudicialDraftSeed | null>(draftSeed);
 
   useEffect(() => {
@@ -226,8 +228,15 @@ export const AIAssistantTab: React.FC<Props> = ({
 
       {workspaceMode === 'deadlines' && (
         <div className="flex flex-col gap-3">
-          <DeadlineEnginePanel cases={cases} onAddNotice={onAddNotice} onAddSession={onAddSession} onNotify={onNotify} />
+          <DeadlineEnginePanel
+            cases={cases}
+            onAddNotice={onAddNotice}
+            onAddSession={onAddSession}
+            onNotify={onNotify}
+            onComputedDeadline={setComputedDeadline}
+          />
           <LegalDeadlinesResearcher
+            computedDeadline={computedDeadline}
             cases={cases}
             clients={clients}
             sessions={sessions}

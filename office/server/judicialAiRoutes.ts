@@ -594,7 +594,6 @@ export function registerJudicialAiRoutes(
                   type: Type.OBJECT,
                   properties: {
                     title: { type: Type.STRING },
-                    suggestedDate: { type: Type.STRING },
                     actionText: { type: Type.STRING },
                   },
                 },
@@ -617,7 +616,6 @@ export function registerJudicialAiRoutes(
         practicalSteps: [],
         recommendedReminder: {
           title: '',
-          suggestedDate: eventDate || todayIso,
           actionText: '',
         },
       });

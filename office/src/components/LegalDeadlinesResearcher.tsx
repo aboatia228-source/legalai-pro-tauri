@@ -19,6 +19,8 @@ import {
 } from '../lib/judicialAiClient';
 
 interface LegalDeadlinesResearcherProps extends JudicialSourcesProps {
+  /** الميعاد المحسوب بالكود لمحرك المواعيد لنفس القضية، لو موجود. */
+  computedDeadline?: { date: string; ruleName: string } | null;
 }
 
 const DEADLINE_PRESETS = [
@@ -34,6 +36,7 @@ const DEADLINE_PRESETS = [
 ];
 
 export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> = ({
+  computedDeadline,
   cases,
   clients,
   sessions,
@@ -56,6 +59,18 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<DeadlineAndPrecedentResult | null>(null);
+  // تاريخ الإضافة بقى بإيد المستخدم: مفيش تاريخ من الموديل خلاص. لو فيه ميعاد
+  // محسوب بالكود لنفس القضية بنعرضه كقيمة مقترحة مع مصدره، وإلا بنطلب التاريخ.
+  const [manualDate, setManualDate] = useState('');
+  const [dateFromEngine, setDateFromEngine] = useState(false);
+  React.useEffect(() => {
+    if (computedDeadline?.date) {
+      setManualDate(computedDeadline.date);
+      setDateFromEngine(true);
+    } else {
+      setDateFromEngine(false);
+    }
+  }, [computedDeadline?.date, computedDeadline?.ruleName]);
 
   const selectedCase = useMemo(
     () => (selectedCaseId ? activeCases.find((c) => c.id === selectedCaseId) || null : null),
@@ -274,7 +289,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white m-0">{result.title}</h3>
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  {onAddNotice && result.recommendedReminder?.suggestedDate && (
+                  {onAddNotice && (
                     <button
                       type="button"
                       onClick={() => {
@@ -284,7 +299,7 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                           client: selectedCase?.client || 'الموكل',
                           court: selectedCase?.court || courtDegree,
                           caseType: result.recommendedReminder.title || result.title,
-                          date: result.recommendedReminder.suggestedDate,
+                          date: manualDate,
                           action:
                             result.recommendedReminder.actionText ||
                             `القاعدة الإجرائية: ${result.deadlineCalculation.governingRule || result.title}`,
@@ -297,12 +312,12 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                       <span>إدراج بجدول الإعلانات</span>
                     </button>
                   )}
-                  {onAddSession && result.recommendedReminder?.suggestedDate && (
+                  {onAddSession && manualDate && (
                     <button
                       type="button"
                       onClick={() => {
                         onAddSession({
-                          date: result.recommendedReminder.suggestedDate,
+                          date: manualDate,
                           no: selectedCase?.no || 'متابعة ميعاد طعن',
                           client: selectedCase?.client || 'الموكل',
                           caseId: selectedCase?.id,
@@ -354,6 +369,27 @@ export const LegalDeadlinesResearcher: React.FC<LegalDeadlinesResearcherProps> =
                   )}
                 </div>
               </div>
+
+              {(onAddNotice || onAddSession) && (
+                <div className="flex flex-wrap items-end gap-2 p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">
+                  <label className="flex flex-col gap-1 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                    تاريخ الإضافة
+                    <input
+                      type="date"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+                      value={manualDate}
+                      onChange={(e) => { setManualDate(e.target.value); setDateFromEngine(false); }}
+                    />
+                  </label>
+                  <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400 m-0 flex-1 min-w-[200px]">
+                    {dateFromEngine && computedDeadline
+                      ? `مقترح من محرك المواعيد (${computedDeadline.ruleName}) — راجعه قبل الإضافة، وتقدر تغيّره.`
+                      : manualDate
+                        ? 'تاريخ كتبته أنت — الأزرار بتستخدمه زي ما هو.'
+                        : 'مفيش ميعاد محسوب للقضية دي. اكتب التاريخ اللي عايز تضيفه، والأزرار هتستخدمه.'}
+                  </p>
+                </div>
+              )}
 
               {/* المواعيد المولّدة اتشالت: التاريخ بقى من محرك المواعيد بالقواعد
                   المعتمدة فوق، والبحث ده للسوابق والمواد بس. تاريخين على شاشة

@@ -125,7 +125,6 @@ export interface DeadlineAndPrecedentResult {
   practicalSteps: string[];
   recommendedReminder: {
     title: string;
-    suggestedDate: string;
     actionText: string;
   };
 }
@@ -464,7 +463,6 @@ function normalizeDeadlinesResult(value: unknown): DeadlineAndPrecedentResult {
     practicalSteps: asArray(source.practicalSteps).map((step) => asString(step)),
     recommendedReminder: {
       title: asString(reminder.title),
-      suggestedDate: asString(reminder.suggestedDate),
       actionText: asString(reminder.actionText),
     },
   };
