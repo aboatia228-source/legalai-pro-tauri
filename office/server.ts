@@ -960,8 +960,11 @@ async function startServer() {
     } catch {
       caller = { valid: false };
     }
-    // جهاز المكتب نفسه (loopback/عنوانه) — سلطة محلية زي قناة المزامنة.
-    if (caller === null) return 'office_main';
+    // سلطة المكتب المحلية = loopback بس. عنوان الجهاز نفسه على الشبكة ما
+    // بقاش يكفي: إعدادات المزوّد قابلة للكتابة، فأي حد على شبكة المكتب كان
+    // يقدر يوجّه baseUrl لسيرفره وياخد كل نص بيتبعت للذكاء. باقي الـ104 مسار
+    // بترفض نفس النداء، والذكاء بقى زيهم (قرار محمد، 30 ديسمبر).
+    if (caller === null) return isLoopbackRequest(req) ? 'office_main' : '';
     if (caller && caller.valid) {
       const deviceUid = String(caller?.device?.uid || caller?.uid || '').trim();
       if (deviceUid) return deviceUid;
