@@ -548,25 +548,32 @@ if (opt['fail-after']) {
     // ورفع تعديلاتك لسه» (حالة شبه طبيعية، مش خطأ)، والرفع أصلًا مش بيحصل
     // لو مفيش تعديل محلي مستني. فشل القراءة هو اللي بيودّي الحالة لـerror
     // وبيبان للمستخدم في زرار البار العلوي وفي تقرير المزامنة.
-    await page.route('**/api/sync', async route => {
+    // المطابقة بـRegExp مش glob: بعد أول مزامنة العنوان بيبقى /api/sync?since=…
+    // و'**/api/sync' مابيطابقش عنوان فيه كويري، فالرفض كان بيتركّب ومايلقطش
+    // ولا نداء — والتشغيل طلع «الفشل ما ظهرش» والهب سجل قراءات ناجحة في نفس الوقت.
+    let routedOnce = false;
+    await page.route(/\/api\/sync(\?|$)/, async route => {
       refused += 1;
+      if (!routedOnce) { routedOnce = true; log('REFUSAL_ROUTE', route.request().url().slice(0, 120)); }
       await route.fulfill({ status: 403, json: { success: false, error: 'TEST_REFUSAL' } });
     });
     const syncBtn = page.locator('button', { has: page.locator('span.sr-only', { hasText: 'مزامنة المكتب' }) }).first();
     if (!(await syncBtn.count())) throw new Error('زرار المزامنة في البار العلوي مش موجود');
     await syncBtn.click({ timeout: 10000 });
     let shownToUser = null;
-    for (let i = 0; i < 60 && !shownToUser; i += 1) {
+    let lastBtnState = null;
+    for (let i = 0; i < 90 && !shownToUser; i += 1) {
       const st = await syncBtn.evaluate((el) => ({
         label: String(el.innerText || '').replace('مزامنة المكتب', '').trim(),
         title: el.getAttribute('title') || '',
         // كلاس problem على اللمبة جوه الزرار، مش على الزرار نفسه.
         cls: String(el.outerHTML || '').includes('problem') ? 'problem' : '',
       }));
+      lastBtnState = st;
       if (/problem/.test(st.cls) || /تعذر إكمال المزامنة|فيه مشكلة|غير متصل/.test(`${st.title} ${st.label}`)) shownToUser = st;
       else await sleep(500);
     }
-    if (!shownToUser) throw new Error('رفض المزامنة ما ظهرش للمستخدم على زرار البار العلوي');
+    if (!shownToUser) throw new Error('رفض المزامنة ما ظهرش للمستخدم على زرار البار العلوي — آخر حالة: ' + JSON.stringify(lastBtnState) + ` refused=${refused}`);
     log('FAIL_SHOWN_TO_USER', JSON.stringify({ label: shownToUser.label, title: shownToUser.title.slice(0, 140) }));
     const afterReport = await readReport();
     if (!/HTTP 403/.test(afterReport)) throw new Error('تقرير المزامنة ما سجّلش HTTP 403 بعد الرفض: ' + JSON.stringify(afterReport.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 10)));
