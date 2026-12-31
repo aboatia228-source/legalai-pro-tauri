@@ -316,10 +316,22 @@ if (page && shellPaintMs >= 0) {
     if (!before.includes(GATE_MARK)) identityGate = false;
   }
   if (!before.includes(CLIENT_MARK)) {
+    // الضغط على زر الشريط السفلي نفسه، مش على أي نص فيه كلمة «الموكلون».
+    // النص ده موجود في أكتر من مكان في الصفحة، وgetByText كان بيختار أول
+    // واحد — وساعات واحد مخفي، فالضغطة ما بتنقلش الشاشة وبنطلع أحمر كاذب.
+    let pressed = 'none';
     try {
-      const nav = page.getByText('الموكلون', { exact: false }).first();
-      if (await nav.count()) { await nav.click({ timeout: 8000 }).catch(() => {}); }
-    } catch {}
+      const barItem = page.locator('nav.app-bottombar button', { hasText: 'الموكلون' }).first();
+      if (await barItem.count()) {
+        await barItem.click({ timeout: 8000 });
+        pressed = 'bar-item';
+      } else {
+        pressed = 'bar-item-missing';
+      }
+    } catch (e) {
+      pressed = 'bar-item-click-failed: ' + (e && e.message ? e.message.slice(0, 120) : 'unknown');
+    }
+    log('CLIENTS_NAV', pressed);
   }
   for (let i = 0; i < 200; i += 1) {
     const text = await readText();
@@ -331,7 +343,14 @@ if (page && shellPaintMs >= 0) {
     }
     await sleep(150);
   }
-  if (!seenText) seenText = await readText();
+  if (!seenText) {
+    seenText = await readText();
+    // الفشل يقول اللي حصل فعلًا: الشاشة ما فتحتش، ولا فتحت والمخزن فاضي،
+    // ولا فتحت ولسه بتحمّل. من غير السطر ده الأحمر بيبقى «ما ظهرش» وبس.
+    const head = String(seenText || '').replace(/\s+/g, ' ').slice(0, 200);
+    log('CLIENTS_SCREEN_TEXT', head || '(فاضي)');
+    log('CLIENTS_SCREEN_OPEN', String(seenText || '').includes('موكل') ? 'yes' : 'no');
+  }
   try {
     const diag = await page.evaluate(() => {
       const footer = document.querySelector('footer');
