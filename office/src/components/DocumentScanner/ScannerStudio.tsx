@@ -168,7 +168,7 @@ export function ScannerStudio({
       } catch {
         const contentType = res.headers.get('content-type') || '';
         if (contentType.includes('text/html') || /^\s*<!doctype html|^\s*<html/i.test(responseText)) {
-          throw new Error('وصل طلب التحليل إلى صفحة التطبيق بدلاً من خدمة API. شغّل خادم Mohamoun على المنفذ 3000 أو استخدم تشغيل سطح المكتب.');
+          throw new Error('وصل طلب التحليل إلى صفحة التطبيق بدلاً من خدمة API. شغّل خادم Legal AI Pro على المنفذ 3000 أو استخدم تشغيل سطح المكتب.');
         }
         throw new Error('أعادت خدمة التحليل استجابة غير صالحة. تحقق من تشغيل الخادم ثم أعد المحاولة.');
       }

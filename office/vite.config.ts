@@ -121,8 +121,8 @@ export const roleEntry = __role
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg', 'designer-signature.jpg', 'mohamoun-logo.png'],
         manifest: {
           id: '/',
-          name: 'Mohamoun — إدارة مكاتب المحاماة',
-          short_name: 'Mohamoun',
+          name: 'Legal AI Pro — إدارة مكاتب المحاماة',
+          short_name: 'Legal AI Pro',
           description: 'نظام إدارة مكاتب المحاماة الرقمي - نسخة الأندرويد المرتبطة بكمبيوتر المكتب',
           theme_color: '#020617',
           background_color: '#020617',

@@ -286,7 +286,7 @@ Start-Sleep -Seconds 8
 $storageTitle = [Win]::Title($main)
 Write-Host ("STORAGE_CHECK_TITLE: " + $storageTitle)
 if ($storageTitle -like 'STORAGE_CHECK*' -or $storageTitle -like 'DIAG*') {
-  [Win]::SetWindowTextW($main, 'Mohamoun — إدارة مكاتب المحاماة M-1.1.21') | Out-Null
+  [Win]::SetWindowTextW($main, 'Legal AI Pro — إدارة مكاتب المحاماة 0.0.1') | Out-Null
   Start-Sleep -Seconds 2
 }
 Start-Sleep -Milliseconds 800

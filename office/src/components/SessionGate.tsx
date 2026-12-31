@@ -118,7 +118,7 @@ export const SessionGate: React.FC<Props> = ({ session }) => {
           </div>
           <div>
             <h1 className="text-base font-black text-slate-100">
-              {isOfficePc ? 'Mohamoun — جهاز المكتب' : 'Mohamoun — دخول الأجهزة'}
+              {isOfficePc ? 'Legal AI Pro — جهاز المكتب' : 'Legal AI Pro — دخول الأجهزة'}
             </h1>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
               {isOfficePc ? 'جهاز المكتب — سلطة الصلاحيات' : 'الدخول بمسح رمز الربط من جهاز المكتب'}

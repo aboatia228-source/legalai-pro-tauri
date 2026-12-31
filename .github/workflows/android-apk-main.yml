@@ -225,13 +225,13 @@ jobs:
           # توقيع debug = نسخة تجريبية، اسم وتاج ووصف مختلفين عن الإصدار.
           if [ "${{ steps.ks.outputs.signing }}" = "release" ]; then
             TAG="android-$VN"
-            FILE="Mohamoun-Main-$VN-vc$VC.apk"
-            TITLE="Mohamoun — Android $VN (vc$VC)"
+            FILE="Legal-AI-Pro-Main-$VN-vc$VC.apk"
+            TITLE="Legal AI Pro — Android $VN (vc$VC)"
             NOTES="نسخة أندرويد $VN (versionCode $VC) للمكتب الرئيسي."
           else
             TAG="android-$VN-test"
-            FILE="Mohamoun-Main-$VN-vc$VC-TEST-debug.apk"
-            TITLE="Mohamoun — Android $VN (vc$VC) TEST (debug)"
+            FILE="Legal-AI-Pro-Main-$VN-vc$VC-TEST-debug.apk"
+            TITLE="Legal AI Pro — Android $VN (vc$VC) TEST (debug)"
             NOTES="نسخة تجريبية بتوقيع debug — لازم تشيل النسخة القديمة الأول، وده بيمسح بياناتها."
           fi
           cp "$APK" "$FILE"

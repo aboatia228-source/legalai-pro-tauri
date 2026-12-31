@@ -270,7 +270,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
   const pairShareText = (offer: PairingOffer) => {
     const until = new Date(offer.expiresAt);
     return [
-      'Mohamoun — ربط جهاز بالمكتب',
+      'Legal AI Pro — ربط جهاز بالمكتب',
       `الكود: ${offer.code}`,
       `عنوان المكتب: ${offer.hubUrl}`,
       `صالح حتى: ${formatNumber(until)}`,
@@ -319,7 +319,7 @@ export const UsersPermissionsTab: React.FC<Props> = ({ actor, onNotify }) => {
     const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void> };
     if (typeof nav.share !== 'function') return;
     try {
-      await nav.share({ title: 'ربط جهاز Mohamoun', text: pairShareText(offer) });
+      await nav.share({ title: 'ربط جهاز Legal AI Pro', text: pairShareText(offer) });
     } catch {
       /* the user dismissed the share sheet */
     }

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Mohamoun</string>
-    <string name="title_activity_main">Mohamoun</string>
+    <string name="app_name">Legal AI Pro</string>
+    <string name="title_activity_main">Legal AI Pro</string>
     <string name="package_name">com.legalai.lawyerpro.main</string>
     <string name="custom_url_scheme">com.legalai.lawyerpro.main</string>
 </resources>

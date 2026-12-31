@@ -940,7 +940,7 @@ export default function App() {
             className="app-credit-strip"
             title="توقيع المصمم"
           >
-            <img src="/mohamoun-logo.png" alt="شعار Mohamoun" />
+            <img src="/mohamoun-logo.png" alt="شعار Legal AI Pro" />
             <span><b>Mohamed Atia</b> · <span dir="ltr" className="font-mono">01003341936</span></span>
           </button>
 
@@ -1619,7 +1619,7 @@ export default function App() {
               )}
             </div>
             <button type="button" onClick={() => modals.setShowDesignerSignature(true)} className="app-status-strip__credit flex items-center gap-1.5 min-w-0" title="توقيع المصمم">
-              <img src="/mohamoun-logo.png" alt="شعار Mohamoun" className="h-4 w-4 rounded-[4px] object-contain shrink-0" />
+              <img src="/mohamoun-logo.png" alt="شعار Legal AI Pro" className="h-4 w-4 rounded-[4px] object-contain shrink-0" />
               <span className="truncate"><b>Mohamed Atia</b> · <span dir="ltr" className="font-mono">01003341936</span></span>
             </button>
           </div>

@@ -306,7 +306,7 @@ export const DashboardTab: React.FC<Props> = ({
       {/* بطاقة الترحيب: الاسم والدور — رجعت بعد ما باتش التصميم شالها. */}
       <div className="shrink-0 dash-welcome liquid-glass liquid-glass-card app-card text-right p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <span className="dash-kpi__label block mb-0.5" dir="rtl"><bdi className="font-black">Mohamoun</bdi> — نظام إدارة مكاتب المحاماة</span>
+          <span className="dash-kpi__label block mb-0.5" dir="rtl"><bdi className="font-black">Legal AI Pro</bdi> — نظام إدارة مكاتب المحاماة</span>
           <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100 break-words [overflow-wrap:anywhere]">
             {welcomeUser || profile.name ? `مرحباً بك، ${welcomeUser || profile.name}` : 'مرحباً بك في نظام إدارة المكتب الرقمي'}
           </h2>

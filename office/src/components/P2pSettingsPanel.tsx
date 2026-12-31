@@ -962,7 +962,7 @@ export const P2pSettingsPanel: React.FC<Props> = ({
 
 
 
-  const firewallCommand = `netsh advfirewall firewall add rule name="Mohamoun Mesh Hub (${config.port})" dir=in action=allow protocol=TCP localport=${config.port}`;
+  const firewallCommand = `netsh advfirewall firewall add rule name="Legal AI Pro Mesh Hub (${config.port})" dir=in action=allow protocol=TCP localport=${config.port}`;
 
   const isPairingAllowed = p2pStatus?.allowNewPairing ?? config.allowNewPairing ?? true;
 

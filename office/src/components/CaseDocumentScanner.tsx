@@ -164,7 +164,7 @@ export function CaseDocumentScanner({
         clientId: linkedClient?.id,
         clientName: linkedClient?.name || selectedCase?.client || '',
         clientsBasePath,
-        senderName: 'Mohamoun — ماسح المستندات المحلي',
+        senderName: 'Legal AI Pro — ماسح المستندات المحلي',
       });
       if (!result.success) throw new Error(result.error || 'تعذر حفظ الملف داخل مجلد القضية.');
       filePath = result.filePath || '';
@@ -215,7 +215,7 @@ export function CaseDocumentScanner({
       document_scope: clientOnly ? 'client' : 'case',
       scanner_source: clientOnly ? 'client-scanner' : 'case-scanner',
       syncWithMobile,
-      uploaded_by: 'Mohamoun — ماسح المستندات',
+      uploaded_by: 'Legal AI Pro — ماسح المستندات',
       device_type: desktop ? 'desktop' : 'mobile',
       isDeleted: false,
       created_at: new Date().toISOString(),

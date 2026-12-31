@@ -1,4 +1,4 @@
-//! Mohamoun — غلاف Tauri 2 حول نفس هب Node ونفس المخزن.
+//! Legal AI Pro — غلاف Tauri 2 حول نفس هب Node ونفس المخزن.
 //! القاعدة: الواجهة زي ما هي، والهب زي ما هو، واللي بيتغير الغلاف بس.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -603,7 +603,7 @@ fn is_secret(value: &str) -> bool {
 /// سر واجهة المكتب: Windows Credential Manager هو المصدر الأول، والملف على
 /// القرص بديل بس. السر لازم يكون موجود قبل ما النافذة تتفتح وقبل ما الهب يقوم،
 /// وإلا الهب بيرفض كل طلب مكتب (السر مش متاح) والواجهة تقعد على «بيفتح».
-const UI_SECRET_SERVICE: &str = "Mohamoun";
+const UI_SECRET_SERVICE: &str = "Legal AI Pro";
 
 fn random_hex_secret() -> String {
     let mut buf = [0u8; 24];
@@ -889,7 +889,7 @@ fn pick_backup_file(app: tauri::AppHandle, suggested: Option<String>) -> Result<
     let mut dialog = app.dialog().file();
     dialog = dialog
         .set_title("اختار ملف النسخة الاحتياطية")
-        .add_filter("نسخة Mohamoun", &["laip", "zip"]);
+        .add_filter("نسخة Legal AI Pro", &["laip", "zip"]);
     if let Some(dir) = suggested.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
         dialog = dialog.set_directory(dir);
     }
@@ -3011,7 +3011,7 @@ fn open_office(app: &tauri::AppHandle, secret: &str, port: u16, log_dir: PathBuf
         };
         let mut builder =
             WebviewWindowBuilder::new(&handle, "main", window_url)
-                .title(format!("Mohamoun — إدارة مكاتب المحاماة الرقمية {}", DISPLAY_VERSION))
+                .title(format!("Legal AI Pro — إدارة مكاتب المحاماة الرقمية {}", DISPLAY_VERSION))
                 .visible(false)
                 // النافذة بتفتح مكبّرة على طول: اللاب 1366x768 والشاشة الأكبر
                 // كلها بتاخد عرضها. الحجم اللي تحت هو حجم الرجوع بس.

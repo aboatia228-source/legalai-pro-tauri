@@ -30,7 +30,7 @@ const officeDirs = (appData) => {
 
 // أي نسخة شغالة من المثبّت بتخلي النسخة الجديدة تسلّم نفسها وتقفل (single
 // instance)، فالتصحيح بيتعلّق بنافذة من غير منفذ تصحيح. بنقفل الأول.
-for (const name of ['legalai-tauri', 'Mohamoun', 'Legal AI Pro T', 'Legal AI Pro']) {
+for (const name of ['legalai-tauri', 'Legal AI Pro', 'Mohamoun', 'Legal AI Pro T']) {
   try { execFileSync('taskkill', ['/IM', `${name}.exe`, '/T', '/F'], { stdio: 'ignore' }); } catch { /* مفيش */ }
 }
 await sleep(1500);

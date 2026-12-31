@@ -4,7 +4,7 @@
  *   2) الرئيسية على التليفون — 1080×2400 (٣٦٠×٨٠٠ بـDPR ٣، زي تليفون حقيقي)
  *
  * البيانات عربية حقيقية (موكلين وقضايا وجلسات بترول الغد)، والاسم الجديد
- * «Mohamoun» واللوجو ظاهرين في كارت الترحيب وسطر المصمم.
+ * «Legal AI Pro» واللوجو ظاهرين في كارت الترحيب وسطر المصمم.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -100,7 +100,7 @@ try {
   await desk.reload({ waitUntil: 'domcontentloaded' });
   await sleep(7000);
   const deskText = (await desk.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-  check(/Mohamoun/.test(deskText), 'الاسم الجديد ظاهر على شاشة الكمبيوتر');
+  check(/Legal AI Pro/.test(deskText), 'الاسم الجديد ظاهر على شاشة الكمبيوتر');
   check(/محمد عطية|Mohamed Atia/.test(deskText), 'سطر المصمم ظاهر');
   check(!/إعداد المكتب|دخول الأجهزة/.test(deskText), 'مش شاشة إعداد ولا دخول', deskText.slice(0, 80));
   const deskPath = path.join(OUT, 'promo-desktop-home.png');
@@ -131,7 +131,7 @@ try {
   await phone.goto(`${office.base}/?phone=1&test_role=general_manager`, { waitUntil: 'domcontentloaded' });
   await sleep(9000);
   const phoneText = (await phone.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-  check(/Mohamoun/.test(phoneText), '\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u062c\u062f\u064a\u062f \u0638\u0627\u0647\u0631 \u0639\u0644\u0649 \u0627\u0644\u062a\u0644\u064a\u0641\u0648\u0646');
+  check(/Legal AI Pro/.test(phoneText), '\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u062c\u062f\u064a\u062f \u0638\u0627\u0647\u0631 \u0639\u0644\u0649 \u0627\u0644\u062a\u0644\u064a\u0641\u0648\u0646');
   check(!/\u062f\u062e\u0648\u0644 \u0627\u0644\u0623\u062c\u0647\u0632\u0629|\u0627\u0645\u0633\u062d \u0631\u0645\u0632 \u0627\u0644\u0631\u0628\u0637|apiVersion=/.test(phoneText), 'phone-is-office');
   check(/\u0627\u0644\u0645\u0648\u0643\u0644\u0648\u0646|\u0627\u0644\u0645\u0632\u064a\u062f/.test(phoneText), 'phone-home-visible');
   const phonePath = path.join(OUT, 'promo-phone-home.png');

@@ -41,13 +41,15 @@ fn main() {
     );
     println!("cargo:rustc-env=LEGALAI_APP_VERSION={}", version);
     // اللي بيتعرض للمستخدم مكتوب في نفس الملف (displayVersion)، وبنرفض
-    // البناء لو مش «M-» + الرقم الرقمي — فالرقمين ما يبعدوش عن بعض.
+    // البناء لو الرقم اللي فيه مش نفس الرقم الرقمي — فالرقمين ما يبعدوش عن بعض.
     let display = read_field(&raw, "displayVersion");
     assert!(!display.is_empty(), "مفيش displayVersion في office/package.json");
+    // الشكل المسموح: الرقم نفسه (0.0.1)، أو «M-» + الرقم (الشكل القديم M-1.1.0).
+    // الرقم لازم يطابق في الحالتين، فما ينفعش رقمين يعيشوا جنب بعض.
     assert_eq!(
-        display,
-        format!("M-{}", version),
-        "displayVersion ({}) مش «M-» + الرقم الرقمي ({})",
+        display.trim_start_matches("M-"),
+        version,
+        "displayVersion ({}) لازم يطابق الرقم الرقمي ({}) — بادئة M- اختيارية",
         display, version
     );
     println!("cargo:rustc-env=LEGALAI_DISPLAY_VERSION={}", display);

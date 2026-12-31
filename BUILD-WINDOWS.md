@@ -36,7 +36,7 @@
    npx --yes @tauri-apps/cli@^2 build
    ```
    الناتج في `target/release/bundle/nsis`، والاسم اللي بيشوفه صاحب المكتب:
-   `Legal AI Pro M-<الإصدار> x64-setup.exe`.
+   `Legal AI Pro <الإصدار> x64-setup.exe`.
 
 ## على GitHub Actions
 
