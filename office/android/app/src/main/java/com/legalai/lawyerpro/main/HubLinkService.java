@@ -40,10 +40,19 @@ public final class HubLinkService extends Service {
         manager.createNotificationChannel(channel);
     }
 
-    /** تشغيل آمن: من غير استثناء لو النظام رفض (نسخة أندرويد قديمة أو قيد). */
+    /**
+     * تشغيل آمن للخدمة.
+     *
+     * startService مش startForegroundService بقصد: النظام بيدّي
+     * startForegroundService خمس ثواني بس عشان الخدمة تنادي startForeground،
+     * ولو الخيط الرئيسي كان مشغول (إنشاء الـWebView أو تحميل الحزمة) بيرمي
+     * ForegroundServiceDidNotStartInTimeException ويقتل التطبيق كله. الخدمة
+     * نفسها بتنادي startForeground أول حاجة في onStartCommand، فبتبقى أمامية
+     * على طول، من غير مهلة الخمس ثواني اللي كانت بتقتل التطبيق.
+     */
     static void start(Context c) {
         try {
-            ContextCompat.startForegroundService(c, new Intent(c, HubLinkService.class).setAction(ACTION_START));
+            c.startService(new Intent(c, HubLinkService.class).setAction(ACTION_START));
         } catch (Exception ignored) {
             /* الخدمة رفاهية: لو النظام رفضها، التطبيق بيفضل شغال عادي */
         }
