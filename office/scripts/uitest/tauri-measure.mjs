@@ -561,21 +561,46 @@ if (opt['fail-after']) {
     // ورفع تعديلاتك لسه» (حالة شبه طبيعية، مش خطأ)، والرفع أصلًا مش بيحصل
     // لو مفيش تعديل محلي مستني. فشل القراءة هو اللي بيودّي الحالة لـerror
     // وبيبان للمستخدم في زرار البار العلوي وفي تقرير المزامنة.
-    // المطابقة بـRegExp مش glob: بعد أول مزامنة العنوان بيبقى /api/sync?since=…
-    // و'**/api/sync' مابيطابقش عنوان فيه كويري، فالرفض كان بيتركّب ومايلقطش
-    // ولا نداء — والتشغيل طلع «الفشل ما ظهرش» والهب سجل قراءات ناجحة في نفس الوقت.
+    // الرفض بيتركّب على مستويين، لأن الاعتراض على الشبكة لوحده طلع مش مضمون:
+    // مرة لقط النداء، ومرة تانية النداءات عدّت للهب والاعتراض ما اشتغلش
+    // (refused=0 والهب سجّل قراءات ناجحة في نفس اللحظة).
+    //  ١) اعتراض الشبكة بـRegExp — بعد أول مزامنة العنوان بيبقى /api/sync?since=…
+    //  ٢) استبدال window.fetch جوه الصفحة نفسه: أي نداء /api/sync بيرجع 403
+    //     من غير ما يخرج للشبكة أصلًا. ده اللي بيضمن إن الرفض واقع فعلًا.
     let routedOnce = false;
     await page.route(/\/api\/sync(\?|$)/, async route => {
       refused += 1;
       if (!routedOnce) { routedOnce = true; log('REFUSAL_ROUTE', route.request().url().slice(0, 120)); }
       await route.fulfill({ status: 403, json: { success: false, error: 'TEST_REFUSAL' } });
     });
+    const overridden = await page.evaluate(() => {
+      const original = window.fetch;
+      window.fetch = (input, init) => {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (/\/api\/sync(\?|$)/.test(url)) {
+          window.__legalaiRefusalHits = (window.__legalaiRefusalHits || 0) + 1;
+          return Promise.resolve(new Response(JSON.stringify({ success: false, error: 'TEST_REFUSAL' }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          }));
+        }
+        return original(input, init);
+      };
+      return true;
+    }).catch(() => false);
+    log('REFUSAL_FETCH_OVERRIDE', overridden ? 'yes' : 'no');
     const syncBtn = page.locator('button', { has: page.locator('span.sr-only', { hasText: 'مزامنة المكتب' }) }).first();
     if (!(await syncBtn.count())) throw new Error('زرار المزامنة في البار العلوي مش موجود');
-    await syncBtn.click({ timeout: 10000 });
     let shownToUser = null;
     let lastBtnState = null;
-    for (let i = 0; i < 90 && !shownToUser; i += 1) {
+    let clicks = 0;
+    for (let i = 0; i < 120 && !shownToUser; i += 1) {
+      // الضغط بيتم مرة كل ~٦ ثواني: لو الضغطة الأولى اتلغت (سحب/انشغال)،
+      // اللي بعدها بتقع، والسحب التلقائي كمان بياخد 403 في نفس الوقت.
+      if (i % 12 === 0) {
+        clicks += 1;
+        await syncBtn.click({ timeout: 10000 }).catch(() => {});
+      }
       const st = await syncBtn.evaluate((el) => ({
         label: String(el.innerText || '').replace('مزامنة المكتب', '').trim(),
         title: el.getAttribute('title') || '',
@@ -586,10 +611,16 @@ if (opt['fail-after']) {
       if (/problem/.test(st.cls) || /تعذر إكمال المزامنة|فيه مشكلة|غير متصل/.test(`${st.title} ${st.label}`)) shownToUser = st;
       else await sleep(500);
     }
-    if (!shownToUser) throw new Error('رفض المزامنة ما ظهرش للمستخدم على زرار البار العلوي — آخر حالة: ' + JSON.stringify(lastBtnState) + ` refused=${refused}`);
+    const overrideHits = await page.evaluate(() => window.__legalaiRefusalHits || 0).catch(() => 0);
+    log('REFUSAL_HITS', `route=${refused} fetch=${overrideHits} clicks=${clicks}`);
+    if (!shownToUser) throw new Error('رفض المزامنة ما ظهرش للمستخدم على زرار البار العلوي — آخر حالة: ' + JSON.stringify(lastBtnState) + ` route=${refused} fetch=${overrideHits} clicks=${clicks}`);
     log('FAIL_SHOWN_TO_USER', JSON.stringify({ label: shownToUser.label, title: shownToUser.title.slice(0, 140) }));
     const afterReport = await readReport();
-    if (!/HTTP 403/.test(afterReport)) throw new Error('تقرير المزامنة ما سجّلش HTTP 403 بعد الرفض: ' + JSON.stringify(afterReport.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 10)));
+    if (!/HTTP 403/.test(afterReport)) {
+      // لو النداء ما اتعملش خالص، الشاشة مش هتقول حاجة — والفحص يقول الفرق
+      // بين «الرفض ماوصلش» و«الرفض وصل ومحدش عرضه».
+      throw new Error(`تقرير المزامنة ما سجّلش HTTP 403 بعد الرفض (route=${refused} fetch=${overrideHits}): ` + JSON.stringify(afterReport.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 10)));
+    }
     log('SYNC_REPORT_AFTER_REFUSAL', 'HTTP 403');
     log('FAIL_REFUSALS_OBSERVED', refused);
     await page.screenshot({ path: `${shotBase}-fail.png` });
