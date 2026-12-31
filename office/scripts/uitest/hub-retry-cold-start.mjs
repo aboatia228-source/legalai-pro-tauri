@@ -29,6 +29,18 @@ for (let i = 0; i < 240; i += 1) {
   await sleep(100);
 }
 
+// سر واجهة المكتب: الهب بيكتبه في مجلد البيانات، والبوابة بتحقنه في كل طلب
+// زي ما تطبيق المكتب بيعمل. من غيره /api/device-id بيرجع 403 و/api/access/whoami
+// بيرجع 401 «office_secret_missing» — فالاختبار كان بيعدّ 401/403 فشل شبكة
+// ويعلن فشل دايمًا حتى لو العميل عمل اللي عليه بالظبط (السكربت ده كان ميت).
+let uiSecret = '';
+for (let i = 0; i < 40; i += 1) {
+  const f = path.join(dir, '.office_ui_secret');
+  if (fs.existsSync(f)) { uiSecret = fs.readFileSync(f, 'utf8').trim(); break; }
+  await sleep(250);
+}
+if (!uiSecret) { console.log('FAIL: الهب ما كتبش .office_ui_secret — مفيش طريقة نتحقق من عقد الجاهزية'); process.exit(1); }
+
 const attempts = [];
 const t0 = Date.now();
 const openAt = t0 + COLD_MS;
@@ -39,7 +51,7 @@ const gate = http.createServer((req, res) => {
     attempts.push(rec);
     if (Date.now() < openAt) { req.socket.destroy(); return; }
     const proxy = http.request(
-      { host: '127.0.0.1', port: HUB_PORT, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${HUB_PORT}` } },
+      { host: '127.0.0.1', port: HUB_PORT, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${HUB_PORT}`, 'x-legalai-office-ui': uiSecret } },
       (upstream) => {
         rec.ok = upstream.statusCode >= 200 && upstream.statusCode < 300;
         res.writeHead(upstream.statusCode, upstream.headers);
@@ -74,6 +86,9 @@ await ctx.addInitScript(() => {
 const page = await ctx.newPage();
 await page.goto(`http://127.0.0.1:${GATE_PORT}/`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(12000);
+const pageText = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+const atHome = /مرحب|الموكلون|رول/.test(pageText) && !/بيفتح|غير متاح/.test(pageText);
+console.log('PAGE ->', pageText.slice(0, 160));
 
 const who = attempts.filter((a) => a.url === '/api/access/whoami');
 const report = {
@@ -93,7 +108,10 @@ await browser.close();
 gate.close();
 hub.kill('SIGKILL');
 
+// المعيار: العميل عمل محاولات كتير (مش مرة واحدة وخلاص)، وفي واحدة منهم
+// وصل للهب بعد ما البوابة اتفتحت، والشاشة نفسها طلعت من «بيفتح» لبيت المكتب.
 const recovered = report.whoamiSuccesses >= 1;
 const retried = report.whoamiAttempts >= 4;
-console.log(recovered && retried ? 'HUB_RETRY_OK' : 'HUB_RETRY_FAILED');
-process.exit(recovered && retried ? 0 : 1);
+console.log(`recovered=${recovered} retried=${retried} atHome=${atHome}`);
+console.log(recovered && retried && atHome ? 'HUB_RETRY_OK' : 'HUB_RETRY_FAILED');
+process.exit(recovered && retried && atHome ? 0 : 1);
