@@ -16,6 +16,17 @@ assert.ok(process.env.RUNNER_TEMP && process.env.TAURI_EXE);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// شاشة الإعداد بتحتاج اسم المكتب واسم المحامي والتليفون. الاختبار القديم كان
+// بيملا اسم المكتب بس، والزرار بيرفض الحفظ من غير التلاتة، فالمكتب ما كانش
+// بيتعمل أصلًا والسجل يفضل فاضي — والفحص يقول «مفيش إشعار» وهو مش واصل للإشعار.
+async function completeSetup(page, officeName) {
+  await page.locator('#office-name').fill(officeName);
+  await page.locator('#lawyer-name').fill('محمد عطية');
+  await page.locator('#phone').fill('01000000000');
+  await page.getByRole('button', { name: 'حفظ وفتح المكتب' }).click();
+}
+
+
 async function launch(appData, debugPort) {
   const app = spawn(process.env.TAURI_EXE, [], { env: { ...process.env, APPDATA: appData, LEGALAI_TAURI_DEBUG_PORT: String(debugPort) }, stdio: 'ignore' });
   const base = `http://127.0.0.1:${debugPort}`;
@@ -52,8 +63,7 @@ async function stop(app, browser) {
   try {
     // البرنامج بيفتح شاشة الإعداد عادي — مش بيقف.
     await page.locator('#office-name').waitFor({ timeout: 20000 });
-    await page.locator('#office-name').fill('مكتب بعد نسخة قديمة');
-    await page.getByRole('button', { name: 'حفظ وفتح المكتب' }).click();
+    await completeSetup(page, 'مكتب بعد نسخة قديمة');
     // مجلد البيانات القديمة زي ما هو بالحرف.
     assert.equal(fs.readFileSync(target, 'utf8'), before, 'مجلد البيانات القديمة اتغيّر');
     // إشعار واحد: بنستنى السطر يظهر في سجل المكتب (الإعداد بيفتح نافذة ويقوم
@@ -95,8 +105,7 @@ async function stop(app, browser) {
   await new Promise((resolve, reject) => listener.once('error', reject).listen(3000, '127.0.0.1', resolve));
   const { app, browser, page } = await launch(appData, 9233);
   try {
-    await page.locator('#office-name').fill('مكتب المنفذ');
-    await page.getByRole('button', { name: 'حفظ وفتح المكتب' }).click();
+    await completeSetup(page, 'مكتب المنفذ');
     const offices = path.join(appData, 'LegalAIPro-Offices');
     let dir = null;
     for (let attempt = 0; attempt < 60 && !dir; attempt += 1) {

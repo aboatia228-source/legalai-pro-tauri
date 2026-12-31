@@ -364,7 +364,9 @@ jobs:
         shell: pwsh
         timeout-minutes: 10
         run: |
-          node --test electron/test/tauriMigrationPreflight.test.cjs electron/test/tauriHubRestore.test.cjs electron/test/fullBackup.test.cjs
+          # الاختبارات دي مكانها node-services/test — electron/test مالوش وجود
+          # في الشجرة دي، والمسار القديم كان بيخلّي الخطوة تفشل قبل ما تبدأ.
+          node --test node-services/test/tauriMigrationPreflight.test.cjs node-services/test/tauriHubRestore.test.cjs node-services/test/fullBackup.test.cjs
           if ($LASTEXITCODE -ne 0) { throw 'Backup and preflight tests failed' }
           node scripts/uitest/tauri-measure.mjs --exe="$env:TAURI_EXE" --label=taurirestore --port=9240 --shot="$env:RUNNER_TEMP\taurirestore-screen" --verified-restore=1
           if ($LASTEXITCODE -ne 0) { throw 'Restored records did not render in the installed app' }
