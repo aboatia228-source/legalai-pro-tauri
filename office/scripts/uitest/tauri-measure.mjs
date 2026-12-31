@@ -238,7 +238,12 @@ let identityGate = false;
 let prepSeen = false;
 let seenText = '';
 let method = 'none';
-const SHELL_MARK = 'الموكلون والملفات الشاملة';
+// الهيكل مش نص: الشريط السفلي بعدد أزراره هو اللي بيقول إن الواجهة رسمت.
+// النص القديم كان «الموكلون والملفات الشاملة» — اسم شاشة الموكلين — والشاشة
+// اللي بتفتح بعد الإقلاع هي «الرئيسية»، فما كانش بيتلاقى أبدًا: القياس بيطلع
+// NOT_SEEN و0 صفوف والبرنامج شغال وسجلاته ظاهرة على الشاشة.
+const SHELL_BAR = 'nav.app-bottombar';
+const SHELL_MIN_ITEMS = 5;
 const GATE_MARK = 'دخول الأجهزة';
 
 // ١) نستنى هدف CDP يظهر (الواجهة اتعملت)
@@ -282,24 +287,42 @@ if (page) {
 const readText = async () => {
   try { return await page.evaluate(() => document.body?.innerText || ''); } catch { return ''; }
 };
+// نفس القراءة، ومعاها حالة الهيكل: الشريط السفلي موجود وكام زرار فيه.
+const readShell = async () => {
+  try {
+    return await page.evaluate((sel) => {
+      const bar = document.querySelector(sel);
+      const items = bar ? bar.querySelectorAll('button').length : 0;
+      return { bar: Boolean(bar), items, text: document.body ? (document.body.innerText || '') : '' };
+    }, SHELL_BAR);
+  } catch { return { bar: false, items: 0, text: '' }; }
+};
 
 // ٢) أول رسم: الهيكل نفسه ظهر على الشاشة
+let lastShell = { bar: false, items: 0, text: '' };
 if (page) {
   for (let i = 0; i < 500; i += 1) {
-    const text = await readText();
+    const shell = await readShell();
+    const text = shell.text;
     if ((text.includes('بنقرا سجلات المكتب') || text.includes('بيجهّز قاعدة البيانات')) && !prepSeen) {
       prepSeen = true;
       try { await page.screenshot({ path: `${shotBase}-prep.png` }); log('PREP_SCREENSHOT', `${shotBase}-prep.png`); } catch {}
     }
-    if (text.includes(SHELL_MARK)) {
+    if (shell.bar && shell.items >= SHELL_MIN_ITEMS) {
       shellPaintMs = Date.now() - t0;
       seenText = text;
-      method = 'cdp-dom';
+      method = 'bottombar-dom';
+      log('SHELL_BAR_ITEMS', shell.items);
       break;
     }
+    lastShell = shell;
     await sleep(100);
   }
   log('PREP_SEEN', prepSeen ? 'yes' : 'no');
+  if (shellPaintMs < 0) {
+    // الفشل يقول اللي حصل فعلًا: مفيش شريط، ولا شريط بأقل من العدد، ولا شاشة تحضير.
+    log('SHELL_PAINT_MISSED', `bar=${lastShell.bar ? 'yes' : 'no'} items=${lastShell.items} text=${JSON.stringify(String(lastShell.text).replace(/\s+/g, ' ').slice(0, 200))}`);
+  }
 }
 
 // ٣) السجلات: نفتح قسم الموكلين ونستنى أسماء الموكلين تبان
@@ -419,6 +442,21 @@ if (opt['fail-after']) {
     if (!page || recordsMs < 0) throw new Error('office records did not render');
     const menu = page.getByTitle('حالة الأجهزة والمزامنة', { exact: true });
     const sync = page.getByTitle('مزامنة الآن', { exact: true });
+    // على شاشة ١٠٢٤ الشريط السفلي هو الموجود، وشاشة الإعدادات جوه «المزيد».
+    // بنجرّب الضغط المباشر الأول، ولو مش ظاهرة بنفتح «المزيد» وندوّر جواها.
+    let settingsPath = 'direct';
+    const settingsItem = page.getByText('إعدادات المستخدم والواجهة', { exact: true }).filter({ visible: true }).first();
+    if (!(await settingsItem.count())) {
+      const moreBtn = page.locator('nav.app-bottombar button', { hasText: 'المزيد' }).first();
+      if (await moreBtn.count()) {
+        await moreBtn.click({ timeout: 8000 });
+        settingsPath = 'via-more';
+        await sleep(700);
+      } else {
+        settingsPath = 'more-missing';
+      }
+    }
+    log('SETTINGS_OPEN', settingsPath);
     await page.getByText('إعدادات المستخدم والواجهة', { exact: true }).filter({ visible: true }).first().click({ timeout: 10000 });
     await page.getByText('تقرير المزامنة', { exact: true }).click({ timeout: 10000 });
     const report = page.locator('details').filter({ exact: false, hasText: 'تقرير المزامنة' });
