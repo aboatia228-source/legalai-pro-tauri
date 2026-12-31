@@ -46,11 +46,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(OfficeNoticesPlugin.class);
         super.onCreate(savedInstanceState);
 
-        // وصل المكتب في الخلفية: الخدمة الأمامية بتخلي العملية قايمة والشاشة
-        // مقفولة، والشغل الدوري بيرجّعها لو النظام شالها والتطبيق لسه في الذاكرة.
-        HubLinkService.channel(this);
-        HubLinkService.start(this);
-        HubLinkWorker.schedule(this);
+        // وصل المكتب في الخلفية بيبدأ بعد أول إطار، مش جوه onCreate: إنشاء
+        // الـWebView وتحميل الحزمة بيقفلوا الخيط الرئيسي ثواني، والنظام بيدّي
+        // startForegroundService خمس ثواني بس عشان الخدمة تنادي startForeground.
+        // لو اتأخرت، النظام بيرمي ForegroundServiceDidNotStartInTimeException
+        // ويقتل العملية — التطبيق بيموت قبل ما يرسم، من غير أي رسالة للمستخدم.
+        scheduleHubLinkStart();
 
         // الكولباك بيتضاف بعد super.onCreate، فبيبقى هو الأول في الترتيب لو الكاباسيتور
         // سجّل واحد بنفسه — يعني الضغطة توصلنا إحنا الأول.
@@ -102,6 +103,36 @@ public class MainActivity extends BridgeActivity {
             // الواجهة مش متاحة: بننزّل التطبيق بدل ما الرجوع يبقى ميت.
             backAnswerPending = false;
             leaveApp();
+        }
+    }
+
+    private boolean hubLinkScheduled = false;
+
+    /**
+     * تشغيل خدمة الوصل بعد ما الواجهة تخلص تقلع.
+     *
+     * الطلب جوه onCreate كان بيدخل في مهلة الخمس ثواني وإحنا لسه بنعمل الـWebView،
+     * فالنظام كان بيعتبر الخدمة ما ردّتش ويقتل العملية. الجدولة بعد أول إطار
+     * بتخلي المهلة تبدأ في وقت إحنا فيه جاهزين، والجدولة مرة واحدة بس.
+     */
+    private void scheduleHubLinkStart() {
+        if (hubLinkScheduled) return;
+        hubLinkScheduled = true;
+        try {
+            getWindow().getDecorView().postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        HubLinkService.channel(MainActivity.this);
+                        HubLinkService.start(MainActivity.this);
+                        HubLinkWorker.schedule(MainActivity.this);
+                    } catch (Exception ignored) {
+                        /* الخدمة رفاهية: لو النظام رفضها التطبيق بيفضل شغال */
+                    }
+                }
+            }, 2500L);
+        } catch (Exception ignored) {
+            /* مفيش نافذة بعد: الخدمة تبدأ في فرصة تانية */
         }
     }
 
