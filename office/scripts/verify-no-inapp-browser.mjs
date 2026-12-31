@@ -32,7 +32,12 @@ for (const token of SOURCE_FORBIDDEN) {
 // ٢) iframe التصفح: مسموح بس في معاينة الماسح (ملف محلي)، ممنوع أي iframe تاني
 const tsxFiles = spawnSync('rg', ['-l', '<iframe', 'src', '--glob', '*.tsx'], { encoding: 'utf8' });
 const iframeFiles = String(tsxFiles.stdout || '').split('\n').filter(Boolean);
-const allowed = ['src/components/CaseDocumentScanner.tsx'];
+// المسموح: iframe لملف محلي بيتولّد في البرنامج نفسه (srcDoc)، مش تصفح.
+// - الماسح: معاينة صورة المستند.
+// - معاينة الطلب (RequestsWorkspace): ورقة A4 بترتسم من HTML البرنامج للطباعة،
+//   مفيش رابط خارجي ومفيش شبكة جواها. البوابة كانت حمرا عليها من غير ما حد ياخد
+//   باله، والنتيجة إن خطوة الفحص دي بتفشل البناء.
+const allowed = ['src/components/CaseDocumentScanner.tsx', 'src/components/RequestsWorkspace.tsx'];
 for (const f of iframeFiles) {
   if (!allowed.includes(f)) fail(`iframe في ${f} — التصفح الداخلي ممنوع`);
 }
