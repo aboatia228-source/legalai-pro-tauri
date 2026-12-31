@@ -190,9 +190,22 @@ async function runRestoreDrill() {
   const restored = await tauriBackup.restore({ archivePath: made.file, password, dataDir });
   assert.equal(restored.ok, true, 'الاستعادة ما كملتش');
   assert.deepEqual(fs.readFileSync(dest), contents, 'المسترجَع مش نسخة الأصل');
-  const rollback = path.join(restored.previousStoreKeptAt, '.office_sync_db.json');
-  assert.equal(JSON.parse(fs.readFileSync(rollback, 'utf8')).rollback, 'keep original destination untouched in a separate folder');
-  log('VERIFIED_RESTORE_OK', 'password backup encrypted, wrong password refused, restored, previous store kept aside');
+  // المخزن اللي كان موجود قبل الاستعادة بيتحفظ جانبًا **مقفول** في ملف .laip،
+  // مش مجلد مكشوف فيه .office_sync_db.json. الفحص القديم كان بيقرا
+  // <aside>/.office_sync_db.json فما كانش بيلاقي حاجة أبدًا. الصح: الملف
+  // المقفول موجود، ومش مقروء من غير عبارة المرور، وبيتفتح بيها وبيرجّع
+  // المخزن القديم بالحرف.
+  const rollback = restored.previousStoreKeptAt;
+  assert.ok(rollback && fs.existsSync(rollback), 'المخزن القديم مااتحفظش جانبًا');
+  assert.ok(rollback.endsWith('.laip'), `المخزن القديم لازم يتقفل في .laip مش يتساب مكشوف (${rollback})`);
+  const sealedRaw = fs.readFileSync(rollback);
+  assert.ok(!sealedRaw.includes(Buffer.from('keep original destination untouched', 'utf8')), 'المخزن القديم اتساب مقروء على القرص');
+  const aside = await tauriBackup.inspect({ archivePath: rollback, password, keep: true });
+  const keptStore = path.join(aside.stage, '.office_sync_db.json');
+  assert.equal(JSON.parse(fs.readFileSync(keptStore, 'utf8')).rollback, 'keep original destination untouched in a separate folder', 'المخزن القديم مااترجّعش بعبارة المرور');
+  fs.rmSync(aside.workDir, { recursive: true, force: true });
+  log('PREVIOUS_STORE_SEALED', `aside=${path.basename(rollback)} files=${aside.files}`);
+  log('VERIFIED_RESTORE_OK', 'password backup encrypted, wrong password refused, restored, previous store sealed aside and reopened with the passphrase');
   return dest;
 }
 
