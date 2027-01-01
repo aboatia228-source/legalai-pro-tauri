@@ -7,9 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       electron_version:
-        description: 'نسخة Electron للمقارنة'
+        # مثبّت Electron للمقارنة بقى بيتنزّل من legalai-downloads (مستودع
+        # التنزيل اللي بيفضل)، مش من legalai-pro اللي بيتشال.
+        description: 'نسخة Electron للمقارنة (من legalai-downloads)'
         required: false
-        default: '1.2.55'
+        default: '1.2.29'
 
 permissions:
   contents: read
@@ -100,7 +102,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $ver = '${{ inputs.electron_version }}'
-          $url = "https://github.com/aboatia228-source/legalai-pro/releases/download/v$ver/LegalAI-Pro-Setup-$ver.exe"
+          # نفس مثبّت Electron بالاسم اللي الوركفلو بيتوقعه، بس من مستودع
+          # التنزيل اللي بيفضل بعد ما legalai-pro يتشال.
+          $url = "https://github.com/aboatia228-source/legalai-downloads/releases/download/v$ver/LegalAI-Pro-Setup-$ver.exe"
           $out = Join-Path $env:RUNNER_TEMP "LegalAI-Pro-Setup-$ver.exe"
           Invoke-WebRequest -Uri $url -OutFile $out
           Write-Host ("ELECTRON_INSTALLER: {0} بايت" -f (Get-Item $out).Length)
